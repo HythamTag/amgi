@@ -46,6 +46,7 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     var paddingScript: String { "amgiSetBodyPaddingBottom(\(bodyPaddingBottom));" }
     var openLinksExternally: Bool = true
     weak var currentWebView: WKWebView?
+    private(set) var inkLayer: InkWebLayer?
 
     // MARK: Callbacks (injected by makeCoordinator)
 
@@ -76,6 +77,19 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
         self.onShowAnswerRequested = onShowAnswerRequested
         super.init()
         speechSynthesizer.delegate = self
+    }
+
+    // MARK: - Ink
+
+    /// The layer is built the first time writing is switched on, so a card
+    /// nobody writes on keeps the plain web view.
+    func updateInk(_ ink: InkModel?, state: InkCanvasState?, in webView: WKWebView) {
+        guard let ink, let state else { return }
+        if inkLayer == nil {
+            guard state.isVisible else { return }
+            inkLayer = InkWebLayer(ink: ink, scrollView: webView.scrollView)
+        }
+        inkLayer?.apply(state)
     }
 
     // MARK: - WKScriptMessageHandler

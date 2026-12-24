@@ -33,6 +33,9 @@ public enum ReviewPreferences {
         public static let cardContentAlignment = "review_pref_card_content_alignment"
         public static let glassAnswerButtons = "review_pref_glass_answer_buttons"
         public static let autoMatchCardBackground = "review_pref_auto_match_card_background"
+        public static let inkPlacement = "review_pref_ink_placement"
+        public static let inkLastPlacement = "review_pref_ink_last_placement"
+        public static let inkAllowsFinger = "review_pref_ink_allows_finger"
     }
 }
 

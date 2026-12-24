@@ -1,0 +1,168 @@
+name: Pencil build
+
+# Builds the app with the writing feature, tests it in an iPad simulator and
+# keeps the unsigned IPA and the screenshots.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/pencil-writing']
+
+concurrency:
+  group: pencil-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  NIGHTLY_TOOLCHAIN: nightly-2026-08-17
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Select Xcode 26.3
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
+        with:
+          xcode-version: '26.3'
+
+      - name: Checkout repository with submodules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Restore the Anki engine
+        id: engine
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: AnkiRustLib.xcframework
+          key: engine-${{ hashFiles('anki-bridge-rs/**', 'scripts/build-xcframework.sh', 'scripts/patches/**', '.gitmodules', 'anki-upstream/Cargo.lock') }}
+
+      - name: Install Homebrew dependencies
+        run: brew install protobuf swift-protobuf
+
+      - name: Install Rust toolchain
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+        with:
+          toolchain: "1.95"
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+
+      - name: Build the Anki engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install "$NIGHTLY_TOOLCHAIN" --profile minimal --component rust-src
+          chmod +x ./scripts/build-xcframework.sh
+          ./scripts/build-xcframework.sh
+
+      - name: Keep the Anki engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: AnkiRustLib.xcframework
+          key: ${{ steps.engine.outputs.cache-primary-key }}
+
+      - name: Install mise tools
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Generate the Xcode project
+        run: |
+          chmod +x ./scripts/generate-protos.sh
+          ./scripts/generate-protos.sh
+          tuist install
+          tuist generate --path AmgiApp --no-open
+
+      - name: Test on an iPad simulator
+        id: test
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          pads = [d for group in json.load(sys.stdin)['devices'].values() for d in group if 'iPad Pro 13' in d['name']]
+          print(pads[-1]['udid'])")
+          echo "device $DEVICE"
+          xcodebuild test \
+            -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Debug \
+            -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/ink.xcresult" \
+            -only-testing:AmgiAppTests/InkNotebookTests \
+            -only-testing:AmgiAppTests/InkScreenTests \
+            -only-testing:AmgiAppTests/LongCardTests \
+            -only-testing:AmgiAppTests/CardPlaybackTests \
+            -only-testing:AmgiAppTests/ReviewSessionTests \
+            -only-testing:AmgiAppTests/DesignConformanceTests \
+            -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation \
+            2>&1 | tee test.log
+
+      - name: Collect the screenshots
+        if: always()
+        run: |
+          mkdir -p shots
+          if [ -d "$RUNNER_TEMP/ink.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/ink.xcresult" --output-path shots || true
+            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ink.xcresult" > shots/summary.json || true
+          fi
+          grep -nE "error:|failed|passed|warning: .*Ink" test.log | tail -n 200 > shots/test-lines.txt || true
+
+      - name: Build the unsigned app
+        if: always() && steps.test.conclusion != 'skipped'
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Release \
+            -archivePath "$RUNNER_TEMP/AmgiApp.xcarchive" -destination 'generic/platform=iOS' \
+            ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
+            -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation \
+            2>&1 | tee build.log
+          APP=$(find "$RUNNER_TEMP/AmgiApp.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
+          test -n "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -r "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qr AmgiApp-pencil-unsigned.ipa Payload && shasum -a 256 AmgiApp-pencil-unsigned.ipa)
+
+      - name: Upload the app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: AmgiApp-pencil-unsigned
+          path: ${{ runner.temp }}/ipa/AmgiApp-pencil-unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload test results and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pencil-test-results
+          path: |
+            shots
+            test.log
+            build.log
+          retention-days: 14
+
+      # A branch can be fetched without a browser login; artifacts cannot.
+      - name: Publish app, screenshots and logs on the build-output branch
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          cp -R shots "$OUT/" 2>/dev/null || true
+          for log in test.log build.log; do
+            if [ -f "$log" ]; then gzip -c "$log" > "$OUT/$log.gz"; fi
+          done
+          cp "$RUNNER_TEMP/ipa/AmgiApp-pencil-unsigned.ipa" "$OUT/" 2>/dev/null || true
+          echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }} tests ${{ steps.test.outcome }}" > "$OUT/status.txt"
+          cd "$OUT"
+          git init -q -b build-output
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Build output for $GITHUB_SHA"
+          git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" build-output

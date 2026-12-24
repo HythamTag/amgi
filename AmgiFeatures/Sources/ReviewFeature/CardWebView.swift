@@ -37,6 +37,8 @@ struct CardWebView {
     let prefetchHTML: String?
     let contentAlignment: CardWebViewContentAlignment
     let bottomContentInset: CGFloat
+    let ink: InkModel?
+    let inkState: InkCanvasState?
     let onAudioStateChange: ((Bool) -> Void)?
     let onCardBackgroundColorChange: ((Color, Bool) -> Void)?
     let onLookupRequested: ((String?, String?, CGPoint) -> Void)?
@@ -59,6 +61,8 @@ struct CardWebView {
         prefetchHTML: String? = nil,
         contentAlignment: CardWebViewContentAlignment = .center,
         bottomContentInset: CGFloat = 0,
+        ink: InkModel? = nil,
+        inkState: InkCanvasState? = nil,
         onAudioStateChange: ((Bool) -> Void)? = nil,
         onCardBackgroundColorChange: ((Color, Bool) -> Void)? = nil,
         onLookupRequested: ((String?, String?, CGPoint) -> Void)? = nil,
@@ -80,6 +84,8 @@ struct CardWebView {
         self.prefetchHTML = prefetchHTML
         self.contentAlignment = contentAlignment
         self.bottomContentInset = bottomContentInset
+        self.ink = ink
+        self.inkState = inkState
         self.onAudioStateChange = onAudioStateChange
         self.onCardBackgroundColorChange = onCardBackgroundColorChange
         self.onLookupRequested = onLookupRequested
@@ -163,6 +169,7 @@ struct CardWebView {
         coordinator.openLinksExternally = openLinksExternally
         coordinator.currentWebView = webView
         webView.overrideUserInterfaceStyle = isDarkMode ? .dark : .light
+        coordinator.updateInk(ink, state: inkState, in: webView)
 
         let pageChanged = coordinator.lastPageSignature != pageSignature
         let contentChanged = coordinator.lastContentSignature != contentSignature

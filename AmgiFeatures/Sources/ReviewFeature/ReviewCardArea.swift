@@ -19,6 +19,7 @@ import TemplatesFeature
 import Sharing
 import ReviewCore
 import SwiftUINavigation
+import UIKit
 
 // MARK: - Card Area
 
@@ -36,6 +37,7 @@ struct ReviewCardArea: View {
     let showNextReviewTime: Bool
     let lookupHighlight: LookupHighlight
     let shortcutsEnabled: Bool
+    let ink: InkModel
     @Binding var lookupQuery: String?
 
     @Environment(\.palette) private var palette
@@ -44,6 +46,7 @@ struct ReviewCardArea: View {
     @State private var showRenderModeSheet = false
     @State private var nativeAudioPlayer = NativeCardAudioPlayer()
     @State private var controlsHeight: CGFloat = 0
+    @State private var isWide = true
 
     private var mediaFolder: URL? { session.mediaFolder }
 
@@ -83,7 +86,53 @@ struct ReviewCardArea: View {
             )
             .padding(.horizontal)
 
-            cardFlipRegion
+            if ink.placement == .card {
+                InkToolbar(ink: ink, surface: .card)
+            }
+
+            // The card stays the first child in both layouts, so opening the
+            // page never rebuilds the web view.
+            let layout = isWide
+                ? AnyLayout(HStackLayout(spacing: 0))
+                : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                cardRegion
+                if ink.placement == .page {
+                    palette.separator
+                        .frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
+                    InkPagePanel(ink: ink)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide = $0 }
+        }
+        .animation(AmgiMotion.quick, value: session.showAnswer)
+        .onChange(of: inkPosition, initial: true) { _, position in ink.move(to: position) }
+    }
+
+    private var inkPosition: InkNotebook.Position {
+        InkNotebook.Position(
+            cardId: session.currentCardId,
+            reviewed: session.sessionStats.reviewed,
+            undone: session.undoneCount
+        )
+    }
+
+    /// Ink follows the card's own background, which can differ from the app's.
+    private var cardInkState: InkCanvasState {
+        let style: UIUserInterfaceStyle = session.cardChromeColor == .clear
+            ? .unspecified
+            : (session.cardChromeIsDark ? .dark : .light)
+        return ink.canvasState(for: .card, style: style)
+    }
+
+    private var cardRegion: some View {
+        cardFlipRegion
+            .overlay {
+                if isNativeMode, ink.placement == .card {
+                    InkCanvas(ink: ink, surface: .card, state: ink.canvasState(for: .card))
+                }
+            }
             .onChange(of: session.stopAudioRequestID) { _, _ in
                 if isNativeMode { nativeAudioPlayer.stop() }
             }
@@ -105,8 +154,6 @@ struct ReviewCardArea: View {
                         controlsHeight = height
                     }
             }
-        }
-        .animation(AmgiMotion.quick, value: session.showAnswer)
     }
 
     private var controls: some View {
@@ -203,8 +250,14 @@ struct ReviewCardArea: View {
                     lookupPopupEnabled: tapLookup && !session.requiresTypedAnswerInput,
                     dictionaryScanLength: dictionaryScanLength,
                     lookupHighlight: lookupHighlight,
-                    contentAlignment: CardWebViewContentAlignment(rawValue: cardContentAlignment) ?? .center,
+                    // A centered question moves up when its answer appears;
+                    // the ink written around it would stay behind.
+                    contentAlignment: ink.placement == .card
+                        ? .top
+                        : CardWebViewContentAlignment(rawValue: cardContentAlignment) ?? .center,
                     bottomContentInset: controlsHeight,
+                    ink: ink,
+                    inkState: cardInkState,
                     onAudioStateChange: { playing in session.updateAudioPlaying(playing) },
                     onCardBackgroundColorChange: { color, isDark in
                         session.updateCardChrome(color: color, isDark: isDark)

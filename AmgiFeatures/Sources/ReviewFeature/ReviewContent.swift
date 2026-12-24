@@ -44,6 +44,7 @@ struct ReviewContent: View {
     @State private var cardActions = CardContextMenuModel()
     @State private var confirmDeleteNote = false
     @State private var lookupHighlight = LookupHighlight()
+    @State private var ink = InkModel()
 
     private var keyboardActive: Bool {
         destination == nil && !confirmDeleteNote
@@ -79,6 +80,7 @@ struct ReviewContent: View {
                         showNextReviewTime: showNextReviewTime,
                         lookupHighlight: lookupHighlight,
                         shortcutsEnabled: keyboardActive,
+                        ink: ink,
                         lookupQuery: $destination.lookupText
                     )
                 }
@@ -104,6 +106,9 @@ struct ReviewContent: View {
                     ToolbarItem(placement: .topBarTrailing) {
                         ReviewPositionCounter(session: session)
                     }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    InkMenu(ink: ink)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     ReviewUndoButton(session: session, shortcutEnabled: keyboardActive)
