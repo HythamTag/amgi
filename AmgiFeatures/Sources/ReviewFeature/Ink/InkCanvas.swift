@@ -3,6 +3,7 @@
 //  ReviewFeature
 //
 
+import AppShared
 import PencilKit
 import SwiftUI
 import UIKit
@@ -188,7 +189,7 @@ final class InkCanvasContainer: UIView {
 final class InkWebLayer: NSObject {
     private let driver: InkCanvasDriver
     private weak var scrollView: UIScrollView?
-    private var observation: NSKeyValueObservation?
+    private var observations: [NSKeyValueObservation] = []
     private let cardTouchTypes: [NSNumber]
     private let fingerTap = UITapGestureRecognizer()
     /// Called with a tap of a finger or pointer, in the card's own coordinates.
@@ -217,9 +218,10 @@ final class InkWebLayer: NSObject {
         fingerTap.addTarget(self, action: #selector(tapped))
         driver.canvas.addGestureRecognizer(fingerTap)
         scrollView.addSubview(driver.canvas)
-        observation = scrollView.observe(\.contentSize) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.layout() }
-        }
+        observations = [
+            scrollView.observe(\.contentSize) { [weak self] _, _ in MainActor.assumeIsolated { self?.layout() } },
+            scrollView.observe(\.contentOffset) { [weak self] _, _ in MainActor.assumeIsolated { self?.layout() } },
+        ]
         driver.onInkChange = { [weak self] isOtherInk in self?.updatePaper(isOtherInk: isOtherInk) }
         driver.onWritingEnd = { [weak self] in self?.layout() }
     }
@@ -258,8 +260,7 @@ final class InkWebLayer: NSObject {
             width: max(scrollView.contentSize.width, scrollView.bounds.width),
             height: max(scrollView.contentSize.height, scrollView.bounds.height)
         )
-        guard driver.canvas.frame.size != size else { return }
-        driver.canvas.frame = CGRect(origin: .zero, size: size)
-        driver.canvas.contentSize = size
+        if driver.canvas.contentSize != size { driver.canvas.contentSize = size }
+        driver.canvas.cover(visible: scrollView.bounds)
     }
 }

@@ -127,11 +127,13 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         isWriting = true
+        tools.isWriting = true
         tools.activate(canvas)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         isWriting = false
+        tools.isWriting = false
         updatePaper()
     }
 

@@ -175,7 +175,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         scrollView.zoomScale = 1
         paper.frame = CGRect(x: 0, y: 0, width: layout.size.width * scale, height: layout.size.height * scale)
         scrollView.contentSize = paper.frame.size
-        for page in pages.values where page.superview != nil { place(page) }
+        for page in pages.values { place(page) }
         scrollView.contentOffset = allowed(CGPoint(x: top.x * scale, y: top.y * scale))
         scrollView.minimumZoomScale = 1 / zoom
         scrollView.maximumZoomScale = Self.maximumZoom / zoom
@@ -197,8 +197,9 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         page.place(in: layout.pages[page.number], slide: layout.slides[page.number], scale: scale)
     }
 
-    /// Keeps the pages on screen, those next to them, and the one that holds
-    /// the palette.
+    /// Keeps the pages on screen, those next to them, and the one that was
+    /// written on last: it holds the palette and what can be undone. All the
+    /// others go, since each holds a picture of its slide.
     private func updatePages() {
         guard !isSettling, bounds.width > 0, !layout.pages.isEmpty else { return }
         let now = scale * scrollView.zoomScale
@@ -208,14 +209,15 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         for (number, page) in pages where !near.contains(number) && !model.tools.isActive(page.canvas) {
             page.stopLoading()
             page.removeFromSuperview()
-            if !page.hasHistory { pages[number] = nil }
+            pages[number] = nil
         }
-        for number in near where pages[number]?.superview == nil {
-            let page = pages[number] ?? newPage(number)
+        for number in near where pages[number] == nil {
+            let page = newPage(number)
             paper.addSubview(page)
             place(page)
             showMarks(on: page)
         }
+        showInk()
         let current = layout.page(at: top + height * 0.4)
         if current != model.currentPage {
             // Not while SwiftUI is still updating this view.
@@ -223,16 +225,28 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         }
     }
 
+    /// The canvases stay where they are during a pinch.
+    private func showInk() {
+        let pinch = scrollView.zoomScale
+        for page in pages.values where pinch == 1 || !page.showsInk {
+            let corner = CGPoint(x: scrollView.contentOffset.x / pinch, y: scrollView.contentOffset.y / pinch)
+            page.showInk(visible: CGRect(origin: corner, size: bounds.size).offsetBy(dx: -page.frame.minX, dy: -page.frame.minY))
+        }
+    }
+
     private func newPage(_ number: Int) -> PageView {
         let page = PageView(number: number, model: model)
         page.onOpen = { [weak self] in self?.model.open($0) }
-        page.onWritingEnd = { [weak self] in self?.updateLayout() }
+        page.onWritingEnd = { [weak self] in
+            self?.updateLayout()
+            self?.showInk()
+        }
         pages[number] = page
         return page
     }
 
     private func loadDetails() {
-        for page in pages.values where page.superview != nil {
+        for page in pages.values {
             page.loadDetail(visible: page.convert(bounds, from: self))
         }
     }

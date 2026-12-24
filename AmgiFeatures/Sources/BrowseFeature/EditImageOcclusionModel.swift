@@ -8,6 +8,7 @@
 #if canImport(UIKit)
 import AnkiKit
 import AnkiClients
+import AppShared
 import Dependencies
 import Foundation
 import UIKit
@@ -28,18 +29,36 @@ final class EditImageOcclusionModel {
     var isSaving = false
     var saveError: String?
 
+    private struct Content: Equatable {
+        var masks: [IOMask]
+        var header: String
+        var backExtra: String
+        var tagsText: String
+    }
+
+    private var content: Content {
+        Content(masks: masks, header: header, backExtra: backExtra, tagsText: tagsText)
+    }
+
+    /// What the collection holds; `nil` until it was read.
+    private var saved: Content?
+
     @ObservationIgnored @Dependency(\.imageOcclusionClient) private var client
+    @ObservationIgnored @Dependency(\.collectionStore) private var store
     @ObservationIgnored private let noteId: NoteID
 
     init(noteId: NoteID) {
         self.noteId = noteId
     }
 
-    var canSave: Bool {
-        !isLoading && !masks.isEmpty && !isSaving
-    }
+    var hasUnsavedChanges: Bool { saved.map { $0 != content } ?? false }
 
+    var canSave: Bool { hasUnsavedChanges && !masks.isEmpty && !isSaving }
+
+    /// Once: the page comes back after a visit to another tab, and what was
+    /// changed until then must still be there.
     func loadNote() async {
+        guard saved == nil else { return }
         isLoading = true
         loadError = nil
         do {
@@ -53,6 +72,7 @@ final class EditImageOcclusionModel {
             backExtra = data.backExtra
             tagsText = data.tags.joined(separator: " ")
             masks = parseMasks(from: data.occlusions)
+            saved = content
         } catch {
             loadError = error.localizedDescription
         }
@@ -62,7 +82,9 @@ final class EditImageOcclusionModel {
     /// Persist the edited occlusions/fields/tags. Returns whether the write
     /// succeeded; on failure `saveError` carries the reason.
     func save() async -> Bool {
-        guard !masks.isEmpty else { return false }
+        guard hasUnsavedChanges else { return true }
+        guard canSave else { return false }
+        let content = self.content
         isSaving = true
         saveError = nil
         defer { isSaving = false }
@@ -73,7 +95,10 @@ final class EditImageOcclusionModel {
         let tags = tagsText.split(separator: " ").map(String.init).filter { !$0.isEmpty }
 
         do {
-            try await client.updateNote(noteId, occlusions, header, backExtra, tags)
+            try await client.updateNote(noteId, occlusions, content.header, content.backExtra, tags)
+            saved = content
+            // A new mask is a new card.
+            store.apply(CollectionChanges(card: true, note: true, studyQueues: true))
             return true
         } catch {
             saveError = error.localizedDescription

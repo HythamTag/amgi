@@ -103,13 +103,31 @@ struct SubjectsTests {
         #expect(contents.folders == ["Exams", "Lectures"])
         #expect(contents.documents.map(\.name) == ["Exam", "Lecture 9", "Lecture 10"])
 
-        try files.add(first, to: subject)
-        try files.add(first, to: subject)
+        // The same file once more changes nothing, another one of that name is kept too.
+        let other = try place.makePDF("Lecture 10", pages: 2, in: "Other")
+        for source in [first, first, other] { try files.add(source, to: subject) }
         contents = files.contents(of: subject)
         #expect(contents.documents.filter { $0.folder.isEmpty }.map(\.name) == ["Lecture 10", "Lecture 10 2"])
         #expect(throws: SubjectFileError.self) {
             try files.add(place.url.appending(path: "RL/Lectures/video.srt"), to: subject)
         }
+    }
+
+    @Test func aBadFileDoesNotKeepTheOthersOut() throws {
+        let files = place.files
+        let subject = try files.create("RL")
+        let folder = place.url.appending(path: "RL", directoryHint: .isDirectory)
+        _ = try place.makePDF("Lecture 1", pages: 1, in: "RL")
+        try Data("not a PDF".utf8).write(to: folder.appending(path: "Lecture 2.pdf"))
+        _ = try place.makePDF("Lecture 3", pages: 1, in: "RL")
+        #expect(throws: SubjectFileError.self) { try files.add(folder, to: subject) }
+        #expect(files.contents(of: subject).documents.map(\.name) == ["Lecture 1", "Lecture 3"])
+
+        // Choosing the folder again adds only what is new.
+        try FileManager.default.removeItem(at: folder.appending(path: "Lecture 2.pdf"))
+        _ = try place.makePDF("Lecture 4", pages: 1, in: "RL")
+        try files.add(folder, to: subject)
+        #expect(files.contents(of: subject).documents.map(\.name) == ["Lecture 1", "Lecture 3", "Lecture 4"])
     }
 
     @Test func aDeckBelongsToASubject() throws {
@@ -268,6 +286,24 @@ struct SubjectsTests {
         #expect(empty != written)
     }
 
+    @Test func aLongNoteBecomesManySheets() async throws {
+        let note = try NoteModel(file: try place.files.createNote("Long", in: try place.files.create("RL")))
+        note.record(PKDrawing(strokes: stride(from: 100.0, to: 12_000, by: 400).flatMap { ink(atHeight: $0).strokes }))
+        let pdf = try #require(PDFDocument(url: try await note.export()))
+        #expect((9...11).contains(pdf.pageCount))
+        let sheet = try #require(pdf.page(at: 0)).bounds(for: .mediaBox)
+        #expect(sheet.height < 1100)
+    }
+
+    @Test func aFormulaAsLargeAsAPageLeavesRoomForItsSteps() async throws {
+        let (model, _, _) = try open(pages: 1)
+        model.addDerivation(page: 0, rect: CGRect(x: 0, y: 0, width: 300, height: 562))
+        let derivation = try #require(model.openDerivation)
+        model.record(ink(atHeight: 300), for: .derivation(derivation.id))
+        let pdf = try #require(PDFDocument(url: try await model.export()))
+        #expect(pdf.pageCount == 2)
+    }
+
     // MARK: Screen
 
     @Test func pagesLoadAsNeededAndACircleMakesADerivation() async throws {
@@ -296,7 +332,8 @@ struct SubjectsTests {
         #expect(first.canvas.frame.size == first.bounds.size)
         #expect(!view.scrollView.panGestureRecognizer.allowedTouchTypes.contains(NSNumber(value: UITouch.TouchType.pencil.rawValue)))
 
-        // Written pages stay, so that "Undo" still works after scrolling.
+        // The page that was written on last stays, so that "Undo" still works
+        // after scrolling.
         first.canvas.drawing = ink()
         first.canvasViewDrawingDidChange(first.canvas)
         #expect(model.drawing(for: .page(0)).strokes.count == 1)
@@ -315,6 +352,11 @@ struct SubjectsTests {
         #expect(page.frame.width == 2000)
         #expect(page.canvas.zoomScale == 2)
         #expect(page.canvas.contentSize == page.bounds.size)
+        // The canvas is not as large as the zoomed page, but covers what is seen of it.
+        #expect(page.canvas.frame.width < 1600)
+        let seen = page.convert(view.bounds, from: view).intersection(page.bounds)
+        #expect(page.canvas.frame.insetBy(dx: -1, dy: -1).contains(seen))
+        #expect(page.canvas.contentOffset == page.canvas.frame.origin)
 
         let picker = try #require(view.subviews.compactMap { $0 as? FormulaPickerView }.first)
         #expect(picker.isHidden)

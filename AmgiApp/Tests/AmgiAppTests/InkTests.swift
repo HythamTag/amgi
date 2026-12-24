@@ -1,6 +1,7 @@
 import AnkiClients
 import AnkiKit
 import AppCore
+import AppShared
 import Dependencies
 import Foundation
 import PencilKit
@@ -86,6 +87,25 @@ struct InkNotebookTests {
             == CGSize(width: 900, height: 2800))
     }
 
+    @Test func theCanvasCoversTheScreenButNotTheWholeSheet() {
+        let sheet = CGSize(width: 6000, height: 9000)
+        let screen = CGSize(width: 1000, height: 800)
+        var frame = CGRect.zero
+        for y in stride(from: -200.0, through: 8400, by: 37) {
+            let visible = CGRect(origin: CGPoint(x: y / 2, y: y), size: screen)
+            let next = InkWindow.frame(sheet: sheet, visible: visible, current: frame)
+            #expect(next.size == CGSize(width: 1500, height: 1200))
+            #expect(CGRect(origin: .zero, size: sheet).contains(next))
+            #expect(next.insetBy(dx: -1, dy: -1).contains(visible.intersection(CGRect(origin: .zero, size: sheet))))
+            frame = next
+        }
+        // It stays put while the screen moves inside it.
+        #expect(InkWindow.frame(sheet: sheet, visible: CGRect(origin: CGPoint(x: frame.minX + 5, y: frame.minY + 5), size: screen), current: frame) == frame)
+        // A small sheet is covered as a whole, also while it is off screen.
+        let small = CGSize(width: 900, height: 500)
+        #expect(InkWindow.frame(sheet: small, visible: CGRect(x: 0, y: 3000, width: 1000, height: 800), current: .zero) == CGRect(origin: .zero, size: small))
+    }
+
     @Test func pencilWritesOnTheCardWithoutAnySetup() throws {
         let name = "InkNotebookTests.settings"
         let defaults = try #require(UserDefaults(suiteName: name))
@@ -164,9 +184,17 @@ struct InkScreenTests {
         #expect(!scroll.panGestureRecognizer.allowedTouchTypes.contains(pencil))
         #expect(scroll.panGestureRecognizer.allowedTouchTypes.contains(finger))
 
-        // The answer makes the card longer.
+        // The answer makes the card longer. The canvas stays about as large
+        // as the screen and follows it, with the ink in the same place.
         scroll.contentSize = CGSize(width: 400, height: 2400)
-        #expect(canvas.frame.height == 2400)
+        #expect(canvas.contentSize.height == 2400)
+        #expect(canvas.frame.height == 900)
+        scroll.contentOffset.y = 1800
+        #expect(canvas.frame.contains(CGRect(x: 0, y: 1800, width: 400, height: 600)))
+        #expect(canvas.contentOffset == canvas.frame.origin)
+        #expect(canvas.convert(CGPoint(x: 20, y: 2000), to: scroll) == CGPoint(x: 20, y: 2000))
+        scroll.contentOffset.y = 0
+        #expect(canvas.frame.minY == 0)
 
         // New ink is kept, and the next card starts on clean paper.
         ink.move(to: InkNotebook.Position(cardId: CardID(1), reviewed: 0, undone: 0))
@@ -235,7 +263,7 @@ struct InkScreenTests {
                 try #require(ContinuousClock.now < deadline)
                 try await Task.sleep(for: .milliseconds(50))
             }
-            #expect(canvas.frame.height >= web.scrollView.contentSize.height - 1)
+            #expect(canvas.contentSize.height >= web.scrollView.contentSize.height - 1)
 
             card(answer: true).updateWebView(web, coordinator: coordinator)
             let answerTop = try await top(of: "a")

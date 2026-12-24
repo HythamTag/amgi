@@ -5,6 +5,7 @@
 //  Created by Vladimir Gusev on 14.05.2026.
 //
 
+import Foundation
 import SwiftUI
 import Theme
 import UI
@@ -169,6 +170,8 @@ private extension BackupView {
                 )
             }
             let formatter = DateFormatter()
+            // The same digits and calendar on every device.
+            formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.dateFormat = "yyyy-MM-dd_HH-mm-ss"
             let timestamp = formatter.string(from: .now)
             let destURL = dir.appendingPathComponent("\(timestamp).colpkg")

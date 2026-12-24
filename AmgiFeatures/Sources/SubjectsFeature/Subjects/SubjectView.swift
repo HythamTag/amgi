@@ -32,6 +32,7 @@ struct SubjectView: View {
     let onDelete: () -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.scenePhase) private var scenePhase
     @State private var contents = SubjectContents()
     @State private var settings = SubjectSettings()
     @State private var opened: Opened?
@@ -55,6 +56,10 @@ struct SubjectView: View {
             ToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
         .onAppear(perform: load)
+        .onChange(of: scenePhase) { _, phase in
+            // The Files app can add PDFs too.
+            if phase == .active { load() }
+        }
         .fileImporter(
             isPresented: $isAdding, allowedContentTypes: [.pdf, .folder], allowsMultipleSelection: true, onCompletion: add
         )
@@ -244,7 +249,11 @@ struct SubjectView: View {
 
     private func add(_ result: Result<[URL], any Error>) {
         perform {
-            for url in try result.get() { try files.add(url, to: subject) }
+            var failure: (any Error)?
+            for url in try result.get() {
+                do { try files.add(url, to: subject) } catch { failure = error }
+            }
+            if let failure { throw failure }
         }
     }
 

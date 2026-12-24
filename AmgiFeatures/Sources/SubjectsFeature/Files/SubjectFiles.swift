@@ -47,6 +47,7 @@ enum SubjectFileError: LocalizedError {
     case unreadable(String)
     case locked(String)
     case noDocuments(String)
+    case notAdded([String])
 
     var errorDescription: String? {
         switch self {
@@ -55,6 +56,7 @@ enum SubjectFileError: LocalizedError {
         case .unreadable(let name): L("“\(name)” can't be read as a PDF.")
         case .locked(let name): L("“\(name)” is protected with a password.")
         case .noDocuments(let name): L("There are no PDFs in “\(name)”.")
+        case .notAdded(let names): L("These files couldn't be added: \(names.formatted())")
         }
     }
 }
@@ -126,7 +128,8 @@ struct SubjectFiles: Sendable {
     }
 
     /// Copies a PDF, or all PDFs of a folder with the folders they are in.
-    /// The original stays where it is.
+    /// The original stays where it is. What is there already is not added
+    /// again, so a folder can be chosen once more when it has new files.
     func add(_ source: URL, to subject: Subject) throws {
         let isScoped = source.startAccessingSecurityScopedResource()
         defer { if isScoped { source.stopAccessingSecurityScopedResource() } }
@@ -140,11 +143,18 @@ struct SubjectFiles: Sendable {
         // The chosen folder is usually the subject itself.
         let isSubject = source.lastPathComponent.localizedCaseInsensitiveCompare(subject.name) == .orderedSame
         let base = isSubject ? subject.url : subject.url.appending(path: source.lastPathComponent, directoryHint: .isDirectory)
+        // One bad file must not keep the others out.
+        var failed: [String] = []
         for document in documents {
             let target = document.folder.isEmpty ? base : base.appending(path: document.folder, directoryHint: .isDirectory)
-            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-            try copyDocument(document.url, to: target)
+            do {
+                try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+                try copyDocument(document.url, to: target)
+            } catch {
+                failed.append(document.name)
+            }
         }
+        if !failed.isEmpty { throw SubjectFileError.notAdded(failed) }
     }
 
     /// Deletes a file and what was written on it.
@@ -221,6 +231,8 @@ struct SubjectFiles: Sendable {
             throw SubjectFileError.unreadable(name)
         }
         guard !document.isLocked else { throw SubjectFileError.locked(name) }
+        let present = folder.appending(path: "\(name).pdf")
+        if FileManager.default.contentsEqual(atPath: source.path, andPath: present.path) { return }
         try FileManager.default.copyItem(at: source, to: freeURL(name, "pdf", in: folder))
     }
 

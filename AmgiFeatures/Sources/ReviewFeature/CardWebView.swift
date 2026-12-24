@@ -167,12 +167,13 @@ struct CardWebView {
 
         // Bookkeeping that has to track every render, expensive or not.
         coordinator.openLinksExternally = openLinksExternally
+        coordinator.onLookupRequested = onLookupRequested
         coordinator.currentWebView = webView
         webView.overrideUserInterfaceStyle = isDarkMode ? .dark : .light
         coordinator.updateInk(ink, state: inkState, in: webView)
 
-        let pageChanged = coordinator.lastPageSignature != pageSignature
         let contentChanged = coordinator.lastContentSignature != contentSignature
+        let pageChanged = coordinator.lastPageSignature != pageSignature || (contentChanged && coordinator.showsLinkedPage)
 
         let bodyPaddingBottom = 16 + Int(bottomContentInset)
         if coordinator.bodyPaddingBottom != bodyPaddingBottom {
@@ -222,6 +223,7 @@ struct CardWebView {
             // `isAudioPlaying` back onto the session — cut off speech that was
             // still playing.
             coordinator.stopTTS()
+            coordinator.cardScript = showCardScript
 
             if pageChanged {
                 coordinator.lastPageSignature = pageSignature
@@ -241,6 +243,8 @@ struct CardWebView {
                     pauseIconHTML: pauseIconHTML,
                     baseTag: baseTag
                 )
+
+                coordinator.frameHTML = styledHTML
 
                 // Use cardBaseURL so that MathJax, fonts, and other resources load correctly.
                 // The CardAssetScheme handler processes amgi-asset:// URLs.

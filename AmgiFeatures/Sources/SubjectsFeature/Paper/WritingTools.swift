@@ -23,6 +23,10 @@ final class WritingTools {
     private(set) var showsPalette: Bool
     private(set) var allowsFinger: Bool
 
+    /// The pen is down. Saving waits for it: a full page takes a moment to
+    /// write, and the line under the pen would wait for that.
+    @ObservationIgnored var isWriting = false
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private lazy var picker: PKToolPicker = makePicker()
     @ObservationIgnored private let canvases = NSHashTable<PaperCanvasView>.weakObjects()

@@ -35,7 +35,7 @@ final class NoteModel: Identifiable {
         isUnsaved = true
         guard saving == nil else { return }
         saving = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
+            repeat { try? await Task.sleep(for: .seconds(1)) } while !Task.isCancelled && self?.tools.isWriting == true
             guard !Task.isCancelled else { return }
             self?.save()
         }
@@ -56,9 +56,7 @@ final class NoteModel: Identifiable {
 
     func export() async throws -> URL {
         let drawing = drawing
-        let end = drawing.strokes.isEmpty ? 0 : drawing.bounds.maxY + 60
-        let size = CGSize(width: DocumentExport.sheet.width, height: max(end, DocumentExport.sheet.height))
-        let page = DocumentExport.Page(slide: nil, size: size, ink: drawing.dataRepresentation())
+        let page = DocumentExport.Page(slide: nil, size: DocumentExport.sheet, ink: drawing.dataRepresentation())
         let job = DocumentExport(document: nil, name: file.name, pages: [page])
         return try await Task.detached(priority: .userInitiated) { try job.write() }.value
     }

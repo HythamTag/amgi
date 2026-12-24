@@ -38,8 +38,8 @@ package struct NoteEditingDestinationView: View {
         if note.isImageOcclusionNote {
             EditImageOcclusionNoteView(
                 noteId: note.id,
-                onSave: onSave,
-                embedInNavigationStack: false
+                presentation: embedInNavigationStack ? .sheet : .page,
+                onSave: onSave
             )
         } else {
             NoteEditorView(note: note, presentation: embedInNavigationStack ? .sheet : .page, onSave: onSave)

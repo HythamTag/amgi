@@ -22,6 +22,7 @@ package struct SubjectsView: View {
     @State private var deleted: Subject?
     @State private var error: String?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     package init(onStudy: @escaping (DeckID) -> Void) {
         files = SubjectFiles()
@@ -37,6 +38,9 @@ package struct SubjectsView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .onAppear(perform: load)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { load() }
+        }
         .alert(renamed == nil ? L("New Subject") : L("Rename Subject"), isPresented: $isNaming) {
             TextField(L("Name"), text: $name)
             Button(L("Cancel"), role: .cancel) {}
@@ -135,7 +139,12 @@ package struct SubjectsView: View {
 
     private func saveName() {
         do {
-            let saved = try renamed.map { try files.rename($0, to: name) } ?? files.create(name)
+            let saved: Subject
+            if let renamed {
+                saved = try files.rename(renamed, to: name)
+            } else {
+                saved = try files.create(name)
+            }
             load()
             selection = subjects.first { $0.id == saved.id }
         } catch {

@@ -39,7 +39,8 @@ final class InkModel {
     /// review without a pencil, and appears by itself for those who write.
     private var palettePreference: Bool?
     private(set) var generation = 0
-    private var notebook = InkNotebook()
+    /// Not observed: a stroke must never make SwiftUI draw the card again.
+    @ObservationIgnored private var notebook = InkNotebook()
 
     @ObservationIgnored private var lastPlacement: InkPlacement
     @ObservationIgnored private let defaults: UserDefaults

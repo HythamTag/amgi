@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import PencilKit
 import Theme
 import UIKit
@@ -13,9 +14,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     let number: Int
     let canvas = PaperCanvasView()
     private(set) var isWriting = false
-    /// Ink was written here since the document was opened, so there is
-    /// something to undo.
-    private(set) var hasHistory = false
+    private(set) var showsInk = false
     var onWritingEnd: (() -> Void)?
     var onOpen: ((Derivation) -> Void)?
 
@@ -74,11 +73,20 @@ final class PageView: UIView, PKCanvasViewDelegate {
         slideView.frame = CGRect(x: 0, y: 0, width: slide.width * scale, height: slide.height * scale)
         edge.frame = CGRect(x: 0, y: slideView.frame.maxY, width: bounds.width, height: 1)
         edge.isHidden = bounds.height <= slideView.frame.maxY + 1
-        canvas.frame = bounds
+        // The zoom of a canvas without a size would be lost.
+        if canvas.frame.isEmpty {
+            canvas.frame = CGRect(x: 0, y: 0, width: min(bounds.width, 100), height: min(bounds.height, 100))
+        }
         canvas.setPaper(size: CGSize(width: frame.width / scale, height: frame.height / scale), scale: scale)
-        canvas.contentOffset = .zero
         layoutMarks()
         loadSlide()
+    }
+
+    /// `visible` is the screen in the coordinates of this page.
+    func showInk(visible: CGRect) {
+        guard !isWriting else { return }
+        canvas.cover(visible: visible)
+        showsInk = true
     }
 
     /// The scale of the screen is known only now.
@@ -127,10 +135,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
     }
 
-    /// The page left the screen.
+    /// The page left the screen for good; a new one is made when it is back.
     func stopLoading() {
         slideTask?.cancel()
-        if slideView.image == nil { shownPixels = 0 }
         dropDetail()
     }
 
@@ -191,18 +198,19 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         isWriting = true
+        model.tools.isWriting = true
         model.tools.activate(canvas)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         isWriting = false
+        model.tools.isWriting = false
         model.writingEnded(on: number)
         onWritingEnd?()
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard !isLoading else { return }
-        hasHistory = true
         model.record(canvasView.drawing, for: .page(number))
     }
 }

@@ -99,11 +99,11 @@ final class DocumentModel: Identifiable {
         if isWritten { writtenDerivations.insert(id) } else { writtenDerivations.remove(id) }
     }
 
-    /// At most a second after a stroke, also when the writing never pauses.
+    /// About a second after a stroke, between two strokes.
     private func saveSoon() {
         guard saving == nil else { return }
         saving = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
+            repeat { try? await Task.sleep(for: .seconds(1)) } while !Task.isCancelled && self?.tools.isWriting == true
             guard !Task.isCancelled else { return }
             self?.save()
         }

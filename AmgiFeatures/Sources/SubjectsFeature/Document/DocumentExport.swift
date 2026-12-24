@@ -37,7 +37,7 @@ struct DocumentExport: Sendable {
     static let sheet = CGSize(width: 1000, height: 1414)
     /// One point on paper in the new PDF: slides keep a usual size.
     private static let scale: CGFloat = 0.72
-    private static let headerHeight: CGFloat = 90
+    private static let margin: CGFloat = 60
 
     func write(to folder: URL = .temporaryDirectory) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -45,10 +45,13 @@ struct DocumentExport: Sendable {
         let source = document.flatMap { PDFDocument(url: $0) }
         try UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: Self.sheet)).writePDF(to: url) { context in
             for page in pages {
-                if page.formula == nil {
-                    draw(page, source: source, in: context)
-                } else {
-                    drawDerivation(page, source: source, in: context)
+                // The pictures of a hundred pages at once would not fit into memory.
+                autoreleasepool {
+                    if let slide = page.slide {
+                        draw(page, on: source?.page(at: slide), in: context)
+                    } else {
+                        drawSheets(page, source: source, in: context)
+                    }
                 }
             }
         }
@@ -62,63 +65,70 @@ struct DocumentExport: Sendable {
         return context.cgContext
     }
 
-    private func draw(_ page: Page, source: PDFDocument?, in context: UIGraphicsPDFRendererContext) {
+    private func draw(_ page: Page, on slide: PDFPage?, in context: UIGraphicsPDFRendererContext) {
         let paper = begin(page.size, in: context)
-        if let slide = page.slide { source?.page(at: slide)?.drawOnPaper(paper) }
+        slide?.drawOnPaper(paper)
         if let drawing = drawing(page.ink) { draw(drawing, from: CGRect(origin: .zero, size: page.size), at: .zero) }
         for mark in page.marks { draw(mark.number, at: mark.at) }
     }
 
-    /// The formula and its steps, on as many sheets as they need.
-    private func drawDerivation(_ page: Page, source: PDFDocument?, in context: UIGraphicsPDFRendererContext) {
-        guard let formula = page.formula else { return }
+    /// Handwriting on as many sheets as it needs, below its formula if it
+    /// belongs to one.
+    private func drawSheets(_ page: Page, source: PDFDocument?, in context: UIGraphicsPDFRendererContext) {
         let paper = begin(Self.sheet, in: context)
-        let margin: CGFloat = 60
-        formula.title.draw(
-            at: CGPoint(x: margin, y: 36),
-            withAttributes: [.font: UIFont.boldSystemFont(ofSize: 24), .foregroundColor: UIColor.black]
-        )
-        var top = Self.headerHeight
-
-        if let slide = source?.page(at: formula.page), formula.rect.width > 0 {
-            let scale = min((Self.sheet.width - 2 * margin) / formula.rect.width, 1.3)
-            let size = CGSize(width: formula.rect.width * scale, height: formula.rect.height * scale)
-            paper.saveGState()
-            paper.clip(to: CGRect(x: margin, y: top, width: size.width, height: size.height))
-            paper.translateBy(x: margin, y: top)
-            paper.scaleBy(x: scale, y: scale)
-            paper.translateBy(x: -formula.rect.minX, y: -formula.rect.minY)
-            slide.drawOnPaper(paper)
-            paper.restoreGState()
-            top += size.height + 30
+        var top = Self.margin
+        // The paper beside a slide is narrower than a sheet: keep its left edge.
+        var left: CGFloat = 0
+        if let formula = page.formula {
+            top = draw(formula, of: source, on: paper)
+            left = Self.margin / 2
         }
 
         guard let drawing = drawing(page.ink) else { return }
-        // The paper beside a slide is narrower than a sheet: keep its left edge.
         var from: CGFloat = 0
         while from < drawing.bounds.maxY {
-            let height = Self.sheet.height - top - margin
             // A line of writing is not cut in two where that can be avoided.
-            let end = breakPoint(in: drawing, from: from, to: from + height)
-            draw(drawing, from: CGRect(x: 0, y: from, width: Self.sheet.width - margin, height: end - from), at: CGPoint(x: margin / 2, y: top))
+            let end = breakPoint(in: drawing, from: from, to: from + Self.sheet.height - top - Self.margin)
+            draw(drawing, from: CGRect(x: 0, y: from, width: Self.sheet.width - left, height: end - from), at: CGPoint(x: left, y: top))
             from = end
             if from < drawing.bounds.maxY {
                 _ = begin(Self.sheet, in: context)
-                top = margin
+                top = Self.margin
             }
         }
     }
 
-    /// The lowest height up to `end` that no stroke crosses.
-    private func breakPoint(in drawing: PKDrawing, from start: CGFloat, to end: CGFloat) -> CGFloat {
-        guard drawing.bounds.maxY > end else { return end }
-        var end = end
+    /// Returns where the writing below it may start.
+    private func draw(_ formula: Formula, of source: PDFDocument?, on paper: CGContext) -> CGFloat {
+        formula.title.draw(
+            at: CGPoint(x: Self.margin, y: 36),
+            withAttributes: [.font: UIFont.boldSystemFont(ofSize: 24), .foregroundColor: UIColor.black]
+        )
+        let top: CGFloat = 90
+        guard let slide = source?.page(at: formula.page), formula.rect.width > 0, formula.rect.height > 0 else { return top }
+        // At most half of the sheet, also when a whole page was circled.
+        let scale = min((Self.sheet.width - 2 * Self.margin) / formula.rect.width, Self.sheet.height / 2 / formula.rect.height, 1.3)
+        let size = CGSize(width: formula.rect.width * scale, height: formula.rect.height * scale)
+        paper.saveGState()
+        paper.clip(to: CGRect(x: Self.margin, y: top, width: size.width, height: size.height))
+        paper.translateBy(x: Self.margin, y: top)
+        paper.scaleBy(x: scale, y: scale)
+        paper.translateBy(x: -formula.rect.minX, y: -formula.rect.minY)
+        slide.drawOnPaper(paper)
+        paper.restoreGState()
+        return top + size.height + 30
+    }
+
+    /// The lowest height up to `limit` that no stroke crosses.
+    private func breakPoint(in drawing: PKDrawing, from start: CGFloat, to limit: CGFloat) -> CGFloat {
+        guard drawing.bounds.maxY > limit else { return limit }
+        var end = limit
         for stroke in drawing.strokes.map(\.renderBounds).sorted(by: { $0.minY > $1.minY })
         where stroke.minY < end && stroke.maxY > end {
             end = stroke.minY
         }
         // One very tall stroke: cut it rather than leave the sheet empty.
-        return end > start + 200 ? end : start + (Self.sheet.height - Self.headerHeight) * 0.6
+        return end > start + (limit - start) / 3 ? end : limit
     }
 
     private func drawing(_ data: Data?) -> PKDrawing? {
@@ -126,12 +136,19 @@ struct DocumentExport: Sendable {
         return drawing
     }
 
-    /// Only the part with ink on it, to keep the file small.
+    /// Only the part with ink on it, to keep the file small, and never more
+    /// than one sheet in one picture: a very long one can't be made.
     private func draw(_ drawing: PKDrawing, from rect: CGRect, at origin: CGPoint) {
         let part = rect.intersection(drawing.bounds.insetBy(dx: -8, dy: -8))
         guard !part.isNull, part.width > 0, part.height > 0 else { return }
-        drawing.picture(of: part, scale: 3)
-            .draw(in: part.offsetBy(dx: origin.x - rect.minX, dy: origin.y - rect.minY))
+        var strip = CGRect(x: part.minX, y: part.minY, width: part.width, height: 0)
+        while part.maxY - strip.maxY > 0.5 {
+            strip = CGRect(x: part.minX, y: strip.maxY, width: part.width, height: min(Self.sheet.height, part.maxY - strip.maxY))
+            autoreleasepool {
+                drawing.picture(of: strip, scale: 3)
+                    .draw(in: strip.offsetBy(dx: origin.x - rect.minX, dy: origin.y - rect.minY))
+            }
+        }
     }
 
     private func draw(_ number: Int, at center: CGPoint) {

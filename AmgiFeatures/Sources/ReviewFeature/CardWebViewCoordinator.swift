@@ -42,6 +42,11 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     var lastLookupHighlightGeneration: Int = 0
     var isPageLoaded = false
     var pendingUpdateScript: String?
+    /// What is on screen, to show it again when its process has ended.
+    var frameHTML: String?
+    var cardScript: String?
+    /// A link was followed inside the card, so the card's own page is gone.
+    private(set) var showsLinkedPage = false
     var bodyPaddingBottom = 16
     var paddingScript: String { "amgiSetBodyPaddingBottom(\(bodyPaddingBottom));" }
     var openLinksExternally: Bool = true
@@ -57,7 +62,8 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
 
     private let onAudioStateChange: ((Bool) -> Void)?
     private let onCardBackgroundColorChange: ((Color, Bool) -> Void)?
-    private let onLookupRequested: ((String?, String?, CGPoint) -> Void)?
+    /// Comes and goes: a dictionary can turn up after the first card.
+    var onLookupRequested: ((String?, String?, CGPoint) -> Void)?
     private let onShowAnswerRequested: (() -> Void)?
 
     // MARK: Private state
@@ -306,7 +312,9 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        isPageLoaded = true
+        showsLinkedPage = ["http", "https"].contains(webView.url?.scheme?.lowercased())
+        isPageLoaded = !showsLinkedPage
+        guard isPageLoaded else { return }
 
         guard let pendingUpdateScript else { return }
         self.pendingUpdateScript = nil
@@ -315,6 +323,15 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
                 Log.review.error("evaluateJavaScript error: \(error)")
             }
         }
+    }
+
+    /// iPadOS can end the page's process while the app is in the background.
+    /// Without this the card would stay blank.
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard let frameHTML else { return }
+        isPageLoaded = false
+        pendingUpdateScript = cardScript
+        webView.loadHTMLString(frameHTML, baseURL: CardAssetPath.cardBaseURL)
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {

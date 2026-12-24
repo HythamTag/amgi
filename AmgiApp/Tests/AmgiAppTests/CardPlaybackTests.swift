@@ -231,6 +231,37 @@ struct CardPlaybackTests {
         #expect(try await wait { darkBackground == nil })
     }
 
+    /// iPadOS ends the page's process to save memory. The card has to come back.
+    @Test func cardComesBackAfterItsProcessEnded() async throws {
+        try await withDependencies {
+            $0.mediaClient.folderURL = { nil }
+        } operation: {
+            let card = CardWebView(html: "<p>What is a policy?</p>", autoplayEnabled: false)
+            let coordinator = card.makeCoordinator()
+            let webView = card.makeWebView(coordinator: coordinator)
+            let window = try host(webView)
+            defer { window.isHidden = true }
+            defer { CardWebView.dismantleWebView(webView, coordinator: coordinator) }
+            func showsCard() async throws -> Bool {
+                let text = try? await webView.evaluateJavaScript("document.getElementById('qa')?.textContent ?? ''") as? String
+                return text?.contains("What is a policy?") == true
+            }
+            card.updateWebView(webView, coordinator: coordinator)
+            #expect(try await wait(showsCard))
+            #expect(coordinator.onLookupRequested == nil)
+
+            _ = try await webView.evaluateJavaScript("document.getElementById('qa').remove(); true")
+            coordinator.webViewWebContentProcessDidTerminate(webView)
+            #expect(!coordinator.isPageLoaded)
+            #expect(try await wait(showsCard))
+
+            // A dictionary that is found after the first card still gets its taps.
+            let later = CardWebView(html: "<p>What is a policy?</p>", autoplayEnabled: false, onLookupRequested: { _, _, _ in })
+            later.updateWebView(webView, coordinator: coordinator)
+            #expect(coordinator.onLookupRequested != nil)
+        }
+    }
+
     private func host(_ webView: WKWebView) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
