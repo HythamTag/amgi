@@ -676,19 +676,25 @@ import AnkiServices
             #expect(s.studyNotice?.cardsTakenOutOfStudyCount == 1)
             #expect(s.isFinished, "and the deck yielded nothing, so the session is finished")
             #expect(s.sessionStats.reviewed == 1, "still only the one real grade")
-            #expect(!s.canUndo)
+            #expect(s.canUndo)
         }
     }
 
-    /// Same, on the last card: the deferred re-queue finds no card on screen,
-    /// and must still disarm the answer's Undo on the finished screen.
-    @Test func aTakeOutMidTransitionOnTheLastCardDisarmsUndo() async throws {
+    /// Same, on the last card: Undo first takes back the take-out and then the
+    /// answer, and the card comes back from the finished screen.
+    @Test func undoAfterTheLastCardTakesBackOneChangeAtATime() async throws {
         let c1 = stubCard(1, note: 100)
         let gathers = Tally()
 
         try await withDependencies { deps in
             stubReviewClients(&deps, gathers: gathers) { gather in
-                gather == 1 ? stubQueue([c1], new: 1) : stubQueue([], new: 0)
+                gather == 2 || gather == 3 ? stubQueue([], new: 0) : stubQueue([c1], new: 1)
+            }
+            // The answer is step 1, the take-out step 2.
+            let undone = Tally()
+            deps.collectionService.undoLast = {
+                undone.bump()
+                return undone.count == 1 ? 2 : 1
             }
         } operation: {
             let s = ReviewSession(deckId: DeckID(1))
@@ -698,13 +704,20 @@ import AnkiServices
             s.answer(rating: .good)
             s.requeueAfterCardRemoval()
             try await pollUntil { !s.isAdvancing }
-
             #expect(s.isFinished)
-            #expect(!s.canUndo)
             let graded = s.sessionStats
+
             s.undo()
-            #expect(!s.isAdvancing)
-            #expect(s.sessionStats == graded)
+            try await pollUntil { !s.isAdvancing }
+            #expect(s.sessionStats == graded, "the take-out was no answer")
+            #expect(s.canUndo)
+
+            s.undo()
+            try await pollUntil { !s.isAdvancing }
+            #expect(s.sessionStats.reviewed == 0)
+            #expect(!s.canUndo)
+            #expect(!s.isFinished, "the card is back, so the finished screen has to go")
+            #expect(s.currentCardId == CardID(1))
         }
     }
 
@@ -719,7 +732,7 @@ import AnkiServices
             stubReviewClients(&deps, gathers: gathers) { gather in
                 gather == 2 ? stubQueue([c2], new: 1) : stubQueue([c1, c2], new: 2)
             }
-            deps.collectionService.undoLast = {}
+            deps.collectionService.undoLast = { 1 }
         } operation: {
             let s = ReviewSession(deckId: DeckID(1))
             s.start()
@@ -735,7 +748,6 @@ import AnkiServices
 
             #expect(s.sessionStats.reviewed == 0)
             #expect(s.sessionStats.correct == 0)
-            #expect(!s.canUndo)
         }
     }
 
@@ -810,8 +822,8 @@ import AnkiServices
     }
 
     /// Undo reverses the last collection operation. After a take-out that is the
-    /// suspend, not the answer, so the answer's Undo and its stats rollback go.
-    @Test func requeueInvalidatesUndoOfThePreviousAnswer() async throws {
+    /// suspend, not the answer, so the graded counts stay.
+    @Test func undoAfterATakeOutBringsTheCardBackAndKeepsTheGrades() async throws {
         let c1 = stubCard(1, note: 100)
         let c2 = stubCard(2, note: 101)
         let c3 = stubCard(3, note: 102)
@@ -821,10 +833,11 @@ import AnkiServices
             stubReviewClients(&deps, gathers: gathers) { gather in
                 switch gather {
                 case 1: stubQueue([c1, c2, c3], new: 3)
-                case 2: stubQueue([c2, c3], new: 2)
-                default: stubQueue([c3], new: 1)
+                case 3: stubQueue([c3], new: 1)
+                default: stubQueue([c2, c3], new: 2)
                 }
             }
+            deps.collectionService.undoLast = { 2 }
         } operation: {
             let s = ReviewSession(deckId: DeckID(1))
             s.start()
@@ -832,16 +845,43 @@ import AnkiServices
 
             s.answer(rating: .good)
             try await pollUntil { !s.isAdvancing }
-            #expect(s.canUndo)
-
             s.requeueAfterCardRemoval()
             try await pollUntil { !s.isAdvancing }
-
-            #expect(!s.canUndo)
+            #expect(s.currentCardId == CardID(3))
             let graded = s.sessionStats
+
             s.undo()
-            #expect(!s.isAdvancing, "undo is a no-op, so no transition starts")
+            try await pollUntil { !s.isAdvancing }
+            #expect(s.currentCardId == CardID(2))
             #expect(s.sessionStats == graded)
+            #expect(s.undoneCount == 0, "no answer was undone, so the ink stays with its card")
+            #expect(s.canUndo, "the answer can still be undone")
+        }
+    }
+
+    /// Flagging a card pushes an undo step of its own; undoing it must neither
+    /// touch the counts nor turn the card back to its question.
+    @Test func undoingAFlagKeepsTheAnswerSideAndTheCounts() async throws {
+        let c1 = stubCard(1, note: 100)
+        let gathers = Tally()
+
+        try await withDependencies { deps in
+            stubReviewClients(&deps, gathers: gathers) { _ in stubQueue([c1], new: 1) }
+            deps.collectionService.undoLast = { 1 }
+        } operation: {
+            let s = ReviewSession(deckId: DeckID(1))
+            s.start()
+            try await pollUntil { !s.isAdvancing }
+            s.revealAnswer()
+            await s.noteChange()
+            #expect(s.canUndo)
+
+            s.undo()
+            try await pollUntil { !s.isAdvancing }
+            #expect(s.showAnswer)
+            #expect(s.sessionStats.reviewed == 0)
+            #expect(s.refreshCount == 1, "the menu reads the flag again")
+            #expect(!s.canUndo)
         }
     }
 
@@ -941,6 +981,12 @@ private func stubReviewMetadata(_ values: inout DependencyValues) {
     values.decksService.setCurrentDeck = { _ in }
     values.decksService.getCurrentDeck = { DeckInfo(id: DeckID(1), name: "Deck") }
     values.notetypesClient.get = { _ in throw NoNotetype() }
+    // Every change is one step further in the engine's undo history.
+    let steps = Tally()
+    values.collectionService.lastStep = {
+        steps.bump()
+        return UInt32(steps.count)
+    }
 }
 
 private struct NoNotetype: Error {}

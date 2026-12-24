@@ -91,7 +91,6 @@ public struct PeriodStatsCard: View {
             Text(periodTitle)
                 .amgiFont(.captionBold)
                 .foregroundStyle(palette.textSecondary)
-                .textCase(.uppercase)
 
             if period == .day {
                 HStack(spacing: AmgiSpacing.sm) {

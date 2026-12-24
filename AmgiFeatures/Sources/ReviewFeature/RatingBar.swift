@@ -9,8 +9,8 @@ import SwiftUI
 import Theme
 import AnkiKit
 
-/// R11 rating row: four elevated cards — surface background, hairline ring,
-/// 3px colored top border, next-interval caption above the label.
+/// The four answer buttons with the time until the card comes back. Colour
+/// only supports the label, it never carries the meaning alone.
 struct RatingBar: View {
     let intervals: [Rating: String]
     let showIntervals: Bool
@@ -46,73 +46,62 @@ struct RatingBar: View {
     }
 
     var body: some View {
-        layout
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-    }
-
-    @ViewBuilder
-    private var layout: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+            Grid(horizontalSpacing: AmgiSpacing.sm, verticalSpacing: AmgiSpacing.sm) {
                 GridRow {
-                    ratingCard(choices[0])
-                    ratingCard(choices[1])
+                    button(choices[0])
+                    button(choices[1])
                 }
                 GridRow {
-                    ratingCard(choices[2])
-                    ratingCard(choices[3])
+                    button(choices[2])
+                    button(choices[3])
                 }
             }
         } else {
-            HStack(spacing: 10) {
-                ForEach(choices, id: \.rating) { ratingCard($0) }
+            HStack(spacing: AmgiSpacing.sm) {
+                ForEach(choices, id: \.rating) { button($0) }
             }
         }
     }
 
-    private func ratingCard(_ choice: Choice) -> some View {
-        ratingCard(choice.rating, label: choice.label, color: color(for: choice.rating))
-            .keyboardShortcut(
-                shortcutsEnabled
-                    ? KeyboardShortcut(KeyEquivalent(choice.key), modifiers: [])
-                    : nil
-            )
-    }
-
-    private func ratingCard(_ rating: Rating, label: String, color: Color) -> some View {
+    private func button(_ choice: Choice) -> some View {
         Button {
-            onRate(rating)
+            onRate(choice.rating)
         } label: {
-            VStack(spacing: 4) {
-                if showIntervals {
-                    Text(intervals[rating] ?? " ")
-                        .amgiFont(.caption)
-                        .foregroundStyle(palette.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
-                Text(label)
+            VStack(spacing: AmgiSpacing.xxs) {
+                Text(choice.label)
                     .amgiFont(.bodyEmphasis)
                     .foregroundStyle(palette.textPrimary)
+                if showIntervals {
+                    Text(intervals[choice.rating] ?? " ")
+                        .amgiFont(.caption)
+                        .foregroundStyle(palette.textSecondary)
+                }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(palette.surface)
-            .overlay(alignment: .top) {
-                color
-                    .frame(height: 3)
-            }
-            .clipShape(RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous)
-                    .strokeBorder(palette.separator, lineWidth: 1)
-            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, minHeight: ReviewControl.labelHeight)
         }
-        .buttonStyle(.pressScale)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: AmgiRadius.control))
+        .tint(color(for: choice.rating))
+        // The system fill is translucent, and card text scrolls underneath.
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous))
         .disabled(isDisabled)
-        .accessibilityLabel("\(label)\(showIntervals ? L(", next in \(intervals[rating] ?? "")") : "")")
+        .keyboardShortcut(
+            shortcutsEnabled
+                ? KeyboardShortcut(KeyEquivalent(choice.key), modifiers: [])
+                : nil
+        )
+        .accessibilityLabel("\(choice.label)\(showIntervals ? L(", next in \(intervals[choice.rating] ?? "")") : "")")
     }
+}
+
+/// Shared by "Show Answer" and the answer buttons, so the card does not move
+/// when one replaces the other.
+enum ReviewControl {
+    static let labelHeight: CGFloat = 40
+    static let maxWidth: CGFloat = 640
 }
 
 #if DEBUG
@@ -124,6 +113,7 @@ struct RatingBar: View {
         shortcutsEnabled: true,
         onRate: { _ in }
     )
+    .padding()
 }
 
 #Preview("Rating bar · accessibility size") {
@@ -134,6 +124,7 @@ struct RatingBar: View {
         shortcutsEnabled: true,
         onRate: { _ in }
     )
+    .padding()
     .dynamicTypeSize(.accessibility3)
 }
 #endif

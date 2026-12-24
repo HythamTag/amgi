@@ -29,32 +29,28 @@ final class ScreenTourUITests: XCTestCase {
 
         tap(app.staticTexts["Machine Learning"].firstMatch)
         shot("\(name)-2-deck")
-        let study = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Study'")).allElementsBoundByIndex
-            .last { $0.isHittable && $0.frame.minY > 100 }
-        if let study {
-            study.tap()
-            if app.buttons["Show Answer"].waitForExistence(timeout: 15) {
-                shot("\(name)-3-question", settle: 2)
-                app.buttons["Show Answer"].tap()
-                shot("\(name)-4-answer", settle: 2)
-                let writing = app.buttons["review.ink.menu"]
-                if writing.exists {
-                    writing.tap()
-                    shot("\(name)-5-pencil", settle: 2)
-                }
-                app.buttons["Close"].firstMatch.tap()
-            }
+        tap(app.buttons["deck.study"].firstMatch)
+        if app.buttons["Show Answer"].waitForExistence(timeout: 15) {
+            shot("\(name)-3-question", settle: 2)
+            app.buttons["Show Answer"].tap()
+            shot("\(name)-4-answer", settle: 2)
+            tap(app.buttons["review.ink.menu"].firstMatch)
+            shot("\(name)-5-pencil", settle: 2)
+            tap(app.buttons["Close"].firstMatch)
         } else {
-            XCTFail("No study button")
+            XCTFail("No card to study")
         }
 
-        for tab in ["Study", "Stats", "Settings"] {
-            open(tab)
-            shot("\(name)-6-\(tab.lowercased())", settle: tab == "Stats" ? 3 : 1)
+        open("Browse")
+        shot("\(name)-6-browse", settle: 2)
+        let note = app.cells.firstMatch
+        if note.waitForExistence(timeout: 10), note.isHittable {
+            note.tap()
+            shot("\(name)-7-note", settle: 2)
         }
-        if app.buttons["Browse"].firstMatch.exists {
-            open("Browse")
-            shot("\(name)-7-browse", settle: 2)
+        for tab in ["Stats", "Settings", "Library"] {
+            open(tab)
+            shot("\(name)-8-\(tab.lowercased())", settle: tab == "Stats" ? 3 : 1)
         }
         print(app.debugDescription)
     }

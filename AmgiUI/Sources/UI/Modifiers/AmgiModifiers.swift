@@ -18,9 +18,9 @@ public struct AmgiPrimaryButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .amgiFont(.body)
-            .foregroundStyle(.white)
-            .padding(.vertical, AmgiSpacing.sm)
-            .padding(.horizontal, 20)
+            .foregroundStyle(palette.onAccent)
+            .padding(.horizontal, AmgiSpacing.cardInset)
+            .frame(minHeight: 44)
             .background(palette.accent, in: Capsule())
             .amgiPressFeedback(configuration.isPressed)
     }
@@ -35,8 +35,8 @@ public struct AmgiSecondaryButtonStyle: ButtonStyle {
         configuration.label
             .amgiFont(.body)
             .foregroundStyle(palette.accent)
-            .padding(.vertical, AmgiSpacing.sm)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, AmgiSpacing.cardInset)
+            .frame(minHeight: 44)
             .background(
                 Capsule().stroke(palette.accent, lineWidth: 1)
             )

@@ -32,7 +32,6 @@ public struct StreakCard: View {
                     Text("Streak", bundle: .module)
                         .amgiFont(.captionBold)
                         .foregroundStyle(palette.textSecondary)
-                        .textCase(.uppercase)
                     Text(streakLabel)
                         .amgiFont(.displayHero)
                         .foregroundStyle(palette.textPrimary)

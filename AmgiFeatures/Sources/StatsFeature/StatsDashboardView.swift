@@ -21,6 +21,7 @@ package struct StatsDashboardView: View {
     @State private var model = StatsDashboardModel()
     @State private var period: StatsPeriod = .month
     @State private var selectedDeck: DeckInfo?
+    @State private var isChoosingDeck = false
 
     package init(refreshID: UUID? = nil) {
         self.refreshID = refreshID
@@ -29,11 +30,7 @@ package struct StatsDashboardView: View {
     package var body: some View {
         StatsDashboardContent(
             state: model.state,
-            period: period,
-            selectedDeck: selectedDeck,
-            topLevelDecks: model.topLevelDecks,
-            onSelectDeck: { selectedDeck = $0 },
-            onSelectPeriod: { period = $0 },
+            period: $period,
             onRetry: { Task { await reloadStats() } },
             streak: model.streak,
             isRefreshing: model.isRefreshing
@@ -41,7 +38,26 @@ package struct StatsDashboardView: View {
         .scrollContentBackground(.hidden)
         .background(palette.background)
         .navigationTitle(L("Statistics"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isChoosingDeck = true
+                } label: {
+                    Label(selectedDeck?.shortName ?? L("Whole Collection"), systemImage: "rectangle.stack")
+                        .labelStyle(.titleAndIcon)
+                }
+                .accessibilityLabel(L("Deck filter"))
+                .accessibilityValue(selectedDeck?.name ?? L("Whole Collection"))
+                .popover(isPresented: $isChoosingDeck) {
+                    StatsDeckPicker(decks: model.decks, selection: $selectedDeck)
+                }
+            }
+        }
         .task(id: refreshID) { await model.loadDecks() }
+        .onChange(of: model.decks) { _, decks in
+            // A renamed deck keeps the filter, a deleted one clears it.
+            if let id = selectedDeck?.id { selectedDeck = decks.first { $0.id == id } }
+        }
         .task(id: query) { await reloadStats() }
         .task(id: streakQuery) { await model.loadStreak(search: search) }
         .refreshable {

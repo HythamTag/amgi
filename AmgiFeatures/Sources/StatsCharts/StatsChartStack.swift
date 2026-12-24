@@ -7,19 +7,49 @@
 
 public import SwiftUI
 public import AnkiKit
+import Theme
 
 public struct StatsChartStack: View {
     private let graphs: GraphsSnapshot
     private let period: StatsPeriod
     private let isCompact: Bool
+    private let isWide: Bool
 
-    public init(graphs: GraphsSnapshot, period: StatsPeriod, isCompact: Bool = false) {
+    /// - Parameter isWide: puts the charts in two columns.
+    public init(graphs: GraphsSnapshot, period: StatsPeriod, isCompact: Bool = false, isWide: Bool = false) {
         self.graphs = graphs
         self.period = period
         self.isCompact = isCompact
+        self.isWide = isWide
     }
 
     public var body: some View {
+        if isWide {
+            PeriodStatsCard(period: period, today: graphs.today, reviews: graphs.reviews)
+            HeatmapChartOptimized(reviews: graphs.reviews)
+            HStack(alignment: .top, spacing: AmgiSpacing.lg) {
+                LazyVStack(spacing: AmgiSpacing.lg) {
+                    FutureDueChart(futureDue: graphs.futureDue, period: period)
+                    CardCountsChart(cardCounts: graphs.cardCounts)
+                    EaseChart(eases: graphs.eases)
+                    ButtonsChart(buttons: graphs.buttons, period: period)
+                    RetentionChart(trueRetention: graphs.trueRetention)
+                }
+                LazyVStack(spacing: AmgiSpacing.lg) {
+                    ReviewsChart(reviews: graphs.reviews, period: period)
+                    IntervalsChart(intervals: graphs.intervals)
+                    HourlyChart(hours: graphs.hours, period: period)
+                    AddedChart(added: graphs.added, period: period)
+                    RetrievabilityChart(retrievability: graphs.retrievability)
+                }
+            }
+        } else {
+            singleColumn
+        }
+    }
+
+    @ViewBuilder
+    private var singleColumn: some View {
         PeriodStatsCard(period: period, today: graphs.today, reviews: graphs.reviews)
         FutureDueChart(futureDue: graphs.futureDue, period: period)
         if !isCompact {

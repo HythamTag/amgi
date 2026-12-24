@@ -31,6 +31,28 @@ import AnkiKit
         }
     }
 
+    /// The review screen tells an undone answer from an undone edit by these
+    /// numbers.
+    @Test func undo_namesTheStepItTookBack() throws {
+        try withScratchCollection("collection-undo-steps") { backend, _ in
+            let names = try backend.invoke(.notetypeNames)
+            let basic = try #require(names.first { $0.name == "Basic" })
+            var steps: [UInt32] = []
+            for text in ["one", "two"] {
+                var note = try backend.invoke(.newNote(notetypeId: basic.id))
+                note.fields[0] = text
+                try backend.invoke(.addNote(template: note, deckId: DeckID(1)))
+                steps.append(try backend.invoke(.lastUndoStep))
+            }
+            #expect(steps[1] > steps[0])
+
+            #expect(try backend.invoke(.undoLastStep) == steps[1])
+            #expect(try backend.invoke(.lastUndoStep) > steps[1])
+            #expect(try backend.invoke(.undoLastStep) == steps[0])
+            #expect(try backend.invoke(.hasUndoableAction) == false)
+        }
+    }
+
     @Test func checkDatabase_reportsACleanCollection() throws {
         try withScratchCollection("collection-check") { backend, _ in
             let problems = try backend.invoke(.checkDatabase)

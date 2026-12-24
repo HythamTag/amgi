@@ -30,14 +30,11 @@ extension CardRenderEngine {
     }
 }
 
-/// R11 render-mode sheet: global engine radio (Auto / Native / HTML), a
-/// "This card" explainer, and a per-template override row. Writes go to
-/// appStorage; `onChanged` lets the reviewer re-resolve the current card.
+/// Which engine draws the cards: the global choice, why this card looks the
+/// way it does, and a choice for its template alone. The session draws the
+/// current card again after every change.
 struct RenderModeSheet: View {
-    let explainer: String
-    let template: ReviewSession.TemplateTarget?
-    let templateName: String?
-    let onChanged: () -> Void
+    let session: ReviewSession
 
     @Shared(.appStorage(ReviewPreferences.Keys.cardRenderEngine))
     private var engineRaw: String = CardRenderEngine.auto.rawValue
@@ -56,10 +53,10 @@ struct RenderModeSheet: View {
                         engineRow(engine)
                     }
                 } footer: {
-                    Text("This card: \(explainer)", bundle: .module)
+                    if session.currentCardId != nil { Text("This card: \(explainer)", bundle: .module) }
                 }
 
-                if let template {
+                if let template = session.currentTemplateTarget {
                     Section {
                         Picker(L("Override"), selection: overrideBinding(for: template)) {
                             Text("Default", bundle: .module).tag(CardRenderEngine?.none)
@@ -67,7 +64,7 @@ struct RenderModeSheet: View {
                             Text("HTML", bundle: .module).tag(CardRenderEngine?.some(.alwaysHTML))
                         }
                     } header: {
-                        Text(templateName.map { L("Template · \($0)") } ?? L("This template"))
+                        Text(session.templateName.map { L("Template · \($0)") } ?? L("This template"))
                     } footer: {
                         Text("Overrides the global choice for every card of this template. Stored on this device only.", bundle: .module)
                     }
@@ -75,15 +72,29 @@ struct RenderModeSheet: View {
             }
             .navigationTitle(L("Card Rendering"))
             .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: engineRaw) { _, _ in onChanged() }
-            .onChange(of: overridesRaw) { _, _ in onChanged() }
+            .onChange(of: engineRaw) { _, _ in session.reresolveCurrentCard() }
+            .onChange(of: overridesRaw) { _, _ in session.reresolveCurrentCard() }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("Done")) { dismiss() }
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
+    }
+
+    private var explainer: String {
+        guard case .html = session.resolvedMode else {
+            return L("shown with the built-in renderer.")
+        }
+        let prefs = currentRenderEnginePreferences(
+            mid: session.currentNote?.mid,
+            ord: Int(session.currentCardOrdinal)
+        )
+        if (prefs.override ?? prefs.global) == .alwaysHTML {
+            return L("shown with its own template, because you chose that below.")
+        }
+        return L("shown with its own template, because it uses formatting the built-in renderer can't show.")
     }
 
     private var globalEngine: CardRenderEngine {
@@ -135,11 +146,6 @@ struct RenderModeSheet: View {
 
 #if DEBUG
 #Preview {
-    RenderModeSheet(
-        explainer: "rendered natively — passes the simplicity check.",
-        template: nil,
-        templateName: "Card 1",
-        onChanged: {}
-    )
+    RenderModeSheet(session: .preview(showAnswer: false))
 }
 #endif

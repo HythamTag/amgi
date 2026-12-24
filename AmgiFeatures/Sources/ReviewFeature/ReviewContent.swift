@@ -59,10 +59,6 @@ struct ReviewContent: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                #if !canImport(UIKit)
-                macChrome
-                #endif
-
                 if showRemainingDays && session.startError == nil {
                     ReviewProgressBar(session: session)
                 }
@@ -89,31 +85,17 @@ struct ReviewContent: View {
             .reviewHaptics(session: session)
             .reviewStudyNotice(session.studyNotice)
             .navigationBarTitleDisplayMode(.inline)
-            #if canImport(UIKit)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        onDismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                    }
-                    .accessibilityLabel(L("Close"))
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Close"), systemImage: "xmark", action: onDismiss)
+                        .labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .principal) {
-                    ReviewDeckTitle(session: session)
+                    ReviewTitle(session: session, showsPosition: showRemainingDays)
                 }
-                if showRemainingDays {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        ReviewPositionCounter(session: session)
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    InkMenu(ink: ink)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     ReviewUndoButton(session: session, shortcutEnabled: keyboardActive)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
+                    if !session.isFinished { InkMenu(ink: ink) }
                     CardActionsMenu(
                         session: session,
                         cardActions: cardActions,
@@ -122,7 +104,6 @@ struct ReviewContent: View {
                     )
                 }
             }
-            #endif
             .cardActionPresentations(
                 model: cardActions,
                 cardId: session.currentCardId,
@@ -130,9 +111,12 @@ struct ReviewContent: View {
                 confirmDeleteNote: $confirmDeleteNote,
                 onAction: { session.respondToCardAction($0) }
             )
-            #if canImport(UIKit)
+            .onChange(of: session.refreshCount) {
+                // An undone flag or an edit can change what the menu shows.
+                guard let cardId = session.currentCardId else { return }
+                Task { await cardActions.load(cardId: cardId, noteId: session.currentNote?.id) }
+            }
             .cardChromeToolbar(session: session, enabled: matchesCard)
-            #endif
             .sheet(item: $destination.editNote) { note in
                 NavigationStack {
                     NoteEditorView(note: note, presentation: .sheet) {
@@ -150,6 +134,9 @@ struct ReviewContent: View {
                     )
                 }
             }
+            .sheet(isPresented: $destination.cardRendering) {
+                RenderModeSheet(session: session)
+            }
             .sheet(isPresented: Binding($destination.lookup), onDismiss: { lookupHighlight.clear() }) {
                 if let lookupPopup {
                     lookupPopup.popup(
@@ -161,41 +148,6 @@ struct ReviewContent: View {
             }
         }
     }
-
-    #if !canImport(UIKit)
-    @ViewBuilder
-    private var macChrome: some View {
-        HStack(spacing: 12) {
-            Button {
-                onDismiss()
-            } label: {
-                Image(systemName: "xmark")
-            }
-            .accessibilityLabel(L("Close"))
-
-            Spacer()
-            ReviewDeckTitle(session: session)
-            Spacer()
-
-            if showRemainingDays {
-                ReviewPositionCounter(session: session)
-            }
-            ReviewUndoButton(session: session, shortcutEnabled: keyboardActive)
-            CardActionsMenu(
-                session: session,
-                cardActions: cardActions,
-                destination: $destination,
-                confirmDeleteNote: $confirmDeleteNote
-            )
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(palette.surface)
-
-        Divider()
-    }
-    #endif
 }
 
 // MARK: - Toolbar chrome
@@ -251,9 +203,7 @@ private struct ReviewHaptics: ViewModifier {
 }
 
 /// Acknowledgment for a re-queue: a brief caption pinned to the bottom edge on
-/// the house's bottom-overlay shape, with nothing to tap — there is nothing to
-/// undo here, since a suspended card comes back through the collection's undo
-/// history rather than from this screen.
+/// the house's bottom-overlay shape, with nothing to tap: Undo is in the toolbar.
 private struct ReviewStudyNoticeOverlay: ViewModifier {
     let notice: ReviewSession.StudyNotice?
 
@@ -307,7 +257,10 @@ private extension ReviewSession {
     /// took a card out of study, so the session re-queues. Flag and mark report
     /// `false` and leave the card in front of the user.
     func respondToCardAction(_ shouldAdvance: Bool) {
-        guard shouldAdvance else { return }
+        guard shouldAdvance else {
+            Task { await noteChange() }
+            return
+        }
         requeueAfterCardRemoval()
     }
 }
@@ -325,37 +278,32 @@ private extension ReviewSession.StudyNotice {
 
 // MARK: - Toolbar items
 
-private struct ReviewDeckTitle: View {
+/// The deck, and how far the session is.
+private struct ReviewTitle: View {
     let session: ReviewSession
+    let showsPosition: Bool
 
     @Environment(\.palette) private var palette
     @Environment(\.reviewChromeForeground) private var chromeForeground
 
     var body: some View {
-        Text(session.deckName)
-            .amgiFont(.bodyEmphasis)
-            .foregroundStyle(chromeForeground ?? palette.textPrimary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-    }
-}
-
-private struct ReviewPositionCounter: View {
-    let session: ReviewSession
-
-    @Environment(\.palette) private var palette
-    @Environment(\.reviewChromeForeground) private var chromeForeground
-
-    var body: some View {
-        let position = session.cardPosition
-        let total = max(session.sessionTotal, 1)
-        Text("\(position)/\(total)")
-            .amgiFont(.caption)
-            .monospacedDigit()
-            .foregroundStyle(chromeForeground ?? palette.textSecondary)
-            .contentTransition(.numericText())
-            .animation(AmgiMotion.quick, value: position)
-            .accessibilityLabel(L("Card \(position) of \(total)"))
+        VStack(spacing: 0) {
+            Text(session.deckName.components(separatedBy: "::").last ?? "")
+                .amgiFont(.bodyEmphasis)
+                .foregroundStyle(chromeForeground ?? palette.textPrimary)
+            if showsPosition, session.currentCardId != nil, !session.isFinished {
+                let position = session.cardPosition
+                Text("Card \(position) of \(max(session.sessionTotal, 1))", bundle: .module)
+                    .amgiFont(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(chromeForeground ?? palette.textSecondary)
+                    .contentTransition(.numericText())
+                    .animation(AmgiMotion.quick, value: position)
+            }
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -364,14 +312,9 @@ private struct ReviewUndoButton: View {
     let shortcutEnabled: Bool
 
     var body: some View {
-        Button {
-            session.undo()
-        } label: {
-            Image(systemName: "arrow.uturn.backward")
-        }
-        .disabled(!session.canUndo)
-        .keyboardShortcut(shortcutEnabled ? KeyboardShortcut("z", modifiers: .command) : nil)
-        .accessibilityLabel(L("Undo"))
+        Button(L("Undo"), systemImage: "arrow.uturn.backward") { session.undo() }
+            .disabled(!session.canUndo)
+            .keyboardShortcut(shortcutEnabled ? KeyboardShortcut("z", modifiers: .command) : nil)
     }
 }
 
@@ -435,6 +378,12 @@ private struct CardActionsMenu: View {
                 .disabled(session.currentNote == nil)
             }
 
+            Section {
+                Button(L("Card Rendering…"), systemImage: "textformat") {
+                    destination = .cardRendering
+                }
+            }
+
             if let cardId = session.currentCardId {
                 CardActionSections(
                     model: cardActions,
@@ -466,17 +415,10 @@ private struct ReviewProgressBar: View {
 
     var body: some View {
         let fraction = min(max(session.progressFraction, 0), 1)
-        ZStack(alignment: .leading) {
-            Capsule().fill(chromeForeground?.opacity(0.2) ?? palette.separator)
-            Capsule()
-                .fill(chromeForeground ?? palette.accent)
-                .scaleEffect(x: fraction, y: 1, anchor: .leading)
-        }
-        .frame(height: 3)
-        .padding(.horizontal)
-        .padding(.top, 6)
-        .padding(.bottom, 2)
-        .animation(AmgiMotion.standard, value: fraction)
+        ProgressView(value: fraction)
+            .tint(chromeForeground ?? palette.accent)
+            .animation(AmgiMotion.standard, value: fraction)
+            .accessibilityHidden(true)   // the title says "Card 3 of 20"
     }
 }
 
@@ -503,30 +445,24 @@ private struct ReviewFinishedView: View {
     let onDone: () -> Void
 
     @Environment(\.palette) private var palette
-    @ScaledMetric(relativeTo: .largeTitle) private var glyphSize: CGFloat = 64
 
     var body: some View {
-        VStack(spacing: AmgiSpacing.lg) {
-            Spacer()
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: glyphSize))
-                .foregroundStyle(palette.positive)
-                .accessibilityHidden(true)   // "Congratulations!" below says it
-            Text("Congratulations!", bundle: .module)
-                .amgiFont(.sectionHeading)
-                .foregroundStyle(palette.textPrimary)
+        ContentUnavailableView {
+            Label {
+                Text("Congratulations!", bundle: .module)
+            } icon: {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(palette.positive)
+            }
+        } description: {
             Text("You've reviewed \(session.sessionStats.reviewed) cards", bundle: .module)
-                .amgiFont(.body)
-                .foregroundStyle(palette.textSecondary)
             if session.sessionStats.reviewed > 0 {
                 Text("Accuracy: \(Int(session.sessionStats.accuracy * 100))%", bundle: .module)
-                    .amgiFont(.body)
-                    .foregroundStyle(palette.textSecondary)
             }
-            Spacer()
+        } actions: {
             Button(L("Done"), action: onDone)
                 .buttonStyle(AmgiPrimaryButtonStyle())
-                .padding()
+                .keyboardShortcut(.defaultAction)
         }
     }
 }

@@ -40,6 +40,28 @@ extension Request where Response == Void {
     }
 }
 
+extension Request where Response == UInt32 {
+    /// Undoes the last operation and returns the number of its step, which is
+    /// what `.lastUndoStep` returned right after that operation.
+    public static var undoLastStep: Self {
+        .empty(
+            serviceId: ServiceID.collection,
+            methodId: CollectionOpsMethod.undo,
+            decode: { try Anki_Collection_OpChangesAfterUndo(serializedBytes: $0).counter }
+        )
+    }
+
+    /// The number of the most recent undo step. It only ever rises; undoing
+    /// counts as a step too.
+    public static var lastUndoStep: Self {
+        .empty(
+            serviceId: ServiceID.collection,
+            methodId: CollectionOpsMethod.getUndoStatus,
+            decode: { try Anki_Collection_UndoStatus(serializedBytes: $0).lastStep }
+        )
+    }
+}
+
 extension Request where Response == Bool {
     /// Returns true when the next call to `.undoLastAction` would have
     /// something to undo. Surfaces `!UndoStatus.undo.isEmpty`.

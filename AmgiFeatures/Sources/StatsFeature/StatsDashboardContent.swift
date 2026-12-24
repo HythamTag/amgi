@@ -20,19 +20,26 @@ struct StatsDashboardContent: View {
     }
 
     let state: State
-    let period: StatsPeriod
-    let selectedDeck: DeckInfo?
-    let topLevelDecks: [DeckInfo]
-    let onSelectDeck: (DeckInfo?) -> Void
-    let onSelectPeriod: (StatsPeriod) -> Void
+    @Binding var period: StatsPeriod
     let onRetry: () -> Void
     let streak: StreakSummary?
     let isRefreshing: Bool
 
+    @SwiftUI.State private var isWide = false
+
     var body: some View {
         ScrollView {
             LazyVStack(spacing: AmgiSpacing.lg) {
-                filters
+                Picker(L("Time period"), selection: $period) {
+                    ForEach(StatsPeriod.allCases, id: \.self) { period in
+                        Text(period.shortLabel)
+                            .accessibilityLabel(period.title)
+                            .tag(period)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(maxWidth: 560)
 
                 if let streak {
                     StreakCard(streak: streak.days, comparison: streak.comparison)
@@ -50,7 +57,7 @@ struct StatsDashboardContent: View {
                         Button(L("Try Again")) { onRetry() }
                     }
                 case .loaded(let graphs):
-                    charts(graphs)
+                    StatsChartStack(graphs: graphs, period: period, isWide: isWide)
                         .opacity(isRefreshing ? 0.4 : 1)
                         .overlay(alignment: .top) {
                             if isRefreshing { ProgressView().padding(.top, 40) }
@@ -59,81 +66,10 @@ struct StatsDashboardContent: View {
                 }
             }
             .padding(AmgiSpacing.lg)
+            .frame(maxWidth: 1200)
+            .frame(maxWidth: .infinity)
         }
-    }
-
-    // MARK: - Filters
-
-    private var filters: some View {
-        HStack(spacing: AmgiSpacing.md) {
-            deckMenu
-            periodMenu
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var deckMenu: some View {
-        Menu {
-            Button { onSelectDeck(nil) } label: {
-                if selectedDeck == nil { Label(L("Whole Collection"), systemImage: "checkmark") }
-                else { Text("Whole Collection", bundle: .module) }
-            }
-            Divider()
-            ForEach(topLevelDecks) { deck in
-                Button { onSelectDeck(deck) } label: {
-                    if selectedDeck?.id == deck.id { Label(deck.name, systemImage: "checkmark") }
-                    else { Text(deck.name) }
-                }
-            }
-        } label: {
-            filterCapsule(
-                icon: "rectangle.stack",
-                label: selectedDeck?.name ?? L("Collection")
-            )
-        }
-        .accessibilityLabel(L("Deck filter"))
-        .accessibilityValue(selectedDeck?.name ?? L("Whole collection"))
-    }
-
-    private var periodMenu: some View {
-        Menu {
-            ForEach(StatsPeriod.allCases, id: \.self) { p in
-                Button { onSelectPeriod(p) } label: {
-                    if period == p { Label(p.title, systemImage: "checkmark") }
-                    else { Text(p.title) }
-                }
-            }
-        } label: {
-            filterCapsule(
-                icon: "calendar",
-                label: period.shortLabel
-            )
-        }
-        .accessibilityLabel(L("Time period"))
-        .accessibilityValue(period.title)
-    }
-
-    private func filterCapsule(icon: String, label: String) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .amgiFont(.caption)
-                .accessibilityHidden(true)
-            Text(label)
-                .fontWeight(.medium)
-                .lineLimit(1)
-            Image(systemName: "chevron.up.chevron.down")
-                .font(.system(size: 8))
-                .accessibilityHidden(true)
-        }
-        .amgiFont(.body)
-        .amgiCapsuleControl()
-    }
-
-    // MARK: - Charts
-
-    @ViewBuilder
-    private func charts(_ graphs: GraphsSnapshot) -> some View {
-        StatsChartStack(graphs: graphs, period: period)
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 760 } action: { isWide = $0 }
     }
 }
 
@@ -142,32 +78,14 @@ struct StatsDashboardContent: View {
 #if DEBUG
 #Preview("Loaded") {
     StatsDashboardContent(
-        state: .loaded(.sample), period: .month, selectedDeck: nil,
-        topLevelDecks: [], onSelectDeck: { _ in }, onSelectPeriod: { _ in }, onRetry: {},
+        state: .loaded(.sample), period: .constant(.month), onRetry: {},
         streak: StreakSummary(days: 36, comparison: 4), isRefreshing: false
-    )
-}
-
-#Preview("Refreshing") {
-    StatsDashboardContent(
-        state: .loaded(.sample), period: .year, selectedDeck: nil,
-        topLevelDecks: [], onSelectDeck: { _ in }, onSelectPeriod: { _ in }, onRetry: {},
-        streak: StreakSummary(days: 3, comparison: -7), isRefreshing: true
-    )
-}
-
-#Preview("Loading") {
-    StatsDashboardContent(
-        state: .loading, period: .month, selectedDeck: nil,
-        topLevelDecks: [], onSelectDeck: { _ in }, onSelectPeriod: { _ in }, onRetry: {},
-        streak: nil, isRefreshing: false
     )
 }
 
 #Preview("Failed") {
     StatsDashboardContent(
-        state: .failed("The collection is locked."), period: .month,
-        selectedDeck: nil, topLevelDecks: [], onSelectDeck: { _ in }, onSelectPeriod: { _ in }, onRetry: {},
+        state: .failed("The collection is locked."), period: .constant(.month), onRetry: {},
         streak: nil, isRefreshing: false
     )
 }

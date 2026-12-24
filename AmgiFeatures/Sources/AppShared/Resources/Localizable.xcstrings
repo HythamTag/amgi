@@ -281,34 +281,6 @@
         }
       }
     },
-    "Card actions" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードの操作"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "카드 작업"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片操作"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片操作"
-          }
-        }
-      }
-    },
     "Choose an existing vocabulary deck, note type, and word/meaning fields in Settings." : {
       "localizations" : {
         "ja" : {
@@ -1009,34 +981,6 @@
         }
       }
     },
-    "This deletes the note and all its cards. The action cannot be undone." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このノートとそのすべてのカードが削除されます。この操作は取り消せません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 노트와 모든 카드가 삭제됩니다. 이 작업은 되돌릴 수 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将删除这条笔记及其所有卡片。此操作无法撤销。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將刪除這條筆記及其所有卡片。此操作無法復原。"
-          }
-        }
-      }
-    },
     "This word belongs to another profile. Switch to that profile to view it." : {
       "localizations" : {
         "ja" : {
@@ -1089,62 +1033,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個單詞已不可用。它可能已被刪除，或欄位已更改。"
-          }
-        }
-      }
-    },
-    "Undo" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "元に戻す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "실행 취소"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤销"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復原"
-          }
-        }
-      }
-    },
-    "Undo failed: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "元に戻せませんでした: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "실행 취소 실패: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤销失败：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復原失敗：%@"
           }
         }
       }
@@ -1229,6 +1117,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "單詞聚焦"
+          }
+        }
+      }
+    },
+    "This deletes the note and all its cards." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ノートとそのすべてのカードが削除されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "노트와 모든 카드가 삭제됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此笔记及其所有卡片都将被删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此筆記及其所有卡片都將被刪除。"
           }
         }
       }

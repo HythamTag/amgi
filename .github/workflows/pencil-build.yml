@@ -202,7 +202,7 @@ jobs:
             -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Debug \
             -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -resultBundlePath "$RUNNER_TEMP/unit.xcresult" -parallel-testing-enabled NO \
-            -only-testing:AmgiAppTests \
+            -skip-testing:AmgiAppUITests \
             2>&1 | tee test.log
 
       - name: Take pictures of the screens

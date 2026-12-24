@@ -23,12 +23,12 @@ import UIKit
 
 // MARK: - Card Area
 
-/// The card region of the reviewer: render-mode chip, the flip surface, and
-/// the reveal/rating controls. Extracted from `ReviewContent` so that session
+/// The card region of the reviewer: the flip surface and the reveal/rating
+/// controls. Extracted from `ReviewContent` so that session
 /// mutations it doesn't read (audio-playing toggles, toast, deck counts) skip
 /// its body — otherwise every such change re-runs `CardWebView.updateUIView`
-/// and its regex HTML processing. Owns the render-mode sheet flag and the
-/// native audio player, which are only relevant here.
+/// and its regex HTML processing. Owns the native
+/// audio player, which is only relevant here.
 struct ReviewCardArea: View {
     let session: ReviewSession
     let openLinksExternally: Bool
@@ -43,7 +43,6 @@ struct ReviewCardArea: View {
     @Environment(\.palette) private var palette
     @Shared(.appStorage(ReaderPreferences.Keys.dictionaryScanLength))
     private var dictionaryScanLength: Int = 16
-    @State private var showRenderModeSheet = false
     @State private var nativeAudioPlayer = NativeCardAudioPlayer()
     @State private var controlsHeight: CGFloat = 0
     @State private var isWide = true
@@ -77,31 +76,21 @@ struct ReviewCardArea: View {
     }
 
     private var cardContent: some View {
-        VStack(spacing: 0) {
-            RenderModeChipRow(
-                isNative: isNativeMode,
-                isAuto: session.resolvedByAuto,
-                templateName: session.templateName,
-                onTap: { showRenderModeSheet = true }
-            )
-            .padding(.horizontal)
-
-            // The card stays the first child in both layouts, so opening the
-            // page never rebuilds the web view.
-            let layout = isWide
-                ? AnyLayout(HStackLayout(spacing: 0))
-                : AnyLayout(VStackLayout(spacing: 0))
-            layout {
-                cardRegion
-                if ink.placement == .page {
-                    palette.separator
-                        .frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
-                    InkPagePanel(ink: ink)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+        // The card stays the first child in both layouts, so opening the page
+        // never rebuilds the web view.
+        let layout = isWide
+            ? AnyLayout(HStackLayout(spacing: 0))
+            : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            cardRegion
+            if ink.placement == .page {
+                palette.separator
+                    .frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
+                InkPagePanel(ink: ink)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide = $0 }
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide = $0 }
         .animation(AmgiMotion.quick, value: session.showAnswer)
         .onChange(of: inkPosition, initial: true) { _, position in ink.move(to: position) }
     }
@@ -141,7 +130,6 @@ struct ReviewCardArea: View {
                 if isNativeMode { session.updateAudioPlaying(playing) }
             }
             .onDisappear { nativeAudioPlayer.stop() }
-            .sheet(isPresented: $showRenderModeSheet) { renderModeSheet }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentMargins(.bottom, controlsHeight, for: .scrollContent)
             .overlay(alignment: .bottom) {
@@ -155,7 +143,7 @@ struct ReviewCardArea: View {
     }
 
     private var controls: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: AmgiSpacing.sm) {
             if session.isTypedAnswerCard {
                 TypedAnswerField(session: session)
             }
@@ -168,14 +156,16 @@ struct ReviewCardArea: View {
                 } label: {
                     Text("Show Answer", bundle: .module)
                         .amgiFont(.bodyEmphasis)
-                        .frame(maxWidth: .infinity)
-                        .padding()
+                        .frame(maxWidth: .infinity, minHeight: ReviewControl.labelHeight)
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: AmgiRadius.control))
                 .keyboardShortcut(keyboardActive ? KeyboardShortcut(.space, modifiers: []) : nil)
-                .padding()
             }
         }
+        .frame(maxWidth: ReviewControl.maxWidth)
+        .padding(.horizontal, AmgiSpacing.lg)
+        .padding(.vertical, AmgiSpacing.md)
     }
 
     private var isNativeMode: Bool {
@@ -184,7 +174,7 @@ struct ReviewCardArea: View {
     }
 
     private var keyboardActive: Bool {
-        shortcutsEnabled && !showRenderModeSheet && !session.isTypedAnswerCard
+        shortcutsEnabled && !session.isTypedAnswerCard
     }
 
     /// The reveal region. Native cards get the 3D flip (pure SwiftUI, crisp);
@@ -198,31 +188,6 @@ struct ReviewCardArea: View {
             }
         } else {
             cardSurface(isBack: session.showAnswer)
-        }
-    }
-
-    private var renderModeSheet: some View {
-        RenderModeSheet(
-            explainer: renderModeExplainer,
-            template: session.currentTemplateTarget,
-            templateName: session.templateName,
-            onChanged: { session.reresolveCurrentCard() }
-        )
-    }
-
-    private var renderModeExplainer: String {
-        switch session.resolvedMode {
-        case .native:
-            return L("shown with the built-in renderer.")
-        case .html:
-            let prefs = currentRenderEnginePreferences(
-                mid: session.currentNote?.mid,
-                ord: Int(session.currentCardOrdinal)
-            )
-            if (prefs.override ?? prefs.global) == .alwaysHTML {
-                return L("shown with its own template, because you chose that below.")
-            }
-            return L("shown with its own template, because it uses formatting the built-in renderer can't show.")
         }
     }
 
@@ -271,7 +236,6 @@ struct ReviewCardArea: View {
         }
     }
 
-
     private func playNativeAudio() {
         guard case .native(let front, let back) = session.resolvedMode else { return }
         let files = session.showAnswer ? back.audioFiles : front.audioFiles
@@ -305,7 +269,6 @@ struct TypedAnswerField: View {
             .submitLabel(.done)
             .onSubmit { session.revealAnswer() }
             .focused($focused)
-            .padding(.horizontal)
             .onAppear { focused = true }
     }
 

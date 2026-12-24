@@ -14,7 +14,10 @@ import DependenciesMacros
 @DependencyClient
 public struct CollectionService: Sendable {
     public var checkDatabase: @Sendable () throws -> [String]
-    public var undoLast: @Sendable () throws -> Void
+    /// Undoes the last operation and returns the number of its step.
+    public var undoLast: @Sendable () throws -> UInt32
+    /// The number of the most recent step; see `undoLast`.
+    public var lastStep: @Sendable () throws -> UInt32
 }
 
 extension CollectionService: DependencyKey {
@@ -25,7 +28,10 @@ extension CollectionService: DependencyKey {
                 try backend.invoke(.checkDatabase)
             },
             undoLast: {
-                try backend.invoke(.undoLastAction)
+                try backend.invoke(.undoLastStep)
+            },
+            lastStep: {
+                try backend.invoke(.lastUndoStep)
             }
         )
     }()

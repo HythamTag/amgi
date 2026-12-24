@@ -531,9 +531,6 @@
         }
       }
     },
-    "%u%%" : {
-      "shouldTranslate" : false
-    },
     "1 day" : {
       "localizations" : {
         "ja" : {
@@ -3155,6 +3152,9 @@
           }
         }
       }
+    },
+    "%u%%" : {
+      "shouldTranslate" : false
     }
   },
   "version" : "1.0"

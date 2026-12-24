@@ -187,7 +187,7 @@ private struct CardActionPresentations: ViewModifier {
                 }
                 Button(L("Cancel"), role: .cancel) { }
             } message: {
-                Text("This deletes the note and all its cards. The action cannot be undone.", bundle: .module)
+                Text("This deletes the note and all its cards.", bundle: .module)
             }
             .alert(L("Set Due Date"), isPresented: $model.showSetDueDate) {
                 TextField(L("Days"), text: $model.dueDateSpec)

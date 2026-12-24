@@ -49,7 +49,7 @@ public final class ReviewSession {
     public private(set) var remainingCounts: DeckCounts = .zero
     public private(set) var deckName: String = ""
     public private(set) var isFinished: Bool = false
-    public private(set) var canUndo: Bool = false
+    public var canUndo: Bool { !undoSteps.isEmpty }
     public private(set) var nextIntervals: [Rating: String] = [:]
     public private(set) var replayRequestID: Int = 0       // plumbed; consumer is PR 1b
     public private(set) var stopAudioRequestID: Int = 0    // plumbed; consumer is PR 1b
@@ -63,6 +63,8 @@ public final class ReviewSession {
     public private(set) var answerTapCount: Int = 0
     public private(set) var tappedRating: Rating = .good
     public private(set) var undoneCount: Int = 0
+    /// Rises when the card on screen was read again without leaving it.
+    public private(set) var refreshCount: Int = 0
 
     public private(set) var isAdvancing: Bool = false
     public var answerError: String?
@@ -78,7 +80,11 @@ public final class ReviewSession {
     var cardQueue: [QueuedReviewCard] = []
     var notetypeCache: [NotetypeID: Notetype] = [:]
     var currentQueuedCard: QueuedReviewCard?
-    private var lastRating: Rating? = nil
+    /// The changes made in this session, oldest first, by the engine's own step
+    /// number. `rating` is nil for everything that is not an answer: a flag, an
+    /// edit, a card taken out of study.
+    private var undoSteps: [(step: UInt32, rating: Rating?)] = []
+    private var lastKnownStep: UInt32 = 0
     private var preparedNext: (id: CardID, card: PreparedCard)?
     @ObservationIgnored private var prefetchTask: Task<Void, Never>?
     private var studyNoticeSequence: Int = 0
@@ -237,6 +243,7 @@ public final class ReviewSession {
         let timeSpent = UInt32(min(max(elapsedMs, 0), Int64(UInt32.max)))
         let cardId = queued.card.id
         let states = queued.states
+        let collection = self.collection
         let scheduler = self.scheduler
         let notes = self.notes
         let notetypes = self.notetypes
@@ -253,17 +260,17 @@ public final class ReviewSession {
             defer { finishTransition() }
             await AppSignpost.measure("AnswerCard") {
                 do {
-                    let queue = try await Task.detached {
+                    let (step, queue) = try await Task.detached { () -> (UInt32?, QueuedCardsResult) in
                         try scheduler.answerReviewCard(cardId, rating, timeSpent, states)
-                        return try scheduler.getQueuedCards(queueFetchLimit)
+                        let step = try? collection.lastStep()
+                        return (step, try scheduler.getQueuedCards(queueFetchLimit))
                     }.value
 
                     answerError = nil
                     sessionStats.reviewed += 1
                     if rating != .again { sessionStats.correct += 1 }
                     sessionStats.totalTimeMs += Int(timeSpent)
-                    lastRating = rating
-                    canUndo = true
+                    recordUndoStep(step, rating: rating)
 
                     applyFreshGather(queue)
                     await advanceToNextCard(notes: notes, notetypes: notetypes, notetypesClient: notetypesClient, cardRendering: cardRendering)
@@ -294,31 +301,41 @@ public final class ReviewSession {
         Task {
             defer { finishTransition() }
             do {
-                let queue = try await Task.detached {
-                    try collection.undoLast()
+                let (undone, last, queue) = try await Task.detached { () -> (UInt32, UInt32?, QueuedCardsResult) in
+                    let undone = try collection.undoLast()
+                    let last = try? collection.lastStep()
                     // Re-fetch queue — Anki places the undone card at the front
-                    return try scheduler.getQueuedCards(queueFetchLimit)
+                    return (undone, last, try scheduler.getQueuedCards(queueFetchLimit))
                 }.value
 
-                canUndo = false
-                undoneCount += 1
-                // Roll back session stats only if the operation we just
-                // undid was actually an answer. undoLast() undoes the last
-                // *collection* operation, and a note edit is reachable from
-                // this screen (refreshAfterEdit) — decrementing regardless
-                // drove the counters below their true value, and negative.
-                if let last = lastRating {
+                // The engine undoes the last *collection* operation, which can
+                // be a flag or an edit made on this screen. Only an undone
+                // answer changes the session's stats.
+                let rating = undoSteps.last { $0.step == undone }?.rating
+                undoSteps.removeAll { $0.step >= undone }
+                lastKnownStep = last ?? lastKnownStep
+                if let rating {
+                    undoneCount += 1
                     sessionStats.reviewed = max(0, sessionStats.reviewed - 1)
-                    if last != .again {
+                    if rating != .again {
                         sessionStats.correct = max(0, sessionStats.correct - 1)
                     }
                 }
-                lastRating = nil
 
                 applyFreshGather(queue)
-                await advanceToNextCard(notes: notes, notetypes: notetypes, notetypesClient: notetypesClient, cardRendering: cardRendering)
+                if rating == nil, let head = queue.cards.first, head.card.id == currentCardId {
+                    // An undone flag or edit leaves the same card up, on the
+                    // side the user was looking at.
+                    currentQueuedCard = head
+                    await renderCurrentCardAgain()
+                } else {
+                    await advanceToNextCard(notes: notes, notetypes: notetypes, notetypesClient: notetypesClient, cardRendering: cardRendering)
+                }
             } catch {
+                // Nothing left to undo in the engine, after a sync for example.
                 Log.review.error("Undo failed: \(error)")
+                undoSteps = []
+                requeueError = error.localizedDescription
             }
         }
     }
@@ -363,13 +380,17 @@ public final class ReviewSession {
             if currentQueuedCard != nil { pendingRequeue = true }
             return
         }
-        // Below the deferral guard: an in-flight undo still reads `lastRating`.
-        // The take-out is now the last collection operation, so Undo no longer targets the answer.
-        canUndo = false
-        lastRating = nil
         // Deliberately not a way to start a session: with no card on screen
-        // nothing was just taken out of study.
-        guard currentQueuedCard != nil else { return }
+        // there is nothing to replace. The take-out can still be undone.
+        guard currentQueuedCard != nil else {
+            guard isFinished else { return }
+            isAdvancing = true
+            Task {
+                defer { finishTransition() }
+                await noteChange()
+            }
+            return
+        }
         isAdvancing = true
         // The prefetch is rendering a card that has just left study. A typed-answer
         // diff already checks the card it was computed against before it lands, and
@@ -394,6 +415,7 @@ public final class ReviewSession {
 
         Task {
             defer { finishTransition() }
+            await noteChange()
             do {
                 let queue = try await Task.detached {
                     try scheduler.getQueuedCards(queueFetchLimit)
@@ -423,6 +445,20 @@ public final class ReviewSession {
         }
     }
 
+    /// Call after a change made on this screen that is not an answer, so that
+    /// Undo can take it back.
+    public func noteChange() async {
+        let collection = self.collection
+        let step = await Task.detached { try? collection.lastStep() }.value
+        recordUndoStep(step, rating: nil)
+    }
+
+    private func recordUndoStep(_ step: UInt32?, rating: Rating?) {
+        guard let step, step > lastKnownStep else { return }
+        lastKnownStep = step
+        undoSteps.append((step, rating))
+    }
+
     public func updateAudioPlaying(_ playing: Bool) {
         isAudioPlaying = playing
     }
@@ -441,11 +477,17 @@ public final class ReviewSession {
     }
 
     /// Re-renders the current card after the note or template was edited.
+    public func refreshAfterEdit() async {
+        await noteChange()
+        await renderCurrentCardAgain()
+    }
+
     /// The whole engine round-trip runs off the main actor — it used to call
     /// `getNote` and `renderCard` inline, blocking the main thread while the
     /// edit sheet was dismissing.
-    public func refreshAfterEdit() async {
+    private func renderCurrentCardAgain() async {
         guard let queued = currentQueuedCard else { return }
+        defer { refreshCount += 1 }
         invalidatePrefetch()   // the edit may have changed a shared notetype
 
         let notes = self.notes
@@ -581,6 +623,7 @@ private extension ReviewSession {
         }
         preparedNext = nil
 
+        isFinished = false   // an undo can bring a card back after the last one
         currentQueuedCard = next
         currentNote = prepared.note
         if let notetype = prepared.notetype {
@@ -696,7 +739,7 @@ extension ReviewSession {
         session.remainingCounts = counts
         session.deckName = "한국어 · Vocab Typing"
         session.nextIntervals = [.again: "<1m", .hard: "8m", .good: "1d", .easy: "4d"]
-        session.canUndo = reviewed > 0
+        session.undoSteps = reviewed > 0 ? [(1, .good)] : []
         session.templateName = "Card 1"
         return session
     }

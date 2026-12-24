@@ -16,11 +16,7 @@ import Foundation
 final class StatsDashboardModel {
     var state: StatsDashboardContent.State = .loading
     private(set) var isRefreshing = false
-    var decks: [DeckInfo] = [] {
-        didSet { topLevelDecks = decks.filter { !$0.name.contains("::") } }
-    }
-
-    private(set) var topLevelDecks: [DeckInfo] = []
+    private(set) var decks: [DeckInfo] = []
 
     private(set) var streak: StreakSummary?
 
