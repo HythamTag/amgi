@@ -8,7 +8,11 @@ final class WordSpotlightUITests: XCTestCase {
         let settings = app.tabBars.buttons["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
+        let language = app.buttons["settings.language"]
+        XCTAssertTrue(language.waitForExistence(timeout: 10))
+        language.tap()
         let spotlight = app.buttons["settings.wordSpotlight"]
+        XCTAssertTrue(spotlight.waitForExistence(timeout: 10))
         for _ in 0..<6 {
             if spotlight.isHittable { break }
             app.swipeUp()

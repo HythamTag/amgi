@@ -17,8 +17,6 @@ enum SettingsTone {
     case learning
     case mature
     case danger
-    case neutral
-    case link
 
     func color(_ palette: Palette) -> Color {
         switch self {
@@ -28,8 +26,6 @@ enum SettingsTone {
         case .learning: palette.cardStateLearning
         case .mature:   palette.cardStateMature
         case .danger:   palette.cardStateRelearn
-        case .neutral:  palette.textSecondary
-        case .link:     palette.link
         }
     }
 }

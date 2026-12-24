@@ -9,7 +9,6 @@ package import SwiftUI
 import Theme
 package import AppCore
 import AppShared
-import BrowseFeature
 import TemplatesFeature
 import UI
 
@@ -28,7 +27,6 @@ package struct SettingsView: View {
 
     @State private var selection: SettingsCategory?
     @Environment(\.palette) private var palette
-    @Environment(\.dictionarySettings) private var dictionarySettings
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     package var body: some View {
@@ -56,23 +54,13 @@ package struct SettingsView: View {
                 Section {
                     row(.appearance, detail: themeName)
                     row(.review)
-                    row(.wordSpotlight)
-                        .accessibilityIdentifier("settings.wordSpotlight")
-                }
-                Section {
-                    row(.reader)
-                    if dictionarySettings != nil { row(.dictionaries) }
-                }
-                Section {
                     row(.templates)
-                    row(.codeEditor)
-                    row(.tags)
+                    row(.language)
+                        .accessibilityIdentifier("settings.language")
                 }
                 Section {
                     row(.backups)
-                    row(.database)
-                    row(.emptyCards)
-                    row(.media)
+                    row(.maintenance)
                 }
                 Section {
                     row(.about, detail: appVersion)
@@ -110,16 +98,10 @@ package struct SettingsView: View {
         case .sync: SyncSettingsView()
         case .appearance: AppearanceSettingsView(manager: .shared)
         case .review: ReviewSettingsView()
-        case .wordSpotlight: WordSpotlightSettingsView()
-        case .reader: ReaderSettingsView()
-        case .dictionaries: if let dictionarySettings { dictionarySettings.settings() }
         case .templates: DeckTemplateListView()
-        case .codeEditor: CodeEditorSettingsView()
-        case .tags: TagsView()
+        case .language: LanguageSettingsView()
         case .backups: BackupView(username: AccountStore.shared.current.displayName)
-        case .database: MaintenanceView()
-        case .emptyCards: EmptyCardsView()
-        case .media: MediaCheckResultView()
+        case .maintenance: MaintenanceView()
         case .about: AboutView()
         }
     }
@@ -138,28 +120,20 @@ package struct SettingsView: View {
 
 private enum SettingsCategory: Hashable {
     case profiles, sync
-    case appearance, review, wordSpotlight
-    case reader, dictionaries
-    case templates, codeEditor, tags
-    case backups, database, emptyCards, media
+    case appearance, review, templates, language
+    case backups, maintenance
     case about
 
     var title: String {
         switch self {
         case .profiles: L("Profiles")
-        case .sync: L("Sync Server")
+        case .sync: L("Sync")
         case .appearance: L("Appearance")
         case .review: L("Review")
-        case .wordSpotlight: L("Word Spotlight")
-        case .reader: L("Reader Display")
-        case .dictionaries: L("Dictionaries")
-        case .templates: L("Manage Templates")
-        case .codeEditor: L("Code Editor")
-        case .tags: L("Manage Tags")
+        case .templates: L("Card Templates")
+        case .language: L("Language Learning")
         case .backups: L("Backups")
-        case .database: L("Maintenance")
-        case .emptyCards: L("Empty Cards")
-        case .media: L("Media Check")
+        case .maintenance: L("Maintenance")
         case .about: L("About Amgi")
         }
     }
@@ -169,31 +143,23 @@ private enum SettingsCategory: Hashable {
         case .profiles: "person.crop.circle"
         case .sync: "arrow.triangle.2.circlepath"
         case .appearance: "paintpalette"
-        case .review: "timer"
-        case .wordSpotlight: "text.magnifyingglass"
-        case .reader: "book"
-        case .dictionaries: "character.book.closed"
+        case .review: "rectangle.on.rectangle"
         case .templates: "doc.text"
-        case .codeEditor: "chevron.left.forwardslash.chevron.right"
-        case .tags: "tag"
+        case .language: "character.book.closed"
         case .backups: "clock.arrow.circlepath"
-        case .database: "internaldrive"
-        case .emptyCards: "square.dashed"
-        case .media: "photo"
+        case .maintenance: "wrench.and.screwdriver"
         case .about: "info"
         }
     }
 
     var tone: SettingsTone {
         switch self {
-        case .profiles, .wordSpotlight, .about: .accent
-        case .sync, .database: .info
+        case .profiles, .about: .accent
+        case .sync, .maintenance: .info
         case .appearance, .backups: .mature
         case .review: .review
-        case .reader, .templates, .media: .learning
-        case .dictionaries, .emptyCards: .danger
-        case .codeEditor: .link
-        case .tags: .neutral
+        case .templates: .learning
+        case .language: .danger
         }
     }
 }

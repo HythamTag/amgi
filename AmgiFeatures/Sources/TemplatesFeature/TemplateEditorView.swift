@@ -3,7 +3,6 @@ import AppCore
 import Theme
 import UI
 package import AnkiKit
-import Sharing
 import SwiftUINavigation
 
 /// Edits the front, back and CSS of a card template, with a preview.
@@ -16,11 +15,6 @@ package struct TemplateEditorView: View {
     let initialTemplateIndex: Int
     let mode: TemplateEditorMode
     var onSaved: (@Sendable () async -> Void)? = nil
-
-    @Shared(.appStorage(CodeEditorPreferences.Keys.fontSize))
-    private var fontSize: Double = CodeEditorPreferences.defaultFontSize
-    @Shared(.appStorage(CodeEditorPreferences.Keys.fontFamily))
-    private var fontFamilyRaw: String = CodeEditorPreferences.defaultFontFamily
 
     @State private var model = TemplateEditorModel()
     @State private var destination: TemplateEditorDestination?
@@ -95,9 +89,7 @@ package struct TemplateEditorView: View {
             TemplateSourceEditor(
                 text: Binding { model.source(of: tab) } set: { model.setSource($0, of: tab) },
                 fieldNames: tab == .css ? [] : model.notetype.fields.map(\.name),
-                snippets: tab.snippets,
-                fontSize: fontSize,
-                fontFamilyRaw: fontFamilyRaw
+                snippets: tab.snippets
             )
             // Each text has its own cursor and its own undo steps.
             .id("\(model.selectedTemplateIndex) \(tab)")

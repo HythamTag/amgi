@@ -923,30 +923,58 @@
         }
       }
     },
-    "Card Rendering" : {
+    "Card Templates" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "カードの表示"
+            "value" : "カードテンプレート"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "카드 렌더링"
+            "value" : "카드 템플릿"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "卡片渲染"
+            "value" : "卡片模板"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "卡片渲染"
+            "value" : "卡片模板"
+          }
+        }
+      }
+    },
+    "Cards with plain text only are drawn by the app. Turn this off to see every card exactly as its template describes it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字だけのカードはアプリが描画します。オフにすると、すべてのカードがテンプレートどおりに表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "텍스트만 있는 카드는 앱이 직접 그립니다. 끄면 모든 카드가 템플릿 그대로 표시됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "纯文本卡片由应用绘制。关闭后，每张卡片都会完全按照模板显示。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "純文字卡片由 App 繪製。關閉後，每張卡片都會完全按照模板顯示。"
           }
         }
       }
@@ -1231,30 +1259,30 @@
         }
       }
     },
-    "Code Editor" : {
+    "Clean Up" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "コードエディタ"
+            "value" : "クリーンアップ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "코드 편집기"
+            "value" : "정리"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "代码编辑器"
+            "value" : "清理"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "程式碼編輯器"
+            "value" : "清理"
           }
         }
       }
@@ -1987,34 +2015,6 @@
         }
       }
     },
-    "Debug overlay" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デバッグ表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "디버그 오버레이"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "调试叠加层"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "除錯疊加層"
-          }
-        }
-      }
-    },
     "Deck: %@" : {
       "localizations" : {
         "ja" : {
@@ -2426,6 +2426,34 @@
       }
     },
     "Dictionaries" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辞書"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사전"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "词典"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辭典"
+          }
+        }
+      }
+    },
+    "Dictionary" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -2873,34 +2901,6 @@
         }
       }
     },
-    "Engine" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "エンジン"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "엔진"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "引擎"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "引擎"
-          }
-        }
-      }
-    },
     "Enter the URL of your Anki-compatible sync server." : {
       "localizations" : {
         "ja" : {
@@ -3069,34 +3069,6 @@
         }
       }
     },
-    "Family" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フォントファミリー"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "글꼴 계열"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "字体系列"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "字型系列"
-          }
-        }
-      }
-    },
     "Files include the Anki collection, media, and per-profile sync state. Deleting only the profile leaves the files on disk; you can re-add the profile to recover." : {
       "localizations" : {
         "ja" : {
@@ -3149,6 +3121,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案已移到垃圾桶"
+          }
+        }
+      }
+    },
+    "Finds cards without content, and missing or unused images and sounds." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容のないカードと、不足または未使用の画像や音声を探します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내용이 없는 카드와 누락되거나 사용하지 않는 이미지 및 소리를 찾습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找没有内容的卡片，以及缺失或未使用的图片和声音。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尋找沒有內容的卡片，以及缺少或未使用的圖片和聲音。"
           }
         }
       }
@@ -3535,6 +3535,62 @@
         }
       }
     },
+    "Language Learning" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語学学習"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "언어 학습"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "语言学习"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "語言學習"
+          }
+        }
+      }
+    },
+    "Last Synced" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最終同期"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마지막 동기화"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次同步"
+          }
+        }
+      }
+    },
     "Letter spacing" : {
       "localizations" : {
         "ja" : {
@@ -3811,62 +3867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "維護"
-          }
-        }
-      }
-    },
-    "Manage Tags" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タグを管理"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "태그 관리"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理标签"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理標籤"
-          }
-        }
-      }
-    },
-    "Manage Templates" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テンプレートを管理"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "템플릿 관리"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理模板"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理模板"
           }
         }
       }
@@ -4175,34 +4175,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一個單詞"
-          }
-        }
-      }
-    },
-    "No Overrides" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上書きはありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재정의 없음"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有覆盖设置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有覆蓋設定"
           }
         }
       }
@@ -4599,90 +4571,6 @@
         }
       }
     },
-    "Overrides" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上書き"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재정의"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "覆盖设置"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "覆蓋設定"
-          }
-        }
-      }
-    },
-    "Overrides pick an engine for every card of one template and beat the global choice. Stored on this device only." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上書きは、あるテンプレートのすべてのカードに使うエンジンを指定し、全体の設定より優先されます。この端末にのみ保存されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재정의는 한 템플릿의 모든 카드에 쓸 엔진을 정하며 전체 설정보다 우선합니다. 이 기기에만 저장됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "覆盖设置为某个模板的所有卡片指定渲染引擎，优先于全局设置。仅保存在此设备上。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "覆蓋設定為某個模板的所有卡片指定渲染引擎，優先於全域性設定。僅儲存在此裝置上。"
-          }
-        }
-      }
-    },
-    "Per-template overrides" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テンプレートごとの上書き"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "템플릿별 재정의"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按模板覆盖"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按模板覆蓋"
-          }
-        }
-      }
-    },
     "Permanently deletes the trashed media files. They can't be restored afterwards." : {
       "localizations" : {
         "ja" : {
@@ -4987,6 +4875,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讀音字級"
+          }
+        }
+      }
+    },
+    "Reads books from your collection and turns words into cards." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コレクション内の本を読み、単語をカードにします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "컬렉션의 책을 읽고 단어를 카드로 만듭니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "阅读收藏中的书籍，并将单词制成卡片。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閱讀收藏中的書籍，並將單字製成卡片。"
           }
         }
       }
@@ -5551,34 +5467,6 @@
         }
       }
     },
-    "Set one from the render-mode sheet while reviewing." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復習中にレンダリングモードのシートから設定できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복습 중 렌더링 모드 시트에서 설정하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "复习时可在渲染模式面板中设置。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "複習時可在渲染模式面板中設定。"
-          }
-        }
-      }
-    },
     "Settings" : {
       "localizations" : {
         "ja" : {
@@ -5691,34 +5579,6 @@
         }
       }
     },
-    "Show in Library toolbar" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ライブラリのツールバーに表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "라이브러리 도구 막대에 표시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在资料库工具栏中显示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在資料庫工具欄中顯示"
-          }
-        }
-      }
-    },
     "Show next review time" : {
       "localizations" : {
         "ja" : {
@@ -5803,6 +5663,34 @@
         }
       }
     },
+    "Show simple cards in the app's style" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シンプルなカードをアプリのスタイルで表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "간단한 카드를 앱 스타일로 표시"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以应用样式显示简单卡片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以 App 樣式顯示簡單卡片"
+          }
+        }
+      }
+    },
     "Show word in notification" : {
       "localizations" : {
         "ja" : {
@@ -5827,6 +5715,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在通知中顯示單詞"
+          }
+        }
+      }
+    },
+    "Shows words from a deck in a widget and in a daily notification." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デッキの単語をウィジェットと毎日の通知に表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "덱의 단어를 위젯과 매일 알림에 표시합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在小组件和每日通知中显示牌组中的单词。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在小工具和每日通知中顯示牌組中的單字。"
           }
         }
       }
@@ -5999,34 +5915,6 @@
         }
       }
     },
-    "Stored" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存済み"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "저장됨"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已保存"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已儲存"
-          }
-        }
-      }
-    },
     "Summary" : {
       "localizations" : {
         "ja" : {
@@ -6107,6 +5995,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同步"
+          }
+        }
+      }
+    },
+    "Sync Automatically" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動的に同期"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동으로 동기화"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動同步"
           }
         }
       }
@@ -6195,6 +6111,34 @@
         }
       }
     },
+    "Syncs when you open the app and after you study. If both sides changed too much to combine, the app asks you what to keep." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリを開いたときと学習後に同期します。両方の変更を統合できない場合は、どちらを残すか確認します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱을 열 때와 학습 후에 동기화합니다. 양쪽 변경을 합칠 수 없으면 무엇을 남길지 묻습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在打开应用时和学习后同步。如果两边的更改无法合并，应用会询问保留哪一边。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在開啟 App 時和學習後同步。如果兩邊的更改無法合併，App 會詢問保留哪一邊。"
+          }
+        }
+      }
+    },
     "System" : {
       "localizations" : {
         "ja" : {
@@ -6247,34 +6191,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點按單詞即可查詞"
-          }
-        }
-      }
-    },
-    "Template Overrides" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テンプレートの上書き"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "템플릿 재정의"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模板覆盖"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "模板覆蓋"
           }
         }
       }
@@ -6335,34 +6251,6 @@
         }
       }
     },
-    "The profile switcher is hidden automatically while you have only one profile. Profiles are always available here." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プロファイルが 1 つしかないときは、切り替えボタンは自動的に非表示になります。プロファイルはいつでもここから管理できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "프로필이 하나뿐이면 프로필 전환기가 자동으로 숨겨집니다. 프로필은 언제든 여기서 관리할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有一个配置文件时，配置文件切换器会自动隐藏。在这里始终可以管理配置文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只有一個設定檔時，設定檔切換器會自動隱藏。在這裡始終可以管理設定檔。"
-          }
-        }
-      }
-    },
     "Theme" : {
       "localizations" : {
         "ja" : {
@@ -6415,6 +6303,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這將刪除當前設定檔的集合資料庫、媒體和已儲存的憑證。其他設定檔不受影響。此操作無法復原。"
+          }
+        }
+      }
+    },
+    "This is a modified version, with handwriting and a new layout. It is not the version its original authors publish." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これは手書き機能と新しいレイアウトを加えた改変版です。元の作者が公開しているバージョンではありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "필기 기능과 새 레이아웃을 추가한 수정 버전입니다. 원저작자가 배포하는 버전이 아닙니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是加入手写功能和新布局的修改版，并非原作者发布的版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這是加入手寫功能和新版面的修改版，並非原作者發布的版本。"
           }
         }
       }
@@ -6979,6 +6895,34 @@
         }
       }
     },
+    "Works on cards and in the reader once a dictionary is installed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辞書をインストールすると、カードとリーダーで使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사전을 설치하면 카드와 리더에서 사용할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安装词典后，可在卡片和阅读器中使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝辭典後，可在卡片和閱讀器中使用。"
+          }
+        }
+      }
+    },
     "Your vocabulary" : {
       "localizations" : {
         "ja" : {
@@ -7059,34 +7003,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "https://sync.example.com"
-          }
-        }
-      }
-    },
-    "{{Front}}" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "{{Front}}"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "{{Front}}"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "{{Front}}"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "{{Front}}"
           }
         }
       }

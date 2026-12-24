@@ -17,12 +17,6 @@ import AppShared
 /// layout, and per-page padding details are deferred — they need their
 /// own pass and weren't gating any current user flow.
 struct ReaderSettingsView: View {
-    @Shared(.appStorage(ReaderPreferences.Keys.showTab))
-    private var showTab: Bool = true
-
-    @Shared(.appStorage(ReaderPreferences.Keys.tapLookup))
-    private var tapLookup: Bool = true
-
     // Display — chapter reader CSS pulls these via ChapterReaderStyle.
     @Shared(.appStorage(ReaderPreferences.Keys.selectedFont))
     private var selectedFontRaw: String = ReaderFontOption.defaultValue
@@ -76,9 +70,6 @@ struct ReaderSettingsView: View {
     @Shared(.appStorage(ReaderPreferences.Keys.verticalLayout))
     private var verticalLayout: Bool = false
 
-    @Shared(.appStorage(ReaderPreferences.Keys.popupDebugInfoEnabled))
-    private var debugInfoEnabled: Bool = false
-
     // Lookup popup styling.
     @Shared(.appStorage(ReaderPreferences.Keys.popupHeight))
     private var popupHeight: Double = 60
@@ -105,7 +96,6 @@ struct ReaderSettingsView: View {
 
     var body: some View {
         SettingsPage {
-            readerTabSection
             displaySection
             themeSection
             toolbarSection
@@ -113,19 +103,6 @@ struct ReaderSettingsView: View {
         }
         .navigationTitle(L("Reader Display"))
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    // MARK: - Reader tab & lookup
-
-    /// "Reader Tab" and "Lookup" were a section each for one toggle apiece;
-    /// the design's grouping reads better with both under one header.
-    private var readerTabSection: some View {
-        Section {
-            Toggle(L("Show Reader tab"), isOn: Binding($showTab))
-            Toggle(L("Tap word to look up"), isOn: Binding($tapLookup))
-        } header: {
-            Text(L("Reader"))
-        }
     }
 
     // MARK: - Display
@@ -209,7 +186,6 @@ struct ReaderSettingsView: View {
             Toggle(L("Show chapter title"), isOn: Binding($showTitle))
             Toggle(L("Show percentage"), isOn: Binding($showPercentage))
             Toggle(L("Top progress bar"), isOn: Binding($showProgressTop))
-            Toggle(L("Debug overlay"), isOn: Binding($debugInfoEnabled))
         } header: {
             Text(L("Toolbar"))
         }

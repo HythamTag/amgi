@@ -6,6 +6,7 @@
 //
 
 import Foundation
+package import Foundation
 import SwiftUI
 import Theme
 #if canImport(UIKit)

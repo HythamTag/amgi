@@ -63,11 +63,8 @@ struct ChapterReaderView: View {
     private var showProgressTop: Bool = false
     @Shared(.appStorage(ReaderPreferences.Keys.verticalLayout))
     private var verticalLayout: Bool = false
-    @Shared(.appStorage(ReaderPreferences.Keys.popupDebugInfoEnabled))
-    private var debugInfoEnabled: Bool = false
 
     @State private var pendingNoteText: String?
-    @State private var lastTapPhrase: String?
 
     /// The wrapped chapter HTML, rebuilt only when the chapter or a
     /// typography preference changes.
@@ -106,12 +103,7 @@ struct ChapterReaderView: View {
                 initialProgress: awaitingRestore ? initialRestoreProgress : scrollProgress,
                 progress: $scrollProgress,
                 verticalLayout: verticalLayout,
-                onTapLookup: tapLookup
-                    ? { phrase in
-                        lastTapPhrase = phrase
-                        lookupQuery = phrase
-                    }
-                    : nil,
+                onTapLookup: tapLookup ? { phrase in lookupQuery = phrase } : nil,
                 onSelectionForNote: { selected in pendingNoteText = selected }
             )
             if showProgressTop {
@@ -132,13 +124,6 @@ struct ChapterReaderView: View {
                     .padding(.bottom, 24)
                     .allowsHitTesting(false)
                     .accessibilityLabel(L("Reading progress"))
-            }
-            if debugInfoEnabled {
-                debugOverlay
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
-                    .allowsHitTesting(false)
             }
         }
         .ignoresSafeArea(edges: .bottom)
@@ -213,26 +198,6 @@ struct ChapterReaderView: View {
     private func saveProgress() {
         guard !awaitingRestore else { return }
         progress.save(bookID: book.id, chapterID: chapter.id, progress: scrollProgress)
-    }
-
-    /// Bottom-left HUD shown only when `popupDebugInfoEnabled` is on.
-    /// Useful when triaging tap-lookup misfires or font/layout issues
-    /// without spinning up a debug build. Hit-testing is disabled at the
-    /// call site so the overlay never swallows reader taps.
-    private var debugOverlay: some View {
-        let font = ReaderFontOption.resolved(selectedFontRaw)
-        let latin = Self.prefersLatinWordLayout(chapter.content, language: book.language)
-        let layout = verticalLayout ? "vertical" : (latin ? "latin" : "cjk")
-        let phrase = (lastTapPhrase ?? "—").prefix(40)
-        return VStack(alignment: .leading, spacing: 2) {
-            Text("\(Int(scrollProgress * 100))% · font: \(font.title)", bundle: .module)
-            Text("layout: \(layout) · lang: \(book.language ?? "?")", bundle: .module)
-            Text("last tap: \(phrase)", bundle: .module)
-        }
-        .font(.system(size: 10, design: .monospaced))
-        .padding(6)
-        .background(palette.textPrimary.opacity(0.55), in: RoundedRectangle(cornerRadius: 4))
-        .foregroundStyle(.white)
     }
 }
 

@@ -28,6 +28,9 @@ struct ReviewSettingsView: View {
     @Shared(.appStorage(ReviewPreferences.Keys.showNextReviewTime))
     private var showNextReviewTime: Bool = true
 
+    @Shared(.appStorage(ReviewPreferences.Keys.simpleCardStyle))
+    private var simpleCardStyle: Bool = true
+
     @Shared(.appStorage(ReviewPreferences.Keys.playAudioInSilentMode))
     private var playAudioInSilentMode: Bool = false
 
@@ -36,9 +39,6 @@ struct ReviewSettingsView: View {
             cardDisplaySection
             answerButtonsSection
             audioSection
-            Section {
-                NavigationLink(L("Card Rendering")) { CardRenderingSettingsView() }
-            }
         }
         .navigationTitle(L("Review"))
         .navigationBarTitleDisplayMode(.inline)
@@ -46,6 +46,7 @@ struct ReviewSettingsView: View {
 
     private var cardDisplaySection: some View {
         Section {
+            Toggle(L("Show simple cards in the app's style"), isOn: Binding($simpleCardStyle))
             Toggle(L("Match toolbar to card background"), isOn: Binding($autoMatchCardBackground))
             Toggle(L("Open links externally"), isOn: Binding($openLinksExternally))
             Picker(L("Content alignment"), selection: Binding($cardContentAlignment)) {
@@ -54,6 +55,8 @@ struct ReviewSettingsView: View {
             }
         } header: {
             Text(L("Card Display"))
+        } footer: {
+            Text(L("Cards with plain text only are drawn by the app. Turn this off to see every card exactly as its template describes it."))
         }
     }
 

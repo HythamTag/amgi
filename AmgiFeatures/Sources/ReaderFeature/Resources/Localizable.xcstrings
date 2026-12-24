@@ -2039,34 +2039,6 @@
         }
       }
     },
-    "last tap: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最後のタップ: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "마지막 탭: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次点按：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次點按：%@"
-          }
-        }
-      }
-    },
     "layout: %@ · lang: %@" : {
       "localizations" : {
         "ja" : {

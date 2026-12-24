@@ -26,6 +26,8 @@ struct AboutView: View {
                 }
             } header: {
                 Text("Amgi")
+            } footer: {
+                Text(L("This is a modified version, with handwriting and a new layout. It is not the version its original authors publish."))
             }
 
             Section {

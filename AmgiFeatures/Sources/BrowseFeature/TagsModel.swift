@@ -43,10 +43,7 @@ final class TagsModel {
     }
 
     func clearUnused() async {
-        await change { [self] in
-            let count = try await $0.clearUnusedTags()
-            cleanupCount = count
-        }
+        await change { cleanupCount = try await $0.clearUnusedTags() }
     }
 
     private func change(_ body: @MainActor (TagClient) async throws -> Void) async {

@@ -15,16 +15,38 @@ final class ScreenTourUITests: XCTestCase {
     func testPortrait() { tour("portrait", orientation: .portrait) }
     func testDark() { tour("dark", orientation: .landscapeLeft, appearance: .dark) }
 
-    private func tour(_ name: String, orientation: UIDeviceOrientation, appearance: XCUIDevice.Appearance = .light) {
-        XCUIDevice.shared.orientation = orientation
-        XCUIDevice.shared.appearance = appearance
-        app = XCUIApplication()
-        app.launchArguments = [
-            "-onboardingCompleted", "<true/>", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-        ]
-        app.launch()
+    /// The sheets and pages behind the main screens.
+    func testDetails() {
+        launch(.landscapeLeft, .light)
+        tap(app.staticTexts["Machine Learning"].firstMatch)
+        sheet("a-custom-study", menu: "More", item: "Custom Study…")
+        sheet("b-deck-options", menu: "More", item: "Deck Options…")
+        sheet("c-add-note", menu: "Add Note", item: nil)
 
-        XCTAssertTrue(app.staticTexts["Machine Learning"].firstMatch.waitForExistence(timeout: 30))
+        open("Browse")
+        let note = app.cells.firstMatch
+        if note.waitForExistence(timeout: 10), note.isHittable { note.tap() }
+        sheet("d-card-info", menu: "Note actions", item: "Card Info…", close: "Done")
+        sheet("e-change-deck", menu: "Note actions", item: "Change Deck…")
+        sheet("f-tags", menu: "More", item: "Tags…", close: "Done")
+        sheet("g-filter", menu: "Filter", item: nil, close: "Done")
+
+        open("Settings")
+        for page in ["Sync", "Review", "Card Templates", "Language Learning", "Maintenance", "About Amgi"] {
+            tap(app.buttons[page].firstMatch)
+            shot("details-h-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))")
+        }
+    }
+
+    private func sheet(_ name: String, menu: String, item: String?, close: String = "Cancel") {
+        tap(app.buttons[menu].firstMatch)
+        if let item { tap(app.buttons[item].firstMatch) }
+        shot("details-\(name)", settle: 2)
+        tap(app.buttons[close].firstMatch)
+    }
+
+    private func tour(_ name: String, orientation: UIDeviceOrientation, appearance: XCUIDevice.Appearance = .light) {
+        launch(orientation, appearance)
         shot("\(name)-1-library")
 
         tap(app.staticTexts["Machine Learning"].firstMatch)
@@ -53,6 +75,17 @@ final class ScreenTourUITests: XCTestCase {
             shot("\(name)-8-\(tab.lowercased())", settle: tab == "Stats" ? 3 : 1)
         }
         print(app.debugDescription)
+    }
+
+    private func launch(_ orientation: UIDeviceOrientation, _ appearance: XCUIDevice.Appearance) {
+        XCUIDevice.shared.orientation = orientation
+        XCUIDevice.shared.appearance = appearance
+        app = XCUIApplication()
+        app.launchArguments = [
+            "-onboardingCompleted", "<true/>", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+        ]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Machine Learning"].firstMatch.waitForExistence(timeout: 30))
     }
 
     private func open(_ tab: String) {

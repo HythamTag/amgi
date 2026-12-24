@@ -15,6 +15,7 @@ import SyncFeature
 
 struct SyncSettingsView: View {
     @Shared(.syncMode) private var syncMode
+    @Shared(.appStorage(SyncPreferences.Keys.automatic)) private var syncsAutomatically = true
     @State private var endpoint: String?
     @State private var username: String?
     @State private var isLoggedIn = false
@@ -33,7 +34,7 @@ struct SyncSettingsView: View {
                 disabledSection
             }
         }
-        .navigationTitle(L("Sync Server"))
+        .navigationTitle(L("Sync"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showServerSetup) {
             ServerSetupView(onSave: refreshAccount)
@@ -67,7 +68,6 @@ struct SyncSettingsView: View {
                 if let username, !username.isEmpty {
                     LabeledContent(L("Username"), value: username)
                 }
-                LabeledContent(L("Credentials"), value: L("Stored"))
             } else {
                 Button(L("Sign In")) {
                     showLogin = true
@@ -75,6 +75,15 @@ struct SyncSettingsView: View {
             }
         } header: {
             Text(L("Account"))
+        }
+
+        Section {
+            Toggle(L("Sync Automatically"), isOn: Binding($syncsAutomatically))
+            if let last = syncCoordinator.lastSuccessfulSync {
+                LabeledContent(L("Last Synced"), value: last.formatted(.relative(presentation: .named)))
+            }
+        } footer: {
+            Text(L("Syncs when you open the app and after you study. If both sides changed too much to combine, the app asks you what to keep."))
         }
 
         Section {

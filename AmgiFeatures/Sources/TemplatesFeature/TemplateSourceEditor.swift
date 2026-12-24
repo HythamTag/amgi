@@ -16,8 +16,6 @@ struct TemplateSourceEditor: UIViewRepresentable {
 
     let fieldNames: [String]
     let snippets: [String]
-    var fontSize: Double = 14.0
-    var fontFamilyRaw: String = "Menlo"
 
     func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
@@ -32,7 +30,9 @@ struct TemplateSourceEditor: UIViewRepresentable {
         textView.backgroundColor = .clear
         textView.textContainerInset = UIEdgeInsets(top: 12, left: 0, bottom: 12, right: 0)
         textView.textContainer.lineFragmentPadding = 0
-        textView.font = resolveFont()
+        textView.font = UIFontMetrics(forTextStyle: .body)
+            .scaledFont(for: .monospacedSystemFont(ofSize: 15, weight: .regular))
+        textView.adjustsFontForContentSizeCategory = true
         // UIKit context: no SwiftUI environment access, fall back to system label color.
         textView.textColor = UIColor.label
         textView.autocorrectionType = .no
@@ -60,14 +60,6 @@ struct TemplateSourceEditor: UIViewRepresentable {
         // runs only once, so without this the coordinator keeps writing to the original
         // (front) binding regardless of which tab is shown.
         context.coordinator.updateBinding($text)
-
-        // Apply font size / family change. familyName mismatch handles the
-        // case where the user switched faces; size mismatch handles +/- steps.
-        let desired = resolveFont()
-        let current = uiView.font
-        if current?.pointSize != desired.pointSize || current?.familyName != desired.familyName {
-            uiView.font = desired
-        }
 
         if uiView.text != text, !context.coordinator.isHandlingProgrammaticChange {
             let selectedRange = uiView.selectedRange
@@ -120,18 +112,6 @@ struct TemplateSourceEditor: UIViewRepresentable {
             textView?.inputAccessoryView = makeAccessoryView(fieldNames: fieldNames, snippets: snippets)
             textView?.reloadInputViews()
         }
-    }
-}
-
-private extension TemplateSourceEditor {
-    /// Resolves the user's stored font family into a UIFont, falling back to
-    /// the monospaced system font when the named face fails to load (e.g.
-    /// "Monospace" is a logical name, not an installed face).
-    func resolveFont() -> UIFont {
-        if let named = UIFont(name: fontFamilyRaw, size: CGFloat(fontSize)) {
-            return named
-        }
-        return .monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .regular)
     }
 }
 
@@ -306,12 +286,10 @@ struct TemplateSourceEditor: View {
 
     let fieldNames: [String]
     let snippets: [String]
-    var fontSize: Double = 14.0
-    var fontFamilyRaw: String = "Menlo"
 
     var body: some View {
         TextEditor(text: $text)
-            .font(.system(size: fontSize, design: .monospaced))
+            .monospaced()
             .scrollContentBackground(.hidden)
     }
 }
