@@ -74,6 +74,7 @@ struct ChapterReaderView: View {
     @State private var renderedHTML: String = ""
 
     @Environment(\.palette) private var palette
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Every input `wrappedHTML` reads. Keys the rebuild task, so a
     /// preference change re-renders and a scroll does not.
@@ -202,10 +203,16 @@ struct ChapterReaderView: View {
         .onChange(of: scrollProgress) { _, value in
             if value > 0 { awaitingRestore = false }
         }
-        .onDisappear {
-            guard !awaitingRestore else { return }
-            progress.save(bookID: book.id, chapterID: chapter.id, progress: scrollProgress)
+        .onDisappear { saveProgress() }
+        // The app can be closed from here on without another word.
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { saveProgress() }
         }
+    }
+
+    private func saveProgress() {
+        guard !awaitingRestore else { return }
+        progress.save(bookID: book.id, chapterID: chapter.id, progress: scrollProgress)
     }
 
     /// Bottom-left HUD shown only when `popupDebugInfoEnabled` is on.
@@ -396,6 +403,8 @@ struct ChapterRenderInputs: Equatable, Sendable {
 /// Wrapper so an empty-string query is still presentable via .sheet(item:);
 /// `.sheet(item:)` requires `Identifiable` and treats nil as "dismissed".
 private struct LookupQuery: Identifiable {
-    let id = UUID()
     let text: String
+    /// Not a fresh UUID: the binding builds this value on every update, and a
+    /// new identity would close and reopen the sheet each time.
+    var id: String { text }
 }

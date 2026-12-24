@@ -83,13 +83,11 @@ private extension ReaderLibraryContent {
 
     func shelf(_ data: ReaderLibraryViewData) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: AmgiSpacing.xl) {
                 ContinueReadingSection(items: data.continueReading, bookForId: bookForId, progress: progress)
                 AllBooksSection(items: data.allBooks, bookForId: bookForId, progress: progress)
-                ImportBookCTA(action: onImport)
-                Color.clear.frame(height: 8)
             }
-            .padding(.top, 8)
+            .padding(.vertical, AmgiSpacing.sm)
         }
     }
 }

@@ -56,6 +56,7 @@ struct EPUBChapterReaderView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var model = EPUBChapterReaderModel()
 
@@ -170,6 +171,11 @@ struct EPUBChapterReaderView: View {
             progressSaveDebounce?.cancel()
             flushProgress()
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .background else { return }
+            progressSaveDebounce?.cancel()
+            flushProgress()
+        }
     }
 
     // MARK: - Subviews
@@ -204,7 +210,6 @@ struct EPUBChapterReaderView: View {
                 onTapEmpty: { _ in toggleChrome() },
                 onReachedEnd: { showEndOfBookToast() }
             )
-//            .ignoresSafeArea(.all, edges: [.top, .bottom])
         } else {
             ProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

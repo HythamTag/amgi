@@ -180,7 +180,7 @@ private extension WelcomeFlowView {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, AmgiSpacing.md)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: 480, alignment: .leading)
         .padding(.horizontal, AmgiSpacing.xxl)
     }
 
@@ -205,10 +205,9 @@ private extension WelcomeFlowView {
         Button(action: advance) {
             Text(current.cta ?? "Continue", bundle: .module)
                 .frame(maxWidth: .infinity)
-                // 28 + the style's 8pt vertical padding on each side = 44.
-                .frame(minHeight: 28)
         }
         .buttonStyle(AmgiPrimaryButtonStyle())
+        .frame(maxWidth: 480)
         .padding(.horizontal, AmgiSpacing.xl)
         .padding(.bottom, AmgiSpacing.xxl)
     }

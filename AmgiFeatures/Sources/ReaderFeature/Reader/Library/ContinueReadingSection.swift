@@ -50,10 +50,10 @@ struct ContinueReadingSection: View {
     }
 
     private var sectionHeader: some View {
-        Text("CONTINUE READING", bundle: .module)
-            .amgiFont(.captionBold)
-            .tracking(1.4)
-            .foregroundStyle(palette.textSecondary)
+        Text("Continue Reading", bundle: .module)
+            .amgiFont(.sectionHeading)
+            .foregroundStyle(palette.textPrimary)
+            .accessibilityAddTraits(.isHeader)
             .padding(.horizontal, 16)
     }
 }

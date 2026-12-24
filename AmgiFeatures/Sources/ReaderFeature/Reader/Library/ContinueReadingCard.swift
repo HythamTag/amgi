@@ -12,7 +12,7 @@ import SwiftUI
 struct ContinueReadingCard: View {
     let item: ContinueReadingItem
 
-    private static let coverWidth: CGFloat = 220
+    private static let coverWidth: CGFloat = 150
     private static let coverAspect: CGFloat = 100.0 / 136.0
 
     @Environment(\.palette) private var palette
@@ -21,11 +21,11 @@ struct ContinueReadingCard: View {
         VStack(alignment: .leading, spacing: 8) {
             cover
             Text(item.title)
-                .amgiFont(.cardTitle)
+                .amgiFont(.bodyEmphasis)
                 .lineLimit(2)
                 .foregroundStyle(palette.textPrimary)
             Text(subtitle)
-                .amgiFont(.body)
+                .amgiFont(.caption)
                 .foregroundStyle(palette.textSecondary)
                 .lineLimit(1)
             ProgressView(value: item.progress)

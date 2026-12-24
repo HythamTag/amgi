@@ -133,6 +133,11 @@ final class ReaderLibraryModel {
         state = .loaded(data)
     }
 
+    func refreshProgress(bookID: String, searchText: String, sortMode: BookshelfSortMode) async {
+        progressByBook[bookID] = await progress.resolved(bookID: bookID)
+        rebuildViewData(searchText: searchText, sortMode: sortMode)
+    }
+
     func importEPUBs(_ urls: [URL], searchText: String, sortMode: BookshelfSortMode) async {
         var succeeded = 0
         let epubLibraryClient = epubLibraryClient

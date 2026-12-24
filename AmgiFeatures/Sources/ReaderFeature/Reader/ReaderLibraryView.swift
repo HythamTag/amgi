@@ -86,7 +86,7 @@ package struct ReaderLibraryView: View {
             onConfigure: { showConfiguration = true },
             onRetry: { model.startReload(searchText: searchText, sortMode: sortMode) }
         )
-        .navigationTitle(L("Library"))
+        .navigationTitle(L("Read"))
         .navigationBarTitleDisplayMode(.large)
         .toolbar { toolbarContent }
         .searchable(
@@ -99,6 +99,10 @@ package struct ReaderLibraryView: View {
         .onChange(of: sortModeRaw) { _, _ in model.rebuildViewData(searchText: searchText, sortMode: sortMode) }
         .onChange(of: deckName) { _, _ in model.startReload(searchText: searchText, sortMode: sortMode) }
         .refreshable { await model.reload(searchText: searchText, sortMode: sortMode) }
+        .onReceive(NotificationCenter.default.publisher(for: .amgiReaderProgressSaved)) { note in
+            guard let bookID = note.userInfo?["bookID"] as? String else { return }
+            Task { await model.refreshProgress(bookID: bookID, searchText: searchText, sortMode: sortMode) }
+        }
         .task(id: refreshID) { model.startReload(searchText: searchText, sortMode: sortMode) }
         .sheet(isPresented: $showConfiguration) {
             NavigationStack {

@@ -36,6 +36,10 @@ struct ReaderBookDetailView: View {
                   bookID == book.id else { return }
             Task { await model.load(book: book) }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .amgiReaderProgressSaved)) { note in
+            guard note.userInfo?["bookID"] as? String == book.id else { return }
+            Task { savedProgress = await progress.resolved(bookID: book.id) }
+        }
     }
 }
 
@@ -65,61 +69,68 @@ private struct ReaderBookDetailContent: View {
         return false
     }
 
-    private var overallProgressPercent: Int {
-        let total = book.chapters.count
-        guard total > 0 else { return 0 }
-        guard let saved = savedProgress,
-              let savedIndex = book.chapters.firstIndex(where: { $0.id == saved.chapterID }) else {
-            return 0
-        }
-        let completed = Double(savedIndex)
-        let combined = (completed + saved.progress) / Double(total)
-        return Int((combined * 100).rounded())
-    }
+    private var currentIndex: Int? { book.chapterIndex(of: savedProgress) }
+    private var fraction: Double { book.fractionRead(savedProgress) }
 
-    private var currentChapterIndex: Int? {
-        guard let saved = savedProgress else { return nil }
-        return book.chapters.firstIndex(where: { $0.id == saved.chapterID })
-    }
+    @State private var isReading = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                BookHeaderView(
-                    book: book,
-                    coverURL: coverURL,
-                    isEPUB: isEPUB
-                )
-                ContinueBlock(
-                    percent: overallProgressPercent,
-                    resumeIndex: resumeChapterIndex,
-                    destination: destinationForChapter(at:)
-                )
-                ChaptersSection(
-                    book: book,
-                    pageRanges: pageRanges,
-                    cardsByChapter: cardsByChapter,
-                    currentIndex: currentChapterIndex,
-                    isChapterComplete: isChapterComplete(at:),
-                    destination: destinationForChapter(at:)
-                )
+        List {
+            Section {
+                VStack(spacing: AmgiSpacing.xl) {
+                    BookHeaderView(book: book, coverURL: coverURL, isEPUB: isEPUB)
+                    if !book.chapters.isEmpty { readButton }
+                }
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
+            Section {
+                ForEach(Array(book.chapters.enumerated()), id: \.element.id) { index, chapter in
+                    NavigationLink {
+                        destinationForChapter(at: index)
+                    } label: {
+                        ChapterRow(
+                            index: index,
+                            chapter: chapter,
+                            pageRange: pageRanges[chapter.id],
+                            cardsAdded: cardsByChapter[chapter.id] ?? 0,
+                            isComplete: isChapterComplete(at: index),
+                            isCurrent: currentIndex == index
+                        )
+                    }
+                }
+            } header: {
+                Text("Chapters", bundle: .module)
+            }
+            .groupedRows()
         }
+        .groupedPage()
+        // A book changed since then may not have the saved chapter any more.
+        .navigationDestination(isPresented: $isReading) { destinationForChapter(at: currentIndex ?? 0) }
     }
 
-    /// The chapter we resume into when the user taps "Continue". Defaults
-    /// to the first chapter on a brand-new book; otherwise picks the
-    /// last-read chapter index, falling back to 0 if the saved chapterID
-    /// can't be matched (book mutated since last read, for example).
-    private var resumeChapterIndex: Int {
-        if let saved = savedProgress,
-           let index = book.chapters.firstIndex(where: { $0.id == saved.chapterID }) {
-            return index
+    private var readButton: some View {
+        VStack(spacing: AmgiSpacing.md) {
+            Button { isReading = true } label: {
+                Group {
+                    if fraction > 0 {
+                        Text("Continue · \(Int((fraction * 100).rounded()))%", bundle: .module)
+                    } else {
+                        Text("Start Reading", bundle: .module)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+
+            if fraction > 0 {
+                ProgressView(value: min(fraction, 1))
+                    .accessibilityHidden(true)
+            }
         }
-        return 0
+        .frame(maxWidth: 320)
     }
 }
 
@@ -222,78 +233,7 @@ private struct BookHeaderView: View {
     }
 }
 
-// MARK: - Continue block
-
-private struct ContinueBlock<Destination: View>: View {
-    let percent: Int
-    let resumeIndex: Int
-    @ViewBuilder var destination: (Int) -> Destination
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(spacing: 8) {
-            NavigationLink {
-                destination(resumeIndex)
-            } label: {
-                Text("Continue · \(percent)%", bundle: .module)
-                    .amgiFont(.cardTitle)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(palette.accent, in: RoundedRectangle(cornerRadius: AmgiRadius.inset))
-            }
-            .buttonStyle(.pressScale)
-
-            ProgressView(value: Double(percent), total: 100)
-                .progressViewStyle(.linear)
-                .tint(palette.accent)
-        }
-    }
-}
-
-// MARK: - Chapters section
-
-private struct ChaptersSection<Destination: View>: View {
-    let book: ReaderBook
-    let pageRanges: [Int64: ClosedRange<Int>]
-    let cardsByChapter: [Int64: Int]
-    let currentIndex: Int?
-    let isChapterComplete: (Int) -> Bool
-    @ViewBuilder var destination: (Int) -> Destination
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("CHAPTERS", bundle: .module)
-                .amgiFont(.captionBold)
-                .foregroundStyle(palette.textSecondary)
-                .padding(.top, 8)
-            VStack(spacing: 0) {
-                ForEach(Array(book.chapters.enumerated()), id: \.element.id) { index, chapter in
-                    NavigationLink {
-                        destination(index)
-                    } label: {
-                        ChapterRow(
-                            index: index,
-                            chapter: chapter,
-                            pageRange: pageRanges[chapter.id],
-                            cardsAdded: cardsByChapter[chapter.id] ?? 0,
-                            isComplete: isChapterComplete(index),
-                            isCurrent: currentIndex == index
-                        )
-                    }
-                    .buttonStyle(.pressScale)
-                    if index < book.chapters.count - 1 {
-                        Divider().padding(.leading, 48)
-                    }
-                }
-            }
-            .background(palette.surface, in: RoundedRectangle(cornerRadius: AmgiRadius.inset))
-        }
-    }
-}
+// MARK: - Chapters
 
 private struct ChapterRow: View {
     let index: Int
@@ -320,14 +260,7 @@ private struct ChapterRow: View {
                         .foregroundStyle(palette.textSecondary)
                 }
             }
-            Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
-                .amgiFont(.captionBold)
-                .foregroundStyle(palette.textTertiary)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 12)
-        .contentShape(Rectangle())
     }
 
     @ViewBuilder

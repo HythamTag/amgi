@@ -78,8 +78,7 @@ package struct OnboardingView: View {
                         Button(L("Back")) {
                             withAnimation(AmgiMotion.standard) { showServerSetup = false }
                         }
-                        .amgiFont(.caption)
-                        .foregroundStyle(palette.textSecondary)
+                        .frame(minHeight: 44)
                     }
                     .transition(.opacity)
                 } else {
@@ -104,7 +103,8 @@ package struct OnboardingView: View {
                     .transition(.opacity)
                 }
             }
-            .padding(.horizontal, 32)
+            .frame(maxWidth: 480)
+            .padding(.horizontal, AmgiSpacing.xxl)
 
             Text("You can change this anytime in sync settings", bundle: .module)
                 .amgiFont(.micro)
@@ -112,6 +112,7 @@ package struct OnboardingView: View {
 
             Spacer()
         }
+        .frame(maxWidth: .infinity)
         .background(palette.background)
     }
 

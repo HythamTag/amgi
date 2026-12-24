@@ -75,6 +75,7 @@ struct ReaderProgressCoordinator {
         guard let store, let token, lifecycle.current == token else { return nil }
         store.save(bookID: bookID, chapterID: chapterID, progress: progress)
         store.markPendingPush(bookID: bookID)
+        NotificationCenter.default.post(name: .amgiReaderProgressSaved, object: nil, userInfo: ["bookID": bookID])
         return Task(priority: .background) { await push(bookID: bookID) }
     }
 
@@ -103,5 +104,24 @@ struct ReaderProgressCoordinator {
         } catch {
             Log.reader.error("Reading-progress push failed for \(bookID, privacy: .public): \(error)")
         }
+    }
+}
+
+extension Notification.Name {
+    /// A closing chapter saves after the page below it has appeared, so the
+    /// shelf and the book page need to be told.
+    static let amgiReaderProgressSaved = Notification.Name("amgiReaderProgressSaved")
+}
+
+extension ReaderBook {
+    func chapterIndex(of saved: ReaderSavedProgress?) -> Int? {
+        saved.flatMap { saved in chapters.firstIndex { $0.id == saved.chapterID } }
+    }
+
+    /// How much of the book is read. The saved progress counts within its
+    /// chapter only.
+    func fractionRead(_ saved: ReaderSavedProgress?) -> Double {
+        guard let saved, let index = chapterIndex(of: saved) else { return 0 }
+        return (Double(index) + min(max(saved.progress, 0), 1)) / Double(chapters.count)
     }
 }

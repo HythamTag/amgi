@@ -14,10 +14,7 @@ struct AllBooksSection: View {
     let bookForId: (String) -> ReaderBook?
     let progress: ReaderProgressCoordinator
 
-    private let columns: [GridItem] = Array(
-        repeating: GridItem(.flexible(minimum: 0, maximum: .infinity), spacing: 14, alignment: .top),
-        count: 3
-    )
+    private let columns = [GridItem(.adaptive(minimum: 104, maximum: 160), spacing: AmgiSpacing.lg, alignment: .top)]
 
     @Environment(\.palette) private var palette
     /// Anchors each book's detail push to the cover the user tapped, so the
@@ -26,13 +23,13 @@ struct AllBooksSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("ALL BOOKS", bundle: .module)
-                .amgiFont(.captionBold)
-                .tracking(1.4)
-                .foregroundStyle(palette.textSecondary)
+            Text("All Books", bundle: .module)
+                .amgiFont(.sectionHeading)
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 16)
 
-            LazyVGrid(columns: columns, spacing: 18) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: AmgiSpacing.xl) {
                 ForEach(items) { item in
                     if let book = bookForId(item.id) {
                         NavigationLink {

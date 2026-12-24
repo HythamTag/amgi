@@ -55,22 +55,23 @@ enum ReaderLibraryViewDataBuilder {
                 || (book.author?.localizedCaseInsensitiveContains(query) ?? false)
         }
 
+        // Two decks can hold the same book.
         let progressByID: [String: ReaderSavedProgress] = Dictionary(
-            uniqueKeysWithValues: filtered.compactMap { book in
-                progressFor(book.id).map { (book.id, $0) }
-            }
+            filtered.compactMap { book in progressFor(book.id).map { (book.id, $0) } },
+            uniquingKeysWith: { first, _ in first }
         )
 
         let continueReading: [ContinueReadingItem] = Array(
             filtered.compactMap { book -> ContinueReadingItem? in
-                guard let p = progressByID[book.id], p.progress > 0, p.progress < 1 else {
+                let fraction = book.fractionRead(progressByID[book.id])
+                guard let p = progressByID[book.id], fraction > 0, fraction < 0.995 else {
                     return nil
                 }
                 return ContinueReadingItem(
                     id: book.id,
                     title: book.title,
                     surname: BookMetaFormatters.surname(from: book.author),
-                    progress: p.progress,
+                    progress: fraction,
                     updatedAt: p.updatedAt,
                     coverArt: coverArt(for: book, epubCoverURLFor: epubCoverURLFor)
                 )
@@ -87,8 +88,8 @@ enum ReaderLibraryViewDataBuilder {
                     let rhsDate = progressByID[rhs.id]?.updatedAt ?? .distantPast
                     if lhsDate != rhsDate { return lhsDate > rhsDate }
                 case .progress:
-                    let lhsProgress = progressByID[lhs.id]?.progress ?? 0
-                    let rhsProgress = progressByID[rhs.id]?.progress ?? 0
+                    let lhsProgress = lhs.fractionRead(progressByID[lhs.id])
+                    let rhsProgress = rhs.fractionRead(progressByID[rhs.id])
                     if lhsProgress != rhsProgress { return lhsProgress > rhsProgress }
                 case .title:
                     break
