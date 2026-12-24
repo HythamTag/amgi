@@ -6,6 +6,7 @@
 import AnkiKit
 import AppCore
 import Foundation
+import Theme
 
 /// What a list row shows of a note: readable text instead of the stored HTML.
 struct NoteSummary: Hashable {

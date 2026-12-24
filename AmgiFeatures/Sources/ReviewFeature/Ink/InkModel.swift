@@ -9,6 +9,7 @@ import Foundation
 import Observation
 import PencilKit
 import UIKit
+import Theme
 
 /// Where the pencil writes.
 enum InkPlacement: String {

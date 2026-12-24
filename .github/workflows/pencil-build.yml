@@ -1,6 +1,6 @@
 name: Pencil build
 
-# Builds the unsigned app, and in parallel tests it in an iPad simulator and
+# Builds the unsigned app, then tests it in an iPad simulator and
 # takes pictures of the main screens.
 on:
   workflow_dispatch:
@@ -122,6 +122,7 @@ jobs:
           git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" build-output
 
   screens:
+    needs: app
     runs-on: macos-26
     timeout-minutes: 120
     steps:
