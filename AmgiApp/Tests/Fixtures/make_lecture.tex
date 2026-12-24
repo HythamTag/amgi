@@ -1,0 +1,7 @@
+\documentclass[aspectratio=169,12pt]{beamer}\usepackage{amsmath}\setbeamertemplate{navigation symbols}{}
+\begin{document}
+\begin{frame}{Policy gradients}\begin{itemize}\item A policy $\pi_\theta(a\mid s)$ gives a probability to every action.\item We want the parameters $\theta$ with the highest expected return.\item Idea: follow the gradient of the return.\end{itemize}\end{frame}
+\begin{frame}{The policy gradient}The expected return of a path $\tau$ is\[J(\theta)=\int p_\theta(\tau)\,R(\tau)\,d\tau .\]Its gradient is again an expectation:\[\nabla_\theta J(\theta)=\mathbb{E}_{\tau\sim p_\theta}\big[\nabla_\theta\log p_\theta(\tau)\,R(\tau)\big].\]\end{frame}
+\begin{frame}{Baselines}Subtracting a baseline $b$ keeps the gradient unbiased:\[\mathbb{E}\big[\nabla_\theta\log p_\theta(\tau)\,b\big]=b\,\nabla_\theta\!\int p_\theta(\tau)\,d\tau=0 .\]A good baseline makes the estimate less noisy.\end{frame}
+\begin{frame}{Actor and critic}\begin{itemize}\item The critic estimates $Q(s,a)$.\item The actor follows $\nabla_\theta\log\pi_\theta(a\mid s)\,Q(s,a)$.\end{itemize}\end{frame}
+\end{document}

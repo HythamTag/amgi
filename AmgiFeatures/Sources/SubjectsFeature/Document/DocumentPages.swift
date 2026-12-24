@@ -1,0 +1,272 @@
+//
+//  DocumentPages.swift
+//  SubjectsFeature
+//
+
+import PencilKit
+import SwiftUI
+import UIKit
+
+/// The pages of a document, one below the other.
+struct DocumentPages: UIViewRepresentable {
+    struct Content: Equatable {
+        var layout: PaperLayout
+        var index: WritingIndex
+        var openDerivation: UUID?
+        var isPicking: Bool
+        var target: PageTarget?
+        var allowsFinger: Bool
+        var accent: Color
+    }
+
+    let model: DocumentModel
+    let content: Content
+
+    func makeUIView(context: Context) -> DocumentPagesView {
+        DocumentPagesView(model: model, content: content)
+    }
+
+    func updateUIView(_ view: DocumentPagesView, context: Context) {
+        view.show(content)
+    }
+}
+
+final class DocumentPagesView: UIView, UIScrollViewDelegate {
+    static let maximumZoom: CGFloat = 5
+
+    let scrollView = UIScrollView()
+    private let model: DocumentModel
+    private let paper = UIView()
+    private let formulaPicker = FormulaPickerView()
+    private var content: DocumentPages.Content
+    /// What the pages on screen show. Behind `content` while someone writes.
+    private var layout: PaperLayout
+    private(set) var pages: [Int: PageView] = [:]
+    private var zoom: CGFloat = 1
+    private var laidOutWidth: CGFloat = 0
+    private var shownTarget: PageTarget?
+    private var isSettling = false
+
+    /// Points on screen for one point on paper, without a pinch in progress.
+    private var scale: CGFloat { max(bounds.width, 1) / layout.size.width * zoom }
+
+    private var isWriting: Bool { pages.values.contains { $0.isWriting } }
+
+    init(model: DocumentModel, content: DocumentPages.Content) {
+        self.model = model
+        self.content = content
+        layout = content.layout
+        super.init(frame: .zero)
+        clipsToBounds = true
+        scrollView.delegate = self
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.contentInset.bottom = WritingTools.paletteHeight
+        scrollView.alwaysBounceVertical = true
+        scrollView.accessibilityIdentifier = "subjects.document"
+        // The pencil writes; it never scrolls or zooms.
+        let hands = [UITouch.TouchType.direct, .indirect, .indirectPointer].map { NSNumber(value: $0.rawValue) }
+        scrollView.panGestureRecognizer.allowedTouchTypes = hands
+        scrollView.pinchGestureRecognizer?.allowedTouchTypes = hands
+        scrollView.addSubview(paper)
+        addSubview(scrollView)
+        formulaPicker.isHidden = true
+        formulaPicker.onPick = { [weak self] in self?.picked($0) }
+        addSubview(formulaPicker)
+        apply(content)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    // MARK: Changes from the model
+
+    func show(_ new: DocumentPages.Content) {
+        guard new != content else { return }
+        content = new
+        apply(new)
+    }
+
+    private func apply(_ content: DocumentPages.Content) {
+        scrollView.panGestureRecognizer.minimumNumberOfTouches = content.allowsFinger ? 2 : 1
+        formulaPicker.isHidden = !content.isPicking
+        tintColor = UIColor(content.accent)
+        updateLayout()
+        for page in pages.values { showMarks(on: page) }
+        goToTarget()
+        if content.openDerivation == nil { returnPalette() }
+    }
+
+    /// New paper waits until the pencil is up.
+    private func updateLayout() {
+        guard layout != content.layout, !isWriting else { return }
+        let top = topOnPaper
+        layout = content.layout
+        if laidOutWidth > 0 { settle(at: top) }
+    }
+
+    private func showMarks(on page: PageView) {
+        let marks = content.index.sortedDerivations
+            .filter { $0.page == page.number }
+            .enumerated()
+            .map { (derivation: $1, number: $0 + 1) }
+        page.show(marks: marks, open: content.openDerivation, accent: tintColor)
+        page.highlight(shownTarget?.page == page.number ? shownTarget?.rect : nil)
+    }
+
+    private func goToTarget() {
+        guard let target = content.target, target != shownTarget, laidOutWidth > 0,
+              layout.pages.indices.contains(target.page) else { return }
+        shownTarget = target
+        let page = layout.pages[target.page]
+        var top = page.minY - PaperLayout.gap
+        var left: CGFloat = 0
+        if let rect = target.rect {
+            let screen = CGSize(width: bounds.width / scale, height: bounds.height / scale)
+            // The whole slide if it fits, or else the formula in the upper part.
+            if rect.maxY > screen.height * 0.8 { top = page.minY + rect.minY - screen.height * 0.3 }
+            left = page.minX + rect.midX - screen.width / 2
+        }
+        scrollView.contentOffset = allowed(CGPoint(x: left * scale, y: top * scale))
+        updatePages()
+        for page in pages.values { showMarks(on: page) }
+    }
+
+    /// Another sheet of paper had the palette and is gone.
+    private func returnPalette() {
+        guard window != nil, let page = pages[model.currentPage] else { return }
+        if !pages.values.contains(where: { model.tools.isActive($0.canvas) }) { model.tools.activate(page.canvas) }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        returnPalette()
+    }
+
+    // MARK: Layout
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let top = topOnPaper
+        scrollView.frame = bounds
+        formulaPicker.frame = bounds
+        guard bounds.width > 0 else { return }
+        if bounds.width != laidOutWidth {
+            settle(at: laidOutWidth > 0 ? top : .zero)
+            laidOutWidth = bounds.width
+            goToTarget()
+            returnPalette()
+        } else {
+            updatePages()
+        }
+    }
+
+    /// What is at the top left corner of the screen.
+    private var topOnPaper: CGPoint {
+        guard laidOutWidth > 0 else { return .zero }
+        let scale = laidOutWidth / layout.size.width * zoom
+        return CGPoint(x: scrollView.contentOffset.x / scale, y: scrollView.contentOffset.y / scale)
+    }
+
+    /// Lays all pages out at the present scale, with `top` in the corner.
+    private func settle(at top: CGPoint) {
+        isSettling = true
+        scrollView.minimumZoomScale = 1
+        scrollView.maximumZoomScale = 1
+        scrollView.zoomScale = 1
+        paper.frame = CGRect(x: 0, y: 0, width: layout.size.width * scale, height: layout.size.height * scale)
+        scrollView.contentSize = paper.frame.size
+        for page in pages.values where page.superview != nil { place(page) }
+        scrollView.contentOffset = allowed(CGPoint(x: top.x * scale, y: top.y * scale))
+        scrollView.minimumZoomScale = 1 / zoom
+        scrollView.maximumZoomScale = Self.maximumZoom / zoom
+        isSettling = false
+        updatePages()
+        loadDetails()
+    }
+
+    private func allowed(_ offset: CGPoint) -> CGPoint {
+        let end = CGPoint(
+            x: scrollView.contentSize.width - scrollView.bounds.width,
+            y: scrollView.contentSize.height + scrollView.contentInset.bottom - scrollView.bounds.height
+        )
+        return CGPoint(x: min(max(offset.x, 0), max(end.x, 0)), y: min(max(offset.y, 0), max(end.y, 0)))
+    }
+
+    private func place(_ page: PageView) {
+        guard layout.pages.indices.contains(page.number) else { return }
+        page.place(in: layout.pages[page.number], slide: layout.slides[page.number], scale: scale)
+    }
+
+    /// Keeps the pages on screen, those next to them, and the one that holds
+    /// the palette.
+    private func updatePages() {
+        guard !isSettling, bounds.width > 0, !layout.pages.isEmpty else { return }
+        let now = scale * scrollView.zoomScale
+        let top = scrollView.contentOffset.y / now
+        let height = bounds.height / now
+        let near = layout.pages(from: top - height * 0.7, to: top + height * 1.7)
+        for (number, page) in pages where !near.contains(number) && !model.tools.isActive(page.canvas) {
+            page.stopLoading()
+            page.removeFromSuperview()
+            if !page.hasHistory { pages[number] = nil }
+        }
+        for number in near where pages[number]?.superview == nil {
+            let page = pages[number] ?? newPage(number)
+            paper.addSubview(page)
+            place(page)
+            showMarks(on: page)
+        }
+        let current = layout.page(at: top + height * 0.4)
+        if current != model.currentPage {
+            // Not while SwiftUI is still updating this view.
+            Task { [model] in model.pageBecameCurrent(current) }
+        }
+    }
+
+    private func newPage(_ number: Int) -> PageView {
+        let page = PageView(number: number, model: model)
+        page.onOpen = { [weak self] in self?.model.open($0) }
+        page.onWritingEnd = { [weak self] in self?.updateLayout() }
+        pages[number] = page
+        return page
+    }
+
+    private func loadDetails() {
+        for page in pages.values where page.superview != nil {
+            page.loadDetail(visible: page.convert(bounds, from: self))
+        }
+    }
+
+    private func picked(_ rect: CGRect) {
+        let offset = scrollView.contentOffset
+        var onPaper = CGRect(
+            x: (rect.minX + offset.x) / scale, y: (rect.minY + offset.y) / scale,
+            width: rect.width / scale, height: rect.height / scale
+        )
+        // A tap instead of a circle: take what is around it.
+        if onPaper.width < 30 { onPaper = onPaper.insetBy(dx: -120, dy: 0) }
+        if onPaper.height < 16 { onPaper = onPaper.insetBy(dx: 0, dy: -35) }
+        guard let part = layout.slidePart(in: onPaper) else { return }
+        model.addDerivation(page: part.page, rect: part.rect)
+    }
+
+    // MARK: UIScrollViewDelegate
+
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? { paper }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { updatePages() }
+
+    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale pinch: CGFloat) {
+        guard pinch != 1 else { return }
+        let now = scale * pinch
+        let top = CGPoint(x: scrollView.contentOffset.x / now, y: scrollView.contentOffset.y / now)
+        zoom = min(max(zoom * pinch, 1), Self.maximumZoom)
+        settle(at: top)
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { loadDetails() }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { loadDetails() }
+    }
+}

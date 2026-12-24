@@ -1,0 +1,220 @@
+//
+//  DerivationPanel.swift
+//  SubjectsFeature
+//
+
+import PencilKit
+import SwiftUI
+import Theme
+import UI
+import UIKit
+
+/// The page that belongs to one formula: the formula on top, below it paper
+/// without an end.
+struct DerivationPanel: View {
+    /// Narrower than a slide, so that the pen is as thick as on the slide
+    /// beside it.
+    static let paperWidth: CGFloat = 700
+
+    /// Writing it again from memory: first without the steps, then with them.
+    private enum Test { case off, writing, comparing }
+
+    let model: DocumentModel
+    let derivation: Derivation
+
+    @Environment(\.palette) private var palette
+    @State private var formula: UIImage?
+    @State private var test = Test.off
+    @State private var attempt = PKDrawing()
+    @State private var isRenaming = false
+    @State private var newTitle = ""
+    @State private var confirmsDelete = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+            formulaPicture
+            Divider()
+            paper
+        }
+        .background(palette.surface)
+        .task(id: derivation.id) { await loadFormula() }
+        .alert(L("Rename Derivation"), isPresented: $isRenaming) {
+            TextField(L("Derivation"), text: $newTitle)
+            Button(L("Cancel"), role: .cancel) {}
+            Button(L("Rename")) { model.rename(derivation, to: newTitle) }
+        }
+        .confirmationDialog(L("Delete this derivation?"), isPresented: $confirmsDelete, titleVisibility: .visible) {
+            Button(L("Delete"), role: .destructive) { model.delete(derivation) }
+        } message: {
+            Text("Its writing is deleted too. The document stays as it is.", bundle: .module)
+        }
+    }
+
+    // MARK: Header
+
+    private var header: some View {
+        HStack(spacing: AmgiSpacing.md) {
+            Text(verbatim: "\(model.index.number(of: derivation))")
+                .amgiFont(.captionBold)
+                .foregroundStyle(palette.onAccent)
+                .frame(width: 30, height: 30)
+                .background(palette.accent, in: .circle)
+                .accessibilityHidden(true)
+            Text(title)
+                .amgiFont(.bodyEmphasis)
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: AmgiSpacing.sm)
+            testButton
+            Menu {
+                Button(L("Rename…"), systemImage: "pencil") {
+                    newTitle = derivation.title
+                    isRenaming = true
+                }
+                Button(L("Delete…"), systemImage: "trash", role: .destructive) { confirmsDelete = true }
+            } label: {
+                Label(L("Derivation Options"), systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            Button(L("Close Derivation"), systemImage: "xmark.circle.fill") { model.closeDerivation() }
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+                .accessibilityIdentifier("subjects.derivation.close")
+        }
+        .padding(.leading, AmgiSpacing.lg)
+        .padding(.trailing, AmgiSpacing.sm)
+        .padding(.vertical, AmgiSpacing.xs)
+    }
+
+    private var title: String {
+        switch test {
+        case .off: model.title(of: derivation)
+        case .writing: L("From memory")
+        case .comparing: L("Compare")
+        }
+    }
+
+    @ViewBuilder
+    private var testButton: some View {
+        switch test {
+        case .off:
+            Button(L("Test Me")) {
+                attempt = PKDrawing()
+                test = .writing
+            }
+            .buttonStyle(.bordered)
+            .disabled(!model.writtenDerivations.contains(derivation.id))
+            .accessibilityIdentifier("subjects.derivation.test")
+        case .writing:
+            Button(L("Show Steps")) { test = .comparing }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("subjects.derivation.compare")
+        case .comparing:
+            Button(L("Done")) { test = .off }
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
+    // MARK: Formula
+
+    private var formulaPicture: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
+            Button {
+                model.show(page: derivation.page, rect: derivation.rect)
+            } label: {
+                Text("Formula from page \(derivation.page + 1)", bundle: .module)
+                    .amgiFont(.caption)
+            }
+            Group {
+                if let formula {
+                    Image(uiImage: formula)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    Rectangle()
+                        .fill(palette.surface)
+                        .aspectRatio(max(derivation.rect.width / max(derivation.rect.height, 1), 1), contentMode: .fit)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: 150, alignment: .leading)
+            .clipShape(.rect(cornerRadius: AmgiRadius.small))
+            .accessibilityLabel(L("Formula from page \(derivation.page + 1)"))
+        }
+        .padding(.horizontal, AmgiSpacing.lg)
+        .padding(.bottom, AmgiSpacing.md)
+    }
+
+    private func loadFormula() async {
+        test = .off
+        formula = nil
+        let area = derivation.rect.insetBy(dx: -8, dy: -8)
+        formula = await model.renderer.image(page: derivation.page, region: area, pixels: min(area.width * 3, 3000))
+    }
+
+    // MARK: Paper
+
+    private var key: InkKey { .derivation(derivation.id) }
+
+    @ViewBuilder
+    private var paper: some View {
+        switch test {
+        case .off:
+            PaperCanvas(drawing: model.drawing(for: key), tools: model.tools, width: Self.paperWidth) { [model, key] in
+                model.record($0, for: key)
+            }
+            .id(derivation.id)
+        case .writing:
+            PaperCanvas(drawing: PKDrawing(), tools: model.tools, width: Self.paperWidth) { attempt = $0 }
+                .id("test")
+        case .comparing:
+            ScrollView {
+                VStack(alignment: .leading, spacing: AmgiSpacing.xl) {
+                    InkPicture(title: L("From memory"), drawing: attempt)
+                    InkPicture(title: L("Your derivation"), drawing: model.drawing(for: key))
+                }
+                .padding(AmgiSpacing.lg)
+            }
+            .contentMargins(.bottom, WritingTools.paletteHeight, for: .scrollContent)
+            .background(palette.background)
+        }
+    }
+}
+
+/// Writing to read, not to change.
+private struct InkPicture: View {
+    let title: String
+    let drawing: PKDrawing
+
+    @Environment(\.palette) private var palette
+    @State private var picture: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
+            Text(title)
+                .amgiFont(.captionBold)
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            Group {
+                if let picture {
+                    Image(uiImage: picture)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: picture.size.width, alignment: .leading)
+                } else {
+                    Text("Nothing written", bundle: .module)
+                        .amgiFont(.body)
+                        .foregroundStyle(palette.textSecondary)
+                }
+            }
+            .padding(AmgiSpacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(uiColor: .white), in: .rect(cornerRadius: AmgiRadius.inset))
+        }
+        .onAppear { picture = drawing.picture() }
+    }
+}

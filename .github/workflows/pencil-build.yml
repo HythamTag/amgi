@@ -230,6 +230,9 @@ jobs:
           mkdir -p "$PROFILE"
           rm -f "$PROFILE"/collection.anki2*
           cp AmgiApp/Tests/Fixtures/demo.anki2 "$PROFILE/collection.anki2"
+          LECTURES="$DATA/Documents/Subjects/Reinforcement Learning/Lectures"
+          mkdir -p "$LECTURES"
+          cp "AmgiApp/Tests/Fixtures/Policy Gradients.pdf" "$LECTURES/"
           xcodebuild test-without-building \
             -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Debug \
             -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \

@@ -12,6 +12,7 @@ import DecksFeature
 import ReaderFeature
 import SettingsFeature
 import StatsFeature
+import SubjectsFeature
 import SwiftUI
 import Theme
 import SyncFeature
@@ -32,7 +33,7 @@ struct MainTabView: View {
     @Environment(\.startSync) private var startSync
 
     private enum MainTab: Hashable {
-        case library, browse, read, stats, settings
+        case library, subjects, browse, read, stats, settings
     }
 
     @State private var selection: MainTab = .library
@@ -52,6 +53,9 @@ struct MainTabView: View {
                         selection = .browse
                     }
                 )
+            }
+            Tab(L("Subjects"), systemImage: "folder", value: MainTab.subjects) {
+                SubjectsView(onStudy: onStudy)
             }
             Tab(L("Browse"), systemImage: "rectangle.and.text.magnifyingglass", value: MainTab.browse) {
                 BrowseView(deckRequest: $browseRequest)

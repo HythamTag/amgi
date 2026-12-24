@@ -38,6 +38,54 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
+    /// Writes on a slide, circles its formula and writes the derivation.
+    func testSubjects() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Subjects")
+        shot("subjects-1-list")
+        tap(app.staticTexts["Reinforcement Learning"].firstMatch)
+        shot("subjects-2-subject")
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        write(on: pages, from: 0.62, to: 0.82)
+        shot("subjects-3-slides", settle: 2)
+
+        tap(app.buttons["subjects.derivation.add"].firstMatch)
+        shot("subjects-4-circle")
+        let picker = app.otherElements["subjects.formulaPicker"].firstMatch
+        if picker.waitForExistence(timeout: 5) {
+            picker.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.35))
+                .press(forDuration: 0.1, thenDragTo: picker.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+        } else {
+            XCTFail("No formula picker")
+        }
+        let paper = app.scrollViews["subjects.paper"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 10))
+        write(on: paper, from: 0.1, to: 0.7)
+        shot("subjects-5-derivation", settle: 2)
+        tap(app.buttons["subjects.derivation.test"].firstMatch)
+        write(on: app.scrollViews["subjects.paper"].firstMatch, from: 0.1, to: 0.5)
+        shot("subjects-6-test")
+        tap(app.buttons["subjects.derivation.compare"].firstMatch)
+        shot("subjects-7-compare")
+        XCUIDevice.shared.orientation = .portrait
+        shot("subjects-8-portrait", settle: 2)
+        tap(app.buttons["subjects.derivation.close"].firstMatch)
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        shot("subjects-9-menu")
+        tap(app.buttons["Pages and Search"].firstMatch)
+        shot("subjects-10-pages", settle: 2)
+        print(app.debugDescription)
+    }
+
+    private func write(on paper: XCUIElement, from left: CGFloat, to right: CGFloat) {
+        for y in [0.2, 0.28] {
+            paper.coordinate(withNormalizedOffset: CGVector(dx: left, dy: y))
+                .press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: right, dy: y + 0.02)))
+        }
+    }
+
     private func sheet(_ name: String, menu: String, item: String?, close: String = "Cancel") {
         tap(app.buttons[menu].firstMatch)
         if let item { tap(app.buttons[item].firstMatch) }
@@ -77,13 +125,15 @@ final class ScreenTourUITests: XCTestCase {
         print(app.debugDescription)
     }
 
-    private func launch(_ orientation: UIDeviceOrientation, _ appearance: XCUIDevice.Appearance) {
+    private func launch(
+        _ orientation: UIDeviceOrientation, _ appearance: XCUIDevice.Appearance, extra: [String] = []
+    ) {
         XCUIDevice.shared.orientation = orientation
         XCUIDevice.shared.appearance = appearance
         app = XCUIApplication()
         app.launchArguments = [
             "-onboardingCompleted", "<true/>", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-        ]
+        ] + extra
         app.launch()
         XCTAssertTrue(app.staticTexts["Machine Learning"].firstMatch.waitForExistence(timeout: 30))
     }

@@ -1,0 +1,68 @@
+//
+//  PaperCanvasView.swift
+//  SubjectsFeature
+//
+
+import PencilKit
+import UIKit
+
+/// A PencilKit canvas with its own undo history. With the one of the window,
+/// "Undo" could change a page that is no longer on screen.
+final class PaperCanvasView: PKCanvasView {
+    private let history = UndoManager()
+    var onWindowChange: (() -> Void)?
+
+    override var undoManager: UndoManager? { history }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        contentInsetAdjustmentBehavior = .never
+        // Paper is white in every theme, so ink keeps its colours too.
+        overrideUserInterfaceStyle = .light
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        onWindowChange?()
+    }
+
+    /// Shows ink that was not just written: there is nothing to undo.
+    func load(_ newDrawing: PKDrawing) {
+        drawing = newDrawing
+        history.removeAllActions()
+    }
+
+    /// Paper that is `scale` times as large on screen. PencilKit draws the ink
+    /// at that size, so it stays sharp.
+    func setPaper(size: CGSize, scale: CGFloat) {
+        minimumZoomScale = min(minimumZoomScale, scale)
+        maximumZoomScale = max(maximumZoomScale, scale)
+        if zoomScale != scale { zoomScale = scale }
+        minimumZoomScale = scale
+        maximumZoomScale = scale
+        let content = CGSize(width: size.width * scale, height: size.height * scale)
+        if contentSize != content { contentSize = content }
+    }
+}
+
+extension PKDrawing {
+    /// A picture of the ink, or `nil` for empty paper.
+    func picture(scale: CGFloat = 2) -> UIImage? {
+        guard !strokes.isEmpty, !bounds.isEmpty else { return nil }
+        return picture(of: bounds.insetBy(dx: -12, dy: -12), scale: scale)
+    }
+
+    /// In the colours of light paper, whatever the theme of the app.
+    func picture(of rect: CGRect, scale: CGFloat) -> UIImage {
+        var picture = UIImage()
+        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+            picture = image(from: rect, scale: scale)
+        }
+        return picture
+    }
+}

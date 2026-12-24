@@ -1,0 +1,98 @@
+//
+//  WritingFolder.swift
+//  SubjectsFeature
+//
+
+import CoreGraphics
+import Foundation
+
+/// A page of its own for one formula of a document.
+struct Derivation: Codable, Identifiable, Hashable, Sendable {
+    let id: UUID
+    var title: String
+    /// Counted from zero.
+    let page: Int
+    /// The formula, in the coordinates of `PaperLayout`.
+    let rect: CGRect
+    let created: Date
+}
+
+/// What belongs to a document besides the ink.
+struct WritingIndex: Codable, Equatable, Sendable {
+    var derivations: [Derivation] = []
+    /// Extra paper below a page, by page.
+    var space: [Int: CGFloat] = [:]
+    var lastPage = 0
+
+    /// In reading order.
+    var sortedDerivations: [Derivation] {
+        derivations.sorted { ($0.page, $0.rect.minY, $0.created) < ($1.page, $1.rect.minY, $1.created) }
+    }
+
+    /// The number in the mark on the slide: every page starts at 1.
+    func number(of derivation: Derivation) -> Int {
+        let onPage = sortedDerivations.filter { $0.page == derivation.page }
+        return (onPage.firstIndex { $0.id == derivation.id } ?? 0) + 1
+    }
+}
+
+enum InkKey: Hashable, Sendable {
+    case page(Int)
+    case derivation(UUID)
+
+    var fileName: String {
+        switch self {
+        case .page(let index): "page-\(index + 1).ink"
+        case .derivation(let id): "derivation-\(id.uuidString).ink"
+        }
+    }
+}
+
+/// The folder with everything written on one document. The document itself is
+/// never touched.
+struct WritingFolder: Sendable {
+    let url: URL
+
+    private var indexURL: URL { url.appending(path: "index.json") }
+
+    func loadIndex() -> WritingIndex {
+        guard let data = try? Data(contentsOf: indexURL) else { return WritingIndex() }
+        do {
+            return try JSONDecoder().decode(WritingIndex.self, from: data)
+        } catch {
+            setAside(indexURL)
+            return WritingIndex()
+        }
+    }
+
+    func save(_ index: WritingIndex) throws {
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try JSONEncoder().encode(index).write(to: indexURL, options: .atomic)
+    }
+
+    func ink(_ key: InkKey) -> Data? {
+        try? Data(contentsOf: url.appending(path: key.fileName))
+    }
+
+    /// `nil` removes the file: an empty page needs none.
+    func save(_ ink: Data?, for key: InkKey) throws {
+        let file = url.appending(path: key.fileName)
+        if let ink {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try ink.write(to: file, options: .atomic)
+        } else if FileManager.default.fileExists(atPath: file.path) {
+            try FileManager.default.removeItem(at: file)
+        }
+    }
+
+    /// Ink that can't be read is kept under another name, so that the next
+    /// stroke does not replace it.
+    func setAside(_ key: InkKey) {
+        setAside(url.appending(path: key.fileName))
+    }
+
+    private func setAside(_ file: URL) {
+        let kept = file.appendingPathExtension("damaged-\(Int(Date.now.timeIntervalSince1970))")
+        try? FileManager.default.moveItem(at: file, to: kept)
+    }
+}

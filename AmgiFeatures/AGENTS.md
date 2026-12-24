@@ -84,7 +84,7 @@ The following list omits the `Feature` suffix:
 - `Reader → Browse`
 - `Settings → Browse, Review, Sync, Templates`
 - `Intents → Sync`
-- `Root → Decks, Reader, Review, Settings, Stats, Sync`
+- `Root → Decks, Reader, Review, Settings, Stats, Subjects, Sync`
 
 `RootFeature` supplies reader views through `AppShared` environment keys.
 Use `lookupPopup` for Review. Use `dictionarySettings` for Settings.
@@ -122,7 +122,7 @@ See `AmgiApp/AGENTS.md` for App Intents, Siri phrases and host resources.
 - Use one key per sentence. Never join translated fragments.
 - Supply English source text and translations for `zh-Hans`, `zh-Hant`, `ja` and `ko`.
   Preserve format specifiers. Preserve shortcut placeholders in every `stringSet` phrase.
-- `LocalizationCatalogTests` requires 20 specific catalog paths. Update the expected paths when you move a catalog.
+- `LocalizationCatalogTests` requires 21 specific catalog paths. Update the expected paths when you move a catalog.
 
 ## Module responsibilities
 

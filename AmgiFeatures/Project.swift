@@ -234,6 +234,20 @@ let project = AmgiModule.project(
             cxx: true
         ),
         AmgiModule.target(
+            "SubjectsFeature",
+            package: "AmgiFeatures",
+            dependencies: [
+                .target(name: "AppShared"),
+                .project(target: "AnkiKit", path: .relativeToRoot(".")),
+                .project(target: "Theme", path: .relativeToRoot("AmgiUI")),
+                .project(target: "UI", path: .relativeToRoot("AmgiUI")),
+                .external(name: "Sharing"),
+            ],
+            resources: [
+                .glob(pattern: .relativeToManifest("Sources/SubjectsFeature/Resources/Localizable.xcstrings")),
+            ]
+        ),
+        AmgiModule.target(
             "SyncFeature",
             package: "AmgiFeatures",
             dependencies: [
@@ -371,6 +385,7 @@ let project = AmgiModule.project(
                 .target(name: "ReviewFeature"),
                 .target(name: "SettingsFeature"),
                 .target(name: "StatsFeature"),
+                .target(name: "SubjectsFeature"),
                 .target(name: "SyncFeature"),
                 .project(target: "AnkiKit", path: .relativeToRoot(".")),
                 .project(target: "AnkiBackend", path: .relativeToRoot(".")),

@@ -1,0 +1,330 @@
+import CoreGraphics
+import Foundation
+import PDFKit
+import PencilKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import SubjectsFeature
+
+@MainActor
+private func line(from start: CGPoint, to end: CGPoint) -> PKStroke {
+    let points = (0...12).map { step in
+        let part = CGFloat(step) / 12
+        return PKStrokePoint(
+            location: CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part),
+            timeOffset: Double(step) * 0.01, size: CGSize(width: 6, height: 6),
+            opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2
+        )
+    }
+    return PKStroke(ink: PKInk(.pen, color: .black), path: PKStrokePath(controlPoints: points, creationDate: Date(timeIntervalSince1970: 0)))
+}
+
+@MainActor
+private func ink(atHeight y: CGFloat = 300) -> PKDrawing {
+    PKDrawing(strokes: [line(from: CGPoint(x: 100, y: y), to: CGPoint(x: 600, y: y))])
+}
+
+/// A folder that is gone after the test.
+private final class Workplace {
+    let url = URL.temporaryDirectory.appending(path: "SubjectsTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    let files: SubjectFiles
+
+    init() throws {
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        files = SubjectFiles(root: url.appending(path: "Subjects", directoryHint: .isDirectory))
+        _ = try files.subjects()
+    }
+
+    deinit { try? FileManager.default.removeItem(at: url) }
+
+    /// Slides of 960 × 540 points with a line of text each.
+    func makePDF(_ name: String, pages: Int, in folder: String = "Source") throws -> URL {
+        let parent = url.appending(path: folder, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        let target = parent.appending(path: "\(name).pdf")
+        let slide = CGRect(x: 0, y: 0, width: 960, height: 540)
+        try UIGraphicsPDFRenderer(bounds: slide).writePDF(to: target) { context in
+            for page in 1...pages {
+                context.beginPage()
+                "Gradient theorem on slide \(page)".draw(
+                    at: CGPoint(x: 96, y: 270), withAttributes: [.font: UIFont.systemFont(ofSize: 30)]
+                )
+            }
+        }
+        return target
+    }
+}
+
+@MainActor
+@Suite("Subjects", .serialized)
+struct SubjectsTests {
+    private let place: Workplace
+
+    init() throws { place = try Workplace() }
+
+    private func tools() throws -> WritingTools {
+        WritingTools(defaults: try #require(UserDefaults(suiteName: "SubjectsTests.\(UUID().uuidString)")), supportsPencil: true)
+    }
+
+    private func open(pages: Int = 5) throws -> (model: DocumentModel, subject: Subject, original: Data) {
+        let source = try place.makePDF("Lecture", pages: pages)
+        let subject = try place.files.create("RL")
+        try place.files.add(source, to: subject)
+        let file = try #require(place.files.contents(of: subject).documents.first)
+        let model = DocumentModel(file: file, folder: place.files.writing(on: file, of: subject), tools: try tools())
+        return (model, subject, try Data(contentsOf: source))
+    }
+
+    // MARK: Files
+
+    @Test func subjectsAreFoldersWithSafeNames() throws {
+        let files = place.files
+        let subject = try files.create(" Reinforcement/Learning ")
+        #expect(subject.name == "Reinforcement-Learning")
+        #expect(throws: SubjectFileError.self) { try files.create("Reinforcement-Learning") }
+        #expect(throws: SubjectFileError.self) { try files.create(" .. ") }
+        let renamed = try files.rename(subject, to: "RL")
+        #expect(try files.subjects().map(\.name) == ["RL"])
+        try files.delete(renamed)
+        #expect(try files.subjects().isEmpty)
+    }
+
+    @Test func addingKeepsFoldersAndNeverReplacesAFile() throws {
+        let files = place.files
+        let subject = try files.create("RL")
+        let first = try place.makePDF("Lecture 10", pages: 1, in: "RL/Lectures")
+        _ = try place.makePDF("Lecture 9", pages: 1, in: "RL/Lectures")
+        _ = try place.makePDF("Exam", pages: 1, in: "RL/Exams")
+        try Data("x".utf8).write(to: place.url.appending(path: "RL/Lectures/video.srt"))
+
+        try files.add(place.url.appending(path: "RL", directoryHint: .isDirectory), to: subject)
+        var contents = files.contents(of: subject)
+        #expect(contents.folders == ["Exams", "Lectures"])
+        #expect(contents.documents.map(\.name) == ["Exam", "Lecture 9", "Lecture 10"])
+
+        try files.add(first, to: subject)
+        try files.add(first, to: subject)
+        contents = files.contents(of: subject)
+        #expect(contents.documents.filter { $0.folder.isEmpty }.map(\.name) == ["Lecture 10", "Lecture 10 2"])
+        #expect(throws: SubjectFileError.self) {
+            try files.add(place.url.appending(path: "RL/Lectures/video.srt"), to: subject)
+        }
+    }
+
+    @Test func aDeckBelongsToASubject() throws {
+        let subject = try place.files.create("RL")
+        #expect(place.files.settings(of: subject) == SubjectSettings())
+        let settings = SubjectSettings(deckID: 42, deckName: "Reinforcement Learning")
+        try place.files.save(settings, of: subject)
+        #expect(place.files.settings(of: subject) == settings)
+        #expect(place.files.contents(of: subject) == SubjectContents())
+    }
+
+    @Test func notesAreSavedInTheirFile() throws {
+        let subject = try place.files.create("RL")
+        let file = try place.files.createNote("Week 1", in: subject)
+        #expect(try place.files.createNote("Week 1", in: subject).name == "Week 1 2")
+        let note = try NoteModel(file: file)
+        #expect(note.drawing.strokes.isEmpty)
+        note.record(ink())
+        note.save()
+        #expect(try NoteModel(file: file).drawing.strokes.count == 1)
+        #expect(place.files.contents(of: subject).notes.count == 2)
+    }
+
+    // MARK: Layout
+
+    @Test func everyPageIsEquallyWideAndExtraPaperMovesTheRest() {
+        let slides = [CGSize(width: 960, height: 540), CGSize(width: 595, height: 842)].map(PaperLayout.slide(for:))
+        #expect(slides.allSatisfy { $0.width == 1000 })
+        let plain = PaperLayout(slides: slides)
+        let roomy = PaperLayout(slides: slides, space: [0: 400])
+        #expect(roomy.pages[0].height == plain.pages[0].height + 400)
+        #expect(roomy.pages[1].minY == plain.pages[1].minY + 400)
+        #expect(plain.pages(from: 0, to: 100) == 0..<1)
+        #expect(plain.pages(from: 0, to: 5000) == 0..<2)
+        #expect(plain.pages(from: 9000, to: 9999).isEmpty)
+        #expect(plain.page(at: 9999) == 1)
+
+        // Mostly on the second page, and only as far as its slide goes.
+        let second = plain.pages[1]
+        let part = plain.slidePart(in: CGRect(x: -50, y: second.minY - 40, width: 400, height: 300))
+        #expect(part?.page == 1)
+        #expect(part?.rect.minX == 0)
+        #expect(part?.rect.minY == 0)
+        #expect(roomy.slidePart(in: CGRect(x: 100, y: roomy.pages[0].maxY - 100, width: 50, height: 50)) == nil)
+    }
+
+    // MARK: Writing
+
+    @Test func writingIsKeptBesideThePDFWhichNeverChanges() async throws {
+        let (model, subject, original) = try open()
+        model.record(ink(), for: .page(2))
+        model.addDerivation(page: 2, rect: CGRect(x: 100, y: 200, width: 300, height: 80))
+        let derivation = try #require(model.openDerivation)
+        model.rename(derivation, to: " Log trick ")
+        model.record(ink(atHeight: 900), for: .derivation(derivation.id))
+        #expect(model.writtenDerivations == [derivation.id])
+        model.pageBecameCurrent(2)
+        model.closeDerivation()
+        #expect(model.saveError == nil)
+
+        let again = DocumentModel(file: model.file, folder: model.folder, tools: try tools())
+        #expect(again.drawing(for: .page(2)).strokes.count == 1)
+        #expect(again.drawing(for: .page(1)).strokes.isEmpty)
+        #expect(again.drawing(for: .derivation(derivation.id)).strokes.count == 1)
+        #expect(again.index.derivations.map(\.title) == ["Log trick"])
+        #expect(again.currentPage == 2)
+        _ = try await again.export()
+        #expect(try Data(contentsOf: model.file.url) == original)
+
+        try place.files.delete(model.file, of: subject)
+        #expect(!FileManager.default.fileExists(atPath: model.folder.url.path))
+    }
+
+    @Test func writingIsSavedWithoutBeingAsked() async throws {
+        let (model, _, _) = try open()
+        model.record(ink(), for: .page(0))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(10))
+        while model.folder.ink(.page(0)) == nil {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        // Erased ink leaves no file behind.
+        model.record(PKDrawing(), for: .page(0))
+        model.save()
+        #expect(model.folder.ink(.page(0)) == nil)
+    }
+
+    @Test func damagedWritingIsSetAsideAndNotReplaced() throws {
+        let (model, _, _) = try open()
+        let damaged = Data("not ink".utf8)
+        try model.folder.save(damaged, for: .page(0))
+        #expect(model.drawing(for: .page(0)).strokes.isEmpty)
+        model.record(ink(), for: .page(0))
+        model.save()
+        let kept = try FileManager.default.contentsOfDirectory(at: model.folder.url, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.contains("damaged") }
+        #expect(try kept.map { try Data(contentsOf: $0) } == [damaged])
+    }
+
+    @Test func extraPaperGrowsWithTheWritingAndOnlyEmptyPaperGoes() throws {
+        let (model, _, _) = try open()
+        let slide = model.layout.slides[0].height
+        model.writingEnded(on: 0)
+        #expect(model.layout.pages[0].height == slide)
+        model.addSpace(below: 0)
+        #expect(model.canRemoveSpace(below: 0))
+        model.record(ink(atHeight: slide + 350), for: .page(0))
+        model.writingEnded(on: 0)
+        #expect(model.layout.pages[0].height == slide + 800)
+        #expect(!model.canRemoveSpace(below: 0))
+        model.removeSpace(below: 0)
+        #expect(model.layout.pages[0].height == slide + 800)
+    }
+
+    @Test func derivationsAreNumberedInReadingOrder() throws {
+        let (model, _, _) = try open()
+        for (page, y) in [(3, 100.0), (1, 400.0), (1, 50.0)] {
+            model.addDerivation(page: page, rect: CGRect(x: 10, y: y, width: 100, height: 40))
+        }
+        let sorted = model.index.sortedDerivations
+        #expect(sorted.map(\.page) == [1, 1, 3])
+        #expect(sorted.map { model.index.number(of: $0) } == [1, 2, 1])
+        model.delete(sorted[0])
+        #expect(model.index.sortedDerivations.map { model.index.number(of: $0) } == [1, 1])
+    }
+
+    @Test func searchFindsTextAndItsPlaceOnPaper() throws {
+        let (model, _, _) = try open()
+        let hits = model.find("slide 4")
+        #expect(hits.map(\.page) == [3])
+        let rect = try #require(hits.first?.rect)
+        #expect(rect.minX > 100 && rect.maxX < 700)
+        #expect(rect.midY > 270 && rect.midY < 330)
+        #expect(model.find("nowhere").isEmpty)
+    }
+
+    // MARK: Export
+
+    @Test func theNewPDFHoldsSlidesInkAndDerivations() async throws {
+        let (model, _, _) = try open(pages: 3)
+        model.record(ink(atHeight: 100), for: .page(1))
+        model.addDerivation(page: 1, rect: CGRect(x: 90, y: 270, width: 500, height: 60))
+        let derivation = try #require(model.openDerivation)
+        // Long enough for a second sheet.
+        model.record(PKDrawing(strokes: ink(atHeight: 60).strokes + ink(atHeight: 1700).strokes), for: .derivation(derivation.id))
+
+        let pdf = try #require(PDFDocument(url: try await model.export()))
+        #expect(pdf.pageCount == 5)
+        #expect(pdf.page(at: 1)?.string?.contains("slide 2") == true)
+        #expect(pdf.page(at: 4)?.string?.contains("slide 3") == true)
+
+        let before = PageRenderer(url: model.file.url), after = PageRenderer(url: try #require(pdf.documentURL))
+        let strip = CGRect(x: 200, y: 90, width: 200, height: 20)
+        let empty = try #require(await before.image(page: 1, region: strip, pixels: 200)?.pngData())
+        let written = try #require(await after.image(page: 1, region: strip, pixels: 200)?.pngData())
+        #expect(empty != written)
+    }
+
+    // MARK: Screen
+
+    @Test func pagesLoadAsNeededAndACircleMakesADerivation() async throws {
+        let (model, _, _) = try open(pages: 40)
+        func content(picking: Bool = false) -> DocumentPages.Content {
+            DocumentPages.Content(
+                layout: model.layout, index: model.index, openDerivation: model.openDerivation?.id, isPicking: picking,
+                target: model.target, allowsFinger: false, accent: Color(uiColor: .systemBlue)
+            )
+        }
+        let view = DocumentPagesView(model: model, content: content())
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 1032, height: 800)
+        let controller = UIViewController()
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        view.frame = window.bounds
+        controller.view.addSubview(view)
+        view.layoutIfNeeded()
+
+        #expect(view.pages.count < 8)
+        let first = try #require(view.pages[0])
+        #expect(first.frame.width == 1000)
+        #expect(first.canvas.frame.size == first.bounds.size)
+        #expect(!view.scrollView.panGestureRecognizer.allowedTouchTypes.contains(NSNumber(value: UITouch.TouchType.pencil.rawValue)))
+
+        // Written pages stay, so that "Undo" still works after scrolling.
+        first.canvas.drawing = ink()
+        first.canvasViewDrawingDidChange(first.canvas)
+        #expect(model.drawing(for: .page(0)).strokes.count == 1)
+        model.show(page: 30)
+        view.show(content())
+        #expect(view.pages[30] != nil)
+        #expect(view.pages[0] != nil)
+        #expect(view.pages[5] == nil)
+        #expect(abs(view.scrollView.contentOffset.y - (model.layout.pages[30].minY - PaperLayout.gap)) < 1)
+
+        // Ink and slide keep their place after a pinch.
+        view.scrollView.contentOffset.y *= 2
+        view.scrollViewDidEndZooming(view.scrollView, with: nil, atScale: 2)
+        let page = try #require(view.pages[30])
+        #expect(view.scrollView.zoomScale == 1)
+        #expect(page.frame.width == 2000)
+        #expect(page.canvas.zoomScale == 2)
+        #expect(page.canvas.contentSize == page.bounds.size)
+
+        let picker = try #require(view.subviews.compactMap { $0 as? FormulaPickerView }.first)
+        #expect(picker.isHidden)
+        view.show(content(picking: true))
+        #expect(!picker.isHidden)
+        picker.onPick?(CGRect(x: 232, y: 332, width: 400, height: 100))
+        let derivation = try #require(model.openDerivation)
+        #expect(derivation.page == 30)
+        #expect(abs(derivation.rect.width - 200) < 1)
+        view.show(content())
+        #expect(view.pages[30]?.subviews.contains { $0 is MarkButton } == true)
+    }
+}
