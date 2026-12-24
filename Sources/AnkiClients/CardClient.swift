@@ -23,6 +23,7 @@ public struct CardClient: Sendable {
     public var resetToNew: @Sendable (_ cardId: CardID) async throws -> Void
     public var setDueDate: @Sendable (_ cardId: CardID, _ days: String) async throws -> Void
     public var undoLast: @Sendable () async throws -> Void
+    public var info: @Sendable (_ cardId: CardID) async throws -> CardInfo
     public var getCardFlags: @Sendable (_ cardId: CardID) async throws -> UInt32
     public var hasUndoableAction: @Sendable () async throws -> Bool
     public var removeCards: @Sendable (_ cardIds: [CardID]) async throws -> Void
@@ -36,6 +37,7 @@ public enum CardChange: Sendable, Hashable {
     case forget
     case setDueDate(String)
     case flag(UInt32)
+    case move(to: DeckID)
 }
 
 extension CardClient: TestDependencyKey {

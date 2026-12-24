@@ -19,9 +19,11 @@ public struct DeckClient: Sendable {
     public var delete: @Sendable (_ deckId: DeckID) async throws -> CollectionChanges
     public var rebuildFilteredDeck: @Sendable (_ deckId: DeckID) async throws -> Int
     public var emptyFilteredDeck: @Sendable (_ deckId: DeckID) async throws -> Void
-    /// Raises today's new/review limits for a deck by the given deltas —
-    /// Anki's "custom study → increase today's limit".
-    public var extendLimits: @Sendable (_ deckId: DeckID, _ newDelta: Int32, _ reviewDelta: Int32) async throws -> Void
+    /// Returns the session deck when the study created one.
+    public var customStudy: @Sendable (_ deckId: DeckID, _ study: CustomStudy) async throws -> DeckID?
+    public var customStudyDefaults: @Sendable (_ deckId: DeckID) async throws -> CustomStudyDefaults
+    /// Brings all buried cards of a deck and its subdecks back.
+    public var unbury: @Sendable (_ deckId: DeckID) async throws -> Void
     public var fetchDeckConfigContext: @Sendable (_ deckId: DeckID) async throws -> DeckConfigsForUpdate
     public var getDeckConfig: @Sendable (_ deckId: DeckID) async throws -> DeckConfig
     public var updateDeckConfig: @Sendable (

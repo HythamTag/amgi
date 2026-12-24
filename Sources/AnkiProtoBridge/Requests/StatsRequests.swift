@@ -31,3 +31,18 @@ extension Request where Response == GraphsSnapshot {
         )
     }
 }
+
+extension Request where Response == CardInfo {
+    /// One card's place, schedule and answer history.
+    public static func cardInfo(id: CardID) -> Self {
+        .decoded(
+            serviceId: ServiceID.stats,
+            methodId: StatsMethod.cardStats,
+            encode: {
+                var proto = Anki_Cards_CardId()
+                proto.cid = id.rawValue
+                return try proto.serializedData()
+            }
+        )
+    }
+}

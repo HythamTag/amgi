@@ -21,7 +21,9 @@ extension DeckClient {
         delete: { _ in CollectionChanges() },
         rebuildFilteredDeck: { _ in 0 },
         emptyFilteredDeck: { _ in },
-        extendLimits: { _, _, _ in },
+        customStudy: { _, _ in nil },
+        customStudyDefaults: { _ in CustomStudyDefaults(availableNew: 40, availableReviews: 12, tags: ["exam", "lecture::01"]) },
+        unbury: { _ in },
         fetchDeckConfigContext: { _ in
             throw PreviewClientError.notImplementedInPreview("fetchDeckConfigContext")
         },

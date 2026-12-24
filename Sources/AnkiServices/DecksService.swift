@@ -24,9 +24,13 @@ public struct DecksService: Sendable {
     public var removeDeck: @Sendable (_ deckId: DeckID) throws -> CollectionChanges
     public var rebuildFilteredDeck: @Sendable (_ deckId: DeckID) throws -> Int
     public var emptyFilteredDeck: @Sendable (_ deckId: DeckID) throws -> Void
-    /// Raises today's new/review limits for a deck by the given deltas —
-    /// Anki's "custom study → increase today's limit".
-    public var extendLimits: @Sendable (_ deckId: DeckID, _ newDelta: Int32, _ reviewDelta: Int32) throws -> Void
+    /// Returns the session deck when the study created one.
+    public var customStudy: @Sendable (_ deckId: DeckID, _ study: CustomStudy) throws -> DeckID?
+    public var customStudyDefaults: @Sendable (_ deckId: DeckID) throws -> CustomStudyDefaults
+    /// Brings all buried cards of a deck and its subdecks back.
+    public var unbury: @Sendable (_ deckId: DeckID) throws -> Void
+    /// Why the current deck has nothing left to study.
+    public var studyOutlook: @Sendable () throws -> StudyOutlook
     public var fetchDeckConfigContext: @Sendable (_ deckId: DeckID) throws -> DeckConfigsForUpdate
     public var getDeckConfig: @Sendable (_ deckId: DeckID) throws -> DeckConfig
     public var updateDeckConfig: @Sendable (
@@ -94,8 +98,19 @@ extension DecksService: DependencyKey {
             emptyFilteredDeck: { deckId in
                 try backend.invoke(.emptyFilteredDeck(deckId: deckId))
             },
-            extendLimits: { deckId, newDelta, reviewDelta in
-                try backend.invoke(.extendLimits(deckId: deckId, newDelta: newDelta, reviewDelta: reviewDelta))
+            customStudy: { deckId, study in
+                try backend.invoke(.customStudy(deckId: deckId, study))
+                // The engine makes a new session the current deck.
+                return study.createsSession ? try backend.invoke(.getCurrentDeck).id : nil
+            },
+            customStudyDefaults: { deckId in
+                try backend.invoke(.customStudyDefaults(deckId: deckId))
+            },
+            unbury: { deckId in
+                try backend.invoke(.unburyDeck(deckId: deckId))
+            },
+            studyOutlook: {
+                try backend.invoke(.studyOutlook)
             },
             fetchDeckConfigContext: { deckId in
                 try backend.invoke(.deckConfigsForUpdate(deckId: deckId))

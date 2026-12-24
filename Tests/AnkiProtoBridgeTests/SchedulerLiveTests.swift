@@ -77,7 +77,7 @@ import AnkiKit
         }
     }
 
-    @Test func extendLimits_liftsADeckPinnedToZeroNewCards() throws {
+    @Test func customStudy_liftsADeckPinnedToZeroNewCards() throws {
         try withScratchCollection("sched-extend") { backend, _ in
             _ = try addCard(backend)
             #expect(try backend.invoke(.deckCounts(for: DeckID(1)))?.newCount == 1)
@@ -92,8 +92,69 @@ import AnkiKit
             )
             #expect(try backend.invoke(.deckCounts(for: DeckID(1)))?.newCount == 0)
 
-            try backend.invoke(.extendLimits(deckId: DeckID(1), newDelta: 1, reviewDelta: 0))
+            #expect(try backend.invoke(.customStudyDefaults(deckId: DeckID(1))).availableNew == 1)
+            #expect(try backend.invoke(.studyOutlook).hasMoreNew)
+            try backend.invoke(.customStudy(deckId: DeckID(1), .moreNew(1)))
             #expect(try backend.invoke(.deckCounts(for: DeckID(1)))?.newCount == 1)
+        }
+    }
+
+    @Test func customStudy_gathersTheTaggedCardsInASessionDeck() throws {
+        try withScratchCollection("sched-cram") { backend, _ in
+            let card = try addCard(backend)
+            try backend.invoke(.customStudy(deckId: DeckID(1), .cram(limit: 10, tags: [])))
+
+            let session = try backend.invoke(.getCurrentDeck)
+            #expect(session.id != DeckID(1))
+            #expect(try backend.invoke(.getCard(id: card)).did == session.id)
+            #expect(try backend.invoke(.getCard(id: card)).odid == DeckID(1))
+
+            #expect(throws: (any Error).self, "no card has the tag") {
+                try backend.invoke(.customStudy(deckId: DeckID(1), .cram(limit: 10, tags: ["missing"])))
+            }
+        }
+    }
+
+    @Test func unburyDeck_bringsABuriedCardBack() throws {
+        try withScratchCollection("sched-unbury") { backend, _ in
+            let card = try addCard(backend)
+            try backend.invoke(.buryCards(cardIds: [card]))
+            #expect(try backend.invoke(.studyOutlook).hasBuried)
+            #expect(try backend.invoke(.deckCounts(for: DeckID(1)))?.newCount == 0)
+
+            try backend.invoke(.unburyDeck(deckId: DeckID(1)))
+            #expect(try backend.invoke(.deckCounts(for: DeckID(1)))?.newCount == 1)
+        }
+    }
+
+    @Test func setDeck_movesTheCard() throws {
+        try withScratchCollection("cards-deck") { backend, _ in
+            let card = try addCard(backend)
+            let target: DeckCreation = try backend.invoke(
+                .addDeck(template: backend.invoke(.newDeck), name: "Other")
+            )
+            try backend.invoke(.setDeck(cardIds: [card], deckId: target.id))
+            #expect(try backend.invoke(.getCard(id: card)).did == target.id)
+        }
+    }
+
+    @Test func cardInfo_tellsWhereACardIsAndHowItWasAnswered() throws {
+        try withScratchCollection("cards-info") { backend, _ in
+            let card = try addCard(backend)
+            var info: CardInfo = try backend.invoke(.cardInfo(id: card))
+            #expect(info.deck == "Default")
+            #expect(info.notetype == "Basic")
+            #expect(info.history.isEmpty)
+            #expect(info.latestReview == nil)
+
+            let entry = try #require(try backend.invoke(.getQueuedCards(fetchLimit: 1)).cards.first)
+            try backend.invoke(.answerReviewCard(
+                cardId: card, rating: .good, timeSpentMs: 4000, states: entry.states
+            ))
+            info = try backend.invoke(.cardInfo(id: card))
+            #expect(info.reviews == 1)
+            #expect(info.history.map(\.rating) == [.good])
+            #expect(info.totalTime == 4)
         }
     }
 

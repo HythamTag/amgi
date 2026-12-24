@@ -73,6 +73,7 @@ extension CardClient: DependencyKey {
                 case .forget: try await backend.invoke(.scheduleCardsAsNew(cardIds: cardIds, log: true))
                 case .setDueDate(let days): try await backend.invoke(.setDueDate(cardIds: cardIds, days: days))
                 case .flag(let value): try await backend.invoke(.setFlag(cardIds: cardIds, flag: value))
+                case .move(let deckId): try await backend.invoke(.setDeck(cardIds: cardIds, deckId: deckId))
                 }
             },
             suspend: { cardId in
@@ -92,6 +93,9 @@ extension CardClient: DependencyKey {
             },
             undoLast: {
                 try await backend.invoke(.undoLastAction)
+            },
+            info: { cardId in
+                try await backend.invoke(.cardInfo(id: cardId))
             },
             getCardFlags: { cardId in
                 let card = try await backend.invoke(.getCard(id: cardId))

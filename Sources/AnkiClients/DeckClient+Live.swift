@@ -58,11 +58,14 @@ extension DeckClient: DependencyKey {
                     logger.info("Emptied filtered deck \(deckId)")
                 }
             },
-            extendLimits: { deckId, newDelta, reviewDelta in
-                try await backendOffload {
-                    try decks.extendLimits(deckId, newDelta, reviewDelta)
-                    logger.info("Extended limits for deck \(deckId): new+\(newDelta) review+\(reviewDelta)")
-                }
+            customStudy: { deckId, study in
+                try await backendOffload { try decks.customStudy(deckId, study) }
+            },
+            customStudyDefaults: { deckId in
+                try await backendOffload { try decks.customStudyDefaults(deckId) }
+            },
+            unbury: { deckId in
+                try await backendOffload { try decks.unbury(deckId) }
             },
             fetchDeckConfigContext: { deckId in
                 try await backendOffload { try decks.fetchDeckConfigContext(deckId) }

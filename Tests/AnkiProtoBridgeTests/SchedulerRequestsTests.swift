@@ -74,27 +74,26 @@ private import SwiftProtobuf
         #expect(proto.did == 33)
     }
 
-    // MARK: - extendLimits
+    // MARK: - customStudy
 
-    @Test func extendLimits_dispatches_and_encodes_deckId_and_deltas() throws {
-        let envelope: Request<Void> = .extendLimits(deckId: DeckID(55), newDelta: 10, reviewDelta: 0)
-        #expect(envelope.serviceId == ServiceID.scheduler)
-        #expect(envelope.methodId == SchedulerMethod.extendLimits)
-        let proto = try Anki_Scheduler_ExtendLimitsRequest(serializedBytes: envelope.body)
-        #expect(proto.deckID == 55)
-        #expect(proto.newDelta == 10)
-        #expect(proto.reviewDelta == 0)
-    }
-
-    @Test func extendLimits_uses_the_offset_scheduler_method_id() {
-        #expect(SchedulerMethod.extendLimits == 9)
-    }
-
-    @Test func extendLimits_carries_a_review_only_delta() throws {
-        let envelope: Request<Void> = .extendLimits(deckId: DeckID(1), newDelta: 0, reviewDelta: 50)
-        let proto = try Anki_Scheduler_ExtendLimitsRequest(serializedBytes: envelope.body)
-        #expect(proto.newDelta == 0)
-        #expect(proto.reviewDelta == 50)
+    @Test func customStudy_encodes_each_kind_in_its_own_field() throws {
+        func encoded(_ study: CustomStudy) throws -> Anki_Scheduler_CustomStudyRequest {
+            let envelope: Request<Void> = .customStudy(deckId: DeckID(55), study)
+            #expect(envelope.serviceId == ServiceID.scheduler)
+            #expect(envelope.methodId == SchedulerMethod.customStudy)
+            let proto = try Anki_Scheduler_CustomStudyRequest(serializedBytes: envelope.body)
+            #expect(proto.deckID == 55)
+            return proto
+        }
+        #expect(try encoded(.moreNew(10)).value == .newLimitDelta(10))
+        #expect(try encoded(.moreReviews(50)).value == .reviewLimitDelta(50))
+        #expect(try encoded(.forgotten(days: 3)).value == .forgotDays(3))
+        #expect(try encoded(.ahead(days: 7)).value == .reviewAheadDays(7))
+        #expect(try encoded(.previewNew(days: 1)).value == .previewDays(1))
+        let cram = try encoded(.cram(limit: 20, tags: ["exam"])).cram
+        #expect(cram.kind == .all)
+        #expect(cram.cardLimit == 20)
+        #expect(cram.tagsToInclude == ["exam"])
     }
 
     // MARK: - scheduleCardsAsNew

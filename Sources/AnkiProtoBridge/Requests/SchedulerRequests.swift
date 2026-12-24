@@ -64,24 +64,42 @@ extension Request where Response == Void {
         )
     }
 
-    /// Raises (or lowers, with a negative delta) today's new/review
-    /// limits for a deck — the engine side of Anki's "custom study →
-    /// increase today's limit". Parents are extended too when the
-    /// collection has `applyAllParentLimits` set.
-    ///
-    /// This is the same `extend_limits` call `CustomStudy`'s
-    /// new/review-limit-delta cases route through; going direct skips
-    /// only the deck's remembered `extend_new`/`extend_review` prefill,
-    /// which nothing here reads back.
-    public static func extendLimits(deckId: DeckID, newDelta: Int32, reviewDelta: Int32) -> Self {
+    /// Starts a custom study; see `CustomStudy`.
+    public static func customStudy(deckId: DeckID, _ study: CustomStudy) -> Self {
         Self(
             serviceId: ServiceID.scheduler,
-            methodId: SchedulerMethod.extendLimits,
+            methodId: SchedulerMethod.customStudy,
             encode: {
-                var proto = Anki_Scheduler_ExtendLimitsRequest()
+                var proto = Anki_Scheduler_CustomStudyRequest()
                 proto.deckID = deckId.rawValue
-                proto.newDelta = newDelta
-                proto.reviewDelta = reviewDelta
+                switch study {
+                case .moreNew(let count): proto.newLimitDelta = Int32(clamping: count)
+                case .moreReviews(let count): proto.reviewLimitDelta = Int32(clamping: count)
+                case .forgotten(let days): proto.forgotDays = UInt32(clamping: days)
+                case .ahead(let days): proto.reviewAheadDays = UInt32(clamping: days)
+                case .previewNew(let days): proto.previewDays = UInt32(clamping: days)
+                case .cram(let limit, let tags):
+                    var cram = Anki_Scheduler_CustomStudyRequest.Cram()
+                    cram.kind = .all
+                    cram.cardLimit = UInt32(clamping: limit)
+                    cram.tagsToInclude = tags
+                    proto.cram = cram
+                }
+                return try proto.serializedData()
+            },
+            decode: { _ in () }
+        )
+    }
+
+    /// Brings every buried card of the deck and its subdecks back today.
+    public static func unburyDeck(deckId: DeckID) -> Self {
+        Self(
+            serviceId: ServiceID.scheduler,
+            methodId: SchedulerMethod.unburyDeck,
+            encode: {
+                var proto = Anki_Scheduler_UnburyDeckRequest()
+                proto.deckID = deckId.rawValue
+                proto.mode = .all
                 return try proto.serializedData()
             },
             decode: { _ in () }
@@ -158,6 +176,51 @@ extension Request where Response == Void {
                 return try proto.serializedData()
             },
             decode: { _ in () }
+        )
+    }
+}
+
+// MARK: - Custom study defaults, study outlook
+
+extension Request where Response == CustomStudyDefaults {
+    /// What the deck still offers beyond today's limits.
+    public static func customStudyDefaults(deckId: DeckID) -> Self {
+        Self(
+            serviceId: ServiceID.scheduler,
+            methodId: SchedulerMethod.customStudyDefaults,
+            encode: {
+                var proto = Anki_Scheduler_CustomStudyDefaultsRequest()
+                proto.deckID = deckId.rawValue
+                return try proto.serializedData()
+            },
+            decode: { bytes in
+                let proto = try Anki_Scheduler_CustomStudyDefaultsResponse(serializedBytes: bytes)
+                return CustomStudyDefaults(
+                    availableNew: Int(proto.availableNew) + Int(proto.availableNewInChildren),
+                    availableReviews: Int(proto.availableReview) + Int(proto.availableReviewInChildren),
+                    tags: proto.tags.map(\.name)
+                )
+            }
+        )
+    }
+}
+
+extension Request where Response == StudyOutlook {
+    /// Why the current deck has nothing left to study.
+    public static var studyOutlook: Self {
+        .empty(
+            serviceId: ServiceID.scheduler,
+            methodId: SchedulerMethod.congratsInfo,
+            decode: { bytes in
+                let proto = try Anki_Scheduler_CongratsInfoResponse(serializedBytes: bytes)
+                return StudyOutlook(
+                    learningCount: Int(proto.learnRemaining),
+                    secondsUntilNextLearning: Int(proto.secsUntilNextLearn),
+                    hasMoreNew: proto.newRemaining,
+                    hasMoreReviews: proto.reviewRemaining,
+                    hasBuried: proto.haveSchedBuried || proto.haveUserBuried
+                )
+            }
         )
     }
 }
