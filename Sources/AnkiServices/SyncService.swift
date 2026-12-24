@@ -125,7 +125,10 @@ extension SyncService: DependencyKey {
                     return hkey
                 } catch let error as BackendError {
                     logger.error("Login failed: \(error.message)")
-                    throw SyncError.authFailed
+                    // Only the server can say that a password is wrong; an
+                    // unreachable server must not be reported as that.
+                    if error.kind == .syncAuthError { throw SyncError.authFailed }
+                    throw SyncError(message: error.message)
                 }
             }
         )

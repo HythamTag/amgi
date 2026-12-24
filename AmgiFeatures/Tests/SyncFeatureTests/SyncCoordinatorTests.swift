@@ -305,9 +305,9 @@ import AppShared
             let coordinator = try makeCoordinator()
             await coordinator.startSync()
             await barrier.whilePaused(coordinator) {
-                await coordinator.signOut()
+                coordinator.signOut()
             }
-            #expect(coordinator.state == .noServer)
+            #expect(coordinator.state == .noServer || coordinator.state == .idle)
             #expect(coordinator.requiresLogin == false)
         }
     }

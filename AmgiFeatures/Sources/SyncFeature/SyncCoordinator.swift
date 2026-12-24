@@ -43,9 +43,9 @@ package final class SyncCoordinator {
     @ObservationIgnored private var shortcutTask: Task<SyncSummary, Error>?
     @ObservationIgnored var defaults = UserDefaults.standard
     @ObservationIgnored var clearCredentials: @MainActor () -> Void = {
-        KeychainHelper.deleteEndpoint()
         KeychainHelper.deleteHostKey()
         KeychainHelper.deleteUsername()
+        KeychainHelper.deleteCurrentEndpoint()
     }
     let lifecycle: CollectionLifecycle
     /// Set by `cancel()`. Distinct from `activeTask` because cancellation is
@@ -160,6 +160,8 @@ package final class SyncCoordinator {
         }
 
         clearLog()
+        // Whoever starts a sync has signed in again, or is about to be asked.
+        requiresLogin = false
         state = .syncing(message: L("Connecting…"))
         appendLog("Starting sync")
 
@@ -266,12 +268,14 @@ package final class SyncCoordinator {
         }
     }
 
-    func signOut() async {
+    /// Forgets the account but keeps the server, so the user can sign in again.
+    package func signOut() {
         cancel()
         clearCredentials()
         appendLog("Signed out")
-        state = .noServer
+        state = KeychainHelper.loadEndpoint() == nil ? .noServer : .idle
         requiresLogin = false
+        needsFullSyncFlag = false
     }
 
     /// Called after an in-app profile switch, once the scoping anchor has

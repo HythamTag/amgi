@@ -9,6 +9,7 @@ import SwiftUI
 import Theme
 import AppCore
 import AnkiSync
+import Dependencies
 import Sharing
 import SyncFeature
 
@@ -22,7 +23,7 @@ struct SyncSettingsView: View {
     @State private var showDisableConfirm = false
     @State private var showLogoutConfirm = false
 
-    @Environment(\.palette) private var palette
+    @Dependency(\.syncCoordinator) private var syncCoordinator
 
     var body: some View {
         SettingsPage {
@@ -129,9 +130,7 @@ private extension SyncSettingsView {
     }
 
     func logout() {
-        KeychainHelper.deleteHostKey()
-        KeychainHelper.deleteUsername()
-        KeychainHelper.deleteCurrentEndpoint()
+        syncCoordinator.signOut()
         refreshAccount()
     }
 

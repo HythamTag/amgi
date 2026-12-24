@@ -13,7 +13,6 @@ import AnkiKit
 import AnkiClients
 import AnkiSync
 import Dependencies
-import Sharing
 
 
 /// The distinct render states of the sync sheet. Lifted out of the view so
@@ -49,19 +48,15 @@ enum SyncSheetState {
     }
 }
 
-/// Container: owns the sync dependencies, the in-flight `syncState`, and the
-/// login/server-setup sheets. Derives plain snapshots (endpoint, log
-/// entries, last-synced label) from the engine and hands them to the pure
-/// `SyncSheetContent`, translating its callbacks back into engine calls.
+/// Shows what the coordinator reports and hands the user's choices back to it.
 struct SyncSheet: View {
     @Binding var isPresented: Bool
 
     @Dependency(\.syncCoordinator) private var coordinator
 
-    @State private var syncState: SyncSheetState = .idle
+    @State private var hasServer = true
     @State private var showLogin = false
     @State private var showServerSetup = false
-    @Shared(.syncMode) private var syncMode
 
     init(isPresented: Binding<Bool>) {
         _isPresented = isPresented
@@ -69,21 +64,17 @@ struct SyncSheet: View {
 
     var body: some View {
         SyncSheetContent(
-            state: syncState,
+            state: hasServer ? SyncSheetState(coordinator.state) : .noServer,
             endpoint: KeychainHelper.loadEndpoint(),
             username: KeychainHelper.loadUsername(),
-            syncMode: syncMode,
             logEntries: coordinator.logEntries,
             lastSyncedLabel: lastSyncedLabel,
-            footerError: footerError,
             onDone: { isPresented = false },
             onChangeServer: { showServerSetup = true },
-            onLogout: { logout() },
-            onSetUpServer: { showServerSetup = true },
-            onRetryFooter: { Task { await coordinator.startSync() } },
+            onLogout: { coordinator.signOut() },
             onStartSync: { Task { await startSync() } },
-            onFullSync: { direction in Task { await fullSync(direction) } },
-            onMerge: { Task { await mergeFullSync() } }
+            onFullSync: { direction in Task { await coordinator.confirmFullSync(direction: direction) } },
+            onMerge: { Task { await coordinator.mergeFullSync() } }
         )
         .sheet(isPresented: $showLogin) {
             LoginSheet(isPresented: $showLogin) {
@@ -95,53 +86,33 @@ struct SyncSheet: View {
                 Task { await startSync() }
             }
         }
-        .onChange(of: coordinator.state, initial: true) { _, state in
-            syncState = SyncSheetState(state)
-        }
         .onChange(of: coordinator.requiresLogin, initial: true) { _, needsLogin in
             if needsLogin { showLogin = true }
         }
-        .task { await startSync() }
+        // The sheet opens because a sync ended with a question or an error;
+        // starting another one here would only bring back the same answer.
+        .onAppear { _ = isReadyToSync() }
     }
 
     private var lastSyncedLabel: String {
         guard let last = coordinator.lastSuccessfulSync else { return L("Never synced") }
         return L("Last synced \(last.formatted(.relative(presentation: .numeric)))")
     }
-
-    private var footerError: String? {
-        if case .error(let message) = coordinator.state { return message }
-        return nil
-    }
 }
 
 private extension SyncSheet {
-    func startSync() async {
-        guard KeychainHelper.loadEndpoint() != nil else {
-            syncState = .noServer
-            return
-        }
-
-        guard KeychainHelper.loadHostKey() != nil else {
+    /// Asks for the server or the account if one is missing.
+    func isReadyToSync() -> Bool {
+        hasServer = KeychainHelper.loadEndpoint() != nil
+        guard hasServer else { return false }
+        guard KeychainHelper.loadHostKey()?.isEmpty == false else {
             showLogin = true
-            return
+            return false
         }
-
-        await coordinator.startSync()
+        return true
     }
 
-    func logout() {
-        KeychainHelper.deleteHostKey()
-        KeychainHelper.deleteUsername()
-        KeychainHelper.deleteCurrentEndpoint()
-        syncState = .idle
-    }
-
-    func fullSync(_ direction: SyncDirection) async {
-        await coordinator.confirmFullSync(direction: direction)
-    }
-
-    func mergeFullSync() async {
-        await coordinator.mergeFullSync()
+    func startSync() async {
+        if isReadyToSync() { await coordinator.startSync() }
     }
 }

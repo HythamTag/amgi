@@ -43,19 +43,16 @@ struct ServerSetupSheet: View {
                 } footer: {
                     Text("Enter the URL of a compatible sync server you’re authorized to use.", bundle: .module)
                 }
-
-                Section {
-                    Button(L("Save")) {
-                        save()
-                    }
-                    .disabled(serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
             }
             .navigationTitle(L("Server Setup"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("Cancel")) { isPresented = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Save")) { save() }
+                        .disabled(serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
@@ -86,15 +83,11 @@ extension ServerSetupSheet {
         state: .success(SyncSummary(cardsPushed: 4, cardsPulled: 12, notesPushed: 2, notesPulled: 7)),
         endpoint: "https://sync.example.com",
         username: "vlad",
-        syncMode: .custom,
         logEntries: [],
         lastSyncedLabel: "Last synced 2 minutes ago",
-        footerError: nil,
         onDone: {},
         onChangeServer: {},
         onLogout: {},
-        onSetUpServer: {},
-        onRetryFooter: {},
         onStartSync: {},
         onFullSync: { _ in },
         onMerge: {}
@@ -106,15 +99,11 @@ extension ServerSetupSheet {
         state: .noServer,
         endpoint: nil,
         username: nil,
-        syncMode: .local,
         logEntries: [],
         lastSyncedLabel: "Never synced",
-        footerError: nil,
         onDone: {},
         onChangeServer: {},
         onLogout: {},
-        onSetUpServer: {},
-        onRetryFooter: {},
         onStartSync: {},
         onFullSync: { _ in },
         onMerge: {}
@@ -126,15 +115,11 @@ extension ServerSetupSheet {
         state: .needsFullSync(.diverged),
         endpoint: "https://sync.example.com",
         username: "vlad",
-        syncMode: .custom,
         logEntries: [],
         lastSyncedLabel: "Last synced yesterday",
-        footerError: "Previous sync failed",
         onDone: {},
         onChangeServer: {},
         onLogout: {},
-        onSetUpServer: {},
-        onRetryFooter: {},
         onStartSync: {},
         onFullSync: { _ in },
         onMerge: {}

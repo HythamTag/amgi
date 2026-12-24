@@ -13,40 +13,30 @@ import AnkiKit
 import AnkiClients
 import AnkiSync
 import Dependencies
-import Sharing
 
 // MARK: - Content
 
-/// Pure render surface for the sync sheet — no `@Dependency`, no data
-/// loading. Every dynamic value arrives as a `let`; every action is a
-/// closure the Container fulfils.
+/// The sync sheet as a function of its state: no dependencies, no loading.
 struct SyncSheetContent: View {
     @Environment(\.palette) private var palette
 
     let state: SyncSheetState
     let endpoint: String?
     let username: String?
-    let syncMode: SyncMode
     let logEntries: [SyncLogEntry]
     let lastSyncedLabel: String
-    let footerError: String?
     let onDone: () -> Void
     let onChangeServer: () -> Void
     let onLogout: () -> Void
-    let onSetUpServer: () -> Void
-    let onRetryFooter: () -> Void
     let onStartSync: () -> Void
     let onFullSync: (SyncDirection) -> Void
     let onMerge: () -> Void
 
     /// Direction awaiting the user's "this cannot be undone" confirmation.
-    @State private var pendingDestructiveChoice: SyncDirection?
-    /// When the current sync began, so the waiting state can show elapsed
-    /// time. The engine exposes no progress for `sync()` (only `merge()`
-    /// takes a progress callback), so an honest "still running, 14s in" is
-    /// the most this screen can truthfully say — better than a frozen label
-    /// the user cannot distinguish from a wedged app.
-    @State private var syncStartedAt: Date?
+    @State private var pendingChoice: SyncDirection?
+    /// The engine reports no progress for a sync, so the elapsed time is all
+    /// that tells a slow one from a stuck one.
+    @State private var syncStartedAt = Date.now
 
     private var isSyncing: Bool {
         if case .syncing = state { return true }
@@ -55,282 +45,147 @@ struct SyncSheetContent: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                serverConfigSection
-                    .padding(.top)
-
-                Spacer()
-                stateView
-                Spacer()
-
-                syncLogPanel
-                    .padding(.horizontal)
-                statusFooter
-                    .padding(.horizontal)
+            List {
+                Section {
+                    status
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                }
+                if case .needsFullSync = state { fullSyncChoices }
+                if let endpoint { account(endpoint) }
+                if !logEntries.isEmpty { log }
             }
-            .padding()
+            .groupedPage()
             .navigationTitle(L("Sync"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button(L("Done")) { onDone() }
                 }
             }
         }
-    }
-
-    @ViewBuilder
-    private var stateView: some View {
-        switch state {
-        case .idle:
-            idleView
-        case .syncing(let message):
-            syncingView(message)
-        case .success(let summary):
-            successView(summary)
-        case .error(let message):
-            errorView(message)
-        case .needsFullSync(let requirement):
-            fullSyncChoiceView(requirement.reason)
-        case .noServer:
-            noServerView
-        }
-    }
-
-    @ViewBuilder
-    private var serverConfigSection: some View {
-        VStack(spacing: 8) {
-            if let endpoint {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Server", bundle: .module)
-                            .amgiFont(.caption)
-                            .foregroundStyle(palette.textSecondary)
-                        Text(endpoint)
-                            .amgiFont(.caption)
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        if let username {
-                            Text(username)
-                                .amgiFont(.caption)
-                                .foregroundStyle(palette.textTertiary)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Menu {
-                        Button(L("Change Server")) { onChangeServer() }
-                        Button(L("Logout"), role: .destructive) { onLogout() }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                    .accessibilityLabel(L("Account actions"))
-                }
-                .padding(.horizontal)
-            } else if syncMode == .local {
-                HStack {
-                    Label(L("Syncing is disabled"), systemImage: "iphone")
-                        .amgiFont(.caption)
-                        .foregroundStyle(palette.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button(L("Set Up Server")) { onSetUpServer() }
-                        .amgiFont(.caption)
-                }
-                .padding(.horizontal)
-            }
-        }
-    }
-
-    /// Not a spinner. `.idle` means nothing is happening, and
-    /// `ProgressView("Preparing sync...")` sat here spinning forever saying
-    /// otherwise.
-    @ViewBuilder
-    private var idleView: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "arrow.triangle.2.circlepath")
-                .font(.system(size: 48))
-                .foregroundStyle(palette.textSecondary)
-            Text(lastSyncedLabel)
-                .amgiFont(.body)
-                .foregroundStyle(palette.textSecondary)
-            Button(L("Sync Now")) { onStartSync() }
-                .buttonStyle(.borderedProminent)
-        }
-    }
-
-    @ViewBuilder
-    private func syncingView(_ message: String) -> some View {
-        VStack(spacing: 10) {
-            ProgressView(message)
-            if let syncStartedAt {
-                Text(syncStartedAt, style: .timer)
-                    .amgiFont(.caption, .monospaced)
-                    .foregroundStyle(palette.textSecondary)
-                    .accessibilityLabel(L("Sync running"))
-            }
-            // The sync is not tied to this sheet's lifetime, and users who
-            // think it is sit and watch it.
-            Text("You can close this \u{2014} syncing continues.", bundle: .module)
-                .amgiFont(.micro)
-                .foregroundStyle(palette.textTertiary)
-                .multilineTextAlignment(.center)
-        }
-    }
-
-    @ViewBuilder
-    private var noServerView: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "server.rack")
-                .font(.system(size: 48))
-                .foregroundStyle(palette.textSecondary)
-            Text("No Server Configured", bundle: .module)
-                .amgiFont(.sectionHeading)
-            Text(KeychainHelper.migrationNotice ?? L("Set up a sync server to keep your collection in sync across devices."))
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
-            Button(L("Set Up Server")) { onSetUpServer() }
-                .buttonStyle(.borderedProminent)
-        }
-    }
-
-    @ViewBuilder
-    private var syncLogPanel: some View {
-        if !logEntries.isEmpty {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 4) {
-                        ForEach(logEntries) { entry in
-                            HStack(alignment: .top, spacing: 8) {
-                                Text(entry.timestamp, format: .dateTime.hour().minute().second())
-                                    .amgiFont(.micro, .monospaced)
-                                    .foregroundStyle(palette.textSecondary)
-                                Text(entry.message)
-                                    .amgiFont(.caption)
-                                    .foregroundStyle(color(for: entry.level))
-                            }
-                            .id(entry.id)
-                        }
-                    }
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 160)
-                .background(palette.surface)
-                .clipShape(RoundedRectangle(cornerRadius: AmgiRadius.small))
-                .onChange(of: logEntries.count) { _, _ in
-                    if let last = logEntries.last {
-                        withAnimation(AmgiMotion.standard) { proxy.scrollTo(last.id, anchor: .bottom) }
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var statusFooter: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(lastSyncedLabel)
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
-
-            if let footerError {
-                HStack {
-                    Text(footerError)
-                        .amgiFont(.caption)
-                        .foregroundStyle(palette.danger)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button(L("Retry")) { onRetryFooter() }
-                        .amgiFont(.captionBold)
-                }
-            }
-        }
-    }
-
-    private func fullSyncChoiceView(_ reason: String) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "arrow.triangle.2.circlepath")
-                .font(.system(size: 48))
-                .foregroundStyle(palette.warning)
-            Text("Full Sync Required", bundle: .module)
-                .amgiFont(.sectionHeading)
-            Text(reason)
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
-
-            VStack(spacing: 8) {
-                Button {
-                    onMerge()
-                } label: {
-                    VStack(spacing: 2) {
-                        Label(L("Merge (combine both)"), systemImage: "arrow.triangle.merge")
-                            .frame(maxWidth: .infinity)
-                        Text("Keeps cards from both sides; conflicts use newest", bundle: .module)
-                            .amgiFont(.micro)
-                            .foregroundStyle(.white.opacity(0.85))
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-
-                Button(role: .destructive) {
-                    pendingDestructiveChoice = .download
-                } label: {
-                    VStack(spacing: 2) {
-                        Label(L("Replace local with server"), systemImage: "arrow.down.circle")
-                            .frame(maxWidth: .infinity)
-                        Text("Local-only changes will be lost", bundle: .module)
-                            .amgiFont(.micro)
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                }
-                .buttonStyle(.bordered)
-
-                Button(role: .destructive) {
-                    pendingDestructiveChoice = .upload
-                } label: {
-                    VStack(spacing: 2) {
-                        Label(L("Replace server with local"), systemImage: "arrow.up.circle")
-                            .frame(maxWidth: .infinity)
-                        Text("Server-only changes will be lost", bundle: .module)
-                            .amgiFont(.micro)
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                }
-                .buttonStyle(.bordered)
-            }
-        }
-        .confirmationDialog(
-            L("This cannot be undone"),
-            isPresented: Binding(
-                get: { pendingDestructiveChoice != nil },
-                set: { if !$0 { pendingDestructiveChoice = nil } }
-            ),
-            titleVisibility: .visible,
-            presenting: pendingDestructiveChoice
+        .onChange(of: isSyncing) { syncStartedAt = .now }
+        .alert(
+            L("This cannot be undone"), isPresented: Binding($pendingChoice), presenting: pendingChoice
         ) { choice in
-            Button(destructiveButtonLabel(choice), role: .destructive) {
+            Button(choice == .download ? L("Replace Local") : L("Replace Server"), role: .destructive) {
                 onFullSync(choice)
             }
             Button(L("Cancel"), role: .cancel) {}
         } message: { choice in
-            Text(destructiveDialogMessage(choice))
-        }
-        .onChange(of: isSyncing) { _, syncing in
-            syncStartedAt = syncing ? .now : nil
-        }
-        .onAppear { if isSyncing, syncStartedAt == nil { syncStartedAt = .now } }
-    }
-
-    private func destructiveButtonLabel(_ choice: SyncDirection) -> String {
-        switch choice {
-        case .download: return L("Replace Local")
-        case .upload: return L("Replace Server")
+            Text(warning(before: choice))
         }
     }
 
-    private func destructiveDialogMessage(_ choice: SyncDirection) -> String {
+    // MARK: - Status
+
+    @ViewBuilder
+    private var status: some View {
+        switch state {
+        case .idle:
+            ContentUnavailableView {
+                Label(lastSyncedLabel, systemImage: "arrow.triangle.2.circlepath")
+            } actions: {
+                Button(L("Sync Now")) { onStartSync() }
+                    .buttonStyle(.borderedProminent)
+            }
+        case .syncing(let message):
+            ContentUnavailableView {
+                ProgressView()
+                    .controlSize(.large)
+                Text(message)
+            } description: {
+                Text(syncStartedAt, style: .timer)
+                    .monospacedDigit()
+                    .accessibilityLabel(L("Sync running"))
+                // Users who think the sync needs this sheet sit and watch it.
+                Text("You can close this \u{2014} syncing continues.", bundle: .module)
+            }
+        case .success(let summary):
+            ContentUnavailableView {
+                Label(L("Sync Complete"), systemImage: "checkmark.circle")
+            } description: {
+                VStack(spacing: AmgiSpacing.xs) { counts(summary) }
+            }
+        case .error(let message):
+            ContentUnavailableView {
+                Label(L("Sync Failed"), systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+                    .textSelection(.enabled)
+            } actions: {
+                Button(L("Retry")) { onStartSync() }
+                    .buttonStyle(.borderedProminent)
+            }
+        case .needsFullSync(let requirement):
+            ContentUnavailableView {
+                Label(L("Full Sync Required"), systemImage: "arrow.triangle.2.circlepath")
+            } description: {
+                Text(requirement.reason)
+            }
+        case .noServer:
+            ContentUnavailableView {
+                Label(L("No Server Configured"), systemImage: "server.rack")
+            } description: {
+                Text(
+                    KeychainHelper.migrationNotice
+                        ?? L("Set up a sync server to keep your collection in sync across devices.")
+                )
+            } actions: {
+                Button(L("Set Up Server")) { onChangeServer() }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func counts(_ summary: SyncSummary) -> some View {
+        if summary.cardsPulled > 0 { Text("\u{2193} \(summary.cardsPulled) cards received", bundle: .module) }
+        if summary.cardsPushed > 0 { Text("\u{2191} \(summary.cardsPushed) cards sent", bundle: .module) }
+        if summary.notesPulled > 0 { Text("\u{2193} \(summary.notesPulled) notes received", bundle: .module) }
+        if summary.notesPushed > 0 { Text("\u{2191} \(summary.notesPushed) notes sent", bundle: .module) }
+        if summary == SyncSummary() { Text("Everything up to date", bundle: .module) }
+    }
+
+    // MARK: - Full sync
+
+    private var fullSyncChoices: some View {
+        Section {
+            choice(
+                L("Merge (combine both)"), L("Keeps cards from both sides; conflicts use newest"),
+                systemImage: "arrow.triangle.merge"
+            ) { onMerge() }
+            choice(
+                L("Replace local with server"), L("Local-only changes will be lost"),
+                systemImage: "arrow.down.circle", role: .destructive
+            ) { pendingChoice = .download }
+            choice(
+                L("Replace server with local"), L("Server-only changes will be lost"),
+                systemImage: "arrow.up.circle", role: .destructive
+            ) { pendingChoice = .upload }
+        }
+        .groupedRows()
+    }
+
+    private func choice(
+        _ title: String, _ consequence: String, systemImage: String,
+        role: ButtonRole? = nil, action: @escaping () -> Void
+    ) -> some View {
+        Button(role: role, action: action) {
+            Label {
+                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                    Text(title)
+                    Text(consequence)
+                        .amgiFont(.caption)
+                        .foregroundStyle(palette.textSecondary)
+                }
+            } icon: {
+                Image(systemName: systemImage)
+            }
+        }
+    }
+
+    private func warning(before choice: SyncDirection) -> String {
         switch choice {
         case .download:
             return L("Your local collection will be permanently overwritten with the server's copy. Any cards or reviews that exist only locally will be lost.")
@@ -339,50 +194,48 @@ struct SyncSheetContent: View {
         }
     }
 
-    @ViewBuilder
-    private func successView(_ summary: SyncSummary) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(palette.positive)
-            Text("Sync Complete", bundle: .module)
-                .amgiFont(.sectionHeading)
-            VStack(alignment: .leading, spacing: 4) {
-                if summary.cardsPulled > 0 { Text("\u{2193} \(summary.cardsPulled) cards received", bundle: .module) }
-                if summary.cardsPushed > 0 { Text("\u{2191} \(summary.cardsPushed) cards sent", bundle: .module) }
-                if summary.notesPulled > 0 { Text("\u{2193} \(summary.notesPulled) notes received", bundle: .module) }
-                if summary.notesPushed > 0 { Text("\u{2191} \(summary.notesPushed) notes sent", bundle: .module) }
-                if summary.cardsPulled == 0 && summary.cardsPushed == 0 {
-                    Text("Everything up to date", bundle: .module)
+    // MARK: - Account and log
+
+    private func account(_ endpoint: String) -> some View {
+        Section {
+            LabeledContent(L("Server"), value: endpoint)
+            if let username, !username.isEmpty {
+                LabeledContent(L("Username"), value: username)
+            }
+            Button(L("Change Server")) { onChangeServer() }
+                .disabled(isSyncing)
+            if username != nil {
+                Button(L("Log Out"), role: .destructive) { onLogout() }
+            }
+        } footer: {
+            Text(lastSyncedLabel)
+        }
+        .groupedRows()
+    }
+
+    private var log: some View {
+        Section {
+            DisclosureGroup(L("Details")) {
+                ForEach(logEntries) { entry in
+                    LabeledContent {
+                        Text(entry.timestamp, format: .dateTime.hour().minute().second())
+                            .monospacedDigit()
+                    } label: {
+                        Text(entry.message)
+                            .foregroundStyle(color(for: entry.level))
+                    }
+                    .amgiFont(.caption)
                 }
             }
-            .amgiFont(.caption)
-            .foregroundStyle(palette.textSecondary)
         }
+        .groupedRows()
     }
 
-    @ViewBuilder
-    private func errorView(_ message: String) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(palette.warning)
-            Text("Sync Failed", bundle: .module)
-                .amgiFont(.sectionHeading)
-            Text(message)
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
-                .multilineTextAlignment(.center)
-            Button(L("Retry")) { onStartSync() }
-                .buttonStyle(.borderedProminent)
-        }
-    }
-
-    func color(for level: SyncLogEntry.Level) -> Color {
+    private func color(for level: SyncLogEntry.Level) -> Color {
         switch level {
-        case .info: return palette.textPrimary
-        case .warning: return palette.warning
-        case .error: return palette.danger
+        case .info: palette.textPrimary
+        case .warning: palette.warning
+        case .error: palette.danger
         }
     }
 }

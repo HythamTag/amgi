@@ -246,6 +246,7 @@ let project = AmgiModule.project(
                 .project(target: "UI", path: .relativeToRoot("AmgiUI")),
                 .external(name: "Dependencies"),
                 .external(name: "Sharing"),
+                .external(name: "SwiftUINavigation"),
             ],
             resources: [
                 .glob(pattern: .relativeToManifest("Sources/SyncFeature/Resources/Localizable.xcstrings")),

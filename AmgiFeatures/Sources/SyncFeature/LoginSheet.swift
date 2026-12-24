@@ -8,6 +8,7 @@
 import SwiftUI
 import Theme
 import AnkiClients
+import AnkiKit
 import AnkiSync
 
 struct LoginSheet: View {
@@ -26,37 +27,35 @@ struct LoginSheet: View {
             Form {
                 Section {
                     TextField(L("Username"), text: $username)
+                        .textContentType(.username)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                     SecureField(L("Password"), text: $password)
+                        .textContentType(.password)
+                        .onSubmit { isLoading = canSignIn }
                 }
                 if let errorMessage {
                     Section {
                         Text(errorMessage)
                             .foregroundStyle(palette.danger)
-                            .amgiFont(.caption)
                     }
-                }
-                Section {
-                    Button {
-                        isLoading = true
-                    } label: {
-                        if isLoading {
-                            ProgressView().frame(maxWidth: .infinity)
-                        } else {
-                            Text("Sign In", bundle: .module).frame(maxWidth: .infinity)
-                        }
-                    }
-                    .disabled(username.isEmpty || password.isEmpty || isLoading)
                 }
             }
-            .navigationTitle(L("Login"))
+            .navigationTitle(L("Sign In"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("Cancel")) {
                         isLoading = false
                         isPresented = false
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if isLoading {
+                        ProgressView()
+                    } else {
+                        Button(L("Sign In")) { isLoading = true }
+                            .disabled(!canSignIn)
                     }
                 }
             }
@@ -69,14 +68,19 @@ struct LoginSheet: View {
 }
 
 private extension LoginSheet {
+    var canSignIn: Bool { !username.isEmpty && !password.isEmpty }
+
     func login() async {
         errorMessage = nil
         do {
             _ = try await SyncClient.login(username: username, password: password)
             isPresented = false
             onSuccess()
-        } catch {
+        } catch let error as SyncError where error == .authFailed {
             errorMessage = L("Login failed. Check your username and password.")
+        } catch is CancellationError {
+        } catch {
+            errorMessage = error.localizedDescription
         }
         isLoading = false
     }
