@@ -106,7 +106,7 @@ public final class CardContextMenuModel {
 
     // MARK: - Load
 
-    func load(cardId: CardID, noteId: NoteID?) async {
+    public func load(cardId: CardID, noteId: NoteID?) async {
         await loadMarkedState(noteId)
         currentFlag = (try? await cardClient.getCardFlags(cardId)) ?? 0
         if let noteId, let cards = try? await cardClient.cardIDsOfNotes([noteId]) {
