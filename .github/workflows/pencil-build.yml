@@ -86,7 +86,7 @@ jobs:
             -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Release \
             -archivePath "$RUNNER_TEMP/AmgiApp.xcarchive" -destination 'generic/platform=iOS' \
             ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
-            -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation \
+            -IDEBuildingContinueBuildingAfterErrors=YES -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation \
             2>&1 | tee build.log
           APP=$(find "$RUNNER_TEMP/AmgiApp.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
           test -n "$APP"
@@ -190,7 +190,7 @@ jobs:
           xcodebuild build-for-testing \
             -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Debug \
             -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation \
+            -IDEBuildingContinueBuildingAfterErrors=YES -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation \
             2>&1 | tee build.log
 
       - name: Run the tests
