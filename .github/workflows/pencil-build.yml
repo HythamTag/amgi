@@ -45,8 +45,10 @@ jobs:
           path: AnkiRustLib.xcframework
           key: engine-${{ hashFiles('anki-bridge-rs/**', 'scripts/build-xcframework.sh', 'scripts/patches/**', '.gitmodules', 'anki-upstream/Cargo.lock') }}
 
-      - name: Install Homebrew dependencies
-        run: brew install protobuf swift-protobuf
+      # Only the engine needs it, and an Intel Mac has to compile it first.
+      - name: Install the protobuf compiler
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: brew install protobuf
 
       - name: Install Rust toolchain
         if: steps.engine.outputs.cache-hit != 'true'
@@ -74,8 +76,6 @@ jobs:
 
       - name: Generate the Xcode project
         run: |
-          chmod +x ./scripts/generate-protos.sh
-          ./scripts/generate-protos.sh
           tuist install
           tuist generate --path AmgiApp --no-open
 
@@ -153,8 +153,10 @@ jobs:
           path: AnkiRustLib.xcframework
           key: engine-${{ hashFiles('anki-bridge-rs/**', 'scripts/build-xcframework.sh', 'scripts/patches/**', '.gitmodules', 'anki-upstream/Cargo.lock') }}
 
-      - name: Install Homebrew dependencies
-        run: brew install protobuf swift-protobuf
+      # Only the engine needs it, and an Intel Mac has to compile it first.
+      - name: Install the protobuf compiler
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: brew install protobuf
 
       - name: Install Rust toolchain
         if: steps.engine.outputs.cache-hit != 'true'
@@ -182,8 +184,6 @@ jobs:
 
       - name: Generate the Xcode project
         run: |
-          chmod +x ./scripts/generate-protos.sh
-          ./scripts/generate-protos.sh
           tuist install
           tuist generate --path AmgiApp --no-open
 
