@@ -30,6 +30,14 @@ public final class CardContextMenuModel {
     var showError = false
     var showSetDueDate = false
     var dueDateSpec = ""
+    var showsInfo = false
+    var picksDeck = false
+    /// Suspending or burying "the note" only means something else than doing it
+    /// to the card when the note has more than one.
+    private(set) var hasSiblings = false
+
+    /// Whether the menu has a sheet or alert open.
+    public var isPresenting: Bool { showsInfo || picksDeck || showSetDueDate || showError }
 
     @ObservationIgnored @Dependency(\.cardClient) private var cardClient
     @ObservationIgnored @Dependency(\.noteClient) private var noteClient
@@ -49,6 +57,10 @@ public final class CardContextMenuModel {
 
     func resetToNew(_ cardId: CardID) async -> Bool? {
         await run(L("Forget failed")) { try await cardClient.resetToNew(cardId); return true }
+    }
+
+    func move(_ cardId: CardID, to deckId: DeckID) async -> Bool? {
+        await run(L("Moving the card failed")) { try await cardClient.change(.move(to: deckId), [cardId]); return true }
     }
 
     func setDueDate(_ cardId: CardID, _ spec: String) async -> Bool? {
@@ -97,6 +109,11 @@ public final class CardContextMenuModel {
     func load(cardId: CardID, noteId: NoteID?) async {
         await loadMarkedState(noteId)
         currentFlag = (try? await cardClient.getCardFlags(cardId)) ?? 0
+        if let noteId, let cards = try? await cardClient.cardIDsOfNotes([noteId]) {
+            hasSiblings = cards.count > 1
+        } else {
+            hasSiblings = false
+        }
     }
 
     // MARK: - Helpers

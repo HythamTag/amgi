@@ -2,115 +2,62 @@
 //  TagsModel.swift
 //  BrowseFeature
 //
-//  Created by Vladimir Gusev on 27.06.2026.
-//
 
 import AnkiClients
 import AnkiKit
+import AppShared
 import Dependencies
 import Foundation
 import Theme
 
-/// Tag-management I/O for `TagsView`. Owns the `tagClient` dependency and
-/// the engine-coupled state (the tag list, load/apply/delete flags, error
-/// alert) so the view carries no `@Dependency`. Target note ids are passed
-/// per call; the view keeps its selection/sheet/dialog UI state and resets
-/// it after each action.
+/// The collection's tags and the changes that affect every note at once.
 @Observable
 @MainActor
 final class TagsModel {
-    var allTags: [String] = []
-    var isLoading = true
-    /// Non-nil drives the error alert; there is no separate `showError`
-    /// flag to keep in sync with it.
+    private(set) var tags: [String]?
+    private(set) var isWorking = false
     var errorMessage: String?
-    var isApplying = false
-    var isDeleting = false
-    var lastCleanupCount: Int?
+    /// How many tags the last clean-up removed.
+    var cleanupCount: Int?
 
     @ObservationIgnored @Dependency(\.tagClient) private var tagClient
+    @ObservationIgnored @Dependency(\.collectionStore) private var store
 
-    func loadTags() async {
+    func load() async {
         do {
-            allTags = try await tagClient.getAllTags().sorted()
-            isLoading = false
+            tags = try await tagClient.getAllTags().sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         } catch {
-            errorMessage = L("Failed to load tags: \(error.localizedDescription)")
-            isLoading = false
+            tags = tags ?? []
+            errorMessage = error.localizedDescription
         }
     }
 
-    /// Adds `name` collection-wide when `targetNoteIDs` is empty, otherwise to
-    /// the given notes. Returns `true` on success so the view can clear its
-    /// draft + dismiss the add sheet.
-    func createTag(name: String, targetNoteIDs: [NoteID]) async -> Bool {
-        do {
-            if targetNoteIDs.isEmpty {
-                try await tagClient.addTag(name)
-            } else {
-                try await tagClient.addTagToNotes(name, targetNoteIDs)
-            }
-            await loadTags()
-            return true
-        } catch {
-            errorMessage = L("Failed to create tag: \(error.localizedDescription)")
-            return false
+    func rename(_ tag: String, to newName: String) async {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != tag else { return }
+        await change { try await $0.renameTag(tag, name) }
+    }
+
+    func delete(_ tag: String) async {
+        await change { try await $0.removeTag(tag) }
+    }
+
+    func clearUnused() async {
+        await change { [self] in
+            let count = try await $0.clearUnusedTags()
+            cleanupCount = count
         }
     }
 
-    func applyTag(_ tag: String, targetNoteIDs: [NoteID]) async {
-        isApplying = true
-        defer { isApplying = false }
+    private func change(_ body: @MainActor (TagClient) async throws -> Void) async {
+        isWorking = true
+        defer { isWorking = false }
         do {
-            try await tagClient.addTagToNotes(tag, targetNoteIDs)
+            try await body(tagClient)
+            store.apply(CollectionChanges(note: true, tag: true))
         } catch {
-            errorMessage = L("Failed to apply tag: \(error.localizedDescription)")
+            errorMessage = error.localizedDescription
         }
-    }
-
-    func removeTagFromNotes(_ tag: String, targetNoteIDs: [NoteID]) async {
-        isApplying = true
-        defer { isApplying = false }
-        do {
-            try await tagClient.removeTagFromNotes(tag, targetNoteIDs)
-        } catch {
-            errorMessage = L("Failed to remove tag: \(error.localizedDescription)")
-        }
-    }
-
-    func deleteTag(_ tag: String) async {
-        isDeleting = true
-        defer { isDeleting = false }
-        do {
-            try await tagClient.removeTag(tag)
-            await loadTags()
-        } catch {
-            errorMessage = L("Failed to delete tag: \(error.localizedDescription)")
-        }
-    }
-
-    func clearUnusedTags() async {
-        isDeleting = true
-        defer { isDeleting = false }
-        do {
-            lastCleanupCount = try await tagClient.clearUnusedTags()
-            await loadTags()
-        } catch {
-            errorMessage = L("Failed to clear unused tags: \(error.localizedDescription)")
-        }
-    }
-
-    /// Returns `true` when the rename actually ran (non-empty, changed name).
-    func renameTag(from oldName: String, to newName: String) async -> Bool {
-        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != oldName else { return false }
-        do {
-            try await tagClient.renameTag(oldName, trimmed)
-            await loadTags()
-            return true
-        } catch {
-            errorMessage = L("Failed to rename tag: \(error.localizedDescription)")
-            return false
-        }
+        await load()
     }
 }

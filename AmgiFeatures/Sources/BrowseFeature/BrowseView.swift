@@ -137,6 +137,7 @@ package struct BrowseView: View {
             Section {
                 Button(L("Find"), systemImage: "magnifyingglass") { searchFocused = true }
                     .keyboardShortcut("f", modifiers: .command)
+                Button(L("Tags…"), systemImage: "tag") { destination = .allTags }
                 Button(L("Find Duplicates"), systemImage: "doc.on.doc") { destination = .duplicates }
                 Button(L("Find & Replace"), systemImage: "text.magnifyingglass") {
                     destination = .findReplace([])

@@ -11,6 +11,10 @@ package final class CollectionLifecycle {
         fileprivate let generation: UInt64
     }
 
+    /// True while cards are being answered. A sync in between could change the
+    /// card on screen, so automatic ones wait for the end.
+    package var isStudying = false
+
     private let profileID: @MainActor () -> String
     private var transitioning = false
     private var unavailable = false

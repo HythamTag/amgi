@@ -22,6 +22,12 @@ struct NoteActionButtons: View {
         if !ids.isEmpty {
             NoteFlagPicker(model: model, ids: ids)
             Section {
+                if let id = ids.first, ids.count == 1 {
+                    Button(L("Card Info…"), systemImage: "info.circle") { present(.info(id)) }
+                }
+                Button(L("Change Deck…"), systemImage: "folder") { present(.changeDeck(ids)) }
+            }
+            Section {
                 if ids.isSubset(of: model.suspended) {
                     Button(L("Unsuspend"), systemImage: "play.circle") { run(.cards(.unsuspend)) }
                 } else {

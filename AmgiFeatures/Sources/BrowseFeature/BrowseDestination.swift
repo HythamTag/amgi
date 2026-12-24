@@ -21,7 +21,10 @@ enum BrowseDestination {
     case addNote
     case addImageOcclusion
     case duplicates
+    case allTags
     case tags(Set<NoteID>)
+    case changeDeck(Set<NoteID>)
+    case info(NoteID)
     /// An empty set means the whole collection.
     case findReplace(Set<NoteID>)
     case dueDate(Set<NoteID>)
@@ -74,6 +77,20 @@ struct BrowsePresentations: ViewModifier {
             }
             .sheet(isPresented: Binding($destination.tags)) {
                 BatchTagSheet(noteIDs: destination?.tags ?? [])
+            }
+            .sheet(isPresented: $destination.allTags) {
+                TagsView { tag in
+                    model.clearFilters()
+                    model.searchText = ""
+                    model.activeTag = tag
+                }
+            }
+            .sheet(isPresented: Binding($destination.changeDeck)) {
+                let ids = destination?.changeDeck ?? []
+                DeckPickerSheet(title: L("Change Deck")) { deck in run(.cards(.move(to: deck.id)), on: ids) }
+            }
+            .sheet(isPresented: Binding($destination.info)) {
+                if let id = destination?.info { CardInfoSheet(.note(id)) }
             }
     }
 

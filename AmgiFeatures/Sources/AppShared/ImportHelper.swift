@@ -12,33 +12,23 @@ import Dependencies
 public import Foundation
 import Theme
 
-enum ImportError: Error, LocalizedError {
-    case accessDenied
-    case importFailed(String)
-
-    var errorDescription: String? {
-        switch self {
-        case .accessDenied: return L("Cannot access the selected file")
-        case .importFailed(let msg): return msg
-        }
-    }
-}
-
 public enum ImportHelper {
     public static func importPackage(from url: URL) async throws -> String {
-        guard url.startAccessingSecurityScopedResource() else {
-            throw ImportError.accessDenied
-        }
-        defer { url.stopAccessingSecurityScopedResource() }
+        // False only means that the app may read the file anyway, as with one
+        // in its own folder.
+        let isScoped = url.startAccessingSecurityScopedResource()
+        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
 
-        let tempDir = FileManager.default.temporaryDirectory
-        let tempFile = tempDir.appendingPathComponent(url.lastPathComponent)
-        try? FileManager.default.removeItem(at: tempFile)
+        // The engine needs a path of its own: a file from iCloud or another
+        // app can move while it is read.
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tempFile = folder.appending(path: url.lastPathComponent)
         try FileManager.default.copyItem(at: url, to: tempFile)
-        defer { try? FileManager.default.removeItem(at: tempFile) }
 
         @Dependency(\.importExportService) var importExportService
-        let path = tempFile.path
+        let path = tempFile.path(percentEncoded: false)
         return try await backendOffload { try importExportService.importAnkiPackage(path) }
     }
 

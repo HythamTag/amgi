@@ -11,6 +11,8 @@ import UniformTypeIdentifiers
 
 private struct DeckImportModifier: ViewModifier {
     @Binding var isPresented: Bool
+    /// A deck file another app handed over.
+    @Binding var file: URL?
     let onRefresh: () -> Void
 
     @State private var status: ImportStatusBanner.Status?
@@ -20,6 +22,11 @@ private struct DeckImportModifier: ViewModifier {
         content
             .fileImporter(isPresented: $isPresented, allowedContentTypes: [.data]) { result in
                 handleImport(result)
+            }
+            .onChange(of: file, initial: true) { _, url in
+                guard let url else { return }
+                file = nil
+                handleImport(.success(url))
             }
             .overlay(alignment: .top) { ImportStatusBanner(status: status) }
             .animation(AmgiMotion.momentum, value: status)
@@ -65,7 +72,9 @@ private extension DeckImportModifier {
 }
 
 extension View {
-    public func deckImport(isPresented: Binding<Bool>, onRefresh: @escaping () -> Void) -> some View {
-        modifier(DeckImportModifier(isPresented: isPresented, onRefresh: onRefresh))
+    public func deckImport(
+        isPresented: Binding<Bool>, file: Binding<URL?>, onRefresh: @escaping () -> Void
+    ) -> some View {
+        modifier(DeckImportModifier(isPresented: isPresented, file: file, onRefresh: onRefresh))
     }
 }

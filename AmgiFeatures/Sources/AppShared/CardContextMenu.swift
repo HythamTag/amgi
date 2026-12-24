@@ -86,6 +86,11 @@ public struct CardActionSections: View {
 
     public var body: some View {
         Section {
+            Button(L("Card Info…"), systemImage: "info.circle") { model.showsInfo = true }
+            Button(L("Change Deck…"), systemImage: "folder") { model.picksDeck = true }
+        }
+
+        Section {
             Button { act { await model.suspend(cardId) } } label: {
                 Label(L("Suspend Card"), systemImage: "pause.circle")
             }
@@ -108,11 +113,13 @@ public struct CardActionSections: View {
                         systemImage: model.isMarkedNote ? "star.slash" : "star"
                     )
                 }
-                Button { act { await model.suspendNote(noteId) } } label: {
-                    Label(L("Suspend Note"), systemImage: "pause.circle.fill")
-                }
-                Button { act { await model.buryNote(noteId) } } label: {
-                    Label(L("Bury Note"), systemImage: "moon.zzz.fill")
+                if model.hasSiblings {
+                    Button { act { await model.suspendNote(noteId) } } label: {
+                        Label(L("Suspend Note"), systemImage: "pause.circle.fill")
+                    }
+                    Button { act { await model.buryNote(noteId) } } label: {
+                        Label(L("Bury Note"), systemImage: "moon.zzz.fill")
+                    }
                 }
             }
 
@@ -202,6 +209,17 @@ private struct CardActionPresentations: ViewModifier {
                 Button(L("Cancel"), role: .cancel) { }
             } message: {
                 Text("0 = today, 1 = tomorrow, 3-7 = a random day in that range. Append ! to also reset the interval, e.g. 3!.", bundle: .module)
+            }
+            .sheet(isPresented: $model.showsInfo) {
+                if let cardId { CardInfoSheet(.card(cardId)) }
+            }
+            .sheet(isPresented: $model.picksDeck) {
+                DeckPickerSheet(title: L("Change Deck")) { deck in
+                    guard let cardId else { return }
+                    Task {
+                        if let advance = await model.move(cardId, to: deck.id) { onAction(advance) }
+                    }
+                }
             }
             .task(id: cardId) {
                 guard let cardId else { return }
