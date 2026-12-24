@@ -239,6 +239,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
+          exec > >(tee tour.log) 2>&1
           APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name 'AmgiApp.app' | head -1)
           ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
           xcrun simctl bootstatus "$DEVICE" -b
@@ -251,12 +252,17 @@ jobs:
           LECTURES="$DATA/Documents/Subjects/Reinforcement Learning/Lectures"
           mkdir -p "$LECTURES"
           cp "AmgiApp/Tests/Fixtures/Policy Gradients.pdf" "$LECTURES/"
+          mkdir -p shots
+          xcrun simctl io "$DEVICE" recordVideo --codec h264 --force shots/tour.mp4 &
+          FILM=$!
           xcodebuild test-without-building \
             -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Debug \
             -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -resultBundlePath "$RUNNER_TEMP/tour.xcresult" -parallel-testing-enabled NO \
-            -only-testing:AmgiAppUITests/ScreenTourUITests \
-            2>&1 | tee tour.log
+            -only-testing:AmgiAppUITests/ScreenTourUITests && RESULT=0 || RESULT=$?
+          kill -INT "$FILM" 2>/dev/null || true
+          wait "$FILM" 2>/dev/null || true
+          exit "$RESULT"
 
       - name: Collect the pictures
         if: always()
@@ -268,6 +274,8 @@ jobs:
               xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/$part.xcresult" > "shots/$part/summary.json" || true
             fi
           done
+          # GitHub refuses files over 100 MB.
+          find shots -name '*.mp4' -size +95M -delete || true
           find shots -name '*.png' -size +200k -exec sips -Z 1600 {} \; > /dev/null || true
 
       # A branch can be fetched without a browser login; artifacts cannot.
