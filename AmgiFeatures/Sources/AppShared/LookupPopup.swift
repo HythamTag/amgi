@@ -33,6 +33,9 @@ public import SwiftUI
 /// to catch it.
 @MainActor
 public protocol LookupPopupProviding {
+    /// Whether a lookup can find anything, so a tap on a card opens the popup
+    /// only for people who installed a dictionary.
+    func hasDictionary() async -> Bool
     func popup(query: String, onMatched: @escaping (String) -> Void, onDismiss: @escaping () -> Void) -> AnyView
 }
 

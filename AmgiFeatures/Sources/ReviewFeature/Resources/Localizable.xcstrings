@@ -137,34 +137,6 @@
         }
       }
     },
-    "Always use the card's own template." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "常にカード自身のテンプレートを使います。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "항상 카드 자체 템플릿을 사용합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "始终使用卡片自身的模板。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "始終使用卡片自身的模板。"
-          }
-        }
-      }
-    },
     "auto" : {
       "localizations" : {
         "ja" : {
@@ -277,34 +249,6 @@
         }
       }
     },
-    "Card Rendering" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードの表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "카드 렌더링"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片渲染"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片渲染"
-          }
-        }
-      }
-    },
     "Card taken out of study" : {
       "localizations" : {
         "ja" : {
@@ -329,6 +273,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "卡片已移出學習"
+          }
+        }
+      }
+    },
+    "Cards related to the ones you studied are kept for tomorrow." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "学習したカードに関連するカードは明日に回されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "학습한 카드와 관련된 카드는 내일로 미뤄집니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与已学卡片相关的卡片会留到明天。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "與已學卡片相關的卡片會留到明天。"
           }
         }
       }
@@ -781,62 +753,6 @@
         }
       }
     },
-    "Override" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上書き"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재정의"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "覆盖"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "覆蓋"
-          }
-        }
-      }
-    },
-    "Overrides the global choice for every card of this template. Stored on this device only." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このテンプレートのすべてのカードで全体の設定を上書きします。この端末にのみ保存されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 템플릿의 모든 카드에 대해 전체 설정을 재정의합니다. 이 기기에만 저장됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对此模板的所有卡片覆盖全局设置。仅保存在此设备上。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "對此模板的所有卡片覆蓋全域性設定。僅儲存在此裝置上。"
-          }
-        }
-      }
-    },
     "Pause" : {
       "localizations" : {
         "ja" : {
@@ -949,90 +865,6 @@
         }
       }
     },
-    "shown with its own template, because it uses formatting the built-in renderer can't show." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "内蔵レンダラーでは表示できない書式を使っているため、カード自身のテンプレートで表示しています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내장 렌더러가 표시할 수 없는 서식을 쓰므로 카드 자체 템플릿으로 표시합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用卡片自身的模板显示，因为它用到了内置渲染器无法显示的格式。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用卡片自身的模板顯示，因為它用到了內建渲染器無法顯示的格式。"
-          }
-        }
-      }
-    },
-    "shown with its own template, because you chose that below." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下で選択したため、カード自身のテンプレートで表示しています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아래에서 선택했기 때문에 카드 자체 템플릿으로 표시합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用卡片自身的模板显示，因为你在下方选择了此项。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用卡片自身的模板顯示，因為你在下方選擇了此項。"
-          }
-        }
-      }
-    },
-    "shown with the built-in renderer." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "内蔵レンダラーで表示しています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내장 렌더러로 표시합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用内置渲染器显示。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "使用內建渲染器顯示。"
-          }
-        }
-      }
-    },
     "Speak" : {
       "localizations" : {
         "ja" : {
@@ -1089,86 +921,86 @@
         }
       }
     },
-    "Template · %@" : {
+    "The next learning card is due in %@." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "テンプレート · %@"
+            "value" : "次の学習カードは %@ 後です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "템플릿 · %@"
+            "value" : "다음 학습 카드는 %@ 후에 나옵니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "模板 · %@"
+            "value" : "下一张学习中的卡片将在 %@ 后到期。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "模板 · %@"
+            "value" : "下一張學習中的卡片將在 %@ 後到期。"
           }
         }
       }
     },
-    "This card: %@" : {
+    "Time: %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このカード: %@"
+            "value" : "時間: %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 카드: %@"
+            "value" : "시간: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此卡片：%@"
+            "value" : "用时：%@"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此卡片：%@"
+            "value" : "用時：%@"
           }
         }
       }
     },
-    "This template" : {
+    "Today's limit is reached. Custom Study on the deck's page shows more cards." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このテンプレート"
+            "value" : "今日の上限に達しました。デッキのページの「カスタム学習」でさらに学習できます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 템플릿"
+            "value" : "오늘 한도에 도달했습니다. 덱 페이지의 사용자 지정 학습에서 더 학습할 수 있습니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此模板"
+            "value" : "已达到今天的上限。可在牌组页面的“自定义学习”中学习更多卡片。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此模板"
+            "value" : "已達到今天的上限。可在牌組頁面的「自訂學習」中學習更多卡片。"
           }
         }
       }
@@ -1253,62 +1085,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "復原"
-          }
-        }
-      }
-    },
-    "Use the built-in renderer for simple cards, and the card's own template for the rest." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シンプルなカードは内蔵レンダラーで、それ以外はカード自身のテンプレートで表示します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "단순한 카드는 내장 렌더러로, 나머지는 카드 자체 템플릿으로 표시합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "简单卡片使用内置渲染器，其余卡片使用卡片自身的模板。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "簡單卡片使用內建渲染器，其餘卡片使用卡片自身的模板。"
-          }
-        }
-      }
-    },
-    "Use the built-in renderer wherever the card allows it." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードが対応していれば常に内蔵レンダラーを使います。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "카드가 허용하면 항상 내장 렌더러를 사용합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只要卡片允许，就使用内置渲染器。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只要卡片允許，就使用內建渲染器。"
           }
         }
       }
@@ -1523,34 +1299,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "清除書寫內容"
-          }
-        }
-      }
-    },
-    "Card Rendering…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードの描画…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "카드 렌더링…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片渲染…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片算繪…"
           }
         }
       }

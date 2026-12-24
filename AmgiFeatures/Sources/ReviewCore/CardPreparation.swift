@@ -33,47 +33,22 @@ struct PreparedCard: Sendable {
     let typedAnswerState: TypedAnswerState?
     let frontHTML: String
     let resolvedMode: ResolvedRenderMode
-    let resolvedByAuto: Bool
-    let templateName: String?
-    /// Freshly fetched notetype for the session cache; nil on cache hit
-    /// or fetch failure.
-    let notetype: Notetype?
 }
 
-/// Applies the R11 resolution order — template override → global preference
-/// → complexity auto-detect — to one rendered card. `alwaysNative` still
-/// yields `.html` when the card fails the simplicity check, so native
-/// rendering is never lossy.
+/// Simple cards are drawn by the app itself, everything else by the card's own
+/// template. `CardComplexity` decides, so nothing a template does gets lost.
 func resolveRenderMode(
     renderedFront: String,
     renderedBack: String,
-    css: String,
-    override: CardRenderEngine?,
-    global: CardRenderEngine
-) -> (mode: ResolvedRenderMode, byAuto: Bool) {
-    let effective = override ?? global
-    let simple = CardComplexity.isSimple(
+    css: String
+) -> ResolvedRenderMode {
+    let allowed = UserDefaults.standard.object(forKey: ReviewPreferences.Keys.simpleCardStyle) as? Bool ?? true
+    guard allowed, CardComplexity.isSimple(
         renderedFront: renderedFront,
         renderedBack: renderedBack,
         css: css
-    )
-    let wantNative = effective != .alwaysHTML && simple
-    let mode: ResolvedRenderMode = wantNative
-        ? .native(front: .parse(html: renderedFront), back: .parse(html: renderedBack))
-        : .html
-    return (mode, effective == .auto)
-}
-
-/// Reads the R11 engine preference + per-template override for one card.
-/// UserDefaults is thread-safe, so this is callable from the off-actor
-/// prepare path as well as main-actor re-resolution.
-public func currentRenderEnginePreferences(mid: NotetypeID?, ord: Int) -> (global: CardRenderEngine, override: CardRenderEngine?) {
-    let defaults = UserDefaults.standard
-    let global = defaults.string(forKey: ReviewPreferences.Keys.cardRenderEngine)
-        .flatMap(CardRenderEngine.init(rawValue:)) ?? .auto
-    let overridesRaw = defaults.string(forKey: ReviewPreferences.Keys.templateRenderOverrides) ?? "{}"
-    let override = mid.flatMap { TemplateRenderOverrides.engine(for: $0, ord: ord, in: overridesRaw) }
-    return (global, override)
+    ) else { return .html }
+    return .native(front: .parse(html: renderedFront), back: .parse(html: renderedBack))
 }
 
 struct TypedAnswerPlaceholder {
@@ -87,9 +62,7 @@ func prepareCard(
     for queued: QueuedReviewCard,
     notes: NotesService,
     notetypes: NotetypesService,
-    cardRendering: CardRenderingService,
-    notetypesClient: NotetypesClient,
-    notetypeCache: [NotetypeID: Notetype]
+    cardRendering: CardRenderingService
 ) async -> PreparedCard {
     let note: NoteRecord?
     do {
@@ -97,24 +70,6 @@ func prepareCard(
     } catch {
         Log.review.error("getNote failed: \(error)")
         note = nil
-    }
-
-    // Template name comes from the full notetype (cached per session);
-    // fetch failure only costs the chip-row label.
-    var fetchedNotetype: Notetype?
-    var templateName: String?
-    if let mid = note?.mid {
-        let notetype: Notetype?
-        if let cached = notetypeCache[mid] {
-            notetype = cached
-        } else {
-            fetchedNotetype = try? await notetypesClient.get(mid)
-            notetype = fetchedNotetype
-        }
-        let ord = Int(queued.card.ord)
-        if let notetype, notetype.templates.indices.contains(ord) {
-            templateName = notetype.templates[ord].name
-        }
     }
 
     do {
@@ -126,22 +81,6 @@ func prepareCard(
             notetypes: notetypes,
             cardRendering: cardRendering
         )
-        let prefs = currentRenderEnginePreferences(mid: note?.mid, ord: Int(queued.card.ord))
-        let resolution = resolveRenderMode(
-            renderedFront: rendered.frontHTML,
-            renderedBack: rendered.backHTML,
-            css: rendered.cardCSS,
-            override: prefs.override,
-            global: prefs.global
-        )
-        if case .html = resolution.mode {
-            let issue = CardComplexity.complexityIssue(
-                renderedFront: rendered.frontHTML,
-                renderedBack: rendered.backHTML,
-                css: rendered.cardCSS
-            ) ?? "engine preference (global: \(prefs.global.rawValue), override: \(prefs.override?.rawValue ?? "none"))"
-            Log.review.debug("card \(queued.card.id.rawValue) → HTML: \(issue)")
-        }
         return PreparedCard(
             note: note,
             renderedFrontHTML: rendered.frontHTML,
@@ -149,10 +88,11 @@ func prepareCard(
             cardCSS: rendered.cardCSS,
             typedAnswerState: typedState,
             frontHTML: strippingTypedAnswerPlaceholders(from: rendered.frontHTML),
-            resolvedMode: resolution.mode,
-            resolvedByAuto: resolution.byAuto,
-            templateName: templateName,
-            notetype: fetchedNotetype
+            resolvedMode: resolveRenderMode(
+                renderedFront: rendered.frontHTML,
+                renderedBack: rendered.backHTML,
+                css: rendered.cardCSS
+            )
         )
     } catch {
         Log.review.error("Render failed for card \(queued.card.id.rawValue): \(error)")
@@ -163,10 +103,7 @@ func prepareCard(
             cardCSS: "",
             typedAnswerState: nil,
             frontHTML: "<p>Error rendering card</p>",
-            resolvedMode: .html,
-            resolvedByAuto: false,
-            templateName: templateName,
-            notetype: fetchedNotetype
+            resolvedMode: .html
         )
     }
 }

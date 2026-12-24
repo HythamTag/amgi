@@ -53,6 +53,8 @@ package struct ReviewView: View {
 
     @State private var session: ReviewSession
     @State private var destination: ReviewDestination?
+    @State private var hasDictionary = false
+    @Environment(\.lookupPopup) private var lookupPopup
 
     package init(deckId: DeckID, onDismiss: @escaping () -> Void) {
         self.deckId = deckId
@@ -67,7 +69,7 @@ package struct ReviewView: View {
             autoMatchCardBackground: autoMatchCardBackground,
             openLinksExternally: openLinksExternally,
             cardContentAlignment: cardContentAlignment,
-            tapLookup: tapLookup,
+            tapLookup: tapLookup && hasDictionary,
             showNextReviewTime: showNextReviewTime,
             destination: $destination,
             onDismiss: onDismiss
@@ -76,6 +78,7 @@ package struct ReviewView: View {
             ReviewAudioSession.apply(playInSilent: playAudioInSilentMode)
             session.start()
         }
+        .task { hasDictionary = await lookupPopup?.hasDictionary() == true }
         .reviewSessionAlert(L("Couldn't save that review"), \ReviewSession.answerError, in: session)
         // The card-menu action itself did land in the collection; what failed was
         // reading the deck back, so the card stays on screen and the session keeps
@@ -85,7 +88,9 @@ package struct ReviewView: View {
         .onChange(of: playAudioInSilentMode) { _, newValue in
             ReviewAudioSession.apply(playInSilent: newValue)
         }
+        .onAppear { CollectionLifecycle.shared.isStudying = true }
         .onDisappear {
+            CollectionLifecycle.shared.isStudying = false
             ReviewAudioSession.release()
             Task { await writeWidgetSnapshot() }
         }

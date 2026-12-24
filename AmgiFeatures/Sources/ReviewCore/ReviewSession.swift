@@ -39,7 +39,6 @@ public final class ReviewSession {
     @ObservationIgnored @Dependency(\.collectionService) var collection
     @ObservationIgnored @Dependency(\.notesService) var notes
     @ObservationIgnored @Dependency(\.notetypesService) var notetypes
-    @ObservationIgnored @Dependency(\.notetypesClient) var notetypesClient
 
     public private(set) var frontHTML: String = ""
     public private(set) var backHTML: String = ""
@@ -58,13 +57,19 @@ public final class ReviewSession {
     public private(set) var cardChromeColor: Color = .clear
     public private(set) var cardChromeIsDark: Bool = false
     public private(set) var resolvedMode: ResolvedRenderMode = .html
-    public private(set) var resolvedByAuto: Bool = false
-    public private(set) var templateName: String?
     public private(set) var answerTapCount: Int = 0
     public private(set) var tappedRating: Rating = .good
     public private(set) var undoneCount: Int = 0
     /// Rises when the card on screen was read again without leaving it.
     public private(set) var refreshCount: Int = 0
+
+    /// What the deck's preset says about the card on screen.
+    public private(set) var options = StudyOptions()
+    /// For the on-screen timer; the time saved with an answer has its own clock.
+    public private(set) var cardShownAt: Date = .now
+    public private(set) var answerShownAt: Date?
+    /// Why nothing is left, once the session is finished.
+    public private(set) var outlook: StudyOutlook?
 
     public private(set) var isAdvancing: Bool = false
     public var answerError: String?
@@ -78,12 +83,12 @@ public final class ReviewSession {
 
     var reviewStartTime: ContinuousClock.Instant = .now
     var cardQueue: [QueuedReviewCard] = []
-    var notetypeCache: [NotetypeID: Notetype] = [:]
     var currentQueuedCard: QueuedReviewCard?
+    @ObservationIgnored private var optionsByDeck: [DeckID: StudyOptions] = [:]
     /// The changes made in this session, oldest first, by the engine's own step
     /// number. `rating` is nil for everything that is not an answer: a flag, an
     /// edit, a card taken out of study.
-    private var undoSteps: [(step: UInt32, rating: Rating?)] = []
+    private var undoSteps: [(step: UInt32, rating: Rating?, timeMs: Int)] = []
     private var lastKnownStep: UInt32 = 0
     private var preparedNext: (id: CardID, card: PreparedCard)?
     @ObservationIgnored private var prefetchTask: Task<Void, Never>?
@@ -174,7 +179,6 @@ public final class ReviewSession {
         let scheduler = self.scheduler
         let notes = self.notes
         let notetypes = self.notetypes
-        let notetypesClient = self.notetypesClient
         let cardRendering = self.cardRendering
         let deckId = self.deckId
         Task {
@@ -188,7 +192,7 @@ public final class ReviewSession {
                 deckName = name
                 applyFreshGather(queue)
                 Log.review.info("Started with \(self.cardQueue.count) cards, counts: new=\(queue.newCount) learn=\(queue.learningCount) review=\(queue.reviewCount)")
-                await advanceToNextCard(notes: notes, notetypes: notetypes, notetypesClient: notetypesClient, cardRendering: cardRendering)
+                await advanceToNextCard(notes: notes, notetypes: notetypes, cardRendering: cardRendering)
             } catch {
                 // NOT isFinished: that is the "queue ran dry" state and drives
                 // the congratulations surface plus a success haptic. A start
@@ -207,6 +211,7 @@ public final class ReviewSession {
         guard !showAnswer else { return }
         backHTML = strippingTypedAnswerPlaceholders(from: renderedBackHTML)
         showAnswer = true
+        answerShownAt = .now
 
         guard let state = typedAnswerState else { return }
         let typed = typedAnswer
@@ -235,19 +240,18 @@ public final class ReviewSession {
 
         // ContinuousClock, not Date: a backwards wall-clock adjustment
         // (NTP correction, manual change) mid-review made this negative,
-        // and UInt32(negative) traps. Clamped as well, since a card left
-        // open for ~49.7 days would overflow.
+        // and UInt32(negative) traps. The preset caps the time, so a card
+        // left open over lunch doesn't count as an hour of study.
         let elapsed = reviewStartTime.duration(to: .now)
         let elapsedMs = elapsed.components.seconds * 1000
             + elapsed.components.attoseconds / 1_000_000_000_000_000
-        let timeSpent = UInt32(min(max(elapsedMs, 0), Int64(UInt32.max)))
+        let timeSpent = UInt32(min(max(elapsedMs, 0), Int64(options.maxAnswerSeconds) * 1000))
         let cardId = queued.card.id
         let states = queued.states
         let collection = self.collection
         let scheduler = self.scheduler
         let notes = self.notes
         let notetypes = self.notetypes
-        let notetypesClient = self.notetypesClient
         let cardRendering = self.cardRendering
 
         answerTapCount += 1
@@ -270,10 +274,10 @@ public final class ReviewSession {
                     sessionStats.reviewed += 1
                     if rating != .again { sessionStats.correct += 1 }
                     sessionStats.totalTimeMs += Int(timeSpent)
-                    recordUndoStep(step, rating: rating)
+                    recordUndoStep(step, rating: rating, timeMs: Int(timeSpent))
 
                     applyFreshGather(queue)
-                    await advanceToNextCard(notes: notes, notetypes: notetypes, notetypesClient: notetypesClient, cardRendering: cardRendering)
+                    await advanceToNextCard(notes: notes, notetypes: notetypes, cardRendering: cardRendering)
                 } catch {
                     // Do NOT drop the card. Silently removing it from the queue
                     // and advancing meant the review was never recorded, the
@@ -295,7 +299,6 @@ public final class ReviewSession {
         let scheduler = self.scheduler
         let notes = self.notes
         let notetypes = self.notetypes
-        let notetypesClient = self.notetypesClient
         let cardRendering = self.cardRendering
 
         Task {
@@ -311,12 +314,14 @@ public final class ReviewSession {
                 // The engine undoes the last *collection* operation, which can
                 // be a flag or an edit made on this screen. Only an undone
                 // answer changes the session's stats.
-                let rating = undoSteps.last { $0.step == undone }?.rating
+                let answered = undoSteps.last { $0.step == undone }
+                let rating = answered?.rating
                 undoSteps.removeAll { $0.step >= undone }
                 lastKnownStep = last ?? lastKnownStep
                 if let rating {
                     undoneCount += 1
                     sessionStats.reviewed = max(0, sessionStats.reviewed - 1)
+                    sessionStats.totalTimeMs = max(0, sessionStats.totalTimeMs - (answered?.timeMs ?? 0))
                     if rating != .again {
                         sessionStats.correct = max(0, sessionStats.correct - 1)
                     }
@@ -329,7 +334,7 @@ public final class ReviewSession {
                     currentQueuedCard = head
                     await renderCurrentCardAgain()
                 } else {
-                    await advanceToNextCard(notes: notes, notetypes: notetypes, notetypesClient: notetypesClient, cardRendering: cardRendering)
+                    await advanceToNextCard(notes: notes, notetypes: notetypes, cardRendering: cardRendering)
                 }
             } catch {
                 // Nothing left to undo in the engine, after a sync for example.
@@ -400,7 +405,6 @@ public final class ReviewSession {
         let scheduler = self.scheduler
         let notes = self.notes
         let notetypes = self.notetypes
-        let notetypesClient = self.notetypesClient
         let cardRendering = self.cardRendering
         let targetNoteId = currentQueuedCard?.card.nid
 
@@ -434,7 +438,7 @@ public final class ReviewSession {
                     scheduleStudyNoticeDismiss()
                 }
 
-                await advanceToNextCard(notes: notes, notetypes: notetypes, notetypesClient: notetypesClient, cardRendering: cardRendering)
+                await advanceToNextCard(notes: notes, notetypes: notetypes, cardRendering: cardRendering)
             } catch {
                 // Honest, not silent. The card stays in front of the user, the
                 // counts stay where the engine last said they were, and nothing is
@@ -453,10 +457,10 @@ public final class ReviewSession {
         recordUndoStep(step, rating: nil)
     }
 
-    private func recordUndoStep(_ step: UInt32?, rating: Rating?) {
+    private func recordUndoStep(_ step: UInt32?, rating: Rating?, timeMs: Int = 0) {
         guard let step, step > lastKnownStep else { return }
         lastKnownStep = step
-        undoSteps.append((step, rating))
+        undoSteps.append((step, rating, timeMs))
     }
 
     public func updateAudioPlaying(_ playing: Bool) {
@@ -492,34 +496,26 @@ public final class ReviewSession {
 
         let notes = self.notes
         let notetypes = self.notetypes
-        let notetypesClient = self.notetypesClient
         let cardRendering = self.cardRendering
-        let cache = notetypeCache
         let prepared = await Task.detached {
             await prepareCard(
                 for: queued,
                 notes: notes,
                 notetypes: notetypes,
-                cardRendering: cardRendering,
-                notetypesClient: notetypesClient,
-                notetypeCache: cache
+                cardRendering: cardRendering
             )
         }.value
 
         guard currentQueuedCard?.card.id == queued.card.id else { return }
 
         currentNote = prepared.note
-        if let notetype = prepared.notetype {
-            notetypeCache[notetype.id] = notetype
-        }
         renderedFrontHTML = prepared.renderedFrontHTML
         renderedBackHTML = prepared.renderedBackHTML
         cardCSS = prepared.cardCSS
         typedAnswerState = prepared.typedAnswerState
-        templateName = prepared.templateName
         frontHTML = prepared.frontHTML
         backHTML = strippingTypedAnswerPlaceholders(from: prepared.renderedBackHTML)
-        reresolveCurrentCard()
+        resolvedMode = prepared.resolvedMode
 
         if showAnswer, let state = prepared.typedAnswerState {
             // Re-substitute the back placeholder with the diff; the typed text
@@ -537,25 +533,6 @@ public final class ReviewSession {
             guard currentQueuedCard?.card.id == queued.card.id, showAnswer else { return }
             backHTML = html
         }
-    }
-
-    /// Re-runs render-mode resolution for the current card against the
-    /// latest engine preference / overrides (RenderModeSheet writes).
-    /// Cheap: reuses the already-rendered HTML.
-    public func reresolveCurrentCard() {
-        // The prefetched card was prepared against the *old* preferences.
-        invalidatePrefetch()
-        guard let queued = currentQueuedCard else { return }
-        let prefs = currentRenderEnginePreferences(mid: currentNote?.mid, ord: Int(queued.card.ord))
-        let resolution = resolveRenderMode(
-            renderedFront: renderedFrontHTML,
-            renderedBack: renderedBackHTML,
-            css: cardCSS,
-            override: prefs.override,
-            global: prefs.global
-        )
-        resolvedMode = resolution.mode
-        resolvedByAuto = resolution.byAuto
     }
 }
 
@@ -594,7 +571,6 @@ private extension ReviewSession {
     func advanceToNextCard(
         notes: NotesService,
         notetypes: NotetypesService,
-        notetypesClient: NotetypesClient,
         cardRendering: CardRenderingService
     ) async {
         guard let next = cardQueue.first else {
@@ -602,6 +578,8 @@ private extension ReviewSession {
             currentQueuedCard = nil
             currentNote = nil
             invalidatePrefetch()
+            let decks = self.decks
+            outlook = await Task.detached { try? decks.studyOutlook() }.value
             return
         }
 
@@ -609,29 +587,24 @@ private extension ReviewSession {
         if let hit = preparedNext, hit.id == next.card.id {
             prepared = hit.card
         } else {
-            let cache = notetypeCache
             prepared = await Task.detached {
                 await prepareCard(
                     for: next,
                     notes: notes,
                     notetypes: notetypes,
-                    cardRendering: cardRendering,
-                    notetypesClient: notetypesClient,
-                    notetypeCache: cache
+                    cardRendering: cardRendering
                 )
             }.value
         }
         preparedNext = nil
+        let nextOptions = await studyOptions(for: next.card)
 
+        options = nextOptions
+        outlook = nil
         isFinished = false   // an undo can bring a card back after the last one
         currentQueuedCard = next
         currentNote = prepared.note
-        if let notetype = prepared.notetype {
-            notetypeCache[notetype.id] = notetype
-        }
         resolvedMode = prepared.resolvedMode
-        resolvedByAuto = prepared.resolvedByAuto
-        templateName = prepared.templateName
         renderedFrontHTML = prepared.renderedFrontHTML
         renderedBackHTML = prepared.renderedBackHTML
         cardCSS = prepared.cardCSS
@@ -641,6 +614,8 @@ private extension ReviewSession {
         backHTML = prepared.renderedBackHTML  // back substitution happens at reveal
         nextIntervals = next.nextIntervals
         showAnswer = false
+        cardShownAt = .now
+        answerShownAt = nil
         reviewStartTime = .now
         stopAudioRequestID += 1
 
@@ -648,7 +623,6 @@ private extension ReviewSession {
         prefetchFollowingCard(
             notes: notes,
             notetypes: notetypes,
-            notetypesClient: notetypesClient,
             cardRendering: cardRendering
         )
     }
@@ -662,7 +636,6 @@ private extension ReviewSession {
     func prefetchFollowingCard(
         notes: NotesService,
         notetypes: NotetypesService,
-        notetypesClient: NotetypesClient,
         cardRendering: CardRenderingService
     ) {
         prefetchTask?.cancel()
@@ -674,21 +647,32 @@ private extension ReviewSession {
         guard preparedNext?.id != next.card.id else { return }
         preparedNext = nil
 
-        let cache = notetypeCache
         prefetchTask = Task { [weak self] in
             let prepared = await Task.detached {
                 await prepareCard(
                     for: next,
                     notes: notes,
                     notetypes: notetypes,
-                    cardRendering: cardRendering,
-                    notetypesClient: notetypesClient,
-                    notetypeCache: cache
+                    cardRendering: cardRendering
                 )
             }.value
             guard !Task.isCancelled else { return }
+            _ = await self?.studyOptions(for: next.card)
+            guard !Task.isCancelled else { return }
             self?.preparedNext = (id: next.card.id, card: prepared)
         }
+    }
+
+    /// Read once per deck and session. A card borrowed by a filtered deck still
+    /// follows its home deck.
+    func studyOptions(for card: CardRecord) async -> StudyOptions {
+        let deck = card.odid == DeckID(0) ? card.did : card.odid
+        if let known = optionsByDeck[deck] { return known }
+        let decks = self.decks
+        let read = await Task.detached { (try? decks.getDeckConfig(deck)).map(StudyOptions.init) }.value
+        let options = read ?? StudyOptions()
+        optionsByDeck[deck] = options
+        return options
     }
 
     func invalidatePrefetch() {
@@ -739,8 +723,7 @@ extension ReviewSession {
         session.remainingCounts = counts
         session.deckName = "한국어 · Vocab Typing"
         session.nextIntervals = [.again: "<1m", .hard: "8m", .good: "1d", .easy: "4d"]
-        session.undoSteps = reviewed > 0 ? [(1, .good)] : []
-        session.templateName = "Card 1"
+        session.undoSteps = reviewed > 0 ? [(1, .good, 6000)] : []
         return session
     }
 }

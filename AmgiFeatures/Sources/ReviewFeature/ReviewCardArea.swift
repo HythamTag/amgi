@@ -121,11 +121,15 @@ struct ReviewCardArea: View {
             .onChange(of: session.stopAudioRequestID) { _, _ in
                 if isNativeMode { nativeAudioPlayer.stop() }
             }
-            .onChange(of: session.currentCardId) { _, _ in playNativeAudio() }
-            .onChange(of: session.showAnswer) { _, shown in
-                if shown { playNativeAudio() }
+            .onChange(of: session.currentCardId, initial: true) { _, _ in
+                if session.options.playsAudioAutomatically { playNativeAudio() }
             }
-            .onChange(of: session.replayRequestID) { _, _ in playNativeAudio() }
+            .onChange(of: session.showAnswer) { _, shown in
+                if shown, session.options.playsAudioAutomatically { playNativeAudio(skipsQuestion: true) }
+            }
+            .onChange(of: session.replayRequestID) { _, _ in
+                playNativeAudio(skipsQuestion: !session.options.replaysQuestionWithAnswer)
+            }
             .onChange(of: nativeAudioPlayer.isPlaying) { _, playing in
                 if isNativeMode { session.updateAudioPlaying(playing) }
             }
@@ -205,10 +209,13 @@ struct ReviewCardArea: View {
                 CardWebView(
                     html: isBack ? session.backHTML : session.frontHTML,
                     cardCSS: session.cardCSS,
+                    autoplayEnabled: session.options.playsAudioAutomatically,
                     isAnswerSide: isBack,
                     cardOrdinal: session.currentCardOrdinal,
                     replayRequestID: session.replayRequestID,
                     stopAudioRequestID: session.stopAudioRequestID,
+                    replayMode: !isBack ? .question
+                        : session.options.replaysQuestionWithAnswer ? .answerWithQuestion : .answerOnly,
                     openLinksExternally: openLinksExternally,
                     lookupPopupEnabled: tapLookup && !session.requiresTypedAnswerInput,
                     dictionaryScanLength: dictionaryScanLength,
@@ -236,9 +243,15 @@ struct ReviewCardArea: View {
         }
     }
 
-    private func playNativeAudio() {
+    /// - Parameter skipsQuestion: leaves out what the answer only repeats from
+    ///   the question above its `<hr id=answer>`.
+    private func playNativeAudio(skipsQuestion: Bool = false) {
         guard case .native(let front, let back) = session.resolvedMode else { return }
-        let files = session.showAnswer ? back.audioFiles : front.audioFiles
+        var files = session.showAnswer ? back.audioFiles : front.audioFiles
+        if skipsQuestion, session.showAnswer, files.starts(with: front.audioFiles),
+           session.backHTML.contains(/id=["']?answer/) {
+            files.removeFirst(front.audioFiles.count)
+        }
         guard !files.isEmpty else { return }
         nativeAudioPlayer.play(files: files, mediaFolder: mediaFolder)
     }

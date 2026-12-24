@@ -47,7 +47,7 @@ struct ReviewContent: View {
     @State private var ink = InkModel()
 
     private var keyboardActive: Bool {
-        destination == nil && !confirmDeleteNote
+        destination == nil && !confirmDeleteNote && !cardActions.isPresenting
     }
 
     private var matchesCard: Bool {
@@ -132,9 +132,6 @@ struct ReviewContent: View {
                     mode: .currentCard,
                     onSaved: { await session.refreshAfterEdit() }
                 )
-            }
-            .sheet(isPresented: $destination.cardRendering) {
-                RenderModeSheet(session: session)
             }
             .sheet(isPresented: Binding($destination.lookup), onDismiss: { lookupHighlight.clear() }) {
                 if let lookupPopup {
@@ -290,19 +287,44 @@ private struct ReviewTitle: View {
             Text(session.deckName.components(separatedBy: "::").last ?? "")
                 .amgiFont(.bodyEmphasis)
                 .foregroundStyle(chromeForeground ?? palette.textPrimary)
-            if showsPosition, session.currentCardId != nil, !session.isFinished {
-                let position = session.cardPosition
-                Text("Card \(position) of \(max(session.sessionTotal, 1))", bundle: .module)
-                    .amgiFont(.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(chromeForeground ?? palette.textSecondary)
-                    .contentTransition(.numericText())
-                    .animation(AmgiMotion.quick, value: position)
+            if session.currentCardId != nil, !session.isFinished {
+                HStack(spacing: AmgiSpacing.xs) {
+                    if showsPosition {
+                        let position = session.cardPosition
+                        Text("Card \(position) of \(max(session.sessionTotal, 1))", bundle: .module)
+                            .contentTransition(.numericText())
+                            .animation(AmgiMotion.quick, value: position)
+                    }
+                    if session.options.showsTimer {
+                        if showsPosition { Text(verbatim: "·") }
+                        AnswerTimer(session: session)
+                    }
+                }
+                .amgiFont(.caption)
+                .monospacedDigit()
+                .foregroundStyle(chromeForeground ?? palette.textSecondary)
             }
         }
         .lineLimit(1)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The seconds spent on the card, up to the most the preset counts.
+private struct AnswerTimer: View {
+    let session: ReviewSession
+
+    var body: some View {
+        let stopped = session.options.stopsTimerOnAnswer ? session.answerShownAt : nil
+        TimelineView(.periodic(from: session.cardShownAt, by: 1)) { context in
+            let seconds = Int((stopped ?? context.date).timeIntervalSince(session.cardShownAt))
+            Text(
+                Duration.seconds(min(max(seconds, 0), session.options.maxAnswerSeconds)),
+                format: .time(pattern: .minuteSecond)
+            )
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -375,12 +397,6 @@ private struct CardActionsMenu: View {
                     )
                 }
                 .disabled(session.currentNote == nil)
-            }
-
-            Section {
-                Button(L("Card Rendering…"), systemImage: "textformat") {
-                    destination = .cardRendering
-                }
             }
 
             if let cardId = session.currentCardId {
@@ -457,12 +473,36 @@ private struct ReviewFinishedView: View {
             Text("You've reviewed \(session.sessionStats.reviewed) cards", bundle: .module)
             if session.sessionStats.reviewed > 0 {
                 Text("Accuracy: \(Int(session.sessionStats.accuracy * 100))%", bundle: .module)
+                Text("Time: \(timeText(seconds: session.sessionStats.totalTimeMs / 1000))", bundle: .module)
+            }
+            if let outlook = session.outlook {
+                ForEach(reasons(outlook), id: \.self) { Text($0) }
             }
         } actions: {
             Button(L("Done"), action: onDone)
                 .buttonStyle(AmgiPrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
         }
+    }
+
+    /// Why there is nothing left, and when there will be.
+    private func reasons(_ outlook: StudyOutlook) -> [String] {
+        var reasons: [String] = []
+        // The engine answers one day when no learning card is waiting.
+        if outlook.learningCount > 0, outlook.secondsUntilNextLearning < 86_400 {
+            reasons.append(L("The next learning card is due in \(timeText(seconds: outlook.secondsUntilNextLearning))."))
+        }
+        if outlook.hasMoreNew || outlook.hasMoreReviews {
+            reasons.append(L("Today's limit is reached. Custom Study on the deck's page shows more cards."))
+        }
+        if outlook.hasBuried {
+            reasons.append(L("Cards related to the ones you studied are kept for tomorrow."))
+        }
+        return reasons
+    }
+
+    private func timeText(seconds: Int) -> String {
+        Duration.seconds(max(seconds, 1)).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 1))
     }
 }
 

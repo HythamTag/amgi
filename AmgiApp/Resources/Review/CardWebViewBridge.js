@@ -635,26 +635,17 @@ function amgiReplayKey(item) {
 }
 function collectAudioQueue(mode) {
     var all = amgiReplayItems();
-    if (mode === 'question' || mode === 'answerWithQuestion') return all;
-    // answerOnly: exclude audio already played on the question side. Handles
-    // back-template audio fields placed before <hr id=answer> (e.g. {{发音}}
-    // between {{FrontSide}} and the marker) which the pure DOM-position
-    // filter would otherwise miss.
-    var questionSrcs = window.__amgiQuestionAudioSrcs;
-    if (questionSrcs && questionSrcs.size > 0) {
-        var newAudio = all.filter(function(a) {
-            var src = amgiReplayKey(a);
-            return src && !questionSrcs.has(src);
-        });
-        return newAudio.length > 0 ? newAudio : all;
-    }
-    // Fallback when question srcs aren't recorded yet.
+    if (mode !== 'answerOnly') return all;
+    // An answer usually repeats the question above its marker. That audio was
+    // already heard; everything below the marker, or new to the answer, was not.
+    var asked = window.__amgiQuestionAudioSrcs;
     var marker = document.getElementById('answer');
-    if (!marker) return all;
-    var after = all.filter(function(a) {
-        return !!(marker.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
+    if (!marker && !(asked && asked.size > 0)) return all;
+    var fresh = all.filter(function(a) {
+        if (marker && (marker.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING)) return true;
+        return !!asked && !asked.has(amgiReplayKey(a));
     });
-    return after.length > 0 ? after : all;
+    return fresh.length > 0 || marker ? fresh : all;
 }
 function splitAudioQueue() {
     var all = amgiReplayItems();
@@ -737,7 +728,9 @@ window.amgiTtsFinished = function(requestID) {
 };
 function amgiReplayAll(mode) {
     if (amgiHasTemplateManagedMedia()) return;
-    replaySequential(collectAudioQueue(mode));
+    // Asked for by hand, so something should be heard.
+    var queue = collectAudioQueue(mode);
+    replaySequential(queue.length > 0 ? queue : amgiReplayItems());
 }
 window.amgiReplayAll = amgiReplayAll;
 function amgiPlayAudioElement(audio) {
@@ -1277,7 +1270,7 @@ function _showAnswer(html, bodyclass, autoplay, replayMode, alignTop, cardPaddin
             },
             function() {
                 var hasTemplateManagedMedia = amgiHasTemplateManagedMedia();
-                if (amgiAutoplayEnabled() && !hasTemplateManagedMedia) amgiReplayAll(amgiReplayModeValue());
+                if (amgiAutoplayEnabled() && !hasTemplateManagedMedia) replaySequential(collectAudioQueue('answerOnly'));
             }
         );
     });

@@ -926,6 +926,35 @@ import AnkiServices
             #expect(!s.isAdvancing, "prefetch must not hold the transition gate shut")
         }
     }
+
+    // MARK: - Deck options
+
+    @Test func timeBeyondThePresetsMaximumIsNotCounted() async throws {
+        final class Times: @unchecked Sendable { var values: [UInt32] = [] }
+        let times = Times()
+        try await withDependencies {
+            stubReviewClients(&$0, gathers: Tally()) { gather in
+                stubQueue(gather == 1 ? [stubCard(1, note: 10)] : [], new: gather == 1 ? 1 : 0)
+            }
+            $0.decksService.getDeckConfig = { _ in DeckConfig(config: .init(capAnswerTimeToSecs: 20, showTimer: true)) }
+            $0.decksService.studyOutlook = { StudyOutlook(hasBuried: true) }
+            $0.schedulerService.answerReviewCard = { _, _, time, _ in times.values.append(time) }
+        } operation: {
+            let session = ReviewSession(deckId: DeckID(1))
+            session.start()
+            try await pollUntil { session.currentCardId != nil && !session.isAdvancing }
+            #expect(session.options.showsTimer)
+            #expect(session.options.maxAnswerSeconds == 20)
+
+            session.reviewStartTime = ContinuousClock.now.advanced(by: .seconds(-3 * 3600))
+            await session.revealAnswer()
+            session.answer(rating: .good)
+            try await pollUntil { session.isFinished && session.outlook != nil }
+            #expect(times.values == [20_000])
+            #expect(session.sessionStats.totalTimeMs == 20_000)
+            #expect(session.outlook?.hasBuried == true)
+        }
+    }
 }
 
 // MARK: - Stub helpers
@@ -980,7 +1009,8 @@ private func stubReviewClients(
 private func stubReviewMetadata(_ values: inout DependencyValues) {
     values.decksService.setCurrentDeck = { _ in }
     values.decksService.getCurrentDeck = { DeckInfo(id: DeckID(1), name: "Deck") }
-    values.notetypesClient.get = { _ in throw NoNotetype() }
+    values.decksService.getDeckConfig = { _ in DeckConfig(config: .init(capAnswerTimeToSecs: 60)) }
+    values.decksService.studyOutlook = { StudyOutlook() }
     // Every change is one step further in the engine's undo history.
     let steps = Tally()
     values.collectionService.lastStep = {
@@ -988,5 +1018,3 @@ private func stubReviewMetadata(_ values: inout DependencyValues) {
         return UInt32(steps.count)
     }
 }
-
-private struct NoNotetype: Error {}
