@@ -13,7 +13,6 @@ import Theme
 
 struct BatchTagSheet: View {
     let noteIDs: Set<NoteID>
-    let onApplied: () -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
@@ -79,6 +78,18 @@ struct BatchTagSheet: View {
                 }
             }
             .task { await model.loadTags() }
+            .alert(
+                L("Some changes didn't apply"),
+                isPresented: Binding(
+                    get: { model.errorMessage != nil },
+                    set: { if !$0 { model.errorMessage = nil } }
+                ),
+                presenting: model.errorMessage
+            ) { _ in
+                Button(L("OK"), role: .cancel) {}
+            } message: { message in
+                Text(message)
+            }
         }
     }
 
@@ -87,9 +98,7 @@ struct BatchTagSheet: View {
 private extension BatchTagSheet {
     func apply() {
         Task {
-            await model.apply(noteIDs: noteIDs, tags: checkedTags)
-            onApplied()
-            dismiss()
+            if await model.apply(noteIDs: noteIDs, tags: checkedTags) { dismiss() }
         }
     }
 }
@@ -101,6 +110,6 @@ private extension BatchTagSheet {
     let _ = prepareDependencies {
         $0.tagClient.getAllTags = { ["grammar", "vocab", "n5", "verb", "adjective"] }
     }
-    return BatchTagSheet(noteIDs: [NoteID(1), NoteID(2)], onApplied: {})
+    return BatchTagSheet(noteIDs: [NoteID(1), NoteID(2)])
 }
 #endif

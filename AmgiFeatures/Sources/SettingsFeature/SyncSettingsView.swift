@@ -55,63 +55,33 @@ struct SyncSettingsView: View {
 
     @ViewBuilder
     private func configuredSections(endpoint: String) -> some View {
-        SettingsSectionHeader(title: L("Server"))
-        SettingsGroup {
-            SettingsValueRow(
-                title: "URL",
-                value: endpoint,
-                systemImage: "link",
-                tone: .info,
-                truncation: .middle
-            )
+        Section {
+            LabeledContent("URL", value: endpoint)
+        } header: {
+            Text(L("Server"))
         }
 
-        SettingsSectionHeader(title: L("Account"))
-        SettingsGroup {
+        Section {
             if isLoggedIn {
                 if let username, !username.isEmpty {
-                    SettingsValueRow(
-                        title: L("Username"),
-                        value: username,
-                        systemImage: "person.crop.circle",
-                        tone: .accent
-                    )
-                    SettingsSeparator()
+                    LabeledContent(L("Username"), value: username)
                 }
-                SettingsValueRow(
-                    title: L("Credentials"),
-                    value: L("Stored"),
-                    systemImage: "key",
-                    tone: .neutral
-                )
+                LabeledContent(L("Credentials"), value: L("Stored"))
             } else {
-                SettingsButtonRow(
-                    title: L("Sign In"),
-                    systemImage: "person.crop.circle",
-                    tone: .accent
-                ) {
+                Button(L("Sign In")) {
                     showLogin = true
                 }
             }
+        } header: {
+            Text(L("Account"))
         }
 
-        SettingsSectionHeader(title: L("Actions"))
-        SettingsGroup {
-            SettingsButtonRow(
-                title: L("Change Server…"),
-                systemImage: "arrow.triangle.2.circlepath",
-                tone: .info
-            ) {
+        Section {
+            Button(L("Change Server…")) {
                 showServerSetup = true
             }
             if isLoggedIn {
-                SettingsSeparator()
-                SettingsButtonRow(
-                    title: L("Log Out…"),
-                    systemImage: "rectangle.portrait.and.arrow.right",
-                    tone: .danger,
-                    isDestructive: true
-                ) {
+                Button(L("Log Out…"), role: .destructive) {
                     showLogoutConfirm = true
                 }
                 .confirmationDialog(
@@ -127,42 +97,27 @@ struct SyncSettingsView: View {
             }
         }
 
-        SettingsGroup {
-            SettingsButtonRow(
-                title: L("Disable Sync (Local Only)…"),
-                systemImage: "iphone.slash",
-                tone: .danger,
-                isDestructive: true
-            ) {
+        Section {
+            Button(L("Disable Sync (Local Only)…"), role: .destructive) {
                 showDisableConfirm = true
             }
+        } footer: {
+            Text(L("Stops syncing. Your local collection is unaffected."))
         }
-        .padding(.top, AmgiSpacing.lg)
-        SettingsFootnote(L("Stops syncing. Your local collection is unaffected."))
     }
 
     // MARK: - Not configured
 
     @ViewBuilder
     private var disabledSection: some View {
-        SettingsGroup {
-            SettingsValueRow(
-                title: L("Sync"),
-                value: L("Disabled"),
-                systemImage: "iphone",
-                tone: .neutral
-            )
-            SettingsSeparator()
-            SettingsButtonRow(
-                title: L("Set Up Server…"),
-                systemImage: "arrow.triangle.2.circlepath",
-                tone: .accent
-            ) {
+        Section {
+            LabeledContent(L("Sync"), value: L("Disabled"))
+            Button(L("Set Up Server…")) {
                 showServerSetup = true
             }
+        } footer: {
+            Text(KeychainHelper.migrationNotice ?? L("Amgi works offline. To sync across devices, add a compatible server you’re authorized to use."))
         }
-        .padding(.top, AmgiSpacing.lg)
-        SettingsFootnote(KeychainHelper.migrationNotice ?? L("Amgi works offline. To sync across devices, add a compatible server you’re authorized to use."))
     }
 }
 
@@ -198,8 +153,7 @@ private struct ServerSetupView: View {
     var body: some View {
         NavigationStack {
             SettingsPage {
-                SettingsSectionHeader(title: L("Sync Server URL"))
-                SettingsGroup {
+                Section {
                     TextField(
                         L("Sync server URL"),
                         text: $url,
@@ -208,34 +162,26 @@ private struct ServerSetupView: View {
                         prompt: Text("https://sync.example.com", bundle: .module)
                             .foregroundStyle(palette.textTertiary)
                     )
-                        .amgiFont(.body)
-                        .foregroundStyle(palette.textPrimary)
                         .labelsHidden()
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
-                        .padding(.horizontal, AmgiSpacing.lg)
-                        .padding(.vertical, AmgiSpacing.md)
-                        .frame(minHeight: 44)
+                    .onSubmit(save)
+                } header: {
+                    Text(L("Sync Server URL"))
+                } footer: {
+                    Text(endpointError ?? L("Enter the URL of your Anki-compatible sync server."))
                 }
-                SettingsFootnote(endpointError ?? L("Enter the URL of your Anki-compatible sync server."))
-
-                SettingsGroup {
-                    SettingsButtonRow(
-                        title: L("Save"),
-                        systemImage: "checkmark",
-                        tone: .accent,
-                        action: save
-                    )
-                    .disabled(trimmed.isEmpty)
-                }
-                .padding(.top, AmgiSpacing.lg)
             }
             .navigationTitle(L("Sync Server"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Save"), action: save)
+                        .disabled(trimmed.isEmpty)
                 }
             }
         }

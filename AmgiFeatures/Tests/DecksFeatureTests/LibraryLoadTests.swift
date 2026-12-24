@@ -1,5 +1,5 @@
 //
-//  DeckListLoadPerformanceTests.swift
+//  LibraryLoadTests.swift
 //  DecksFeatureTests
 //
 //  Created by Vladimir Gusev on 02.09.2026.
@@ -14,10 +14,10 @@ import XCTest
 @testable import DecksFeature
 
 /// Regression guard for the deck-list load — the action `AppSignpost` marks
-/// as `DeckListLoad`, and the most expensive thing on the launch path.
+/// as `LibraryLoad`, and the most expensive thing on the launch path.
 ///
 /// Measured on a real 1,258-card / 38-deck / 14,777-revlog collection
-/// (iPhone 17 Pro simulator, Release): `DeckListLoad` 192 ms, of which
+/// (iPhone 17 Pro simulator, Release): `LibraryLoad` 192 ms, of which
 /// `DeckListActivity` — the 365-day revlog assembly — was 45 ms and phase
 /// one was 145 ms. A trace proves that today; this keeps it proven.
 ///
@@ -30,7 +30,7 @@ import XCTest
 /// heatmap folding got slower — not that the Rust backend did. Record a
 /// baseline in Xcode (the diamond next to the test) for the numbers to be
 /// enforced rather than merely reported.
-final class DeckListLoadPerformanceTests: XCTestCase {
+final class LibraryLoadTests: XCTestCase {
 
     // MARK: - Fixtures
 
@@ -72,7 +72,7 @@ final class DeckListLoadPerformanceTests: XCTestCase {
     }
 
     @MainActor
-    private static func makeModel() -> DeckListModel {
+    private static func makeModel() -> LibraryModel {
         let tree = deckTree()
         let snapshot = graphs()
         var deckClient = DeckClient()
@@ -90,16 +90,16 @@ final class DeckListLoadPerformanceTests: XCTestCase {
             return withDependencies {
                 $0.collectionStore = store
             } operation: {
-                DeckListModel()
+                LibraryModel()
             }
         }
     }
 
     // MARK: - Measurements
 
-    /// Both phases of `DeckListLoad`: the tree fetch and row mapping, then
+    /// Both phases of `LibraryLoad`: the tree fetch and row mapping, then
     /// the 365-day activity fold.
-    func testDeckListLoadPerformance() {
+    func testLibraryLoadPerformance() {
         measure(metrics: [XCTClockMetric(), XCTMemoryMetric()]) {
             let loaded = expectation(description: "deck list loaded")
             Task { @MainActor in
@@ -117,7 +117,7 @@ final class DeckListLoadPerformanceTests: XCTestCase {
         let reviews = Self.graphs().reviews.count
         measure(metrics: [XCTClockMetric()]) {
             for _ in 0..<200 {
-                _ = DeckListModel.buildHeatmap(reviews: reviews)
+                _ = LibraryModel.heatmap(reviews: reviews)
             }
         }
     }
@@ -131,11 +131,41 @@ final class DeckListLoadPerformanceTests: XCTestCase {
     func testFixtureActuallyLoads() async {
         let model = Self.makeModel()
         await model.load()
-        guard case .loaded(let rows, let hero, let heatmap) = model.state else {
-            return XCTFail("expected .loaded, got \(model.state)")
+        XCTAssertEqual(model.phase, .loaded)
+        XCTAssertEqual(model.decks.count, 7, "top-level decks")
+        XCTAssertEqual(model.activity?.heatmap.counts.count, 365, "a full year of activity")
+        XCTAssertEqual(model.activity?.streak, 365)
+        XCTAssertEqual(model.due.total, 7 * 127, "parents already count their subdecks")
+    }
+
+    @MainActor
+    func testStudyOffersTheDecksInsideASingleParent() async {
+        func deck(_ id: Int64, _ name: String, due: Int, _ children: [DeckTreeNode] = []) -> DeckTreeNode {
+            DeckTreeNode(
+                id: DeckID(id), name: name, fullName: name,
+                counts: DeckCounts(newCount: due, learnCount: 0, reviewCount: 0), children: children
+            )
         }
-        XCTAssertEqual(rows.count, 7, "top-level rows")
-        XCTAssertEqual(hero.deckCount, 7)
-        XCTAssertEqual(heatmap?.counts.count, 365, "a full year of activity")
+        func dueDecks(_ tree: [DeckTreeNode]) async -> [String] {
+            var client = DeckClient()
+            client.fetchTree = { tree }
+            let model = withDependencies {
+                $0.deckClient = client
+                $0.statsClient = StatsClient { _, _ in GraphsSnapshot() }
+            } operation: {
+                let store = CollectionStore()
+                return withDependencies { $0.collectionStore = store } operation: { LibraryModel() }
+            }
+            await model.load()
+            return model.dueDecks.map(\.name)
+        }
+        let nested = await dueDecks([
+            deck(1, "KIT", due: 5, [deck(2, "Robotics", due: 3), deck(3, "RL", due: 2), deck(4, "Done", due: 0)]),
+        ])
+        XCTAssertEqual(nested, ["Robotics", "RL"])
+        let chain = await dueDecks([deck(1, "KIT", due: 5, [deck(2, "Robotics", due: 5)])])
+        XCTAssertEqual(chain, ["KIT"], "one deck inside another is still one thing to study")
+        let none = await dueDecks([deck(1, "KIT", due: 0)])
+        XCTAssertEqual(none, [])
     }
 }

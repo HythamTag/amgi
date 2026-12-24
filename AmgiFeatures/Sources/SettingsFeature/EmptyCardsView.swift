@@ -192,15 +192,14 @@ struct EmptyCardsContent: View {
                 deleteSection
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.background)
+        .groupedPage()
     }
 
     @ViewBuilder
     private var summarySection: some View {
         Section {
             Label(
-                L("Found \(model.totalEmptyCards) notes with empty cards"),
+                L("Found \(model.noteEntries.count) notes with empty cards"),
                 systemImage: "rectangle.stack.badge.minus"
             )
             .amgiStatusText(.warning)
@@ -249,7 +248,7 @@ struct EmptyCardsContent: View {
                 .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            SettingsListHeader(L("Affected notes"))
+            Text(L("Affected notes"))
         }
     }
 

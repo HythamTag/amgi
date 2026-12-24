@@ -15,8 +15,10 @@ import DependenciesMacros
 public struct NotesService: Sendable {
     public var getNote: @Sendable (_ noteId: NoteID) throws -> NoteRecord
     public var searchNoteIds: @Sendable (_ query: String) throws -> [NoteID]
+    public var searchNoteIdsInOrder: @Sendable (_ query: String, _ order: NoteSortOrder) throws -> [NoteID]
     public var saveNote: @Sendable (_ note: NoteRecord) throws -> Void
     public var deleteNote: @Sendable (_ noteId: NoteID) throws -> Void
+    public var deleteNotes: @Sendable (_ noteIds: [NoteID]) throws -> Void
     public var newNote: @Sendable (_ notetypeId: NotetypeID) throws -> NewNoteTemplate
     public var addNote: @Sendable (_ template: NewNoteTemplate, _ deckId: DeckID) throws -> Void
     public var findDuplicates: @Sendable () throws -> [DuplicateGroup]
@@ -37,11 +39,17 @@ extension NotesService: DependencyKey {
             searchNoteIds: { query in
                 try backend.invoke(.searchNoteIds(query: query))
             },
+            searchNoteIdsInOrder: { query, order in
+                try backend.invoke(.searchNoteIds(query: query, order: order))
+            },
             saveNote: { note in
                 try backend.invoke(.updateNote(note))
             },
             deleteNote: { noteId in
                 try backend.invoke(.removeNote(id: noteId))
+            },
+            deleteNotes: { noteIds in
+                try backend.invoke(.removeNotes(ids: noteIds))
             },
             newNote: { notetypeId in
                 try backend.invoke(.newNote(notetypeId: notetypeId))

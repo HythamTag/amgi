@@ -8,11 +8,19 @@
 import Foundation
 import Theme
 import AnkiKit
-import UI
+
+/// A deck's last 30 days. `nil` where there were no reviews to measure.
+struct DeckInsights: Equatable {
+    let retention30dPercent: Int?
+    let avgCardsPerDay: Int?
+    let matureCards: Int
+
+    static let empty = DeckInsights(retention30dPercent: nil, avgCardsPerDay: nil, matureCards: 0)
+}
 
 enum DeckDetailStats {
     struct Snapshot: Equatable {
-        let insights: InsightsCardData
+        let insights: DeckInsights
         let subtitle: String
     }
 
@@ -25,7 +33,7 @@ enum DeckDetailStats {
 
     // MARK: - Insights
 
-    static func buildInsights(graphs: GraphsSnapshot) -> InsightsCardData {
+    static func buildInsights(graphs: GraphsSnapshot) -> DeckInsights {
         let month = graphs.trueRetention.month
         let passed = month.youngPassed + month.maturePassed
         let failed = month.youngFailed + month.matureFailed
@@ -44,7 +52,7 @@ enum DeckDetailStats {
         let incl = graphs.cardCounts.includingInactive
         let mature = excl.mature > 0 ? excl.mature : incl.mature
 
-        return InsightsCardData(
+        return DeckInsights(
             retention30dPercent: retention,
             avgCardsPerDay: avg,
             matureCards: mature
@@ -55,7 +63,7 @@ enum DeckDetailStats {
 
     static func buildSubtitle(graphs: GraphsSnapshot, isEmpty: Bool) -> String {
         if isEmpty {
-            return L("No cards yet · Add some to start studying")
+            return ""
         }
 
         func dayTotal(_ rev: ReviewCountsAndTimes.Reviews) -> Int {

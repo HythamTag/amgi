@@ -120,296 +120,149 @@ struct ReaderSettingsView: View {
     /// "Reader Tab" and "Lookup" were a section each for one toggle apiece;
     /// the design's grouping reads better with both under one header.
     private var readerTabSection: some View {
-        Group {
-            SettingsSectionHeader(title: L("Reader"))
-            SettingsGroup {
-                SettingsToggleRow(
-                    title: L("Show Reader tab"),
-                    systemImage: "book",
-                    tone: .accent,
-                    isOn: Binding($showTab)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Tap word to look up"),
-                    systemImage: "hand.tap",
-                    tone: .info,
-                    isOn: Binding($tapLookup)
-                )
-            }
+        Section {
+            Toggle(L("Show Reader tab"), isOn: Binding($showTab))
+            Toggle(L("Tap word to look up"), isOn: Binding($tapLookup))
+        } header: {
+            Text(L("Reader"))
         }
     }
 
     // MARK: - Display
 
     private var displaySection: some View {
-        Group {
-            SettingsSectionHeader(title: L("Display"))
-            SettingsGroup {
-                SettingsPickerRow(
-                    title: L("Font"),
-                    systemImage: "textformat",
-                    tone: .accent,
-                    selection: Binding($selectedFontRaw)
-                ) {
-                    ForEach(ReaderFontOption.allCases) { option in
-                        Text(option.title).tag(option.rawValue)
-                    }
+        Section {
+            Picker(L("Font"), selection: Binding($selectedFontRaw)) {
+                ForEach(ReaderFontOption.allCases) { option in
+                    Text(option.title).tag(option.rawValue)
                 }
-                SettingsSeparator()
-                SettingsStepperRow(
-                    title: L("Font size"),
-                    systemImage: "textformat.size",
-                    tone: .accent,
-                    value: Binding($fontSize),
-                    range: 12...32,
-                    step: 1
-                ) { "\(Int($0))pt" }
-                SettingsSeparator()
-                SettingsStepperRow(
-                    title: L("Line height"),
-                    systemImage: "arrow.up.and.down.text.horizontal",
-                    tone: .link,
-                    value: Binding($lineHeight),
-                    range: 1.0...2.5,
-                    step: 0.1
-                ) { String(format: "%.1f", $0) }
-                SettingsSeparator()
-                SettingsStepperRow(
-                    title: L("Horizontal padding"),
-                    systemImage: "arrow.left.and.right",
-                    tone: .neutral,
-                    value: Binding($horizontalPadding),
-                    range: 0...64,
-                    step: 2
-                ) { "\(Int($0))pt" }
-                SettingsSeparator()
-                SettingsStepperRow(
-                    title: L("Vertical padding"),
-                    systemImage: "arrow.up.and.down",
-                    tone: .neutral,
-                    value: Binding($verticalPadding),
-                    range: 0...64,
-                    step: 2
-                ) { "\(Int($0))pt" }
-                SettingsSeparator()
-                SettingsStepperRow(
-                    title: L("Letter spacing"),
-                    systemImage: "character",
-                    tone: .link,
-                    value: Binding($characterSpacing),
-                    range: -5...20,
-                    step: 1
-                ) { String(format: "%.2fem", $0 / 100) }
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Justify text"),
-                    systemImage: "text.justify",
-                    tone: .mature,
-                    isOn: Binding($justifyText)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Avoid breaking paragraphs"),
-                    systemImage: "paragraphsign",
-                    tone: .mature,
-                    isOn: Binding($avoidPageBreak)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Hide furigana / ruby"),
-                    systemImage: "eye.slash",
-                    tone: .learning,
-                    isOn: Binding($hideFurigana)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Vertical writing (CJK)"),
-                    systemImage: "character.textbox",
-                    tone: .learning,
-                    isOn: Binding($verticalLayout)
-                )
             }
+            SettingsStepperRow(
+                title: L("Font size"),
+                value: Binding($fontSize),
+                range: 12...32,
+                step: 1
+            ) { "\(Int($0))pt" }
+            SettingsStepperRow(
+                title: L("Line height"),
+                value: Binding($lineHeight),
+                range: 1.0...2.5,
+                step: 0.1
+            ) { String(format: "%.1f", $0) }
+            SettingsStepperRow(
+                title: L("Horizontal padding"),
+                value: Binding($horizontalPadding),
+                range: 0...64,
+                step: 2
+            ) { "\(Int($0))pt" }
+            SettingsStepperRow(
+                title: L("Vertical padding"),
+                value: Binding($verticalPadding),
+                range: 0...64,
+                step: 2
+            ) { "\(Int($0))pt" }
+            SettingsStepperRow(
+                title: L("Letter spacing"),
+                value: Binding($characterSpacing),
+                range: -5...20,
+                step: 1
+            ) { String(format: "%.2fem", $0 / 100) }
+            Toggle(L("Justify text"), isOn: Binding($justifyText))
+            Toggle(L("Avoid breaking paragraphs"), isOn: Binding($avoidPageBreak))
+            Toggle(L("Hide furigana / ruby"), isOn: Binding($hideFurigana))
+            Toggle(L("Vertical writing (CJK)"), isOn: Binding($verticalLayout))
+        } header: {
+            Text(L("Display"))
         }
     }
 
     // MARK: - Theme
 
     private var themeSection: some View {
-        Group {
-            SettingsSectionHeader(title: L("Theme"))
-            SettingsGroup {
-                SettingsPickerRow(
-                    title: L("Theme"),
-                    systemImage: "circle.lefthalf.filled",
-                    tone: .mature,
-                    selection: Binding($themeModeRaw)
-                ) {
-                    ForEach(ReaderThemeMode.allCases) { mode in
-                        Text(mode.label).tag(mode.rawValue)
-                    }
-                }
-
-                if themeModeRaw == ReaderThemeMode.custom.rawValue {
-                    // Hex string ↔ Color bridge: ColorPicker writes a
-                    // Color, we round-trip through #RRGGBB so the value
-                    // persists in @Shared and slots into the chapter
-                    // reader's CSS without further conversion.
-                    SettingsSeparator()
-                    SettingsColorRow(
-                        title: L("Text colour"),
-                        systemImage: "paintbrush",
-                        tone: .link,
-                        color: hexBinding(for: $customTextColorHex, fallback: palette.textPrimary)
-                    )
-                    SettingsSeparator()
-                    SettingsColorRow(
-                        title: L("Background colour"),
-                        systemImage: "paintpalette",
-                        tone: .neutral,
-                        color: hexBinding(for: $customBackgroundColorHex, fallback: palette.background)
-                    )
-                    if !hideFurigana {
-                        SettingsSeparator()
-                        SettingsColorRow(
-                            title: L("Furigana / hint colour"),
-                            systemImage: "eyedropper",
-                            tone: .info,
-                            color: hexBinding(for: $customHintColorHex, fallback: palette.textSecondary)
-                        )
-                    }
+        Section {
+            Picker(L("Theme"), selection: Binding($themeModeRaw)) {
+                ForEach(ReaderThemeMode.allCases) { mode in
+                    Text(mode.label).tag(mode.rawValue)
                 }
             }
+
+            if themeModeRaw == ReaderThemeMode.custom.rawValue {
+                // Hex string ↔ Color bridge: ColorPicker writes a
+                // Color, we round-trip through #RRGGBB so the value
+                // persists in @Shared and slots into the chapter
+                // reader's CSS without further conversion.
+                ColorPicker(L("Text colour"), selection: hexBinding(for: $customTextColorHex, fallback: palette.textPrimary), supportsOpacity: false)
+                ColorPicker(L("Background colour"), selection: hexBinding(for: $customBackgroundColorHex, fallback: palette.background), supportsOpacity: false)
+                if !hideFurigana {
+                    ColorPicker(L("Furigana / hint colour"), selection: hexBinding(for: $customHintColorHex, fallback: palette.textSecondary), supportsOpacity: false)
+                }
+            }
+        } header: {
+            Text(L("Theme"))
         }
     }
 
     // MARK: - Toolbar
 
     private var toolbarSection: some View {
-        Group {
-            SettingsSectionHeader(title: L("Toolbar"))
-            SettingsGroup {
-                SettingsToggleRow(
-                    title: L("Show chapter title"),
-                    systemImage: "textformat",
-                    tone: .accent,
-                    isOn: Binding($showTitle)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Show percentage"),
-                    systemImage: "percent",
-                    tone: .review,
-                    isOn: Binding($showPercentage)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Top progress bar"),
-                    systemImage: "rectangle.topthird.inset.filled",
-                    tone: .review,
-                    isOn: Binding($showProgressTop)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Debug overlay"),
-                    systemImage: "ladybug",
-                    tone: .danger,
-                    isOn: Binding($debugInfoEnabled)
-                )
-            }
+        Section {
+            Toggle(L("Show chapter title"), isOn: Binding($showTitle))
+            Toggle(L("Show percentage"), isOn: Binding($showPercentage))
+            Toggle(L("Top progress bar"), isOn: Binding($showProgressTop))
+            Toggle(L("Debug overlay"), isOn: Binding($debugInfoEnabled))
+        } header: {
+            Text(L("Toolbar"))
         }
     }
 
     // MARK: - Lookup popup
 
     private var popupSection: some View {
-        Group {
-            SettingsSectionHeader(title: L("Lookup Popup"))
-            SettingsGroup {
-                SettingsToggleRow(
-                    title: L("Full-screen popup"),
-                    systemImage: "arrow.up.left.and.arrow.down.right",
-                    tone: .accent,
-                    isOn: Binding($popupFullWidth)
-                )
-                if !popupFullWidth {
-                    SettingsSeparator()
-                    SettingsStepperRow(
-                        title: L("Popup height"),
-                        systemImage: "arrow.up.and.down",
-                        tone: .accent,
-                        value: Binding($popupHeight),
-                        range: 30...95,
-                        step: 5
-                    ) { "\(Int($0))%" }
-                }
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Swipe-down handle"),
-                    systemImage: "hand.draw",
-                    tone: .info,
-                    isOn: Binding($popupSwipeToDismiss)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Collapse dictionaries"),
-                    systemImage: "rectangle.compress.vertical",
-                    tone: .neutral,
-                    isOn: Binding($popupCollapseDictionaries)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Compact glossaries"),
-                    systemImage: "list.bullet",
-                    tone: .neutral,
-                    isOn: Binding($popupCompactGlossaries)
-                )
-                SettingsSeparator()
+        Section {
+            Toggle(L("Full-screen popup"), isOn: Binding($popupFullWidth))
+            if !popupFullWidth {
                 SettingsStepperRow(
-                    title: L("Body font"),
-                    systemImage: "textformat.size",
-                    tone: .mature,
-                    value: Binding($popupFontSize),
-                    range: 11...28,
-                    step: 1
-                ) { "\(Int($0))pt" }
-                SettingsSeparator()
-                SettingsStepperRow(
-                    title: L("Definition font"),
-                    systemImage: "text.alignleft",
-                    tone: .mature,
-                    value: Binding($popupContentFontSize),
-                    range: 11...28,
-                    step: 1
-                ) { "\(Int($0))pt" }
-                SettingsSeparator()
-                SettingsStepperRow(
-                    title: L("Reading font"),
-                    systemImage: "quote.bubble",
-                    tone: .link,
-                    value: Binding($popupKanaFontSize),
-                    range: 9...24,
-                    step: 1
-                ) { "\(Int($0))pt" }
-                SettingsSeparator()
-                SettingsStepperRow(
-                    title: L("Frequency font"),
-                    systemImage: "number",
-                    tone: .review,
-                    value: Binding($popupFrequencyFontSize),
-                    range: 8...20,
-                    step: 1
-                ) { "\(Int($0))pt" }
-                SettingsSeparator()
-                SettingsStepperRow(
-                    title: L("Dictionary header"),
-                    systemImage: "character.book.closed",
-                    tone: .learning,
-                    value: Binding($popupDictionaryNameFontSize),
-                    range: 8...20,
-                    step: 1
-                ) { "\(Int($0))pt" }
+                    title: L("Popup height"),
+                    value: Binding($popupHeight),
+                    range: 30...95,
+                    step: 5
+                ) { "\(Int($0))%" }
             }
+            Toggle(L("Swipe-down handle"), isOn: Binding($popupSwipeToDismiss))
+            Toggle(L("Collapse dictionaries"), isOn: Binding($popupCollapseDictionaries))
+            Toggle(L("Compact glossaries"), isOn: Binding($popupCompactGlossaries))
+            SettingsStepperRow(
+                title: L("Body font"),
+                value: Binding($popupFontSize),
+                range: 11...28,
+                step: 1
+            ) { "\(Int($0))pt" }
+            SettingsStepperRow(
+                title: L("Definition font"),
+                value: Binding($popupContentFontSize),
+                range: 11...28,
+                step: 1
+            ) { "\(Int($0))pt" }
+            SettingsStepperRow(
+                title: L("Reading font"),
+                value: Binding($popupKanaFontSize),
+                range: 9...24,
+                step: 1
+            ) { "\(Int($0))pt" }
+            SettingsStepperRow(
+                title: L("Frequency font"),
+                value: Binding($popupFrequencyFontSize),
+                range: 8...20,
+                step: 1
+            ) { "\(Int($0))pt" }
+            SettingsStepperRow(
+                title: L("Dictionary header"),
+                value: Binding($popupDictionaryNameFontSize),
+                range: 8...20,
+                step: 1
+            ) { "\(Int($0))pt" }
+        } header: {
+            Text(L("Lookup Popup"))
         }
     }
 }

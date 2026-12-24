@@ -22,7 +22,7 @@ public enum AmgiCardBackground: Sendable {
 
 /// Atomic rounded panel used by every "card" surface in Amgi.
 /// Owns background fill, corner radius, hairline edge, and content insets.
-/// Higher-level shapes (`AmgiHeroSummary`, future tile / streak cards)
+/// Higher-level shapes (tiles, streak cards)
 /// compose this primitive — they don't reimplement the chrome.
 public struct AmgiCard<Content: View>: View {
     public let background: AmgiCardBackground

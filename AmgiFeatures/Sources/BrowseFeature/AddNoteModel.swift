@@ -35,6 +35,8 @@ final class AddNoteModel {
     var isSaving = false
     var isLoadingFields = false
     var errorMessage: String?
+    /// Notes added since the form opened.
+    private(set) var addedCount = 0
 
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
     @ObservationIgnored @Dependency(\.notetypesService) private var notetypesService
@@ -182,18 +184,30 @@ final class AddNoteModel {
             // A previous async load must not re-map recordings onto stale fields.
             guard fieldLoadRequest == request, selectedNotetypeId == id else { return }
             reconcileAudio(with: notetype.fieldNames)
+            // What was typed so far moves to the field of the same name, or
+            // else to the same position. Fields the person hasn't touched
+            // start from the incoming draft.
+            let typed = fieldValues == baselineFieldValues ? [] : fieldValues
+            let typedNames = fieldNames
             fieldNames = notetype.fieldNames
-            // Pre-fill from the incoming draft by mapping
-            // `fieldValues[name] → fieldValues[positionalIndex]` against the
-            // notetype's actual field-name list. Names not present on this
-            // notetype are silently dropped.
-            fieldValues = fieldNames.map { name in
-                initialDraft?.fieldValues[name] ?? ""
+            baselineFieldValues = fieldNames.map { initialDraft?.fieldValues[$0] ?? "" }
+            fieldValues = typed.isEmpty ? baselineFieldValues : fieldNames.enumerated().map { index, name in
+                let source = typedNames.firstIndex(of: name)
+                    ?? (typed.indices.contains(index) && !fieldNames.contains(typedNames[index]) ? index : nil)
+                return source.map { typed[$0] } ?? ""
             }
-            baselineFieldValues = fieldValues
         } catch {
             Log.browse.error("Error loading fields: \(error)")
         }
+    }
+
+    /// Empties the form for the next note. Deck, note type and tags stay:
+    /// notes are usually added in groups.
+    func startNextNote() {
+        addedCount += 1
+        fieldValues = fieldNames.map { _ in "" }
+        baselineFieldValues = fieldValues
+        baselineTags = tags
     }
 
     /// Persist the note. Returns whether the write succeeded; on failure

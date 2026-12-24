@@ -7,6 +7,7 @@
 
 import AnkiClients
 import AnkiKit
+import AppShared
 import Dependencies
 import Foundation
 
@@ -23,6 +24,7 @@ final class DuplicatesModel {
     private(set) var notesByGroup: [DuplicateGroup.ID: [NoteRecord]] = [:]
 
     @ObservationIgnored @Dependency(\.noteClient) private var noteClient
+    @ObservationIgnored @Dependency(\.collectionStore) private var store
     @ObservationIgnored private var generation = 0
 
     func load() async {
@@ -62,6 +64,7 @@ final class DuplicatesModel {
     func delete(_ note: NoteRecord, from group: DuplicateGroup) async {
         do {
             try await noteClient.delete(note.id)
+            store.apply(CollectionChanges(card: true, note: true, studyQueues: true))
         } catch {
             state = .failed(error.localizedDescription)
             return

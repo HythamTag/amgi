@@ -8,6 +8,7 @@
 import SwiftUI
 import AmgiCardWeb
 import Theme
+import UI
 import AppCore
 import AnkiClients
 import AnkiKit
@@ -32,9 +33,6 @@ struct TemplateOverridesView: View {
     /// "mid:ord" → resolved "Notetype · Template" display name.
     @State private var displayNames: [String: String] = [:]
 
-    // Stays a `List` for `onDelete` — swipe-to-delete is the only way to
-    // clear an override, so the design chrome is applied to the List rather
-    // than moving these rows into a `SettingsGroup`.
     var body: some View {
         List {
             if entries.isEmpty {
@@ -52,8 +50,7 @@ struct TemplateOverridesView: View {
                 .onDelete(perform: delete)
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.background)
+        .groupedPage()
         .navigationTitle(L("Template Overrides"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: overridesRaw) { await resolveNames() }
@@ -65,7 +62,6 @@ struct TemplateOverridesView: View {
 
     private func row(for entry: (key: String, engine: CardRenderEngine)) -> some View {
         HStack(spacing: AmgiSpacing.md) {
-            SettingsIconTile(systemImage: "doc.text", tone: .neutral)
             Text(displayNames[entry.key] ?? entry.key)
                 .amgiFont(.body)
                 .foregroundStyle(palette.textPrimary)

@@ -135,7 +135,7 @@ struct ReviewContent: View {
             #endif
             .sheet(item: $destination.editNote) { note in
                 NavigationStack {
-                    NoteEditorView(note: note) {
+                    NoteEditorView(note: note, presentation: .sheet) {
                         Task { await session.refreshAfterEdit() }
                     }
                 }

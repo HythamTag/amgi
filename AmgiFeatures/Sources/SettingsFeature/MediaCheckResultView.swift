@@ -39,7 +39,6 @@ struct MediaCheckResultView: View {
                 .background(palette.background)
             }
         }
-        .scrollContentBackground(.hidden)
         .background(palette.background)
         .navigationTitle(L("Media Check"))
         .navigationBarTitleDisplayMode(.inline)
@@ -76,8 +75,7 @@ private extension MediaCheckResultView {
             if !result.unused.isEmpty { unusedSection(result: result) }
             if result.haveTrash || !result.unused.isEmpty { trashSection(result: result) }
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.background)
+        .groupedPage()
     }
 
     func summarySection(result: MediaCheckResult) -> some View {
@@ -105,7 +103,7 @@ private extension MediaCheckResultView {
                 .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            SettingsListHeader(L("Summary"))
+            Text(L("Summary"))
         }
     }
 
@@ -123,7 +121,7 @@ private extension MediaCheckResultView {
                     .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            SettingsListHeader(L("Missing files"))
+            Text(L("Missing files"))
         }
     }
 
@@ -141,7 +139,7 @@ private extension MediaCheckResultView {
                     .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            SettingsListHeader(L("Unused files"))
+            Text(L("Unused files"))
         }
     }
 
@@ -199,7 +197,7 @@ private extension MediaCheckResultView {
                 .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            SettingsListHeader(L("Actions"))
+            Text(L("Actions"))
         }
     }
 

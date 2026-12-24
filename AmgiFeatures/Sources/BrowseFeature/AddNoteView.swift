@@ -59,7 +59,7 @@ package struct AddNoteView: View {
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(L("Cancel")) {
+                        Button(model.addedCount > 0 ? L("Done") : L("Cancel")) {
                             if model.hasUnsavedChanges || recordingActive {
                                 showDiscardConfirm = true
                             } else {
@@ -74,7 +74,7 @@ package struct AddNoteView: View {
                             Task {
                                 if await model.save() {
                                     onSave()
-                                    dismiss()
+                                    model.startNextNote()
                                 }
                             }
                         }
@@ -180,15 +180,13 @@ struct AddNoteContent: View {
 
     var body: some View {
         Form {
-            Section(L("Deck")) {
+            Section {
                 Picker(L("Deck"), selection: $model.selectedDeckId) {
                     ForEach(model.decks) { deck in
                         Text(deck.name).tag(deck.id)
                     }
                 }
-            }
-
-            Section(L("Note Type")) {
+                .pickerStyle(.navigationLink)
                 Picker(L("Type"), selection: $model.selectedNotetypeId) {
                     ForEach(model.notetypeNames, id: \.id) { entry in
                         Text(entry.name).tag(entry.id)
@@ -197,6 +195,10 @@ struct AddNoteContent: View {
                 .disabled(model.isSaving || (recorder?.isRecording ?? false) || (recorder?.isStarting ?? false))
                 .onChange(of: model.selectedNotetypeId) {
                     Task { await model.loadFields() }
+                }
+            } footer: {
+                if model.addedCount > 0 {
+                    Text("\(model.addedCount) notes added", bundle: .module)
                 }
             }
 
@@ -253,6 +255,7 @@ struct AddNoteContent: View {
             }
         }
         .disabled(model.isSaving || model.isLoadingFields)
+        .sensoryFeedback(.success, trigger: model.addedCount)
     }
 }
 

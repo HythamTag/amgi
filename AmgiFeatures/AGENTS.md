@@ -135,7 +135,7 @@ See `AmgiApp/AGENTS.md` for App Intents, Siri phrases and host resources.
 - `IntentsFeature` contains `StudyDeckIntent`, `SyncCollectionIntent`, `DueCountIntent` and their entities.
   Keep `AppShortcutsProvider` in the app target. See `AmgiApp/AGENTS.md`.
 - `RootFeature` contains `RootView`, the tab bar, `AmgiRoot.bootstrap()`, `openCollection` and `switchProfile`.
-  The composition root supplies `onSwitchProfile` to `DeckListView.init` and `SettingsView.init`.
+  The composition root supplies `onSwitchProfile` to `LibraryView.init` and `SettingsView.init`.
 
 ## AnkiBackend
 

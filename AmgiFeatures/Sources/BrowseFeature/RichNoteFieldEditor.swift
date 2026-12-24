@@ -11,15 +11,20 @@ import Theme
 #if canImport(UIKit)
 import UIKit
 
-/// A note field editor that defaults to plain-text editing and can preserve raw
-/// HTML source for fields that contain embedded media.
+/// A note field editor.
 ///
-/// Anki stores field values as HTML fragments. This editor strips HTML tags for
-/// display/editing and writes back plain text on change. This avoids the crash-
-/// prone `NSAttributedString` HTML parsing path.
+/// Anki stores fields as HTML fragments. A field that holds nothing but text
+/// and line breaks is edited as plain text; any other markup (pictures, lists,
+/// tables, bold) is shown as source, because plain text cannot carry it and
+/// saving would delete it.
 struct RichNoteFieldEditor: UIViewRepresentable {
     @Binding var htmlText: String
-    var preservesSourceHTML = false
+    private let preservesSourceHTML: Bool
+
+    init(htmlText: Binding<String>) {
+        _htmlText = htmlText
+        preservesSourceHTML = !NoteFieldText.isPlain(htmlText.wrappedValue)
+    }
 
     static func normalizedStoredHTML(_ text: String) -> String {
         Coordinator.normalizedStoredHTML(from: text)
@@ -47,13 +52,14 @@ struct RichNoteFieldEditor: UIViewRepresentable {
         textView.textContainer.lineFragmentPadding = 0
         textView.textContainerInset = UIEdgeInsets(top: 4, left: 0, bottom: 4, right: 0)
         textView.font = UIFont.preferredFont(forTextStyle: .body)
+        textView.adjustsFontForContentSizeCategory = true
         textView.textColor = .label
         context.coordinator.attach(textView: textView)
         textView.inputAccessoryView = makeInputToolbar(for: textView, coordinator: context.coordinator)
 
-        textView.text = displayText(for: htmlText)
+        context.coordinator.showsSource = preservesSourceHTML
+        textView.text = context.coordinator.displayText(for: htmlText)
         context.coordinator.lastRenderedValue = htmlText
-        context.coordinator.lastPlainText = textView.text ?? ""
         return textView
     }
 
@@ -68,7 +74,11 @@ struct RichNoteFieldEditor: UIViewRepresentable {
         guard !context.coordinator.isEditing else { return }
         guard htmlText != context.coordinator.lastRenderedValue else { return }
 
-        let displayedText = displayText(for: htmlText)
+        if context.coordinator.showsSource != preservesSourceHTML {
+            context.coordinator.showsSource = preservesSourceHTML
+            uiView.inputAccessoryView = makeInputToolbar(for: uiView, coordinator: context.coordinator)
+        }
+        let displayedText = context.coordinator.displayText(for: htmlText)
         if uiView.text != displayedText {
             let selected = uiView.selectedRange
             uiView.text = displayedText
@@ -76,7 +86,6 @@ struct RichNoteFieldEditor: UIViewRepresentable {
             uiView.selectedRange = NSRange(location: maxLoc, length: 0)
         }
         context.coordinator.lastRenderedValue = htmlText
-        context.coordinator.lastPlainText = displayedText
     }
 
     // MARK: - Coordinator
@@ -85,7 +94,9 @@ struct RichNoteFieldEditor: UIViewRepresentable {
         @Binding var htmlText: String
         weak var textView: UITextView?
         var lastRenderedValue: String = ""
-        var lastPlainText: String = ""
+        /// Fixed while the field is being edited, so typing a `<` does not
+        /// switch the mode under the cursor.
+        var showsSource = false
         var isEditing = false
 
         init(htmlText: Binding<String>) {
@@ -102,7 +113,6 @@ struct RichNoteFieldEditor: UIViewRepresentable {
 
         func textViewDidEndEditing(_ textView: UITextView) {
             isEditing = false
-            commit(textView.text ?? "")
         }
 
         func textViewDidChange(_ textView: UITextView) {
@@ -159,34 +169,11 @@ struct RichNoteFieldEditor: UIViewRepresentable {
             commit(updated)
         }
 
-        // MARK: - HTML strip
+        // MARK: - Conversion
 
-        /// Strips HTML tags and decodes common entities to produce editable plain text.
-        static func plainText(from html: String) -> String {
-            guard !html.isEmpty else { return "" }
-            guard isLikelyHTML(html) else { return html }
-
-            var result = ""
-            result.reserveCapacity(html.count)
-            var inTag = false
-            for ch in html.unicodeScalars {
-                switch ch {
-                case "<": inTag = true
-                case ">": inTag = false
-                default:
-                    if !inTag { result.unicodeScalars.append(ch) }
-                }
-            }
-
-            result = result
-                .replacingOccurrences(of: "&amp;",  with: "&")
-                .replacingOccurrences(of: "&lt;",   with: "<")
-                .replacingOccurrences(of: "&gt;",   with: ">")
-                .replacingOccurrences(of: "&quot;", with: "\"")
-                .replacingOccurrences(of: "&#39;",  with: "'")
-                .replacingOccurrences(of: "&nbsp;", with: " ")
-
-            return result.trimmingCharacters(in: .whitespacesAndNewlines)
+        func displayText(for html: String) -> String {
+            let normalized = Self.normalizedStoredHTML(from: html)
+            return showsSource ? normalized : NoteFieldText.text(fromHTML: normalized)
         }
 
         static func normalizedStoredHTML(from text: String) -> String {
@@ -238,11 +225,6 @@ struct RichNoteFieldEditor: UIViewRepresentable {
 }
 
 private extension RichNoteFieldEditor {
-    func displayText(for html: String) -> String {
-        let normalized = Coordinator.normalizedStoredHTML(from: html)
-        return preservesSourceHTML ? normalized : Coordinator.plainText(from: normalized)
-    }
-
     // MARK: - Toolbar
 
     func makeInputToolbar(for textView: UITextView, coordinator: Coordinator) -> UIView {
@@ -396,15 +378,12 @@ private extension RichNoteFieldEditor {
 }
 
 private extension RichNoteFieldEditor.Coordinator {
-    func commit(_ plain: String) {
-        let normalized = Self.normalizedStoredHTML(from: plain)
-        lastPlainText = plain
-        lastRenderedValue = normalized
-        htmlText = normalized
-    }
-
-    static func isLikelyHTML(_ text: String) -> Bool {
-        text.contains("<") && text.contains(">")
+    func commit(_ edited: String) {
+        let stored = showsSource
+            ? Self.normalizedStoredHTML(from: edited)
+            : NoteFieldText.html(fromText: edited)
+        lastRenderedValue = stored
+        htmlText = stored
     }
 
     static func trimMathJaxBreaks(in text: String) -> String {
@@ -440,7 +419,6 @@ private extension RichNoteFieldEditor.Coordinator {
 
 struct RichNoteFieldEditor: View {
     @Binding var htmlText: String
-    var preservesSourceHTML = false
 
     var body: some View {
         TextEditor(text: $htmlText)

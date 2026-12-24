@@ -7,6 +7,7 @@
 
 import AppCore
 import AnkiKit
+import BrowseFeature
 import DecksFeature
 import ReaderFeature
 import SettingsFeature
@@ -15,45 +16,46 @@ import SwiftUI
 import Theme
 import SyncFeature
 
-/// Root tab bar. Pure layout: each tab wraps a feature view in a
-/// `NavigationStack`. `refreshID` (bumped by the host after sync / import /
-/// review) now only drives the tabs not yet on `CollectionStore` — Library
-/// and Study reload via the store's generation instead. All side effects are
-/// forwarded to the host via closures or `\.startSync` so this view owns no
-/// I/O or sync state.
+/// The app's top level. A tab bar that iPad can turn into a sidebar; each tab
+/// owns its navigation. Side effects go to the host through closures and
+/// `\.startSync`, so this view holds no I/O or sync state.
 ///
-/// `refreshID` is *handed to* the two tabs that reload from it, not applied as
-/// an `.id()`. As an `.id()` it discarded each tab's whole subtree — scroll
-/// position, search text, selected deck, pushed navigation — to trigger a
-/// reload their own `.task` already performs. Settings took the teardown and
-/// got nothing for it: its root has no data load at all.
+/// `refreshID` is *handed to* the tabs that reload from it, not applied as an
+/// `.id()`: that would discard each tab's scroll position, search text and
+/// pushed pages. Library and Browse reload from `CollectionStore` instead.
 struct MainTabView: View {
     let refreshID: UUID
     let showReaderTab: Bool
     let onImport: () -> Void
-    let onSelectStudyDeck: (DeckID) -> Void
+    let onStudy: (DeckID) -> Void
 
     @Environment(\.startSync) private var startSync
 
     private enum MainTab: Hashable {
-        case library, read, study, stats, settings
+        case library, browse, read, stats, settings
     }
 
     @State private var selection: MainTab = .library
+    /// A deck whose cards the library asked to show.
+    @State private var browseRequest: DeckInfo?
 
     var body: some View {
         TabView(selection: $selection) {
-            // 1. Library
             Tab(L("Library"), systemImage: "rectangle.stack", value: MainTab.library) {
-                NavigationStack {
-                    DeckListView(
-                        onSwitchProfile: { await switchProfile(to: $0) },
-                        onSync: { startSync() },
-                        onImport: onImport
-                    )
-                }
+                LibraryView(
+                    onSwitchProfile: { await switchProfile(to: $0) },
+                    onSync: { startSync() },
+                    onImport: onImport,
+                    onStudy: onStudy,
+                    onShowCards: { deck in
+                        browseRequest = deck
+                        selection = .browse
+                    }
+                )
             }
-            // 2. Reader and 3. Study both live in ReaderFeature.
+            Tab(L("Browse"), systemImage: "rectangle.and.text.magnifyingglass", value: MainTab.browse) {
+                BrowseView(deckRequest: $browseRequest)
+            }
             if showReaderTab {
                 Tab(L("Read"), systemImage: "book", value: MainTab.read) {
                     NavigationStack {
@@ -61,24 +63,16 @@ struct MainTabView: View {
                     }
                 }
             }
-            Tab(L("Study"), systemImage: "graduationcap", value: MainTab.study) {
-                NavigationStack {
-                    StudyLandingView(onSelectDeck: onSelectStudyDeck)
-                }
-            }
-            // 4. Stats
             Tab(L("Stats"), systemImage: "chart.bar", value: MainTab.stats) {
                 NavigationStack {
                     StatsDashboardView(refreshID: refreshID)
                 }
             }
-            // 5. Settings
             Tab(L("Settings"), systemImage: "gearshape", value: MainTab.settings) {
-                NavigationStack {
-                    SettingsView(onSwitchProfile: { await switchProfile(to: $0) })
-                }
+                SettingsView(onSwitchProfile: { await switchProfile(to: $0) })
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
         .background {
             Button(L("Settings")) { selection = .settings }
                 .keyboardShortcut(",", modifiers: .command)
@@ -86,5 +80,4 @@ struct MainTabView: View {
                 .accessibilityHidden(true)
         }
     }
-
 }

@@ -12,6 +12,9 @@ import DependenciesMacros
 @DependencyClient
 public struct NoteClient: Sendable {
     public var fetch: @Sendable (_ noteId: NoteID) async throws -> NoteRecord?
+    /// Every matching note id, sorted by the engine. For lists that load a
+    /// note only when its row appears.
+    public var searchIDs: @Sendable (_ query: String, _ order: NoteSortOrder) async throws -> [NoteID]
     /// Browser-friendly search — returns the first 50 hits with full
     /// fields and the rest as lazy placeholders ("Loading…" sfld) so the
     /// list doesn't stall on large results. Callers that need every
@@ -24,6 +27,7 @@ public struct NoteClient: Sendable {
     public var searchAll: @Sendable (_ query: String, _ limit: Int?) async throws -> [NoteRecord]
     public var save: @Sendable (_ note: NoteRecord) async throws -> Void
     public var delete: @Sendable (_ noteId: NoteID) async throws -> Void
+    public var deleteMany: @Sendable (_ noteIds: [NoteID]) async throws -> Void
     public var findDuplicates: @Sendable () async throws -> [DuplicateGroup]
     public var fieldNamesForNotes: @Sendable (_ noteIDs: [NoteID]) async throws -> [String]
     // Empty `noteIDs` replaces across the whole collection; empty `fieldName` means every field.

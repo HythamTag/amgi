@@ -13,7 +13,7 @@ import Testing
 import Foundation
 @testable import BrowseFeature
 
-/// `performSearch` is driven from `.task(id: model.searchQuery)`, so it gets
+/// `performSearch` is driven from `.task(id: model.searchKey)`, so it gets
 /// cancelled and restarted on every keystroke. These tests pin the two
 /// cancellation points that make that safe — without them, typing issued one
 /// racing backend search per character and the list showed whichever returned
@@ -21,19 +21,6 @@ import Foundation
 @Suite("BrowseModel search")
 @MainActor
 struct BrowseSearchTests {
-
-    private nonisolated static func note(_ id: Int64, sfld: String, mod: Int64 = 100) -> NoteRecord {
-        NoteRecord(
-            id: NoteID(id),
-            guid: "g\(id)",
-            mid: NotetypeID(1),
-            mod: mod,
-            tags: "",
-            flds: "",
-            sfld: sfld,
-            csum: 0
-        )
-    }
 
     /// Counts backend hits across concurrent callers.
     private final class CallLog: @unchecked Sendable {
@@ -64,7 +51,7 @@ struct BrowseSearchTests {
         #expect(model.searchQuery == "kanji")
 
         model.activeTag = "verb"
-        #expect(model.searchQuery == "tag:\"verb\" kanji")
+        #expect(model.searchQuery == "tag:\"verb\" (kanji)")
     }
 
     // MARK: Debounce
@@ -73,7 +60,7 @@ struct BrowseSearchTests {
     func cancelledDuringDebounceNeverSearches() async {
         let log = CallLog()
         await withDependencies {
-            $0.noteClient.search = { query, _ in
+            $0.noteClient.searchIDs = { query, _ in
                 log.record(query)
                 return []
             }
@@ -93,9 +80,9 @@ struct BrowseSearchTests {
     func waivedDebounceSearchesImmediately() async {
         let log = CallLog()
         await withDependencies {
-            $0.noteClient.search = { query, _ in
+            $0.noteClient.searchIDs = { query, _ in
                 log.record(query)
-                return [Self.note(1, sfld: "hit")]
+                return [NoteID(1)]
             }
         } operation: {
             let model = BrowseModel()
@@ -103,7 +90,7 @@ struct BrowseSearchTests {
             await model.performSearch(debounce: .zero)
 
             #expect(log.all == ["abc"])
-            #expect(model.notes.map(\.sfld) == ["hit"])
+            #expect(model.noteIDs == [NoteID(1)])
             #expect(!model.isLoading)
         }
     }
@@ -113,17 +100,16 @@ struct BrowseSearchTests {
     @Test("a search cancelled mid-flight does not write its results")
     func cancelledMidFlightDoesNotWriteResults() async {
         await withDependencies {
-            $0.noteClient.search = { _, _ in
+            $0.noteClient.searchIDs = { _, _ in
                 // Long enough that the cancellation below lands while this is
                 // still in flight. Cancellation is not observed here, so the
                 // call returns normally and only the post-await guard can stop
                 // the write.
                 try? await Task.sleep(for: .milliseconds(200))
-                return [Self.note(99, sfld: "stale")]
+                return [NoteID(99)]
             }
         } operation: {
             let model = BrowseModel()
-            model.notes = [Self.note(1, sfld: "current")]
             model.searchText = "abc"
 
             let task = Task { await model.performSearch(debounce: .zero) }
@@ -131,7 +117,8 @@ struct BrowseSearchTests {
             task.cancel()
             await task.value
 
-            #expect(model.notes.map(\.sfld) == ["current"], "a superseded search must not overwrite the list")
+            #expect(model.noteIDs.isEmpty, "a superseded search must not overwrite the list")
+            #expect(model.revision == 0)
         }
     }
 
@@ -142,22 +129,22 @@ struct BrowseSearchTests {
         struct Boom: Error {}
 
         await withDependencies {
-            $0.noteClient.search = { _, _ in throw Boom() }
+            $0.noteClient.searchIDs = { _, _ in throw Boom() }
         } operation: {
             let model = BrowseModel()
             await model.performSearch(debounce: .zero)
 
-            #expect(model.notes.isEmpty)
+            #expect(model.noteIDs.isEmpty)
             #expect(model.searchFailed)
         }
 
         await withDependencies {
-            $0.noteClient.search = { _, _ in [] }
+            $0.noteClient.searchIDs = { _, _ in [] }
         } operation: {
             let model = BrowseModel()
             await model.performSearch(debounce: .zero)
 
-            #expect(model.notes.isEmpty)
+            #expect(model.noteIDs.isEmpty)
             #expect(!model.searchFailed, "an empty result set is not a failure")
         }
     }
@@ -168,10 +155,10 @@ struct BrowseSearchTests {
 
         let shouldThrow = CallLog()
         await withDependencies {
-            $0.noteClient.search = { query, _ in
+            $0.noteClient.searchIDs = { query, _ in
                 shouldThrow.record(query)
                 if shouldThrow.all.count == 1 { throw Boom() }
-                return [Self.note(1, sfld: "ok")]
+                return [NoteID(1)]
             }
         } operation: {
             let model = BrowseModel()
@@ -180,28 +167,47 @@ struct BrowseSearchTests {
 
             await model.performSearch(debounce: .zero)
             #expect(!model.searchFailed)
-            #expect(model.notes.map(\.sfld) == ["ok"])
+            #expect(model.noteIDs == [NoteID(1)])
+        }
+    }
+
+    // MARK: Order and size
+
+    @Test("the list keeps every match in the engine's order")
+    func keepsEveryMatchInEngineOrder() async {
+        let matches = (1...6000).reversed().map { NoteID(Int64($0)) }
+        await withDependencies {
+            $0.noteClient.searchIDs = { _, order in order == .modified ? matches : [] }
+        } operation: {
+            let model = BrowseModel()
+            await model.performSearch(debounce: .zero)
+            #expect(model.noteIDs == matches)
+
+            model.sortOrder = .sortField
+            await model.performSearch(debounce: .zero)
+            #expect(model.noteIDs.isEmpty, "a new order asks the engine again")
         }
     }
 
     // MARK: Initial load
 
-    @Test("loadInitial does not search — the keyed task owns that")
-    func loadInitialDoesNotSearch() async {
+    @Test("loading the filters does not search — the keyed task owns that")
+    func loadContextDoesNotSearch() async {
         let log = CallLog()
         await withDependencies {
-            $0.noteClient.search = { query, _ in
+            $0.noteClient.searchIDs = { query, _ in
                 log.record(query)
                 return []
             }
             $0.deckClient.fetchAll = { [] }
             $0.tagClient.getAllTags = { [] }
             $0.notetypesService.getNotetypeNames = { [] }
+            $0.cardClient.hasUndoableAction = { false }
         } operation: {
             let model = BrowseModel()
-            await model.loadInitial()
+            await model.loadContext()
 
-            #expect(log.all.isEmpty, "searching here too would issue the first query twice")
+            #expect(!log.all.contains(""), "searching here too would issue the first query twice")
         }
     }
 }

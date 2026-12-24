@@ -48,7 +48,6 @@ struct EditImageOcclusionNoteView: View {
             model: model,
             onEditMasks: { showOcclusionEditor = true }
         )
-        .toolbarVisibility(.hidden, for: .tabBar)
         .navigationTitle(L("Edit Image Occlusion"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

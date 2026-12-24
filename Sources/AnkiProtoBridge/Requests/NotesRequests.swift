@@ -117,12 +117,17 @@ extension Request where Response == Void {
 
     /// Removes a single note (and its cards) by id.
     public static func removeNote(id: NoteID) -> Self {
+        removeNotes(ids: [id])
+    }
+
+    /// Removes the notes in one step, so one undo brings all of them back.
+    public static func removeNotes(ids: [NoteID]) -> Self {
         Self(
             serviceId: ServiceID.notes,
             methodId: NotesMethod.removeNotes,
             encode: {
                 var proto = Anki_Notes_RemoveNotesRequest()
-                proto.noteIds = [id.rawValue]
+                proto.noteIds = ids.map(\.rawValue)
                 return try proto.serializedData()
             },
             decode: { _ in () }
@@ -184,16 +189,21 @@ extension Request where Response == Int {
 // MARK: - searchNotes
 
 extension Request where Response == [NoteID] {
-    /// Runs a note search and returns the matching note ids in match order.
+    /// Runs a note search and returns the matching note ids, in the given
+    /// order or, without one, in match order.
     /// An empty query is rewritten to `deck:*` to match the existing
     /// service-level behaviour.
-    public static func searchNoteIds(query: String) -> Self {
+    public static func searchNoteIds(query: String, order: NoteSortOrder? = nil) -> Self {
         Self(
             serviceId: ServiceID.search,
             methodId: SearchMethod.searchNotes,
             encode: {
                 var proto = Anki_Search_SearchRequest()
                 proto.search = query.isEmpty ? "deck:*" : query
+                if let order {
+                    proto.order.builtin.column = order.column
+                    proto.order.builtin.reverse = order.isReversed
+                }
                 return try proto.serializedData()
             },
             decode: { bytes in

@@ -19,12 +19,12 @@ struct DeckDetailView: View {
     let deck: DeckInfo
 
     @Environment(\.palette) private var palette
+    @Environment(\.libraryActions) private var actions
     @Dependency(\.collectionStore) private var store
     @State private var model: DeckDetailModel
     @State private var destination: DeckDetailDestination?
     @State private var newSubdeckName = ""
     @State private var limitDelta = ""
-    @State private var pendingSubdeck: DeckInfo?
 
     init(deck: DeckInfo) {
         self.deck = deck
@@ -50,34 +50,6 @@ struct DeckDetailView: View {
         case .empty: return L("Empty \"\(shortTitle)\"?")
         case .error(let title, _): return title
         }
-    }
-
-    private var viewState: DeckDetailViewState {
-        guard model.hasLoaded else { return .loading }
-        let isEmpty = model.isEmpty
-        let subtitle: String = {
-            if let snap = model.statsSnapshot, !snap.subtitle.isEmpty { return snap.subtitle }
-            return isEmpty
-                ? L("No cards yet · Add some to start studying")
-                : L("Tap Study to start a session")
-        }()
-        let insights = model.statsSnapshot?.insights ?? .empty
-        return .loaded(DeckDetailViewData(
-            title: shortTitle,
-            subtitle: subtitle,
-            tone: DeckTonePalette.tone(for: deck.name),
-            deckName: shortTitle,
-            tileCounts: DeckDetailTileData(
-                newCount: model.counts.newCount,
-                learnCount: model.counts.learnCount,
-                reviewCount: model.counts.reviewCount
-            ),
-            isFiltered: deck.isFiltered,
-            isEmpty: isEmpty,
-            subdecks: model.childDecks.map(Self.subdeckRow(from:)),
-            insights: insights,
-            isActionInFlight: model.actionInFlight
-        ))
     }
 
     var body: some View {
@@ -110,66 +82,144 @@ struct DeckDetailView: View {
     }
 
     private var contentWithToolbar: some View {
-        DeckDetailScreen(
-            state: viewState,
-            heatmapSlot: { EmptyView() }, // R03 will inject its chart here.
-            onAction: handle
-        )
+        List {
+            if model.hasLoaded {
+                Group {
+                    studySection
+                    if deck.isFiltered { filteredSection }
+                    if !model.childDecks.isEmpty { subdeckSection }
+                    if !model.isEmpty { cardsSection }
+                }
+                .groupedRows()
+            }
+        }
+        .groupedPage()
+        .overlay { if !model.hasLoaded { ProgressView() } }
         .navigationTitle(shortTitle)
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbarContent }
-        .navigationDestination(item: $pendingSubdeck) { sub in
-            DeckDetailView(deck: sub)
+    }
+
+    // MARK: - Sections
+
+    @ViewBuilder
+    private var studySection: some View {
+        Section {
+            if model.isEmpty {
+                Text("No cards yet. Add some to start studying.", bundle: .module)
+                    .foregroundStyle(palette.textSecondary)
+                if !deck.isFiltered {
+                    StudyButton(title: L("Add Note…"), systemImage: "plus") { destination = .sheet(.addNote) }
+                }
+            } else {
+                DueSummary(
+                    newCount: model.counts.newCount,
+                    learnCount: model.counts.learnCount,
+                    reviewCount: model.counts.reviewCount
+                )
+                .padding(.vertical, AmgiSpacing.sm)
+                if model.counts.total > 0 {
+                    StudyButton(title: L("Study")) { destination = .review }
+                        .accessibilityIdentifier("deck.study")
+                } else {
+                    Label(L("All done for today"), systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(palette.positive)
+                    if !deck.isFiltered { studyMoreButtons }
+                }
+            }
+        } footer: {
+            if let subtitle = model.statsSnapshot?.subtitle, !model.isEmpty { Text(subtitle) }
         }
     }
 
-    // MARK: - Action dispatch
+    /// With nothing left for today, the way to go on belongs on the page.
+    @ViewBuilder
+    private var studyMoreButtons: some View {
+        Button(L("Learn More New Cards…"), systemImage: "plus.circle") { extendLimit(.new) }
+        Button(L("Review More Cards…"), systemImage: "plus.circle") { extendLimit(.review) }
+    }
+
+    private var filteredSection: some View {
+        Section {
+            Button(L("Rebuild"), systemImage: "arrow.clockwise") { Task { await runRebuild() } }
+            Button(L("Empty Deck"), systemImage: "tray") { destination = .alert(.empty) }
+        } footer: {
+            Text("A filtered deck borrows cards from other decks. Emptying it returns them.", bundle: .module)
+        }
+        .disabled(model.actionInFlight)
+    }
+
+    private var subdeckSection: some View {
+        Section(L("Subdecks")) {
+            ForEach(model.childDecks) { child in
+                NavigationLink(value: child.asDeckInfo) {
+                    HStack {
+                        Text(child.name)
+                        Spacer()
+                        DeckCountBadges(
+                            newCount: child.counts.newCount,
+                            learnCount: child.counts.learnCount,
+                            reviewCount: child.counts.reviewCount
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private var cardsSection: some View {
+        Section(L("Cards")) {
+            Button { actions.showCards(deck) } label: {
+                LabeledContent {
+                    HStack(spacing: AmgiSpacing.sm) {
+                        if let total = model.cardTotal { Text(total, format: .number) }
+                        Image(systemName: "arrow.up.forward.app").accessibilityHidden(true)
+                    }
+                } label: {
+                    Text("Show Cards", bundle: .module)
+                }
+            }
+            if let insights = model.statsSnapshot?.insights {
+                LabeledContent(L("Mature Cards")) { Text(insights.matureCards, format: .number) }
+                LabeledContent(L("Correct Answers, Last 30 Days")) {
+                    Text(insights.retention30dPercent.map { "\($0) %" } ?? "–")
+                }
+                LabeledContent(L("Reviews per Day")) {
+                    Text(insights.avgCardsPerDay.map { "\($0)" } ?? "–")
+                }
+            }
+        }
+    }
+
+    // MARK: - Toolbar
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .primaryAction) {
+        if !deck.isFiltered {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(L("Add Note"), systemImage: "square.and.pencil") { destination = .sheet(.addNote) }
+                    .keyboardShortcut("n", modifiers: .command)
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Section {
-                    Button {
-                        destination = .sheet(.addNote)
-                    } label: {
-                        Label(L("Add Note…"), systemImage: "square.and.pencil")
-                    }
-                    if !deck.isFiltered {
-                        Button {
-                            newSubdeckName = ""
-                            destination = .sheet(.createSubdeck)
-                        } label: {
-                            Label(L("Create Subdeck…"), systemImage: "folder.badge.plus")
-                        }
-                    }
-                }
                 if !deck.isFiltered {
                     Section {
-                        Button {
+                        Button(L("Deck Options…"), systemImage: "slider.horizontal.3") {
                             destination = .sheet(.showDeckOptions)
-                        } label: {
-                            Label(L("Deck Options…"), systemImage: "slider.horizontal.3")
                         }
-                        Button {
-                            limitDelta = Self.defaultNewDelta
-                            destination = .sheet(.extendLimit(.new))
-                        } label: {
-                            Label(L("Increase New Limit…"), systemImage: "plus.rectangle.on.rectangle")
+                        Button(L("Create Subdeck…"), systemImage: "folder.badge.plus") {
+                            newSubdeckName = ""
+                            destination = .sheet(.createSubdeck)
                         }
-                        Button {
-                            limitDelta = Self.defaultReviewDelta
-                            destination = .sheet(.extendLimit(.review))
-                        } label: {
-                            Label(L("Increase Review Limit…"), systemImage: "plus.rectangle.on.rectangle")
-                        }
+                    }
+                    Section {
+                        Button(L("Increase New Limit…"), systemImage: "plus.circle") { extendLimit(.new) }
+                        Button(L("Increase Review Limit…"), systemImage: "plus.circle") { extendLimit(.review) }
                     }
                 }
                 Section {
-                    Button {
+                    Button(L("Export Deck…"), systemImage: "square.and.arrow.up") {
                         Task { await runExport() }
-                    } label: {
-                        Label(L("Export Deck…"), systemImage: "square.and.arrow.up")
                     }
                     .disabled(model.exportInProgress)
                 }
@@ -178,31 +228,14 @@ struct DeckDetailView: View {
             }
         }
     }
+
+    private func extendLimit(_ kind: DeckLimitKind) {
+        limitDelta = kind == .new ? Self.defaultNewDelta : Self.defaultReviewDelta
+        destination = .sheet(.extendLimit(kind))
+    }
 }
 
 private extension DeckDetailView {
-    func handle(_ action: DeckDetailScreen<EmptyView>.Action) {
-        switch action {
-        case .studyNow:
-            destination = .review
-        case .rebuild:
-            Task { await runRebuild() }
-        case .emptyDeck:
-            destination = .alert(.empty)
-        case .subdeckSelected(let row):
-            pendingSubdeck = DeckInfo(
-                id: DeckID(row.id),
-                name: row.fullName,
-                counts: DeckCounts(
-                    newCount: row.newCount,
-                    learnCount: row.learnCount,
-                    reviewCount: row.reviewCount
-                ),
-                isFiltered: row.isFiltered
-            )
-        }
-    }
-
     @ViewBuilder
     func sheetContent(for sheet: DeckDetailSheet) -> some View {
         switch sheet {
@@ -302,20 +335,6 @@ private extension DeckDetailView {
     func runExtendLimit(_ kind: DeckLimitKind, delta: String) async -> String? {
         guard let amount = Self.parseDelta(delta) else { return nil }
         return await model.extendLimit(kind, by: amount)
-    }
-
-    // MARK: - Mapping
-
-    static func subdeckRow(from node: DeckTreeNode) -> DeckSubdeckRowData {
-        DeckSubdeckRowData(
-            id: node.id.rawValue,
-            name: node.name,
-            fullName: node.fullName,
-            newCount: node.counts.newCount,
-            learnCount: node.counts.learnCount,
-            reviewCount: node.counts.reviewCount,
-            isFiltered: node.isFiltered
-        )
     }
 }
 

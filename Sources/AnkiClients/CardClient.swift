@@ -13,6 +13,10 @@ import DependenciesMacros
 public struct CardClient: Sendable {
     public var fetchDue: @Sendable (_ deckId: DeckID) async throws -> [CardRecord]
     public var fetchByNote: @Sendable (_ noteId: NoteID) async throws -> [CardRecord]
+    public var cardIDsOfNotes: @Sendable (_ noteIds: [NoteID]) async throws -> [CardID]
+    /// Applies one change to all the cards in a single step, so one undo
+    /// takes all of it back.
+    public var change: @Sendable (_ change: CardChange, _ cardIds: [CardID]) async throws -> Void
     public var suspend: @Sendable (_ cardId: CardID) async throws -> Void
     public var bury: @Sendable (_ cardId: CardID) async throws -> Void
     public var flag: @Sendable (_ cardId: CardID, _ value: UInt32) async throws -> Void
@@ -22,6 +26,16 @@ public struct CardClient: Sendable {
     public var getCardFlags: @Sendable (_ cardId: CardID) async throws -> UInt32
     public var hasUndoableAction: @Sendable () async throws -> Bool
     public var removeCards: @Sendable (_ cardIds: [CardID]) async throws -> Void
+}
+
+/// A change that applies to any number of cards.
+public enum CardChange: Sendable, Hashable {
+    case suspend
+    case unsuspend
+    case bury
+    case forget
+    case setDueDate(String)
+    case flag(UInt32)
 }
 
 extension CardClient: TestDependencyKey {

@@ -13,8 +13,8 @@ import Foundation
 import Theme
 public import Observation
 
-/// Card-operation I/O for `CardContextMenu`. Owns the card/note/tag clients
-/// and the loaded display state (marked, current flag, undo availability)
+/// Card-operation I/O for the card menu. Owns the card/note/tag clients
+/// and the loaded display state (marked, current flag)
 /// plus the error-alert state so the menu carries no `@Dependency`.
 ///
 /// `cardId`/`noteId` are **not** captured — the menu is a reused leaf whose
@@ -26,8 +26,6 @@ public import Observation
 public final class CardContextMenuModel {
     var isMarkedNote = false
     public var currentFlag: UInt32 = 0
-    var canUndo = false
-    var isUndoing = false
     var errorMessage: String?
     var showError = false
     var showSetDueDate = false
@@ -79,11 +77,11 @@ public final class CardContextMenuModel {
     }
 
     func suspendNote(_ noteId: NoteID) async -> Bool? {
-        await noteAction(noteId, L("Suspend note failed")) { try await cardClient.suspend($0) }
+        await noteAction(noteId, .suspend, L("Suspend note failed"))
     }
 
     func buryNote(_ noteId: NoteID) async -> Bool? {
-        await noteAction(noteId, L("Bury note failed")) { try await cardClient.bury($0) }
+        await noteAction(noteId, .bury, L("Bury note failed"))
     }
 
     func flag(_ cardId: CardID, _ value: UInt32) async -> Bool? {
@@ -94,26 +92,11 @@ public final class CardContextMenuModel {
         }
     }
 
-    func undo(_ cardId: CardID) async -> Bool? {
-        guard !isUndoing, canUndo else { return nil }
-        isUndoing = true
-        defer { isUndoing = false }
-        do {
-            try await cardClient.undoLast()
-            return true
-        } catch {
-            setError(L("Undo failed: \(error.localizedDescription)"))
-            await refreshUndoAvailability()
-            return nil
-        }
-    }
-
     // MARK: - Load
 
     func load(cardId: CardID, noteId: NoteID?) async {
         await loadMarkedState(noteId)
         currentFlag = (try? await cardClient.getCardFlags(cardId)) ?? 0
-        await refreshUndoAvailability()
     }
 
     // MARK: - Helpers
@@ -127,12 +110,10 @@ public final class CardContextMenuModel {
         }
     }
 
-    private func noteAction(_ noteId: NoteID, _ prefix: String, _ action: (CardID) async throws -> Void) async -> Bool? {
+    /// All cards of the note at once, so one undo brings all of them back.
+    private func noteAction(_ noteId: NoteID, _ change: CardChange, _ prefix: String) async -> Bool? {
         await run(prefix) {
-            let cards = try await cardClient.fetchByNote(noteId)
-            for card in cards {
-                try await action(card.id)
-            }
+            try await cardClient.change(change, cardClient.cardIDsOfNotes([noteId]))
             return true
         }
     }
@@ -148,10 +129,6 @@ public final class CardContextMenuModel {
         } catch {
             isMarkedNote = false
         }
-    }
-
-    private func refreshUndoAvailability() async {
-        canUndo = (try? await cardClient.hasUndoableAction()) ?? false
     }
 
     private func setError(_ message: String) {

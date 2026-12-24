@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Theme
+import UI
 import AppCore
 import AnkiBackend
 import AnkiServices
@@ -58,8 +59,7 @@ struct BackupView: View {
                 listSection
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.background)
+        .groupedPage()
         .navigationTitle(L("Backups"))
         .navigationBarTitleDisplayMode(.inline)
         .modifier(BackupAlerts(destination: $destination, onDelete: deleteBackup))
@@ -114,7 +114,7 @@ struct BackupView: View {
                     }
             }
         } header: {
-            SettingsListHeader(L("Available backups"))
+            Text(L("Available backups"))
         }
     }
 

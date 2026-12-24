@@ -99,7 +99,7 @@ final class DeckDetailModel {
             } else {
                 self.statsSnapshot = DeckDetailStats.Snapshot(
                     insights: .empty,
-                    subtitle: self.isEmpty ? L("No cards yet · Add some to start studying") : ""
+                    subtitle: ""
                 )
             }
         }

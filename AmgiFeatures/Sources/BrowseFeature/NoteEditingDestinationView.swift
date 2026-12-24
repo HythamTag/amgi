@@ -42,7 +42,7 @@ package struct NoteEditingDestinationView: View {
                 embedInNavigationStack: false
             )
         } else {
-            NoteEditorView(note: note, onSave: onSave)
+            NoteEditorView(note: note, presentation: embedInNavigationStack ? .sheet : .page, onSave: onSave)
         }
         #else
         NoteEditorView(note: note, onSave: onSave)

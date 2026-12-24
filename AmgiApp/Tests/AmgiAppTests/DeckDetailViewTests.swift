@@ -25,8 +25,6 @@ import AnkiKit
     }
 
     @Test func subdeckLeafWithEmojiIsPreserved() {
-        // The resolver needs the emoji as the first character of the leaf
-        // (not the full path) to detect `.emoji` mode.
         #expect(DeckDetailView.leafName(from: "Languages::📚 Vocab") == "📚 Vocab")
     }
 

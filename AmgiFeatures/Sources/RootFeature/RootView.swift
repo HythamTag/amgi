@@ -145,7 +145,7 @@ public struct RootView: View {
             refreshID: refreshID,
             showReaderTab: showReaderTab,
             onImport: { showImport = true },
-            onSelectStudyDeck: { pendingReviewDeckId = $0 }
+            onStudy: { pendingReviewDeckId = $0 }
         )
         .alert(
             L("Couldn't switch profile"),

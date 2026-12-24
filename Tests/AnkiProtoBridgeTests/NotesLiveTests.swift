@@ -143,4 +143,29 @@ import AnkiKit
             #expect(try backend.invoke(.searchNoteIds(query: "after")).isEmpty)
         }
     }
+
+    /// The column names are plain strings to the engine: a wrong one fails or
+    /// sorts by nothing, which only a real search shows.
+    @Test func searchSortsAndRemovesSeveralNotes() throws {
+        try withScratchCollection("notes-order") { backend, _ in
+            let basic = try #require(try backend.invoke(.notetypeNames).first { $0.name == "Basic" })
+            for front in ["banana", "Apple", "cherry"] {
+                var template = try backend.invoke(.newNote(notetypeId: basic.id))
+                template.fields[0] = front
+                try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
+            }
+            func fronts(_ order: NoteSortOrder) throws -> [String] {
+                try backend.invoke(.searchNoteIds(query: "", order: order))
+                    .map { try backend.invoke(.getNote(id: $0)).sfld }
+            }
+            #expect(try fronts(.sortField) == ["Apple", "banana", "cherry"])
+            #expect(try fronts(.created) == ["cherry", "Apple", "banana"])
+            #expect(try fronts(.modified).count == 3)
+            #expect(try fronts(.notetype).count == 3)
+
+            let ids = try backend.invoke(.searchNoteIds(query: "", order: .sortField))
+            try backend.invoke(.removeNotes(ids: Array(ids.prefix(2))))
+            #expect(try fronts(.sortField) == ["cherry"])
+        }
+    }
 }

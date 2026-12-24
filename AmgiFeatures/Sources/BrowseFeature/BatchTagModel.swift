@@ -7,6 +7,7 @@
 
 import AnkiClients
 import AnkiKit
+import AppShared
 import Dependencies
 import Foundation
 
@@ -18,9 +19,11 @@ import Foundation
 @MainActor
 final class BatchTagModel {
     var allTags: [String] = []
-    var isApplying = false
+    private(set) var isApplying = false
+    var errorMessage: String?
 
     @ObservationIgnored @Dependency(\.tagClient) private var tagClient
+    @ObservationIgnored @Dependency(\.collectionStore) private var store
 
     func loadTags() async {
         if let tags = try? await tagClient.getAllTags() {
@@ -28,13 +31,21 @@ final class BatchTagModel {
         }
     }
 
-    func apply(noteIDs: Set<NoteID>, tags: Set<String>) async {
+    /// Adds the tags to every note. Returns whether all of them were added.
+    func apply(noteIDs: Set<NoteID>, tags: Set<String>) async -> Bool {
         isApplying = true
-        let ids = Array(noteIDs)
-        let tagClient = tagClient
-        for tag in tags {
-            try? await tagClient.addTagToNotes(tag, ids)
+        defer {
+            isApplying = false
+            store.apply(CollectionChanges(note: true, tag: true))
         }
-        isApplying = false
+        do {
+            for tag in tags.sorted() {
+                try await tagClient.addTagToNotes(tag, Array(noteIDs))
+            }
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
     }
 }

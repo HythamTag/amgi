@@ -43,14 +43,16 @@ import AnkiKit
 
             try backend.invoke(.buryCards(cardIds: [cardIds[1]]))
             #expect(try backend.invoke(.getCard(id: cardIds[1])).queue == -3)
+
+            try backend.invoke(.restoreCards(cardIds: cardIds))
+            #expect(try backend.invoke(.getCard(id: cardIds[0])).queue == 0)
+            #expect(try backend.invoke(.getCard(id: cardIds[1])).queue == 0)
         }
     }
 
     /// The behaviour the whole re-queue design rests on: a card that is taken out
     /// of study is simply absent from the *next* gathering, the counts are
-    /// derived from that same gathering so they drop with it, and the collection
-    /// undo stack is the only way back — nothing in the wrapped surface
-    /// un-suspends one card.
+    /// derived from that same gathering so they drop with it.
     @Test func suspended_cards_leave_the_next_gather_and_the_counts_drop_with_them() throws {
         try withScratchCollection("card-actions-requeue") { backend, _ in
             let names = try backend.invoke(.notetypeNames)

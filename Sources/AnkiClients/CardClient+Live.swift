@@ -58,6 +58,23 @@ extension CardClient: DependencyKey {
                 }
                 return cards
             },
+            cardIDsOfNotes: { noteIds in
+                var ids: [CardID] = []
+                for noteId in noteIds {
+                    ids += try await backend.invoke(.cardIDsOfNote(id: noteId))
+                }
+                return ids
+            },
+            change: { change, cardIds in
+                switch change {
+                case .suspend: try await backend.invoke(.suspendCards(cardIds: cardIds))
+                case .unsuspend: try await backend.invoke(.restoreCards(cardIds: cardIds))
+                case .bury: try await backend.invoke(.buryCards(cardIds: cardIds))
+                case .forget: try await backend.invoke(.scheduleCardsAsNew(cardIds: cardIds, log: true))
+                case .setDueDate(let days): try await backend.invoke(.setDueDate(cardIds: cardIds, days: days))
+                case .flag(let value): try await backend.invoke(.setFlag(cardIds: cardIds, flag: value))
+                }
+            },
             suspend: { cardId in
                 try await backend.invoke(.suspendCards(cardIds: [cardId]))
             },

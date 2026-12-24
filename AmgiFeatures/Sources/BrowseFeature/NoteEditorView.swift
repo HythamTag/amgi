@@ -9,18 +9,31 @@ package import SwiftUI
 package import AnkiKit
 import Theme
 
-/// Edit Note container: owns the toolbar and the transient "Saved" toast, and
-/// drives a `NoteEditorModel` for the notetype lookup + note write. The form
-/// is `NoteEditorContent`, bound to the model.
+/// Edit Note container: owns the toolbar and drives a `NoteEditorModel` for the
+/// notetype lookup + note write. The form is `NoteEditorContent`, bound to the
+/// model.
 package struct NoteEditorView: View {
+    package enum Presentation {
+        /// A sheet: Cancel and Save, and closing asks before losing text.
+        case sheet
+        /// A pushed page or a split view's detail: changes are saved when the
+        /// page is left, the way Notes and Contacts keep them.
+        case page
+    }
+
     @State private var model: NoteEditorModel
-    let onSave: () -> Void
+    @State private var confirmsDiscard = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
 
-    @State private var showSavedConfirmation = false
-    @State private var savedToastTask: Task<Void, Never>?
+    private let note: NoteRecord
+    private let presentation: Presentation
+    private let onSave: () -> Void
 
-    package init(note: NoteRecord, onSave: @escaping () -> Void) {
+    package init(note: NoteRecord, presentation: Presentation = .page, onSave: @escaping () -> Void) {
         _model = State(initialValue: NoteEditorModel(note: note))
+        self.note = note
+        self.presentation = presentation
         self.onSave = onSave
     }
 
@@ -28,47 +41,53 @@ package struct NoteEditorView: View {
         NoteEditorContent(model: model)
             .navigationTitle(L("Edit Note"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Save")) {
-                        savedToastTask = Task {
-                            if await model.save() {
-                                withAnimation(AmgiMotion.momentum) { showSavedConfirmation = true }
-                                try? await Task.sleep(for: .seconds(1.5))
-                                withAnimation(AmgiMotion.standard) { showSavedConfirmation = false }
-                                onSave()
-                            }
-                        }
-                    }
-                    // Stay disabled across the "Saved" toast too — the model's
-                    // isSaving flag clears the instant the write returns, but a
-                    // second tap during the 1.5s toast would re-save and re-fire
-                    // onSave (the pre-extraction save() held isSaving across the
-                    // toast).
-                    .disabled(model.isSaving || showSavedConfirmation)
-                }
+            .toolbar { toolbarContent }
+            .interactiveDismissDisabled(presentation == .sheet && model.hasUnsavedChanges)
+            .task { if model.fieldValues.isEmpty { await model.loadNote() } }
+            .onChange(of: note) { Task { await model.noteChanged(note) } }
+            .onDisappear { if presentation == .page { save() } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background, presentation == .page { save() }
             }
-            .overlay { savedToast }
-            .task { await model.loadNote() }
+            .alert(
+                L("Couldn't Save the Note"),
+                isPresented: Binding(get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }),
+                presenting: model.errorMessage
+            ) { _ in
+                Button(L("OK"), role: .cancel) {}
+            } message: { message in
+                Text(message)
+            }
     }
 
-    @ViewBuilder
-    private var savedToast: some View {
-        if showSavedConfirmation {
-            VStack {
-                Spacer()
-                Button { savedToastTask?.cancel() } label: {
-                    Text("Saved", bundle: .module)
-                        .amgiFont(.bodyEmphasis)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .amgiMaterial(.light, in: Capsule())
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        if presentation == .sheet {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(L("Cancel")) {
+                    if model.hasUnsavedChanges { confirmsDiscard = true } else { dismiss() }
                 }
-                .buttonStyle(.pressScale)
-                .accessibilityHint(L("Dismisses this message"))
-                .padding(.bottom, 32)
+                .confirmationDialog(L("Discard your changes?"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                    Button(L("Discard Changes"), role: .destructive) { dismiss() }
+                    Button(L("Keep Editing"), role: .cancel) {}
+                }
             }
-            .transition(AmgiMotion.slide(from: .bottom))
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button(L("Save")) { save(thenDismiss: presentation == .sheet) }
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(model.isSaving || !model.hasUnsavedChanges)
+        }
+    }
+
+    private func save(thenDismiss: Bool = false) {
+        guard model.hasUnsavedChanges else { return }
+        // Captured: a page that saves on its way out is gone when this runs.
+        let editor = model
+        Task {
+            guard await editor.save() else { return }
+            onSave()
+            if thenDismiss { dismiss() }
         }
     }
 }

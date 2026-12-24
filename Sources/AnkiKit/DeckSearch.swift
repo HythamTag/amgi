@@ -20,9 +20,21 @@ public enum DeckSearch: Sendable {
     /// `My "Korean" Deck` produced a malformed query and silently returned
     /// wrong stats and deck counts.
     public static func term(_ name: String) -> String {
-        let escaped = name
+        "deck:\"\(escaped(name))\""
+    }
+
+    /// Builds a `tag:"..."` term, with the same escaping as `term(_:)`.
+    public static func tagTerm(_ tag: String) -> String {
+        "tag:\"\(escaped(tag))\""
+    }
+
+    /// `*` and `_` are wildcards for the engine: without a backslash,
+    /// `exam_1` also finds `exam-1`.
+    private static func escaped(_ name: String) -> String {
+        name
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
-        return "deck:\"\(escaped)\""
+            .replacingOccurrences(of: "*", with: "\\*")
+            .replacingOccurrences(of: "_", with: "\\_")
     }
 }

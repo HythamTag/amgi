@@ -18,146 +18,89 @@ struct AppearanceSettingsView: View {
 
     var body: some View {
         SettingsPage {
-            SettingsSectionHeader(title: L("Theme"))
-            themePickerRow
-
-            #if os(iOS)
-            SettingsSectionHeader(title: L("App Icon"))
-            AppIconPicker()
-            #endif
-
-            SettingsSectionHeader(title: L("Appearance"))
-            SettingsGroup {
+            Section {
                 Picker(L("Appearance"), selection: $manager.appearance) {
                     Text("System", bundle: .module).tag(Appearance.system)
                     Text("Light", bundle: .module).tag(Appearance.light)
                     Text("Dark", bundle: .module).tag(Appearance.dark)
                 }
                 .pickerStyle(.segmented)
-                .padding(AmgiSpacing.md)
+                .labelsHidden()
             }
 
-            SettingsSectionHeader(title: L("App Font"))
-            SettingsGroup {
-                SettingsPickerRow(
-                    title: L("Font"),
-                    systemImage: "textformat",
-                    tone: .accent,
-                    selection: Binding($appFontRaw)
-                ) {
+            Section(L("Theme")) {
+                ForEach(ThemeRegistry.shared.allThemes(), id: \.id) { data in
+                    let id = ThemeID(rawValue: data.id)
+                    ThemeRow(themeID: id, label: data.displayName, isSelected: manager.themeID == id) {
+                        manager.themeID = id
+                    }
+                }
+            }
+
+            #if os(iOS)
+            Section(L("App Icon")) {
+                AppIconPicker()
+                    .padding(.vertical, AmgiSpacing.sm)
+            }
+            #endif
+
+            Section {
+                Picker(L("App Font"), selection: Binding($appFontRaw)) {
                     Text("System", bundle: .module).tag(AppFont.system.rawValue)
                     Text("Serif", bundle: .module).tag(AppFont.serif.rawValue)
                 }
+            } footer: {
+                Text(L("Changes the font used throughout the app. Card-template content and hero numbers stay in their own typeface."))
             }
-            SettingsFootnote(L("Changes the font used throughout the app. Card-template content and hero numbers stay in their own typeface."))
-
-            SettingsSectionHeader(title: L("Preview"))
-            PreviewCard()
-                .padding(.horizontal, AmgiSpacing.lg)
         }
         .navigationTitle(L("Appearance"))
         .navigationBarTitleDisplayMode(.inline)
     }
-
-    /// Theme cards draw their own selected/unselected frame, so they sit
-    /// directly on the page — nesting them in a `SettingsGroup` would put a
-    /// second border around every card.
-    @ViewBuilder
-    private var themePickerRow: some View {
-        let themes = ThemeRegistry.shared.allThemes()
-        VStack(spacing: AmgiSpacing.md) {
-            ForEach(themes, id: \.id) { data in
-                let id = ThemeID(rawValue: data.id)
-                ThemeCard(
-                    themeID: id,
-                    label: data.displayName,
-                    isSelected: manager.themeID == id
-                ) {
-                    manager.themeID = id
-                }
-            }
-        }
-        .padding(.horizontal, AmgiSpacing.lg)
-    }
 }
 
-private struct ThemeCard: View {
+/// A theme with a sample of its colours; the checkmark is the selection.
+private struct ThemeRow: View {
     let themeID: ThemeID
     let label: String
     let isSelected: Bool
     let onTap: () -> Void
 
-    @Environment(\.colorScheme) private var systemScheme
-
-    var body: some View {
-        let preview = ThemeRegistry.shared.palette(id: themeID, scheme: systemScheme)
-        Button(action: onTap) {
-            HStack(spacing: AmgiSpacing.md) {
-                VStack(spacing: 4) {
-                    bar(color: preview.background)
-                    bar(color: preview.surface)
-                    bar(color: preview.accent)
-                }
-                .padding(AmgiSpacing.sm)
-                .background(preview.surface, in: RoundedRectangle(cornerRadius: AmgiRadius.small))
-                .frame(width: 80)
-
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                }
-                Text(label).bold()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(AmgiSpacing.md)
-            .frame(maxWidth: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: AmgiRadius.inset)
-                    .stroke(isSelected ? preview.accent : preview.border, lineWidth: isSelected ? 2 : 1)
-            )
-        }
-        .buttonStyle(.pressScale)
-    }
-}
-
-private extension ThemeCard {
-    func bar(color: Color) -> some View {
-        RoundedRectangle(cornerRadius: 3).fill(color).frame(height: 10)
-    }
-}
-
-private struct PreviewCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.palette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
-            Text("Preview", bundle: .module)
-                .amgiFont(.cardTitle)
-                .foregroundStyle(palette.textPrimary)
-            Text("Body text in the active palette.", bundle: .module)
-                .amgiFont(.body)
-                .foregroundStyle(palette.textSecondary)
-
-            HStack(spacing: AmgiSpacing.sm) {
-                badge(L("Positive"), color: palette.positive)
-                badge(L("Warning"), color: palette.warning)
-                badge(L("Danger"), color: palette.danger)
+        Button(action: onTap) {
+            HStack(spacing: AmgiSpacing.md) {
+                swatch
+                Text(label).foregroundStyle(palette.textPrimary)
+                Spacer()
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .amgiFont(.bodyEmphasis)
+                        .foregroundStyle(palette.accent)
+                        .accessibilityHidden(true)
+                }
             }
-
-            Button(L("Primary action")) {}
-                .buttonStyle(AmgiPrimaryButtonStyle())
+            .contentShape(Rectangle())
         }
-        .padding(AmgiSpacing.lg)
-        .background(palette.surface, in: RoundedRectangle(cornerRadius: AmgiRadius.inset))
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
-}
 
-private extension PreviewCard {
-    func badge(_ text: String, color: Color) -> some View {
-        Text(text)
-            .amgiFont(.captionBold)
-            .foregroundStyle(color)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(color.opacity(0.15), in: Capsule())
+    private var swatch: some View {
+        let preview = ThemeRegistry.shared.palette(id: themeID, scheme: colorScheme)
+        return HStack(spacing: 0) {
+            ForEach(Array([preview.background, preview.surface, preview.accent].enumerated()), id: \.offset) {
+                $0.element
+            }
+        }
+        .frame(width: 60, height: 32)
+        .clipShape(RoundedRectangle(cornerRadius: AmgiRadius.small, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: AmgiRadius.small, style: .continuous)
+                .strokeBorder(preview.border)
+        }
+        .accessibilityHidden(true)
     }
 }
 

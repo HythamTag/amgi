@@ -16,56 +16,39 @@ import Foundation
 import Theme
 import OSLog
 
-/// Data state + load/search/mutation logic for the Browse screen. Mirrors
-/// `DeckListModel`: the View owns navigation, sheets, selection, and the
-/// toolbar, while the model owns I/O, paging, and query assembly so that
-/// logic is testable in isolation and the View stays a thin presentation
-/// wiring layer.
+/// Search, filter and mutation logic for the Browse screen.
+///
+/// The model holds the ids of every match in the engine's order; a row loads
+/// its own note when it appears. That keeps the list complete and correctly
+/// sorted at any size, and one row loading redraws only that row.
 @Observable
 @MainActor
 final class BrowseModel {
     var searchText = ""
-    /// Surfaced when a batch mutation partially or wholly fails.
-    var errorMessage: String?
-    var allNotes: [NoteRecord] = []
-    var notes: [NoteRecord] = [] {
-        didSet { if !isPatchingInPlace { resort() } }
-    }
-    /// Set only across `fetchNoteDetails`' single-element write. Filling a stub
-    /// replaces one row's content without changing the list's membership, and
-    /// re-sorting there ran a full sort *per row* as stubs filled during a
-    /// scroll. Every other write to `notes` still re-sorts.
-    private var isPatchingInPlace = false
-    var allDecks: [DeckInfo] = []
-    /// The top-level parent deck selected (stays set even when drilling into subdecks).
-    var parentDeck: DeckInfo?
-    /// The actual deck filter applied (could be parent or a subdeck).
     var activeDeck: DeckInfo?
-    var isLoading = false
+    var activeTag: String?
+    var activeState: BrowseCardState?
+    var sortOrder: NoteSortOrder = .modified
+    /// Set when a change could not be applied.
+    var errorMessage: String?
+
+    private(set) var noteIDs: [NoteID] = []
+    private(set) var isLoading = false
     /// True when the last search threw, so the empty state can say "search
     /// failed" rather than "no results".
     private(set) var searchFailed = false
-    var hasMorePages = true
-    var allTags: [String] = []
-    var activeTag: String?
-    var sortOrder: BrowseSortOrder = .dateDesc {
-        didSet { resort() }
-    }
-    var notetypeNames: [NotetypeID: String] = [:] {
-        didSet { if sortOrder == .templateAsc { resort() } }
-    }
+    /// Bumped by every finished search, so rows on screen load their note again.
+    private(set) var revision = 0
 
-    /// First card of each note, resolved lazily by the row context menu.
-    /// Cached here rather than in per-row `@State` so a row scrolling out and
-    /// back doesn't re-issue the backend lookup.
-    ///
-    /// `@ObservationIgnored` on purpose: rows hold the resolved value in their
-    /// own `@State` and reach this only through `firstCardID(for:)`. Observed,
-    /// one row's entry landing would invalidate the menu button of every other
-    /// row reading the dictionary — N writes fanning out to N rows on a scroll.
-    @ObservationIgnored private var firstCardIDs: [NoteID: CardID] = [:]
+    private(set) var allDecks: [DeckInfo] = []
+    private(set) var allTags: [String] = []
+    private(set) var suspended: Set<NoteID> = []
+    private(set) var flags: [NoteID: UInt32] = [:]
+    private(set) var canUndo = false
 
-    private let pageSize = 50
+    @ObservationIgnored private var notetypeNames: [NotetypeID: String] = [:]
+    @ObservationIgnored private var summaries: [NoteID: NoteSummary] = [:]
+    @ObservationIgnored private var searchedText = ""
 
     @ObservationIgnored @Dependency(\.noteClient) private var noteClient
     @ObservationIgnored @Dependency(\.collectionStore) private var store
@@ -74,257 +57,202 @@ final class BrowseModel {
     @ObservationIgnored @Dependency(\.tagClient) private var tagClient
     @ObservationIgnored @Dependency(\.notetypesService) private var notetypesService
 
-    // MARK: - Derived
+    var isFiltered: Bool { activeDeck != nil || activeTag != nil || activeState != nil }
 
-    /// Stored, not computed: `body` reads this on every pass, and a computed
-    /// property would re-sort the whole loaded list each time — including once
-    /// per row as `fetchNoteDetails` fills in stubs during a scroll.
-    private(set) var sortedNotes: [NoteRecord] = []
-
-    private func resort() {
-        switch sortOrder {
-        case .dateDesc:
-            sortedNotes = notes.sorted { $0.mod > $1.mod }
-        case .titleAsc:
-            sortedNotes = notes.sorted {
-                $0.sfld.localizedCaseInsensitiveCompare($1.sfld) == .orderedAscending
-            }
-        case .templateAsc:
-            sortedNotes = notes.sorted { (notetypeNames[$0.mid] ?? "") < (notetypeNames[$1.mid] ?? "") }
-        }
-    }
-
-    var topLevelDecks: [DeckInfo] {
-        allDecks.filter { !$0.name.contains("::") }
-    }
-
-    /// Direct children of the parent deck (shown as the second filter row).
-    var childDecks: [DeckInfo] {
-        guard let parent = parentDeck else { return [] }
-        let prefix = parent.name + "::"
-        return allDecks.filter { deck in
-            guard deck.name.hasPrefix(prefix) else { return false }
-            let remainder = deck.name.dropFirst(prefix.count)
-            return !remainder.contains("::")
-        }
-    }
+    /// Changes whenever the collection does.
+    var generation: Int { store.generation }
 
     // MARK: - Loading
 
-    /// Everything the screen needs that isn't the note list itself. The list is
-    /// driven separately by `.task(id: searchQuery)`, which also covers the
-    /// first load — searching here too would issue the same query twice.
-    func loadInitial() async {
-        await loadDecks()
+    /// Everything the screen shows besides the list itself: the filter
+    /// choices and the flag and suspended marks.
+    func loadContext() async {
+        allDecks = (try? await deckClient.fetchAll()) ?? []
         allTags = ((try? await tagClient.getAllTags()) ?? []).sorted()
         let notetypes = notetypesService
         if let pairs = try? await backendOffload({ try notetypes.getNotetypeNames() }) {
-            notetypeNames = Dictionary(uniqueKeysWithValues: pairs.map { ($0.id, $0.name) })
+            notetypeNames = Dictionary(pairs.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         }
+        await loadMarks()
     }
 
-    func loadDecks() async {
-        do {
-            allDecks = try await deckClient.fetchAll()
-        } catch {
-            allDecks = []
+    private func loadMarks() async {
+        suspended = Set((try? await noteClient.searchIDs("is:suspended", .created)) ?? [])
+        var found: [NoteID: UInt32] = [:]
+        for flag in CardFlag.all where flag != 0 {
+            for id in (try? await noteClient.searchIDs("flag:\(flag)", .created)) ?? [] {
+                found[id] = flag
+            }
         }
+        flags = found
+        canUndo = (try? await cardClient.hasUndoableAction()) ?? false
     }
 
-    /// The full query the note list reflects. Drive `performSearch` from
-    /// `.task(id: searchQuery)` so a change cancels the in-flight search
-    /// instead of racing it.
-    var searchQuery: String { buildQuery() }
+    /// Everything the list depends on. Drive `performSearch` from
+    /// `.task(id: searchKey)` so a change cancels the search in flight instead
+    /// of racing it.
+    var searchKey: BrowseSearchKey {
+        BrowseSearchKey(query: searchQuery, order: sortOrder, generation: generation)
+    }
 
-    /// Runs the current query after a debounce.
+    /// Runs the current query, waiting for a pause in typing when the text changed.
     ///
-    /// Both waits are cancellation points, and that is what makes this safe to
-    /// re-enter: driven from `.task(id:)`, a superseded call is cancelled
-    /// either during the sleep (so it never hits the backend) or before it can
-    /// write results. Without those guards, typing "hello" issued five
-    /// searches and the list showed whichever *returned* last.
+    /// Both waits are cancellation points: driven from `.task(id:)`, a
+    /// superseded call is cancelled either during the sleep (so it never hits
+    /// the backend) or before it can write results.
     func performSearch(debounce: Duration = .milliseconds(250)) async {
-        if debounce > .zero {
+        if searchText != searchedText, debounce > .zero {
             try? await Task.sleep(for: debounce)
             guard !Task.isCancelled else { return }
         }
 
         isLoading = true
-        let query = buildQuery()
         do {
-            let results = try await noteClient.search(query, nil)
+            let text = searchText
+            let results = try await noteClient.searchIDs(searchQuery, sortOrder)
             guard !Task.isCancelled else { return }
             searchFailed = false
-            allNotes = results
-            notes = Array(results.prefix(pageSize))
-            hasMorePages = results.count > pageSize
+            searchedText = text
+            noteIDs = results
         } catch {
             guard !Task.isCancelled else { return }
+            Log.browse.error("Search failed: \(error)")
             // An empty list on failure is indistinguishable from "no matches",
             // so record the difference for the empty state to read.
             searchFailed = true
-            allNotes = []
-            notes = []
-            hasMorePages = false
+            noteIDs = []
         }
+        summaries.removeAll(keepingCapacity: true)
+        revision += 1
         isLoading = false
     }
 
-    func loadNextPage() async {
-        guard hasMorePages, !isLoading else { return }
-        let loaded = notes.count
-        let nextBatch = Array(allNotes.dropFirst(loaded).prefix(pageSize))
-        notes.append(contentsOf: nextBatch)
-        hasMorePages = notes.count < allNotes.count
+    // MARK: - Rows
+
+    func cachedSummary(for id: NoteID) -> NoteSummary? { summaries[id] }
+
+    func summary(for id: NoteID) async -> NoteSummary? {
+        if let cached = summaries[id] { return cached }
+        guard let note = await note(id) else { return nil }
+        let summary = NoteSummary(note, notetypeName: notetypeNames[note.mid])
+        summaries[id] = summary
+        return summary
     }
 
-    /// Lazy-fetch full note details for a stub and update the arrays in place.
-    ///
-    /// Patches `sortedNotes` directly rather than re-sorting: a stub fill
-    /// replaces one row's content without changing which notes are in the
-    /// list, and re-sorting here ran a full sort per row filled during a
-    /// scroll — under `.titleAsc` that also reordered rows under the user's
-    /// finger mid-scroll.
-    func fetchNoteDetails(id: NoteID) async {
-        guard let fullNote = try? await noteClient.fetch(id) else { return }
-        if let idx = notes.firstIndex(where: { $0.id == id }) {
-            isPatchingInPlace = true
-            notes[idx] = fullNote
-            isPatchingInPlace = false
-        }
-        if let idx = allNotes.firstIndex(where: { $0.id == id }) {
-            allNotes[idx] = fullNote
-        }
-        if let idx = sortedNotes.firstIndex(where: { $0.id == id }) {
-            sortedNotes[idx] = fullNote
-        }
+    func note(_ id: NoteID) async -> NoteRecord? {
+        try? await noteClient.fetch(id)
     }
 
-    /// Resolves (once) the first card of a note, for the row context menu.
-    /// Returns the cached value when it's already known, so a row scrolling
-    /// out and back doesn't re-issue the lookup.
-    func firstCardID(for noteId: NoteID) async -> CardID? {
-        if let cached = firstCardIDs[noteId] { return cached }
-        guard let cardId = (try? await cardClient.fetchByNote(noteId))?.first?.id else {
-            return nil
-        }
-        firstCardIDs[noteId] = cardId
-        return cardId
-    }
+    // MARK: - Changes
 
-    /// Resolve a possibly-stub note to its full record before navigation.
-    /// This runs from a synchronous SwiftUI `navigationDestination` closure
-    /// that can't await, so it falls back to the model's already-loaded
-    /// arrays (kept current by `fetchNoteDetails`) rather than an async
-    /// backend fetch.
-    func resolved(_ note: NoteRecord) -> NoteRecord {
-        guard note.sfld == "Loading..." else { return note }
-        return notes.first(where: { $0.id == note.id })
-            ?? allNotes.first(where: { $0.id == note.id })
-            ?? note
-    }
-
-    // MARK: - Mutations
-
-    func delete(_ id: NoteID) async {
-        await runBatch(.delete, over: [id]) { try await self.noteClient.delete($0) }
-        store.apply(CollectionChanges(card: true, note: true))
-    }
-
-    func suspendSelected(_ noteIDs: Set<NoteID>) async {
-        let cardIDs = await collectCardIDs(for: noteIDs)
-        await runBatch(.suspend, over: cardIDs) { try await self.cardClient.suspend($0) }
-    }
-
-    func flagSelected(_ noteIDs: Set<NoteID>, value: UInt32) async {
-        let cardIDs = await collectCardIDs(for: noteIDs)
-        await runBatch(.flag, over: cardIDs) { try await self.cardClient.flag($0, value) }
-    }
-
-    func deleteSelected(_ noteIDs: Set<NoteID>) async {
-        await runBatch(.delete, over: Array(noteIDs)) { try await self.noteClient.delete($0) }
-        store.apply(CollectionChanges(card: true, note: true))
-    }
-
-    /// Applies `work` to every id, counting failures rather than discarding
-    /// them. These were `try?` per item, so in a multi-select batch an
-    /// arbitrary subset could fail with zero feedback — the user believed
-    /// 100 notes were deleted when some were not.
-    private func runBatch<ID>(
-        _ verb: BatchVerb,
-        over ids: [ID],
-        _ work: (ID) async throws -> Void
-    ) async {
-        var failures = 0
-        var firstError: String?
-        for id in ids {
-            do {
-                try await work(id)
-            } catch {
-                failures += 1
-                if firstError == nil { firstError = error.localizedDescription }
-                Log.browse.error("Batch \(verb.rawValue) failed for one item: \(error)")
+    func perform(_ action: NoteAction, on ids: Set<NoteID>) async {
+        let notes = Array(ids)
+        guard !notes.isEmpty else { return }
+        do {
+            switch action {
+            case .delete:
+                try await noteClient.deleteMany(notes)
+            case .mark:
+                try await tagClient.addTagToNotes(NoteMark.tag, notes)
+            case .unmark:
+                try await tagClient.removeTagFromNotes(NoteMark.tag, notes)
+            case .cards(let change):
+                let cards = try await cardClient.cardIDsOfNotes(notes)
+                try await cardClient.change(change, cards)
             }
+            store.apply(CollectionChanges(card: true, note: true, tag: true, studyQueues: true))
+        } catch {
+            Log.browse.error("Changing \(notes.count) notes failed: \(error)")
+            errorMessage = error.localizedDescription
         }
-        if failures > 0 {
-            let reason = firstError ?? L("unknown error")
-            errorMessage = failures == ids.count
-                ? Self.batchFailureMessage(verb, failures: failures, reason: reason)
-                : Self.partialBatchFailureMessage(verb, failures: failures, total: ids.count, reason: reason)
+    }
+
+    func undo() async {
+        do {
+            try await cardClient.undoLast()
+            store.invalidateAll()
+        } catch {
+            errorMessage = error.localizedDescription
         }
-        await performSearch()
+    }
+
+    /// For the sheets that write to the collection themselves.
+    func collectionChanged() {
+        store.apply(CollectionChanges(card: true, note: true, tag: true))
+    }
+
+    func clearFilters() {
+        activeDeck = nil
+        activeTag = nil
+        activeState = nil
+    }
+
+    /// The active filters in words, or `nil` when the list is unfiltered.
+    var filterSummary: String? {
+        let parts = [activeState?.title, activeDeck?.name.replacing("::", with: " › "), activeTag].compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     // MARK: - Query
 
-    func buildQuery() -> String {
+    var searchQuery: String {
         var parts: [String] = []
-        if let deck = activeDeck {
-            parts.append(DeckSearch.term(deck.name))
-        }
-        if let tag = activeTag {
-            parts.append("tag:\"\(tag)\"")
-        }
-        let trimmed = searchText.trimmingCharacters(in: .whitespaces)
-        if !trimmed.isEmpty {
-            parts.append(trimmed)
+        if let activeDeck { parts.append(DeckSearch.term(activeDeck.name)) }
+        if let activeTag { parts.append(DeckSearch.tagTerm(activeTag)) }
+        if let activeState { parts.append(activeState.query) }
+        let text = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !text.isEmpty {
+            // Without the parentheses, "a or b" would escape the filters.
+            parts.append(parts.isEmpty ? text : "(\(text))")
         }
         return parts.joined(separator: " ")
     }
+}
 
-    private func collectCardIDs(for noteIDs: Set<NoteID>) async -> [CardID] {
-        var result: [CardID] = []
-        result.reserveCapacity(noteIDs.count)
-        let cardClient = cardClient
-        for nid in noteIDs {
-            if let cards = try? await cardClient.fetchByNote(nid) {
-                result.append(contentsOf: cards.map(\.id))
-            }
+struct BrowseSearchKey: Hashable {
+    let query: String
+    let order: NoteSortOrder
+    let generation: Int
+}
+
+/// The study states a person can narrow the list to.
+enum BrowseCardState: String, CaseIterable {
+    case due, new, marked, flagged, suspended
+
+    var query: String {
+        switch self {
+        case .due: "is:due"
+        case .new: "is:new"
+        case .marked: "tag:\(NoteMark.tag)"
+        case .flagged: "-flag:0"
+        case .suspended: "is:suspended"
         }
-        return result
+    }
+
+    var title: String {
+        switch self {
+        case .due: L("Due")
+        case .new: L("New")
+        case .marked: L("Marked")
+        case .flagged: L("Flagged")
+        case .suspended: L("Suspended")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .due: "clock"
+        case .new: "sparkles"
+        case .marked: "star"
+        case .flagged: "flag"
+        case .suspended: "pause.circle"
+        }
     }
 }
 
-// MARK: - Batch failure messages
-
-enum BatchVerb: String {
-    case delete, suspend, flag
-}
-
-extension BrowseModel {
-    static func batchFailureMessage(_ verb: BatchVerb, failures: Int, reason: String) -> String {
-        switch verb {
-        case .delete: L("Couldn't delete \(failures) items: \(reason)")
-        case .suspend: L("Couldn't suspend \(failures) items: \(reason)")
-        case .flag: L("Couldn't flag \(failures) items: \(reason)")
-        }
-    }
-
-    static func partialBatchFailureMessage(_ verb: BatchVerb, failures: Int, total: Int, reason: String) -> String {
-        switch verb {
-        case .delete: L("\(failures) of \(total) items couldn't be deleted: \(reason)")
-        case .suspend: L("\(failures) of \(total) items couldn't be suspended: \(reason)")
-        case .flag: L("\(failures) of \(total) items couldn't be flagged: \(reason)")
-        }
-    }
+enum NoteAction: Hashable {
+    case cards(CardChange)
+    case mark
+    case unmark
+    case delete
 }

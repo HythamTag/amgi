@@ -36,74 +36,41 @@ struct ReviewSettingsView: View {
             cardDisplaySection
             answerButtonsSection
             audioSection
+            Section {
+                NavigationLink(L("Card Rendering")) { CardRenderingSettingsView() }
+            }
         }
         .navigationTitle(L("Review"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private var cardDisplaySection: some View {
-        Group {
-            SettingsSectionHeader(title: L("Card Display"))
-            SettingsGroup {
-                SettingsToggleRow(
-                    title: L("Match toolbar to card background"),
-                    systemImage: "paintbrush",
-                    tone: .mature,
-                    isOn: Binding($autoMatchCardBackground)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Open links externally"),
-                    systemImage: "arrow.up.right.square",
-                    tone: .accent,
-                    isOn: Binding($openLinksExternally)
-                )
-                SettingsSeparator()
-                SettingsPickerRow(
-                    title: L("Content alignment"),
-                    systemImage: "arrow.up.and.down.text.horizontal",
-                    tone: .link,
-                    selection: Binding($cardContentAlignment)
-                ) {
-                    Text("Center", bundle: .module).tag(CardWebViewContentAlignment.center.rawValue)
-                    Text("Top", bundle: .module).tag(CardWebViewContentAlignment.top.rawValue)
-                }
+        Section {
+            Toggle(L("Match toolbar to card background"), isOn: Binding($autoMatchCardBackground))
+            Toggle(L("Open links externally"), isOn: Binding($openLinksExternally))
+            Picker(L("Content alignment"), selection: Binding($cardContentAlignment)) {
+                Text("Center", bundle: .module).tag(CardWebViewContentAlignment.center.rawValue)
+                Text("Top", bundle: .module).tag(CardWebViewContentAlignment.top.rawValue)
             }
+        } header: {
+            Text(L("Card Display"))
         }
     }
 
     private var answerButtonsSection: some View {
-        Group {
-            SettingsSectionHeader(title: L("Answer Buttons"))
-            SettingsGroup {
-                SettingsToggleRow(
-                    title: L("Show remaining counts"),
-                    systemImage: "number",
-                    tone: .review,
-                    isOn: Binding($showRemainingDays)
-                )
-                SettingsSeparator()
-                SettingsToggleRow(
-                    title: L("Show next review time"),
-                    systemImage: "clock",
-                    tone: .info,
-                    isOn: Binding($showNextReviewTime)
-                )
-            }
+        Section {
+            Toggle(L("Show remaining counts"), isOn: Binding($showRemainingDays))
+            Toggle(L("Show next review time"), isOn: Binding($showNextReviewTime))
+        } header: {
+            Text(L("Answer Buttons"))
         }
     }
 
     private var audioSection: some View {
-        Group {
-            SettingsSectionHeader(title: L("Audio"))
-            SettingsGroup {
-                SettingsToggleRow(
-                    title: L("Play audio in silent mode"),
-                    systemImage: "speaker.wave.2",
-                    tone: .learning,
-                    isOn: Binding($playAudioInSilentMode)
-                )
-            }
+        Section {
+            Toggle(L("Play audio in silent mode"), isOn: Binding($playAudioInSilentMode))
+        } header: {
+            Text(L("Audio"))
         }
     }
 }

@@ -183,6 +183,16 @@ private import SwiftProtobuf
         #expect(proto.search == "tag:vocab")
     }
 
+    @Test func searchNoteIds_asks_the_engine_to_sort() throws {
+        let newest: Request<[NoteID]> = .searchNoteIds(query: "tag:vocab", order: .modified)
+        let proto = try Anki_Search_SearchRequest(serializedBytes: newest.body)
+        #expect(proto.order.builtin.column == "noteMod")
+        #expect(proto.order.builtin.reverse)
+
+        let plain: Request<[NoteID]> = .searchNoteIds(query: "tag:vocab")
+        #expect(try !Anki_Search_SearchRequest(serializedBytes: plain.body).hasOrder)
+    }
+
     @Test func searchNoteIds_decodes_ids_in_order() throws {
         var resp = Anki_Search_SearchResponse()
         resp.ids = [10, 20, 30]

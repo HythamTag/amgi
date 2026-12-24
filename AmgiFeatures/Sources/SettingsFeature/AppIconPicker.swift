@@ -26,7 +26,6 @@ struct AppIconPicker: View {
                     .foregroundStyle(palette.danger)
             }
         }
-        .padding(.horizontal, AmgiSpacing.lg)
         .onAppear {
             selection = AppIconOption(alternateName: UIApplication.shared.alternateIconName)
         }

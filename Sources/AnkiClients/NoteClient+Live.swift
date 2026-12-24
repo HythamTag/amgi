@@ -19,6 +19,9 @@ extension NoteClient: DependencyKey {
             fetch: { noteId in
                 try await backendOffload { try notes.getNote(noteId) }
             },
+            searchIDs: { query, order in
+                try await backendOffload { try notes.searchNoteIdsInOrder(query, order) }
+            },
             search: { query, limit in
                 try await backendOffload {
                     let ids = try notes.searchNoteIds(query)
@@ -67,6 +70,9 @@ extension NoteClient: DependencyKey {
             },
             delete: { noteId in
                 try await backendOffload { try notes.deleteNote(noteId) }
+            },
+            deleteMany: { noteIds in
+                try await backendOffload { try notes.deleteNotes(noteIds) }
             },
             findDuplicates: {
                 try await backendOffload { try notes.findDuplicates() }

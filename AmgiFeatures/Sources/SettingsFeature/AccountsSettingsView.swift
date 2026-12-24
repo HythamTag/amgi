@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Theme
+import UI
 import AppCore
 import AnkiSync
 import CasePaths
@@ -47,19 +48,13 @@ struct AccountsSettingsView: View {
 
     @Environment(\.palette) private var palette
 
-    // Stays a `List` rather than moving to `SettingsPage`: profile rows carry
-    // `swipeActions`, which only exist inside a List. The design chrome
-    // (palette background, elevated row surfaces, tinted tiles) is applied
-    // to the List instead, so it reads like the rest of Settings without
-    // losing swipe-to-delete.
     var body: some View {
         List {
             profilesSection
             addSection
             toolbarSection
         }
-        .scrollContentBackground(.hidden)
-        .background(palette.background)
+        .groupedPage()
         .navigationTitle(L("Profiles"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: Binding($destination.add)) {
@@ -137,7 +132,7 @@ struct AccountsSettingsView: View {
                     .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            SettingsListHeader(L("Profiles"))
+            Text(L("Profiles"))
         }
     }
 
@@ -164,8 +159,7 @@ struct AccountsSettingsView: View {
     private var addProfileSheet: some View {
         NavigationStack {
             SettingsPage {
-                SettingsSectionHeader(title: L("Name"))
-                SettingsGroup {
+                Section {
                     TextField(
                         L("Profile name"),
                         text: newName,
@@ -176,13 +170,11 @@ struct AccountsSettingsView: View {
                         .labelsHidden()
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
-                        .padding(.horizontal, AmgiSpacing.lg)
-                        .padding(.vertical, AmgiSpacing.md)
-                        .frame(minHeight: 44)
-                }
-                if let addError {
-                    SettingsFootnote(addError)
-                        .foregroundStyle(palette.danger)
+                        .onSubmit(attemptAdd)
+                } header: {
+                    Text(L("Name"))
+                } footer: {
+                    if let addError { Text(addError).foregroundStyle(palette.danger) }
                 }
             }
             .navigationTitle(L("New profile"))

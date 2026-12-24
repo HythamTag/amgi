@@ -18,44 +18,38 @@ struct MaintenanceView: View {
 
     var body: some View {
         SettingsPage {
-            SettingsSectionHeader(title: L("Collection"))
-            SettingsGroup {
-                SettingsButtonRow(
-                    title: L("Check Database"),
-                    systemImage: "stethoscope",
-                    tone: .info,
-                    isBusy: model.isChecking
-                ) {
-                    Task { await model.checkDatabase() }
+            Section {
+                Button { Task { await model.checkDatabase() } } label: {
+                    HStack {
+                        Text("Check Database", bundle: .module)
+                        Spacer()
+                        if model.isChecking { ProgressView() }
+                    }
                 }
                 .disabled(model.isChecking || model.isResetting)
+            } header: {
+                Text(L("Collection"))
+            } footer: {
+                Text(L("Verifies the integrity of your local Anki collection."))
             }
-            SettingsFootnote(L("Verifies the integrity of your local Anki collection."))
 
-            SettingsSectionHeader(title: L("Danger Zone"))
-            SettingsGroup {
-                SettingsButtonRow(
-                    title: L("Reset Everything…"),
-                    systemImage: "trash",
-                    tone: .danger,
-                    isDestructive: true
-                ) {
+            Section {
+                Button(L("Reset Everything…"), role: .destructive) {
                     resetProfileID = AccountStore.shared.selectedID
                     showResetConfirm = true
                 }
                 .disabled(model.isChecking || model.isResetting)
+            } footer: {
+                Text(L("Deletes this profile's collection and credentials. You will need to sync or re-import after."))
             }
-            SettingsFootnote(L("Deletes this profile's collection and credentials. You will need to sync or re-import after."))
 
             if !model.statusMessage.isEmpty {
-                SettingsSectionHeader(title: L("Status"))
-                SettingsGroup {
+                Section {
                     Text(model.statusMessage)
                         .amgiFont(.caption)
                         .foregroundStyle(palette.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, AmgiSpacing.lg)
-                        .padding(.vertical, AmgiSpacing.md)
+                } header: {
+                    Text(L("Status"))
                 }
             }
         }

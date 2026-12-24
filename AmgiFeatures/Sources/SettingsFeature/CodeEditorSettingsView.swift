@@ -26,32 +26,26 @@ struct CodeEditorSettingsView: View {
 
     var body: some View {
         SettingsPage {
-            SettingsSectionHeader(title: L("Font"))
-            SettingsGroup {
+            Section {
                 SettingsStepperRow(
                     title: L("Size"),
-                    systemImage: "textformat.size",
-                    tone: .accent,
                     value: Binding($fontSize),
                     range: minFontSize...maxFontSize,
                     step: 1
                 ) { "\(Int($0))pt" }
-                SettingsSeparator()
-                SettingsPickerRow(
-                    title: L("Family"),
-                    systemImage: "textformat",
-                    tone: .link,
-                    selection: Binding($fontFamilyRaw)
-                ) {
+                Picker(L("Family"), selection: Binding($fontFamilyRaw)) {
                     ForEach(CodeFontFamily.allCases) { family in
                         Text(family.displayName).tag(family.rawValue)
                     }
                 }
+            } header: {
+                Text(L("Font"))
             }
 
-            SettingsSectionHeader(title: L("Preview"))
-            SettingsGroup {
+            Section {
                 previewRow
+            } header: {
+                Text(L("Preview"))
             }
         }
         .navigationTitle(L("Code Editor"))
@@ -62,9 +56,6 @@ struct CodeEditorSettingsView: View {
         Text("{{Front}}", bundle: .module)
             .font(selectedFamily.font(size: fontSize))
             .foregroundStyle(palette.textPrimary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, AmgiSpacing.lg)
-            .padding(.vertical, AmgiSpacing.md)
     }
 
     private var selectedFamily: CodeFontFamily {
