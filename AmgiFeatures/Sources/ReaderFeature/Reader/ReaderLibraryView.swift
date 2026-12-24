@@ -7,6 +7,7 @@
 
 import Reader
 import AppCore
+import Foundation
 import Sharing
 package import SwiftUI
 import Theme

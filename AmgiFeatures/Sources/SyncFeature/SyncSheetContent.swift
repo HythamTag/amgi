@@ -13,6 +13,7 @@ import AnkiKit
 import AnkiClients
 import AnkiSync
 import Dependencies
+import SwiftUINavigation
 
 // MARK: - Content
 

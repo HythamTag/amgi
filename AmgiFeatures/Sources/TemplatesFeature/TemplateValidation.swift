@@ -108,7 +108,7 @@ private func templateValidationIssue(for notetype: Notetype) -> TemplateValidati
 
 /// `{{#c2}}` shows its content only on the card of the second cloze.
 private func isClozeCondition(_ name: String) -> Bool {
-    name.wholeMatch(of: /c\d+/) != nil
+    name.range(of: "^c[0-9]+$", options: .regularExpression) != nil
 }
 
 private func extractTemplateReferences(from source: String) -> [TemplateReference] {
