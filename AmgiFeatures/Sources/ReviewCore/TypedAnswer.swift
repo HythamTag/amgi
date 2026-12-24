@@ -112,7 +112,7 @@ private func firstTypedAnswerPlaceholder(in html: String, cardOrdinal: UInt32) -
     )
 }
 
-func strippingTypedAnswerPlaceholders(from html: String) -> String {
+package func strippingTypedAnswerPlaceholders(from html: String) -> String {
     guard let regex = try? NSRegularExpression(pattern: #"\[\[type:.+?\]\]"#) else {
         return html
     }

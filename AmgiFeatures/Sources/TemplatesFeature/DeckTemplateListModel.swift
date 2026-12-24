@@ -7,36 +7,32 @@
 
 import AnkiClients
 import AnkiKit
+import AppShared
 import Dependencies
 import Foundation
 import Theme
 
-/// Notetype listing + mutation I/O for the card-templates screen. Owns the
-/// `notetypesClient` dependency and the engine-coupled state (entries, the
-/// load flag, and the load/action errors) so the view carries no
-/// `@Dependency`; selection and search UI state stay on the view.
+/// Loads, renames and deletes notetypes for the card-templates screen.
 @Observable
 @MainActor
 final class DeckTemplateListModel {
     var entries: [NotetypeNameId] = []
     var isLoading = true
-    var errorMessage: String?
+    var loadError: String?
+    /// The reason a rename or delete failed.
     var actionError: String?
-    var showActionError = false
 
     @ObservationIgnored @Dependency(\.notetypesClient) private var notetypesClient
+    @ObservationIgnored @Dependency(\.collectionStore) private var store
 
     func loadTemplates() async {
-        isLoading = true
         defer { isLoading = false }
-
         do {
-            let allEntries = try await notetypesClient.listAll()
-            entries = sortDeckTemplateEntries(allEntries)
-            errorMessage = nil
+            entries = sortDeckTemplateEntries(try await notetypesClient.listAll())
+            loadError = nil
         } catch {
             entries = []
-            errorMessage = error.localizedDescription
+            loadError = error.localizedDescription
         }
     }
 
@@ -51,17 +47,17 @@ final class DeckTemplateListModel {
             await loadTemplates()
         } catch {
             actionError = L("Rename failed: \(error.localizedDescription)")
-            showActionError = true
         }
     }
 
     func delete(_ target: NotetypeNameId) async {
         do {
             try await notetypesClient.remove(target.id)
+            // Its notes and cards are gone too.
+            store.invalidateAll()
             await loadTemplates()
         } catch {
             actionError = L("Delete failed: \(error.localizedDescription)")
-            showActionError = true
         }
     }
 }

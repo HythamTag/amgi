@@ -15,10 +15,7 @@ struct TemplateSourceEditor: UIViewRepresentable {
     @Binding var text: String
 
     let fieldNames: [String]
-    let insertableTokens: [String]
-    let fieldButtonTitle: String
-    let doneButtonTitle: String
-    let searchQuery: String
+    let snippets: [String]
     var fontSize: Double = 14.0
     var fontFamilyRaw: String = "Menlo"
 
@@ -44,17 +41,16 @@ struct TemplateSourceEditor: UIViewRepresentable {
         textView.smartQuotesType = .no
         textView.spellCheckingType = .no
         textView.keyboardDismissMode = .interactive
+        textView.alwaysBounceVertical = true
+        textView.isFindInteractionEnabled = true
         textView.text = text
 
         context.coordinator.attach(textView: textView)
         context.coordinator.lastValue = text
         context.coordinator.configureAccessoryView(
             fieldNames: fieldNames,
-            insertableTokens: insertableTokens,
-            fieldButtonTitle: fieldButtonTitle,
-            doneButtonTitle: doneButtonTitle
+            snippets: snippets
         )
-        context.coordinator.applySearch(searchQuery, in: textView)
         return textView
     }
 
@@ -84,11 +80,8 @@ struct TemplateSourceEditor: UIViewRepresentable {
         context.coordinator.attach(textView: uiView)
         context.coordinator.configureAccessoryView(
             fieldNames: fieldNames,
-            insertableTokens: insertableTokens,
-            fieldButtonTitle: fieldButtonTitle,
-            doneButtonTitle: doneButtonTitle
+            snippets: snippets
         )
-        context.coordinator.applySearch(searchQuery, in: uiView)
     }
 
     final class Coordinator: NSObject, UITextViewDelegate {
@@ -97,12 +90,9 @@ struct TemplateSourceEditor: UIViewRepresentable {
         weak var textView: UITextView?
         var lastValue: String = ""
         var isHandlingProgrammaticChange = false
-        private var lastSearchKey = ""
 
         private var lastFieldNames: [String] = []
-        private var lastInsertableTokens: [String] = []
-        private var lastFieldButtonTitle = ""
-        private var lastDoneButtonTitle = ""
+        private var lastSnippets: [String] = []
 
         init(text: Binding<String>) {
             self._text = text
@@ -123,48 +113,11 @@ struct TemplateSourceEditor: UIViewRepresentable {
             text = textView.text
         }
 
-        func applySearch(_ query: String, in textView: UITextView) {
-            let key = "\(query)|\(textView.text ?? "")"
-            guard key != lastSearchKey else { return }
-            lastSearchKey = key
-
-            let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return }
-
-            let nsText = textView.text as NSString? ?? ""
-            let range = nsText.range(of: trimmed, options: [.caseInsensitive])
-            guard range.location != NSNotFound else { return }
-
-            textView.selectedRange = range
-            textView.scrollRangeToVisible(range)
-        }
-
-        func configureAccessoryView(
-            fieldNames: [String],
-            insertableTokens: [String],
-            fieldButtonTitle: String,
-            doneButtonTitle: String
-        ) {
-            guard
-                fieldNames != lastFieldNames
-                    || insertableTokens != lastInsertableTokens
-                    || fieldButtonTitle != lastFieldButtonTitle
-                    || doneButtonTitle != lastDoneButtonTitle
-            else {
-                return
-            }
-
+        func configureAccessoryView(fieldNames: [String], snippets: [String]) {
+            guard fieldNames != lastFieldNames || snippets != lastSnippets else { return }
             lastFieldNames = fieldNames
-            lastInsertableTokens = insertableTokens
-            lastFieldButtonTitle = fieldButtonTitle
-            lastDoneButtonTitle = doneButtonTitle
-
-            textView?.inputAccessoryView = makeAccessoryView(
-                fieldNames: fieldNames,
-                insertableTokens: insertableTokens,
-                fieldButtonTitle: fieldButtonTitle,
-                doneButtonTitle: doneButtonTitle
-            )
+            lastSnippets = snippets
+            textView?.inputAccessoryView = makeAccessoryView(fieldNames: fieldNames, snippets: snippets)
             textView?.reloadInputViews()
         }
     }
@@ -183,16 +136,11 @@ private extension TemplateSourceEditor {
 }
 
 private extension TemplateSourceEditor.Coordinator {
-    func makeAccessoryView(
-        fieldNames: [String],
-        insertableTokens: [String],
-        fieldButtonTitle: String,
-        doneButtonTitle: String
-    ) -> UIView {
+    func makeAccessoryView(fieldNames: [String], snippets: [String]) -> UIView {
         // Outer container
         let container = UIView()
         container.backgroundColor = UIColor.secondarySystemBackground
-        container.frame = CGRect(x: 0, y: 0, width: 0, height: 46)
+        container.frame = CGRect(x: 0, y: 0, width: 0, height: 50)
 
         let topLine = UIView()
         topLine.backgroundColor = UIColor.separator
@@ -219,6 +167,9 @@ private extension TemplateSourceEditor.Coordinator {
         stack.addArrangedSubview(makeIconButton(systemName: "arrow.uturn.forward", title: L("Redo")) { [weak self] in
             self?.textView?.undoManager?.redo()
         })
+        stack.addArrangedSubview(makeIconButton(systemName: "magnifyingglass", title: L("Find")) { [weak self] in
+            self?.textView?.findInteraction?.presentFindNavigator(showingReplace: false)
+        })
 
         if !fieldNames.isEmpty {
             stack.addArrangedSubview(makeSeparatorView())
@@ -226,14 +177,14 @@ private extension TemplateSourceEditor.Coordinator {
                 UIAction(title: name) { [weak self] _ in self?.insert("{{\(name)}}") }
             }
             stack.addArrangedSubview(makeMenuButton(
-                title: fieldButtonTitle,
+                title: L("Insert field"),
                 menu: UIMenu(children: fieldActions)
             ))
         }
 
-        if !insertableTokens.isEmpty {
+        if !snippets.isEmpty {
             stack.addArrangedSubview(makeSeparatorView())
-            let tokenActions = insertableTokens.map { token in
+            let tokenActions = snippets.map { token in
                 UIAction(title: token) { [weak self] _ in self?.insert(token) }
             }
             stack.addArrangedSubview(makeMenuButton(
@@ -243,7 +194,7 @@ private extension TemplateSourceEditor.Coordinator {
         }
 
         // Done button pinned to right, outside scroll area
-        let doneButton = makeDoneButton(title: doneButtonTitle) { [weak self] in
+        let doneButton = makeDoneButton(title: L("Done")) { [weak self] in
             self?.textView?.resignFirstResponder()
         }
         doneButton.translatesAutoresizingMaskIntoConstraints = false
@@ -287,11 +238,12 @@ private extension TemplateSourceEditor.Coordinator {
         button.accessibilityLabel = title
         var cfg = UIButton.Configuration.plain()
         cfg.image = UIImage(systemName: systemName)
-        cfg.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+        cfg.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .body)
         cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
         button.configuration = cfg
         button.tintColor = UIColor.label
         button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        requireTouchSize(button)
         return button
     }
 
@@ -301,10 +253,10 @@ private extension TemplateSourceEditor.Coordinator {
         var cfg = UIButton.Configuration.plain()
         cfg.attributedTitle = AttributedString(
             title,
-            attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 13, weight: .regular)])
+            attributes: AttributeContainer([.font: UIFont.preferredFont(forTextStyle: .callout)])
         )
         cfg.image = UIImage(systemName: "chevron.down")
-        cfg.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 9, weight: .regular)
+        cfg.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .caption2)
         cfg.imagePlacement = .trailing
         cfg.imagePadding = 3
         cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 6)
@@ -312,6 +264,7 @@ private extension TemplateSourceEditor.Coordinator {
         button.tintColor = UIColor.label
         button.menu = menu
         button.showsMenuAsPrimaryAction = true
+        requireTouchSize(button)
         return button
     }
 
@@ -321,13 +274,19 @@ private extension TemplateSourceEditor.Coordinator {
         var cfg = UIButton.Configuration.plain()
         cfg.attributedTitle = AttributedString(
             title,
-            attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 14, weight: .semibold)])
+            attributes: AttributeContainer([.font: UIFont.preferredFont(forTextStyle: .headline)])
         )
         cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 4)
         button.configuration = cfg
         button.tintColor = UIColor.tintColor
         button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        requireTouchSize(button)
         return button
+    }
+
+    func requireTouchSize(_ button: UIButton) {
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        button.widthAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
     }
 
     func makeSeparatorView() -> UIView {
@@ -346,10 +305,7 @@ struct TemplateSourceEditor: View {
     @Binding var text: String
 
     let fieldNames: [String]
-    let insertableTokens: [String]
-    let fieldButtonTitle: String
-    let doneButtonTitle: String
-    let searchQuery: String
+    let snippets: [String]
     var fontSize: Double = 14.0
     var fontFamilyRaw: String = "Menlo"
 

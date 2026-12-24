@@ -169,6 +169,7 @@ public struct RootView: View {
             }
         }
         .environment(\.lookupPopup, ReaderLookupPopup())
+        .environment(\.cardPreview, ReviewCardPreview())
         .environment(\.dictionarySettings, ReaderDictionarySettings())
     }
 }

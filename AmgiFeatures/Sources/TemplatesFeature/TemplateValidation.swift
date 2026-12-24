@@ -66,6 +66,7 @@ func templateValidationMessage(for notetype: Notetype) -> String? {
 
 private func templateValidationIssue(for notetype: Notetype) -> TemplateValidationIssue? {
     let availableFieldNames = Set(notetype.fields.map(\.name))
+    let isCloze = notetype.config.kind == .cloze
 
     for template in notetype.templates {
         let frontReferences = extractTemplateReferences(from: template.config.qFormat)
@@ -81,12 +82,13 @@ private func templateValidationIssue(for notetype: Notetype) -> TemplateValidati
                 !fieldName.isEmpty
                     && !specialTemplateFieldNames.contains(fieldName)
                     && !availableFieldNames.contains(fieldName)
+                    && !(isCloze && isClozeCondition(fieldName))
             }) {
             return .noSuchField(templateName: template.name, fieldName: unknownField)
         }
     }
 
-    if notetype.config.kind == .cloze {
+    if isCloze {
         guard let firstTemplate = notetype.templates.first else {
             return .missingCloze
         }
@@ -104,7 +106,14 @@ private func templateValidationIssue(for notetype: Notetype) -> TemplateValidati
     return nil
 }
 
+/// `{{#c2}}` shows its content only on the card of the second cloze.
+private func isClozeCondition(_ name: String) -> Bool {
+    name.wholeMatch(of: /c\d+/) != nil
+}
+
 private func extractTemplateReferences(from source: String) -> [TemplateReference] {
+    // The engine leaves comments alone, whatever stands in them.
+    let source = source.replacingOccurrences(of: "(?s)<!--.*?-->", with: "", options: .regularExpression)
     let range = NSRange(source.startIndex..., in: source)
     return templateReferenceRegex.matches(in: source, range: range).compactMap { match in
         guard match.numberOfRanges > 1,

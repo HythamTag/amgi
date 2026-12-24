@@ -11,69 +11,97 @@ import UI
 import AnkiClients
 import AnkiKit
 import Dependencies
+import SwiftUINavigation
 
-/// Lists every notetype with quick edit/rename/delete actions. Container
-/// owns the @State and presents `TemplateEditorView` as a sheet; the list
-/// rows, alerts, and the editor itself live in sibling files under
-/// `DeckTemplateList/`.
+/// Every notetype; a tap opens its templates.
 package struct DeckTemplateListView: View {
     @Environment(\.palette) private var palette
 
     @State private var model = DeckTemplateListModel()
-
     @State private var searchText = ""
     @State private var editorTarget: TemplateEditorTarget?
     @State private var renameTarget: NotetypeNameId?
-    @State private var renameText = ""
-    @State private var showRenamePrompt = false
+    @State private var newName = ""
     @State private var deleteTarget: NotetypeNameId?
-    @State private var showDeleteConfirm = false
 
     package init() {}
 
-    private var filteredEntries: [NotetypeNameId] {
+    private var entries: [NotetypeNameId] {
         filterDeckTemplateEntries(model.entries, searchText: searchText)
     }
 
     package var body: some View {
-        mainContent
-            .background(palette.background)
-            .navigationTitle(L("Card Templates"))
-            .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, prompt: L("Search notetypes"))
-            .sheet(item: $editorTarget) { target in
-                TemplateEditorView(
-                    notetypeId: target.id,
-                    initialTemplateIndex: target.initialTemplateIndex,
-                    mode: .manager,
-                    onSaved: { await model.loadTemplates() }
-                )
+        List {
+            Section {
+                ForEach(entries, id: \.id) { row($0) }
             }
-            .modifier(DeckTemplateListAlerts(
-                showRenamePrompt: $showRenamePrompt,
-                renameText: $renameText,
-                renameTargetName: renameTarget?.name ?? "",
-                onRename: { renameSelected() },
-                showDeleteConfirm: $showDeleteConfirm,
-                deleteTargetName: deleteTarget?.name,
-                onDelete: { deleteSelected() },
-                showActionError: $model.showActionError,
-                actionError: model.actionError
-            ))
-            .task { await model.loadTemplates() }
+            .groupedRows()
+        }
+        .groupedPage()
+        .overlay { emptyState }
+        .navigationTitle(L("Card Templates"))
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $searchText, prompt: L("Search notetypes"))
+        .sheet(item: $editorTarget) { target in
+            TemplateEditorView(
+                notetypeId: target.id,
+                initialTemplateIndex: target.initialTemplateIndex,
+                mode: .manager
+            )
+        }
+        .alert(L("Rename notetype"), isPresented: Binding($renameTarget), presenting: renameTarget) { target in
+            TextField(L("New name"), text: $newName)
+            Button(L("Cancel"), role: .cancel) {}
+            Button(L("Save")) { Task { await model.rename(target, to: newName) } }
+        }
+        .alert(L("Delete notetype"), isPresented: Binding($deleteTarget), presenting: deleteTarget) { target in
+            Button(L("Delete"), role: .destructive) { Task { await model.delete(target) } }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: { target in
+            Text("Delete \"\(target.name)\"? Cards using this notetype will be removed too.", bundle: .module)
+        }
+        .alert(
+            L("Couldn't update notetype"), isPresented: Binding($model.actionError), presenting: model.actionError
+        ) { _ in
+            Button(L("OK"), role: .cancel) {}
+        } message: { reason in
+            Text(reason)
+        }
+        .task { await model.loadTemplates() }
     }
 
+    private func row(_ entry: NotetypeNameId) -> some View {
+        Button {
+            editorTarget = TemplateEditorTarget(id: entry.id, initialTemplateIndex: 0)
+        } label: {
+            Text(entry.name)
+                .foregroundStyle(palette.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(for: entry) }
+        .contextMenu { actions(for: entry) }
+    }
 
     @ViewBuilder
-    private var mainContent: some View {
+    private func actions(for entry: NotetypeNameId) -> some View {
+        Button(L("Delete"), systemImage: "trash", role: .destructive) { deleteTarget = entry }
+        Button(L("Rename"), systemImage: "pencil") {
+            newName = entry.name
+            renameTarget = entry
+        }
+        .tint(palette.accent)
+    }
+
+    @ViewBuilder
+    private var emptyState: some View {
         if model.isLoading {
             ProgressView()
-        } else if let errorMessage = model.errorMessage {
-            AmgiStatusMessageView(
-                title: L("Could not load templates"),
-                message: errorMessage,
+        } else if let loadError = model.loadError {
+            ContentUnavailableView(
+                L("Could not load templates"),
                 systemImage: "exclamationmark.triangle",
-                tone: .warning
+                description: Text(loadError)
             )
         } else if model.entries.isEmpty {
             ContentUnavailableView(
@@ -81,39 +109,9 @@ package struct DeckTemplateListView: View {
                 systemImage: "square.stack.3d.up.slash",
                 description: Text("This collection has no notetypes yet.", bundle: .module)
             )
-        } else if filteredEntries.isEmpty {
+        } else if entries.isEmpty {
             ContentUnavailableView.search(text: searchText)
-        } else {
-            NotetypeList(
-                entries: filteredEntries,
-                onSelect: { entry in
-                    editorTarget = TemplateEditorTarget(id: entry.id, initialTemplateIndex: 0)
-                },
-                onRequestDelete: { entry in
-                    deleteTarget = entry
-                    showDeleteConfirm = true
-                },
-                onRequestRename: { entry in
-                    renameTarget = entry
-                    renameText = entry.name
-                    showRenamePrompt = true
-                }
-            )
         }
-    }
-
-}
-
-private extension DeckTemplateListView {
-    /// Bridge the view's selection state into the model's engine action.
-    func renameSelected() {
-        guard let renameTarget else { return }
-        Task { await model.rename(renameTarget, to: renameText) }
-    }
-
-    func deleteSelected() {
-        guard let deleteTarget else { return }
-        Task { await model.delete(deleteTarget) }
     }
 }
 

@@ -1,10 +1,3 @@
-//
-//  TemplateEditorView.swift
-//  TemplatesFeature
-//
-//  Created by Vladimir Gusev on 14.05.2026.
-//
-
 package import SwiftUI
 import AppCore
 import Theme
@@ -13,13 +6,9 @@ package import AnkiKit
 import Sharing
 import SwiftUINavigation
 
-/// Notetype/template editor — front, back, and CSS panes plus a render
-/// preview. Container owns the editable `Notetype`; the cosmetic subviews
-/// (`TemplateEditorHeaderCard`, `InsertFieldSearchBox`) and presentation
-/// modifier (`TemplateEditorPresentations`) live below.
+/// Edits the front, back and CSS of a card template, with a preview.
 package struct TemplateEditorView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.palette) private var palette
 
     let notetypeId: NotetypeID
@@ -29,14 +18,13 @@ package struct TemplateEditorView: View {
     var onSaved: (@Sendable () async -> Void)? = nil
 
     @Shared(.appStorage(CodeEditorPreferences.Keys.fontSize))
-    private var codeEditorFontSize: Double = CodeEditorPreferences.defaultFontSize
+    private var fontSize: Double = CodeEditorPreferences.defaultFontSize
     @Shared(.appStorage(CodeEditorPreferences.Keys.fontFamily))
-    private var codeEditorFontFamilyRaw: String = CodeEditorPreferences.defaultFontFamily
+    private var fontFamilyRaw: String = CodeEditorPreferences.defaultFontFamily
 
     @State private var model = TemplateEditorModel()
     @State private var destination: TemplateEditorDestination?
-    @State private var editorTab: TemplateEditorTab = .front
-    @State private var editorSearchText = ""
+    @State private var tab: TemplateEditorTab = .front
 
     package init(
         notetypeId: NotetypeID,
@@ -52,382 +40,139 @@ package struct TemplateEditorView: View {
         self.onSaved = onSaved
     }
 
-    private var currentTemplateValidationMessage: String? {
-        templateValidationMessage(for: model.notetype)
-    }
-
-    private var canSaveTemplate: Bool {
-        model.notetype.templates.indices.contains(model.selectedTemplateIndex)
-            && currentTemplateValidationMessage == nil
-            && !model.isSaving
-    }
-
-    private var separatorBorderColor: Color {
-        colorScheme == .light
-            ? palette.border.opacity(0.8)
-            : palette.border.opacity(0.5)
-    }
-
-    private var currentTemplateName: String {
-        guard model.notetype.templates.indices.contains(model.selectedTemplateIndex) else {
-            return L("No template selected.")
-        }
-        return model.notetype.templates[model.selectedTemplateIndex].name
-    }
-
     package var body: some View {
         NavigationStack {
-            mainContent
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(palette.background)
-                .navigationTitle(mode.title)
+                .navigationTitle(model.template?.name ?? L("Edit template"))
                 .navigationBarTitleDisplayMode(.inline)
-                .interactiveDismissDisabled(model.hasUnsavedChanges)
                 .toolbar { toolbarContent }
-                .modifier(TemplateEditorPresentations(
-                    destination: $destination,
-                    errorMessage: model.errorMessage,
-                    onDiscard: { dismiss() },
-                    fieldManager: { fieldManagerSheet },
-                    preview: { previewSheet }
-                ))
                 .task { await model.loadNotetype(notetypeId: notetypeId, preferred: initialTemplateIndex) }
         }
-    }
-
-    private var fieldManagerSheet: some View {
-        NavigationStack {
-            NotetypeFieldManagerView(
-                notetypeId: notetypeId,
-                preferredName: model.notetype.name,
-                onSaved: {
-                    await model.loadNotetype(notetypeId: notetypeId)
-                    if let onSaved {
-                        await onSaved()
-                    }
+        .presentationSizing(.page)
+        .interactiveDismissDisabled(model.hasUnsavedChanges || model.isSaving)
+        .modifier(TemplateEditorPresentations(destination: $destination, onDiscard: { dismiss() }) {
+            TemplatePreviewSheet(
+                notetype: model.notetype,
+                templateIndex: model.selectedTemplateIndex,
+                loadSampleFields: {
+                    try await model.loadSampleFields(notetypeId: notetypeId, previewNoteId: previewNoteId)
                 }
             )
-        }
+        })
     }
 
     @ViewBuilder
-    private var mainContent: some View {
+    private var content: some View {
         if model.isLoading {
             ProgressView()
-        } else if let errorMessage = model.errorMessage {
-            AmgiStatusMessageView(
-                title: L("Could not load templates"),
-                message: errorMessage,
+        } else if let loadError = model.loadError {
+            ContentUnavailableView(
+                L("Could not load templates"),
                 systemImage: "exclamationmark.triangle",
-                tone: .warning
+                description: Text(loadError)
             )
         } else {
-            editorContent
+            editor
         }
     }
+
+    private var editor: some View {
+        VStack(spacing: AmgiSpacing.md) {
+            Picker(L("Template Editor"), selection: $tab) {
+                ForEach(TemplateEditorTab.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+
+            if let issue {
+                Label(issue, systemImage: "exclamationmark.triangle")
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            TemplateSourceEditor(
+                text: Binding { model.source(of: tab) } set: { model.setSource($0, of: tab) },
+                fieldNames: tab == .css ? [] : model.notetype.fields.map(\.name),
+                snippets: tab.snippets,
+                fontSize: fontSize,
+                fontFamilyRaw: fontFamilyRaw
+            )
+            // Each text has its own cursor and its own undo steps.
+            .id("\(model.selectedTemplateIndex) \(tab)")
+            .padding(.horizontal, AmgiSpacing.md)
+            .background(palette.surfaceElevated, in: RoundedRectangle(cornerRadius: AmgiRadius.card, style: .continuous))
+        }
+        .padding(AmgiSpacing.lg)
+    }
+
+    private var issue: String? { templateValidationMessage(for: model.notetype) }
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(L("Cancel")) { attemptDismiss() }
-                .amgiToolbarTextButton(tone: .neutral)
+            Button(L("Cancel")) {
+                if model.hasUnsavedChanges { destination = .discardChanges } else { dismiss() }
+            }
+            .disabled(model.isSaving)
         }
-        ToolbarItem(placement: .primaryAction) {
-            Button(L("Fields")) { destination = .fieldManager }
-                .amgiToolbarTextButton(tone: .neutral)
-                .disabled(model.isLoading)
+        ToolbarItemGroup(placement: .primaryAction) {
+            if mode.allowsTemplateSelection, model.notetype.templates.count > 1 {
+                Menu(L("Card Templates"), systemImage: "rectangle.stack") {
+                    Picker(L("Card Templates"), selection: $model.selectedTemplateIndex) {
+                        ForEach(Array(model.notetype.templates.enumerated()), id: \.offset) { index, template in
+                            Text(template.name).tag(index)
+                        }
+                    }
+                }
+            }
+            Button(L("Preview"), systemImage: "eye") { destination = .preview }
+                .disabled(model.template == nil)
         }
         ToolbarItem(placement: .confirmationAction) {
             if model.isSaving {
                 ProgressView()
             } else {
-                Button(L("Save")) {
-                    Task {
-                        if await model.saveTemplate(onSaved: onSaved) {
-                            dismiss()
-                        } else {
-                            destination = .saveError
-                        }
-                    }
-                }
-                .amgiToolbarTextButton()
-                .disabled(!canSaveTemplate)
+                Button(L("Save")) { save() }
+                    .disabled(!model.hasUnsavedChanges || issue != nil)
             }
         }
     }
 
-    private var editorContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                TemplateEditorHeaderCard(
-                    currentTemplateName: currentTemplateName,
-                    allowsTemplateSelection: mode.allowsTemplateSelection,
-                    templates: model.notetype.templates,
-                    selectedTemplateIndex: $model.selectedTemplateIndex,
-                    editorTab: $editorTab,
-                    onPreviewTab: { previousTab in
-                        destination = .preview
-                        editorTab = previousTab
-                    },
-                    borderColor: separatorBorderColor
-                )
-
-                if let currentTemplateValidationMessage {
-                    AmgiStatusMessageView(
-                        title: L("Template issue"),
-                        message: currentTemplateValidationMessage,
-                        systemImage: "exclamationmark.triangle",
-                        tone: .warning
-                    )
-                }
-
-                TemplateSourceEditor(
-                    text: currentEditorBinding,
-                    fieldNames: currentFieldNames,
-                    insertableTokens: currentInsertableTokens,
-                    fieldButtonTitle: L("Fields"),
-                    doneButtonTitle: L("Done"),
-                    searchQuery: editorSearchText,
-                    fontSize: codeEditorFontSize,
-                    fontFamilyRaw: codeEditorFontFamilyRaw
-                )
-                .padding(16)
-                .frame(minHeight: 420)
-                .background(palette.surfaceElevated, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 30, style: .continuous)
-                        .stroke(separatorBorderColor, lineWidth: 1)
-                }
-
-                InsertFieldSearchBox(
-                    searchText: $editorSearchText,
-                    borderColor: separatorBorderColor
-                )
+    private func save() {
+        Task {
+            if let reason = await model.saveTemplate(onSaved: onSaved) {
+                destination = .saveError(reason)
+            } else {
+                dismiss()
             }
-            .padding(20)
-        }
-        .background(palette.background)
-    }
-
-    private var previewSheet: some View {
-        TemplatePreviewSheet(
-            title: L("Rendered preview"),
-            emptyMessage: L("This card has no content to preview."),
-            notetype: model.notetype,
-            initialTemplateIndex: model.selectedTemplateIndex,
-            loadSampleFields: {
-                try await model.loadSampleFields(notetypeId: notetypeId, previewNoteId: previewNoteId)
-            }
-        )
-    }
-
-    private var currentFieldNames: [String] {
-        editorTab == .css ? [] : model.notetype.fields.map(\.name)
-    }
-
-    private var currentInsertableTokens: [String] {
-        switch editorTab {
-        case .front, .back, .preview:
-            return ["(", ")", ".", "=", "#", "<br>", "{{FrontSide}}"]
-        case .css:
-            return ["{", "}", ":", ";", ".", "#"]
-        }
-    }
-
-    private var currentEditorBinding: Binding<String> {
-        switch editorTab {
-        case .front:
-            return qFormatBinding
-        case .back:
-            return aFormatBinding
-        case .css:
-            return cssBinding
-        case .preview:
-            return qFormatBinding
-        }
-    }
-
-    private var qFormatBinding: Binding<String> {
-        Binding(
-            get: {
-                guard model.notetype.templates.indices.contains(model.selectedTemplateIndex) else { return "" }
-                return model.notetype.templates[model.selectedTemplateIndex].config.qFormat
-            },
-            set: { newValue in
-                guard model.notetype.templates.indices.contains(model.selectedTemplateIndex) else { return }
-                var config = model.notetype.templates[model.selectedTemplateIndex].config
-                config.qFormat = newValue
-                model.notetype.templates[model.selectedTemplateIndex].config = config
-            }
-        )
-    }
-
-    private var aFormatBinding: Binding<String> {
-        Binding(
-            get: {
-                guard model.notetype.templates.indices.contains(model.selectedTemplateIndex) else { return "" }
-                return model.notetype.templates[model.selectedTemplateIndex].config.aFormat
-            },
-            set: { newValue in
-                guard model.notetype.templates.indices.contains(model.selectedTemplateIndex) else { return }
-                var config = model.notetype.templates[model.selectedTemplateIndex].config
-                config.aFormat = newValue
-                model.notetype.templates[model.selectedTemplateIndex].config = config
-            }
-        )
-    }
-
-    private var cssBinding: Binding<String> {
-        Binding(
-            get: { model.notetype.config.css },
-            set: { newValue in
-                var config = model.notetype.config
-                config.css = newValue
-                model.notetype.config = config
-            }
-        )
-    }
-
-}
-
-private extension TemplateEditorView {
-    func attemptDismiss() {
-        if model.hasUnsavedChanges {
-            destination = .discardChanges
-        } else {
-            dismiss()
         }
     }
 }
 
-struct TemplateEditorPresentations<FieldManager: View, Preview: View>: ViewModifier {
+private struct TemplateEditorPresentations<Preview: View>: ViewModifier {
     @Binding var destination: TemplateEditorDestination?
-    let errorMessage: String?
     let onDiscard: () -> Void
-    @ViewBuilder let fieldManager: () -> FieldManager
     @ViewBuilder let preview: () -> Preview
 
     func body(content: Content) -> some View {
         content
-            .alert(L("Save failed"), isPresented: $destination.saveError) {
+            .alert(
+                L("Save failed"),
+                isPresented: Binding($destination.saveError),
+                presenting: destination?.saveError
+            ) { _ in
                 Button(L("OK"), role: .cancel) {}
-            } message: {
-                Text(errorMessage ?? L("An unknown error occurred."))
+            } message: { reason in
+                Text(reason)
             }
-            .confirmationDialog(
-                L("Unsaved changes"),
-                isPresented: $destination.discardChanges,
-                titleVisibility: .visible
-            ) {
+            .alert(L("Unsaved changes"), isPresented: $destination.discardChanges) {
                 Button(L("Discard"), role: .destructive) { onDiscard() }
                 Button(L("Cancel"), role: .cancel) {}
             } message: {
                 Text("You have unsaved changes. Discard them?", bundle: .module)
             }
-            .sheet(isPresented: $destination.fieldManager) { fieldManager() }
             .sheet(isPresented: $destination.preview) { preview() }
-    }
-}
-
-// MARK: - Editor subviews
-
-struct TemplateEditorHeaderCard: View {
-    let currentTemplateName: String
-    let allowsTemplateSelection: Bool
-    let templates: [Notetype.Template]
-    @Binding var selectedTemplateIndex: Int
-    @Binding var editorTab: TemplateEditorTab
-    let onPreviewTab: (TemplateEditorTab) -> Void
-    let borderColor: Color
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if allowsTemplateSelection, templates.count > 1 {
-                HStack(spacing: 12) {
-                    Text(currentTemplateName)
-                        .amgiFont(.bodyEmphasis)
-                        .foregroundStyle(palette.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    templatePickerMenu
-                }
-            } else {
-                Text(currentTemplateName)
-                    .amgiFont(.bodyEmphasis)
-                    .foregroundStyle(palette.textSecondary)
-            }
-
-            Picker(L("Template Editor"), selection: $editorTab) {
-                ForEach(TemplateEditorTab.allCases, id: \.self) { tab in
-                    Text(tab.label).tag(tab)
-                }
-            }
-            .pickerStyle(.segmented)
-            .controlSize(.small)
-            .onChange(of: editorTab) { old, new in
-                if new == .preview {
-                    onPreviewTab(old)
-                }
-            }
-        }
-        .padding(16)
-        .background(palette.surfaceElevated, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(borderColor, lineWidth: 1)
-        }
-    }
-
-    private var templatePickerMenu: some View {
-        Menu {
-            ForEach(Array(templates.enumerated()), id: \.offset) { index, template in
-                Button {
-                    selectedTemplateIndex = index
-                } label: {
-                    if selectedTemplateIndex == index {
-                        Label(template.name, systemImage: "checkmark")
-                    } else {
-                        Text(template.name)
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.up.chevron.down")
-                    .amgiFont(.caption)
-                    .foregroundStyle(palette.textSecondary)
-            }
-            .amgiCapsuleControl(horizontalPadding: 12, verticalPadding: 8)
-        }
-    }
-}
-
-struct InsertFieldSearchBox: View {
-    @Binding var searchText: String
-    let borderColor: Color
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Insert field", bundle: .module)
-                .amgiFont(.captionBold)
-                .foregroundStyle(palette.textSecondary)
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(palette.textSecondary)
-                TextField(L("Search fields"), text: $searchText)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(palette.surfaceElevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(borderColor, lineWidth: 1)
-            }
-        }
     }
 }

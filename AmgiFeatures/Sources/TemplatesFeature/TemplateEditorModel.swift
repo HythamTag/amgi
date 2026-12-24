@@ -7,14 +7,13 @@
 
 import AnkiClients
 import AnkiKit
+import AppShared
 import Dependencies
 import Foundation
 
 /// Notetype loading/saving for the template editor. Owns the notetypes +
 /// note clients, the editable `Notetype`, the selected template index, and
-/// the load/save state so the view carries no `@Dependency`. The editor tab,
-/// search text, sheet/dialog flags, and code-editor font prefs stay on the
-/// view, whose source bindings write back into `model.notetype`.
+/// the load/save state so the view carries no `@Dependency`.
 @Observable
 @MainActor
 final class TemplateEditorModel {
@@ -22,11 +21,14 @@ final class TemplateEditorModel {
     var selectedTemplateIndex = 0
     var isLoading = true
     var isSaving = false
-    var errorMessage: String?
+    /// Only for loading: the editor makes way for this message, and a failed
+    /// save must not take the text away.
+    var loadError: String?
     var originalNotetype: Notetype?
 
     @ObservationIgnored @Dependency(\.notetypesClient) private var notetypesClient
     @ObservationIgnored @Dependency(\.noteClient) private var noteClient
+    @ObservationIgnored @Dependency(\.collectionStore) private var store
 
     var hasUnsavedChanges: Bool {
         guard let originalNotetype else { return false }
@@ -41,28 +43,48 @@ final class TemplateEditorModel {
             notetype = try await notetypesClient.get(notetypeId)
             originalNotetype = notetype
             normalizeTemplateIndex(preferred: preferred)
-            errorMessage = nil
+            loadError = nil
         } catch {
-            errorMessage = error.localizedDescription
+            loadError = error.localizedDescription
         }
     }
 
-    /// Persists the edited notetype. Returns `true` on success (after running
-    /// `onSaved`) so the view can dismiss; sets `errorMessage` and returns
-    /// `false` otherwise so the view can raise the save-error alert.
-    func saveTemplate(onSaved: (@Sendable () async -> Void)?) async -> Bool {
+    /// Persists the edited notetype and runs `onSaved`. Returns the reason if
+    /// that failed.
+    func saveTemplate(onSaved: (@Sendable () async -> Void)?) async -> String? {
         isSaving = true
         defer { isSaving = false }
 
         do {
             try await notetypesClient.update(notetype)
-            if let onSaved {
-                await onSaved()
-            }
-            return true
+            originalNotetype = notetype
+            // A changed front can create cards.
+            store.invalidateAll()
+            await onSaved?()
+            return nil
         } catch {
-            errorMessage = error.localizedDescription
-            return false
+            return error.localizedDescription
+        }
+    }
+
+    var template: Notetype.Template? {
+        notetype.templates.indices.contains(selectedTemplateIndex) ? notetype.templates[selectedTemplateIndex] : nil
+    }
+
+    func source(of tab: TemplateEditorTab) -> String {
+        switch tab {
+        case .front: template?.config.qFormat ?? ""
+        case .back: template?.config.aFormat ?? ""
+        case .css: notetype.config.css
+        }
+    }
+
+    func setSource(_ source: String, of tab: TemplateEditorTab) {
+        guard template != nil else { return }
+        switch tab {
+        case .front: notetype.templates[selectedTemplateIndex].config.qFormat = source
+        case .back: notetype.templates[selectedTemplateIndex].config.aFormat = source
+        case .css: notetype.config.css = source
         }
     }
 

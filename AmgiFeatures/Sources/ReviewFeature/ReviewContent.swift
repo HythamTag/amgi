@@ -125,14 +125,13 @@ struct ReviewContent: View {
                 }
             }
             .sheet(item: $destination.editTemplate) { target in
-                NavigationStack {
-                    TemplateEditorView(
-                        notetypeId: target.notetypeId,
-                        initialTemplateIndex: target.ordinal,
-                        mode: .currentCard,
-                        onSaved: { await session.refreshAfterEdit() }
-                    )
-                }
+                TemplateEditorView(
+                    notetypeId: target.notetypeId,
+                    previewNoteId: session.currentNote?.id,
+                    initialTemplateIndex: target.ordinal,
+                    mode: .currentCard,
+                    onSaved: { await session.refreshAfterEdit() }
+                )
             }
             .sheet(isPresented: $destination.cardRendering) {
                 RenderModeSheet(session: session)

@@ -21,10 +21,6 @@ package enum TemplateEditorMode {
     case manager
     case currentCard
 
-    var title: String {
-        L("Edit template")
-    }
-
     var allowsTemplateSelection: Bool {
         switch self {
         case .manager:
@@ -35,23 +31,26 @@ package enum TemplateEditorMode {
     }
 }
 
-/// Segmented-picker selection inside `TemplateEditorView`.
+/// The part of a template that is being edited.
 enum TemplateEditorTab: CaseIterable {
     case front
     case back
     case css
-    case preview
 
     var label: String {
         switch self {
-        case .front:
-            return L("Front template")
-        case .back:
-            return L("Back template")
-        case .css:
-            return "CSS"
-        case .preview:
-            return L("Preview")
+        case .front: L("Front")
+        case .back: L("Back")
+        case .css: "CSS"
+        }
+    }
+
+    /// Text that is slow to type on a touch keyboard.
+    var snippets: [String] {
+        switch self {
+        case .front: ["<br>", "<div></div>", "{{cloze:}}", "{{type:}}"]
+        case .back: ["{{FrontSide}}", "<hr id=answer>", "<br>", "<div></div>", "{{cloze:}}"]
+        case .css: ["{", "}", ":", ";", ".", "#"]
         }
     }
 }

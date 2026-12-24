@@ -42,7 +42,6 @@ struct DesignConformanceTests {
         "ReaderFeature/Reader/ChapterReaderView.swift": ("Reader overlay", [.radius: 1]),
         "ReviewFeature/CardHTMLBuilder.swift": ("Template CSS parsing", [.uiColor: 1]),
         "StatsCharts/HeatmapChartOptimized.swift": ("Grid cells and axis labels", [.radius: 2, .fixedText: 2]),
-        "TemplatesFeature/TemplateEditorView.swift": ("Editor panels and matching borders", [.radius: 6]),
         "UI/Heatmap/ActivityHeatmapCard.swift": ("Grid cells, labels and previews", [.color: 5, .radius: 2, .fixedText: 2]),
         "UI/Modifiers/AmgiModifiers.swift": ("Shared shadow implementation", [.shadow: 1]),
         "UI/ReaderLibrary/BookCoverPalette.swift": ("Book artwork", [.color: 2]),
