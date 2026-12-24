@@ -34,6 +34,7 @@ final class DeckDetailModel {
     var statsSnapshot: DeckDetailStats.Snapshot?
 
     private(set) var cardTotal: Int?
+    private(set) var buriedCount = 0
 
     var isEmpty: Bool { Self.isEmpty(cardTotal: cardTotal, counts: counts, childDecks: childDecks) }
 
@@ -95,6 +96,7 @@ final class DeckDetailModel {
             guard !Task.isCancelled, let self else { return }
             if let graphs {
                 self.cardTotal = graphs.cardCounts.includingInactive.total
+                self.buriedCount = graphs.cardCounts.excludingInactive.buried
                 self.statsSnapshot = DeckDetailStats.project(graphs: graphs, isEmpty: self.isEmpty)
             } else {
                 self.statsSnapshot = DeckDetailStats.Snapshot(
@@ -143,18 +145,13 @@ final class DeckDetailModel {
         }
     }
 
-    /// Raises today's new *or* review limit for this deck. Returns nil on
-    /// success; otherwise an error message to surface.
-    func extendLimit(_ kind: DeckLimitKind, by delta: Int32) async -> String? {
+    /// Brings back the cards that were put off until tomorrow.
+    func unbury() async -> String? {
         actionInFlight = true
         defer { actionInFlight = false }
         do {
-            try await deckClient.extendLimits(
-                deck.id,
-                kind == .new ? delta : 0,
-                kind == .review ? delta : 0
-            )
-            store.apply(CollectionChanges(deck: true, studyQueues: true))
+            try await deckClient.unbury(deck.id)
+            store.apply(CollectionChanges(card: true, studyQueues: true))
             return nil
         } catch {
             return error.localizedDescription

@@ -7,7 +7,6 @@ package import SwiftUI
 package import AnkiKit
 package import AppCore
 import AppShared
-import Sharing
 import Theme
 import UI
 
@@ -33,8 +32,6 @@ package struct LibraryView: View {
     @State private var deleting: DeckTreeNode?
     @State private var accounts = AccountStore.shared
     @SceneStorage("library.expandedDecks") private var expandedDecks = ""
-    @Shared(.appStorage(AppearancePreferences.Keys.showProfileInToolbar))
-    private var showProfileInToolbar = true
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     package init(
@@ -120,7 +117,7 @@ package struct LibraryView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        if showProfileInToolbar, accounts.accounts.count > 1 {
+        if accounts.accounts.count > 1 {
             ToolbarItem(placement: .topBarLeading) {
                 ProfilePickerMenu(onSwitch: onSwitchProfile)
             }

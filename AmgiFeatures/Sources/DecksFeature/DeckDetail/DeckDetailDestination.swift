@@ -7,6 +7,7 @@
 
 import Foundation
 import Theme
+import AnkiKit
 import CasePaths
 
 /// Single source of truth for every modal axis on the deck-detail screen:
@@ -14,7 +15,8 @@ import CasePaths
 /// until import was consolidated into the Library toolbar on 2026-09-18.)
 @CasePathable
 enum DeckDetailDestination {
-    case review
+    /// Studies this deck, or the session deck Custom Study made.
+    case review(DeckID)
     case alert(DeckDetailAlert)
     case sheet(DeckDetailSheet)
 }
@@ -25,7 +27,7 @@ enum DeckDetailSheet: Identifiable {
     case showDeckOptions
     case exportFile(URL)
     case createSubdeck
-    case extendLimit(DeckLimitKind)
+    case customStudy
 
     var id: String {
         switch self {
@@ -33,7 +35,7 @@ enum DeckDetailSheet: Identifiable {
         case .showDeckOptions: "showDeckOptions"
         case .exportFile(let url): "exportFile-\(url.absoluteString)"
         case .createSubdeck: "createSubdeck"
-        case .extendLimit(let kind): "extendLimit-\(kind.noun)"
+        case .customStudy: "customStudy"
         }
     }
 }
@@ -42,33 +44,4 @@ enum DeckDetailSheet: Identifiable {
 enum DeckDetailAlert {
     case empty
     case error(title: String, message: String)
-}
-
-/// Which of today's two per-deck caps a custom-study extension raises.
-enum DeckLimitKind {
-    case new
-    case review
-
-    var noun: String {
-        switch self {
-        case .new: "New"
-        case .review: "Review"
-        }
-    }
-
-    /// Whole sentences per kind rather than `noun` spliced into one
-    /// template, so each language can word them naturally.
-    var promptTitle: String {
-        switch self {
-        case .new: L("Increase Today's New Limit")
-        case .review: L("Increase Today's Review Limit")
-        }
-    }
-
-    var promptFooter: String {
-        switch self {
-        case .new: L("Extra new cards to show today, on top of this deck's daily limit. Resets tomorrow.")
-        case .review: L("Extra review cards to show today, on top of this deck's daily limit. Resets tomorrow.")
-        }
-    }
 }

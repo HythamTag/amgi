@@ -61,6 +61,24 @@ struct DeckConfigStepsTests {
         #expect(saved.newPerDay == 7)
     }
 
+    @Test func savingWithoutFsrsKeepsTheTrainedWeights() {
+        let model = model()
+        let weights: [Float] = [0.212345, 1.29, 2.31]
+        var config = DeckConfig(config: .init())
+        config.config.fsrsParams5 = weights
+        model.apply(config: config, context: .init())
+        model.fsrsEnabled = false
+        #expect(model.editedConfig(from: config).config.fsrsParams5 == weights)
+
+        model.fsrsEnabled = true
+        model.newCardsPerDay = 7
+        #expect(model.editedConfig(from: config).config.fsrsParams5 == weights, "opening the page must not round them")
+
+        model.fsrsWeightsText = ""
+        let reset = model.editedConfig(from: config).config
+        #expect(reset.fsrsParams5.isEmpty && reset.fsrsParams6.isEmpty)
+    }
+
     @Test func aDeckWithItsOwnLimitsShowsThem() {
         let model = model()
         let config = DeckConfig(config: .init(newPerDay: 20, reviewsPerDay: 200))

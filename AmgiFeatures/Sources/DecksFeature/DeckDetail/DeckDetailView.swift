@@ -24,7 +24,8 @@ struct DeckDetailView: View {
     @State private var model: DeckDetailModel
     @State private var destination: DeckDetailDestination?
     @State private var newSubdeckName = ""
-    @State private var limitDelta = ""
+    /// A session Custom Study made, to open once its sheet is gone.
+    @State private var newSession: DeckID?
 
     init(deck: DeckInfo) {
         self.deck = deck
@@ -56,10 +57,14 @@ struct DeckDetailView: View {
         contentWithToolbar
             .modifier(SheetCoverModifier(
                 destination: $destination,
-                deckId: deck.id,
                 onReviewDismiss: {
                     destination = nil
                     store.invalidateAll()
+                },
+                onSheetDismiss: {
+                    guard let session = newSession else { return }
+                    newSession = nil
+                    destination = .review(session)
                 },
                 sheetContent: { sheet in AnyView(sheetContent(for: sheet)) }
             ))
@@ -118,24 +123,25 @@ struct DeckDetailView: View {
                 )
                 .padding(.vertical, AmgiSpacing.sm)
                 if model.counts.total > 0 {
-                    StudyButton(title: L("Study")) { destination = .review }
+                    StudyButton(title: L("Study")) { destination = .review(deck.id) }
                         .accessibilityIdentifier("deck.study")
                 } else {
                     Label(L("All done for today"), systemImage: "checkmark.circle.fill")
                         .foregroundStyle(palette.positive)
-                    if !deck.isFiltered { studyMoreButtons }
+                    if !deck.isFiltered {
+                        Button(L("Custom Study…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
+                    }
+                }
+                if model.buriedCount > 0 {
+                    Button(L("Bring Back \(model.buriedCount) Buried Cards"), systemImage: "arrow.uturn.up") {
+                        Task { await runUnbury() }
+                    }
+                    .disabled(model.actionInFlight)
                 }
             }
         } footer: {
             if let subtitle = model.statsSnapshot?.subtitle, !model.isEmpty { Text(subtitle) }
         }
-    }
-
-    /// With nothing left for today, the way to go on belongs on the page.
-    @ViewBuilder
-    private var studyMoreButtons: some View {
-        Button(L("Learn More New Cards…"), systemImage: "plus.circle") { extendLimit(.new) }
-        Button(L("Review More Cards…"), systemImage: "plus.circle") { extendLimit(.review) }
     }
 
     private var filteredSection: some View {
@@ -213,8 +219,7 @@ struct DeckDetailView: View {
                         }
                     }
                     Section {
-                        Button(L("Increase New Limit…"), systemImage: "plus.circle") { extendLimit(.new) }
-                        Button(L("Increase Review Limit…"), systemImage: "plus.circle") { extendLimit(.review) }
+                        Button(L("Custom Study…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
                     }
                 }
                 Section {
@@ -227,11 +232,6 @@ struct DeckDetailView: View {
                 Label(L("More"), systemImage: "ellipsis")
             }
         }
-    }
-
-    private func extendLimit(_ kind: DeckLimitKind) {
-        limitDelta = kind == .new ? Self.defaultNewDelta : Self.defaultReviewDelta
-        destination = .sheet(.extendLimit(kind))
     }
 }
 
@@ -264,17 +264,12 @@ private extension DeckDetailView {
                 onConfirm: { name in await model.createSubdeck(rawName: name) },
                 text: $newSubdeckName
             )
-        case .extendLimit(let kind):
-            TextPromptSheet(
-                title: kind.promptTitle,
-                placeholder: L("Extra cards"),
-                footer: kind.promptFooter,
-                confirmLabel: L("Increase"),
-                keyboard: .numberPad,
-                isValid: { Self.parseDelta($0) != nil },
-                onConfirm: { text in await runExtendLimit(kind, delta: text) },
-                text: $limitDelta
-            )
+        case .customStudy:
+            CustomStudySheet(deckId: deck.id) { session in
+                store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
+                newSession = session
+                destination = nil
+            }
         }
     }
 
@@ -324,17 +319,10 @@ private extension DeckDetailView {
         }
     }
 
-    static let defaultNewDelta = "10"
-    static let defaultReviewDelta = "50"
-
-    static func parseDelta(_ text: String) -> Int32? {
-        guard let value = Int32(text.trimmingCharacters(in: .whitespaces)), value > 0 else { return nil }
-        return value
-    }
-
-    func runExtendLimit(_ kind: DeckLimitKind, delta: String) async -> String? {
-        guard let amount = Self.parseDelta(delta) else { return nil }
-        return await model.extendLimit(kind, by: amount)
+    func runUnbury() async {
+        if let err = await model.unbury() {
+            destination = .alert(.error(title: L("Couldn't bring the cards back"), message: err))
+        }
     }
 }
 

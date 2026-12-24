@@ -104,6 +104,8 @@ struct DailyLimitsSection: View {
 }
 
 struct NewCardsSection: View {
+    /// FSRS picks these two intervals itself.
+    let fsrsEnabled: Bool
     @Binding var learningStepsText: String
     @Binding var graduatingGoodDays: Int32
     @Binding var graduatingEasyDays: Int32
@@ -117,8 +119,10 @@ struct NewCardsSection: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             }
-            NumberRow(title: L("Graduating interval"), value: $graduatingGoodDays, range: 0...9999, unit: L("days"))
-            NumberRow(title: L("Easy interval"), value: $graduatingEasyDays, range: 0...9999, unit: L("days"))
+            if !fsrsEnabled {
+                NumberRow(title: L("Graduating interval"), value: $graduatingGoodDays, range: 0...9999, unit: L("days"))
+                NumberRow(title: L("Easy interval"), value: $graduatingEasyDays, range: 0...9999, unit: L("days"))
+            }
         }
     }
 }
@@ -218,85 +222,65 @@ struct TimerSection: View {
     @Binding var stopTimerOnAnswer: Bool
 
     var body: some View {
-        Section(L("Answer timer")) {
-            Toggle(L("Show answer timer"), isOn: $showTimer)
+        Section {
             NumberRow(title: L("Max answer seconds"), value: $capAnswerTimeToSecs, range: 1...7200)
-            Toggle(L("Stop timer on answer"), isOn: $stopTimerOnAnswer)
+            Toggle(L("Show answer timer"), isOn: $showTimer)
+            if showTimer { Toggle(L("Stop timer on answer"), isOn: $stopTimerOnAnswer) }
+        } header: {
+            Text("Answer timer", bundle: .module)
+        } footer: {
+            Text("Time beyond the maximum does not count as study time, for example when a card stays open during a break.", bundle: .module)
         }
     }
 }
 
-struct AutoAdvanceSection: View {
-    @Binding var secondsToShowQuestion: Double
-    @Binding var secondsToShowAnswer: Double
-    @Binding var questionAction: QuestionAction
-    @Binding var answerAction: AnswerAction
+struct AudioSection: View {
+    @Binding var playsAudioAutomatically: Bool
+    @Binding var replaysQuestionWithAnswer: Bool
 
     var body: some View {
-        Section(L("Auto-advance")) {
-            LabeledSlider(
-                label: L("Seconds to show question"),
-                value: $secondsToShowQuestion,
-                in: 0...60,
-                step: 0.5,
-                valueText: String(format: "%.1f s", secondsToShowQuestion)
-            )
-            LabeledSlider(
-                label: L("Seconds to show answer"),
-                value: $secondsToShowAnswer,
-                in: 0...60,
-                step: 0.5,
-                valueText: String(format: "%.1f s", secondsToShowAnswer)
-            )
-            Picker(L("After question"), selection: $questionAction) {
-                Text("Show answer", bundle: .module).tag(QuestionAction.showAnswer)
-                Text("Show reminder", bundle: .module).tag(QuestionAction.showReminder)
-            }
-            Picker(L("After answer"), selection: $answerAction) {
-                Text("Bury card", bundle: .module).tag(AnswerAction.buryCard)
-                Text("Answer Again", bundle: .module).tag(AnswerAction.answerAgain)
-                Text("Answer Hard", bundle: .module).tag(AnswerAction.answerHard)
-                Text("Answer Good", bundle: .module).tag(AnswerAction.answerGood)
-                Text("Show reminder", bundle: .module).tag(AnswerAction.showReminder)
-            }
+        Section(L("Audio")) {
+            Toggle(L("Play audio automatically"), isOn: $playsAudioAutomatically)
+            Toggle(L("Replay the question with the answer"), isOn: $replaysQuestionWithAnswer)
         }
     }
 }
 
 struct AdvancedSection: View {
+    let fsrsEnabled: Bool
     @Binding var maximumReviewIntervalDays: Int32
     @Binding var intervalMultiplierPercent: Double
     @Binding var hardMultiplierPercent: Double
     @Binding var easyMultiplierPercent: Double
-    @Binding var disableAutoplay: Bool
-    @Binding var waitForAudio: Bool
 
     var body: some View {
-        Section(L("Advanced (SM-2)")) {
+        Section {
             NumberRow(title: L("Maximum review interval"), value: $maximumReviewIntervalDays, range: 1...36500, unit: L("days"))
-            LabeledSlider(
-                label: L("Interval multiplier"),
-                value: $intervalMultiplierPercent,
-                in: 50...200,
-                step: 1,
-                valueText: "\(Int(intervalMultiplierPercent))%"
-            )
-            LabeledSlider(
-                label: L("Hard multiplier"),
-                value: $hardMultiplierPercent,
-                in: 80...200,
-                step: 1,
-                valueText: "\(Int(hardMultiplierPercent))%"
-            )
-            LabeledSlider(
-                label: L("Easy multiplier"),
-                value: $easyMultiplierPercent,
-                in: 100...300,
-                step: 1,
-                valueText: "\(Int(easyMultiplierPercent))%"
-            )
-            Toggle(L("Disable autoplay audio"), isOn: $disableAutoplay)
-            Toggle(L("Wait for audio before answering"), isOn: $waitForAudio)
+            if !fsrsEnabled {
+                LabeledSlider(
+                    label: L("Interval multiplier"),
+                    value: $intervalMultiplierPercent,
+                    in: 50...200,
+                    step: 1,
+                    valueText: "\(Int(intervalMultiplierPercent))%"
+                )
+                LabeledSlider(
+                    label: L("Hard multiplier"),
+                    value: $hardMultiplierPercent,
+                    in: 80...200,
+                    step: 1,
+                    valueText: "\(Int(hardMultiplierPercent))%"
+                )
+                LabeledSlider(
+                    label: L("Easy multiplier"),
+                    value: $easyMultiplierPercent,
+                    in: 100...300,
+                    step: 1,
+                    valueText: "\(Int(easyMultiplierPercent))%"
+                )
+            }
+        } header: {
+            Text("Intervals", bundle: .module)
         }
     }
 }
@@ -317,90 +301,84 @@ struct FsrsSection: View {
     var body: some View {
         Section(L("FSRS")) {
             Toggle(L("Enable FSRS"), isOn: $fsrsEnabled)
-            LabeledSlider(
-                label: L("Desired retention"),
-                value: $desiredRetentionPercent,
-                in: 70...97,
-                step: 1,
-                valueText: "\(Int(desiredRetentionPercent))%"
+            if fsrsEnabled { controls }
+        }
+    }
+
+    @ViewBuilder
+    private var controls: some View {
+        LabeledSlider(
+            label: L("Desired retention"),
+            value: $desiredRetentionPercent,
+            in: 70...97,
+            step: 1,
+            valueText: "\(Int(desiredRetentionPercent))%"
+        )
+        LabeledSlider(
+            label: L("Historical retention"),
+            value: $historicalRetentionPercent,
+            in: 70...100,
+            step: 1,
+            valueText: "\(Int(historicalRetentionPercent))%"
+        )
+        Toggle(L("Run FSRS health check on save"), isOn: $fsrsHealthCheck)
+
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Weights", bundle: .module).amgiFont(.body)
+            TextField(
+                L("Space- or comma-separated parameters"),
+                text: $fsrsWeightsText,
+                axis: .vertical
             )
-            LabeledSlider(
-                label: L("Historical retention"),
-                value: $historicalRetentionPercent,
-                in: 70...100,
-                step: 1,
-                valueText: "\(Int(historicalRetentionPercent))%"
-            )
-            Toggle(L("Run FSRS health check on save"), isOn: $fsrsHealthCheck)
+            .lineLimit(2...6)
+            .amgiFont(.caption, .monospaced)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+        }
 
-            if fsrsEnabled {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Weights", bundle: .module).amgiFont(.body)
-                    TextField(
-                        L("Space- or comma-separated parameters"),
-                        text: $fsrsWeightsText,
-                        axis: .vertical
-                    )
-                    .lineLimit(2...6)
-                    .amgiFont(.caption, .monospaced)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                }
-
-                Button(action: onOptimizeCurrent) {
-                    HStack {
-                        if isOptimizingFsrs { ProgressView().controlSize(.small) }
-                        Text(isOptimizingFsrs ? "Optimizing…" : "Optimize Weights", bundle: .module)
-                    }
-                }
-                .disabled(isOptimizingFsrs)
-
-                if isOptimizingFsrs {
-                    Button(L("Cancel"), role: .cancel, action: onCancelOptimize)
-                }
-
-                Button(action: onOpenSimulatorReview) {
-                    Label(L("Open FSRS Simulator"), systemImage: "chart.line.uptrend.xyaxis")
-                }
-                .disabled(isOptimizingFsrs)
-
-                Button(action: onOpenSimulatorWorkload) {
-                    Label(L("Help Me Decide (Workload)"), systemImage: "scale.3d")
-                }
-                .disabled(isOptimizingFsrs)
-
-                Button(action: onOptimizeAll) {
-                    HStack {
-                        if isOptimizingFsrs { ProgressView().controlSize(.small) }
-                        Text("Optimize All Presets", bundle: .module)
-                    }
-                }
-                .disabled(isOptimizingFsrs)
+        Button(action: onOptimizeCurrent) {
+            HStack {
+                if isOptimizingFsrs { ProgressView().controlSize(.small) }
+                Text(isOptimizingFsrs ? "Optimizing…" : "Optimize Weights", bundle: .module)
             }
         }
+        .disabled(isOptimizingFsrs)
+
+        if isOptimizingFsrs {
+            Button(L("Cancel"), role: .cancel, action: onCancelOptimize)
+        }
+
+        Button(action: onOpenSimulatorReview) {
+            Label(L("Open FSRS Simulator"), systemImage: "chart.line.uptrend.xyaxis")
+        }
+        .disabled(isOptimizingFsrs)
+
+        Button(action: onOpenSimulatorWorkload) {
+            Label(L("Help Me Decide (Workload)"), systemImage: "scale.3d")
+        }
+        .disabled(isOptimizingFsrs)
+
+        Button(action: onOptimizeAll) {
+            HStack {
+                if isOptimizingFsrs { ProgressView().controlSize(.small) }
+                Text("Optimize All Presets", bundle: .module)
+            }
+        }
+        .disabled(isOptimizingFsrs)
     }
 }
 
 struct EasyDaysSection: View {
-    let fsrsEnabled: Bool
     @Binding var easyDayPercentages: [Double]
 
-    @Environment(\.palette) private var palette
-
     var body: some View {
-        // Only shown when FSRS is enabled, matching Anki desktop's gating.
         Section {
-            if fsrsEnabled {
-                ForEach(0..<7, id: \.self) { idx in
-                    Picker(Self.weekdayLabel(idx), selection: workload(on: idx)) {
-                        Text("Normal", bundle: .module).tag(100.0)
-                        Text("Reduced", bundle: .module).tag(50.0)
-                        Text("Minimum", bundle: .module).tag(0.0)
-                    }
+            ForEach(0..<7, id: \.self) { idx in
+                Picker(Self.weekdayLabel(idx), selection: workload(on: idx)) {
+                    Text("Normal", bundle: .module).tag(100.0)
+                    Text("Reduced", bundle: .module).tag(50.0)
+                    Text("Minimum", bundle: .module).tag(0.0)
                 }
-            } else {
-                Text("Enable FSRS to configure Easy Days.", bundle: .module)
-                    .foregroundStyle(palette.textSecondary)
             }
         } header: {
             Text("Easy Days", bundle: .module)

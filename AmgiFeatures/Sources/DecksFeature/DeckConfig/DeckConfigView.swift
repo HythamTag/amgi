@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Theme
+import UI
 import AnkiKit
 import AnkiClients
 import Dependencies
@@ -25,8 +26,6 @@ struct DeckConfigView: View {
     let onDismiss: () -> Void
 
     @State private var model: DeckConfigModel
-
-    @Environment(\.palette) private var palette
 
     init(deckId: DeckID, deckName: String, onDismiss: @escaping () -> Void) {
         self.deckId = deckId
@@ -71,22 +70,23 @@ struct DeckConfigView: View {
 
     @ViewBuilder
     private var formContent: some View {
-        Form {
-            if model.isLoading {
-                Section { ProgressView().frame(maxWidth: .infinity) }
-            } else if let loadError = model.loadError {
-                Section {
-                    Text(loadError).foregroundStyle(palette.danger)
-                    Button(L("Retry")) { Task { await model.loadConfig() } }
-                }
-            } else {
-                loadedSections
+        if model.isLoading {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let loadError = model.loadError {
+            ContentUnavailableView {
+                Label(L("Couldn't Load the Options"), systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(loadError)
+            } actions: {
+                Button(L("Retry")) { Task { await model.loadConfig() } }
             }
+        } else {
+            OptionsPage { mainSections }
         }
     }
 
     @ViewBuilder
-    private var loadedSections: some View {
+    private var mainSections: some View {
         PresetSection(
             presetOptions: model.presetOptions,
             selectedPresetID: model.selectedPresetID,
@@ -113,6 +113,7 @@ struct DeckConfigView: View {
             applyAllParentLimits: $model.applyAllParentLimits
         )
         NewCardsSection(
+            fsrsEnabled: model.fsrsEnabled,
             learningStepsText: $model.learningStepsText,
             graduatingGoodDays: $model.graduatingGoodDays,
             graduatingEasyDays: $model.graduatingEasyDays
@@ -121,38 +122,6 @@ struct DeckConfigView: View {
             relearningStepsText: $model.relearningStepsText,
             leechThreshold: $model.leechThreshold,
             leechAction: $model.leechAction
-        )
-        OrderSection(
-            newCardInsertOrder: $model.newCardInsertOrder,
-            newCardGatherPriority: $model.newCardGatherPriority,
-            newCardSortOrder: $model.newCardSortOrder,
-            newMix: $model.newMix,
-            reviewOrder: $model.reviewOrder,
-            interdayLearningMix: $model.interdayLearningMix
-        )
-        BurySection(
-            buryNew: $model.buryNew,
-            buryReviews: $model.buryReviews,
-            buryInterdayLearning: $model.buryInterdayLearning
-        )
-        TimerSection(
-            showTimer: $model.showTimer,
-            capAnswerTimeToSecs: $model.capAnswerTimeToSecs,
-            stopTimerOnAnswer: $model.stopTimerOnAnswer
-        )
-        AutoAdvanceSection(
-            secondsToShowQuestion: $model.secondsToShowQuestion,
-            secondsToShowAnswer: $model.secondsToShowAnswer,
-            questionAction: $model.questionAction,
-            answerAction: $model.answerAction
-        )
-        AdvancedSection(
-            maximumReviewIntervalDays: $model.maximumReviewIntervalDays,
-            intervalMultiplierPercent: $model.intervalMultiplierPercent,
-            hardMultiplierPercent: $model.hardMultiplierPercent,
-            easyMultiplierPercent: $model.easyMultiplierPercent,
-            disableAutoplay: $model.disableAutoplay,
-            waitForAudio: $model.waitForAudio
         )
         FsrsSection(
             fsrsEnabled: $model.fsrsEnabled,
@@ -167,11 +136,74 @@ struct DeckConfigView: View {
             onOpenSimulatorWorkload: { model.openSimulator(mode: .workload) },
             onOptimizeAll: { Task { await model.optimizeAllPresets() } }
         )
-        EasyDaysSection(
-            fsrsEnabled: model.fsrsEnabled,
-            easyDayPercentages: $model.easyDayPercentages
-        )
+        moreSection
         ApplySection(applyToChildren: $model.applyToChildren)
+    }
+
+    /// What most decks never change, one page each.
+    private var moreSection: some View {
+        Section(L("More Options")) {
+            NavigationLink(L("Display Order")) { orderPage }
+            NavigationLink(L("Bury siblings")) {
+                OptionsPage {
+                    BurySection(
+                        buryNew: $model.buryNew,
+                        buryReviews: $model.buryReviews,
+                        buryInterdayLearning: $model.buryInterdayLearning
+                    )
+                }
+                .navigationTitle(L("Bury siblings"))
+            }
+            // FSRS spreads the reviews; without it these days mean nothing.
+            if model.fsrsEnabled {
+                NavigationLink(L("Easy Days")) {
+                    OptionsPage { EasyDaysSection(easyDayPercentages: $model.easyDayPercentages) }
+                        .navigationTitle(L("Easy Days"))
+                }
+            }
+            NavigationLink(L("Timer and Audio")) { timerPage }
+            NavigationLink(L("Intervals")) {
+                OptionsPage {
+                    AdvancedSection(
+                        fsrsEnabled: model.fsrsEnabled,
+                        maximumReviewIntervalDays: $model.maximumReviewIntervalDays,
+                        intervalMultiplierPercent: $model.intervalMultiplierPercent,
+                        hardMultiplierPercent: $model.hardMultiplierPercent,
+                        easyMultiplierPercent: $model.easyMultiplierPercent
+                    )
+                }
+                .navigationTitle(L("Intervals"))
+            }
+        }
+    }
+
+    private var orderPage: some View {
+        OptionsPage {
+            OrderSection(
+                newCardInsertOrder: $model.newCardInsertOrder,
+                newCardGatherPriority: $model.newCardGatherPriority,
+                newCardSortOrder: $model.newCardSortOrder,
+                newMix: $model.newMix,
+                reviewOrder: $model.reviewOrder,
+                interdayLearningMix: $model.interdayLearningMix
+            )
+        }
+        .navigationTitle(L("Display Order"))
+    }
+
+    private var timerPage: some View {
+        OptionsPage {
+            TimerSection(
+                showTimer: $model.showTimer,
+                capAnswerTimeToSecs: $model.capAnswerTimeToSecs,
+                stopTimerOnAnswer: $model.stopTimerOnAnswer
+            )
+            AudioSection(
+                playsAudioAutomatically: $model.playsAudioAutomatically,
+                replaysQuestionWithAnswer: $model.replaysQuestionWithAnswer
+            )
+        }
+        .navigationTitle(L("Timer and Audio"))
     }
 
     private func attemptDismiss() {
@@ -180,6 +212,19 @@ struct DeckConfigView: View {
         } else {
             onDismiss()
         }
+    }
+}
+
+private struct OptionsPage<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        Form {
+            Group { content() }
+                .groupedRows()
+        }
+        .groupedPage()
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

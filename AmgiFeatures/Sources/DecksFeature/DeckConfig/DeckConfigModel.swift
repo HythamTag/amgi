@@ -83,19 +83,13 @@ final class DeckConfigModel {
     var capAnswerTimeToSecs: Int32 = 60
     var stopTimerOnAnswer = true
 
-    // Auto-Advance
-    var secondsToShowQuestion: Double = 0
-    var secondsToShowAnswer: Double = 0
-    var questionAction: QuestionAction = .showAnswer
-    var answerAction: AnswerAction = .buryCard
-
     // Advanced
     var maximumReviewIntervalDays: Int32 = 36500
     var intervalMultiplierPercent: Double = 100
     var hardMultiplierPercent: Double = 120
     var easyMultiplierPercent: Double = 130
-    var disableAutoplay = false
-    var waitForAudio = false
+    var playsAudioAutomatically = true
+    var replaysQuestionWithAnswer = true
 
     // Easy Days, Mon..Sun. The engine knows three values: 100 is a normal day,
     // 0 the minimum, and everything else counts as reduced.
@@ -220,17 +214,12 @@ final class DeckConfigModel {
         capAnswerTimeToSecs = Int32(cfg.capAnswerTimeToSecs)
         stopTimerOnAnswer = cfg.stopTimerOnAnswer
 
-        secondsToShowQuestion = Double(cfg.secondsToShowQuestion)
-        secondsToShowAnswer = Double(cfg.secondsToShowAnswer)
-        questionAction = cfg.questionAction
-        answerAction = cfg.answerAction
-
         maximumReviewIntervalDays = Int32(max(1, cfg.maximumReviewInterval))
         intervalMultiplierPercent = cfg.intervalMultiplier > 0 ? Double(cfg.intervalMultiplier * 100) : 100
         hardMultiplierPercent = cfg.hardMultiplier > 0 ? Double(cfg.hardMultiplier * 100) : 120
         easyMultiplierPercent = cfg.easyMultiplier > 0 ? Double(cfg.easyMultiplier * 100) : 130
-        disableAutoplay = cfg.disableAutoplay
-        waitForAudio = cfg.waitForAudio
+        playsAudioAutomatically = !cfg.disableAutoplay
+        replaysQuestionWithAnswer = !cfg.skipQuestionWhenReplayingAnswer
 
         if cfg.easyDaysPercentages.count == 7 {
             easyDayPercentages = cfg.easyDaysPercentages.map { Double($0) * 100 }
@@ -280,31 +269,22 @@ final class DeckConfigModel {
         cfg.capAnswerTimeToSecs = Int(max(1, capAnswerTimeToSecs))
         cfg.stopTimerOnAnswer = stopTimerOnAnswer
 
-        cfg.secondsToShowQuestion = Float(max(0, secondsToShowQuestion))
-        cfg.secondsToShowAnswer = Float(max(0, secondsToShowAnswer))
-        cfg.questionAction = questionAction
-        cfg.answerAction = answerAction
-
         cfg.maximumReviewInterval = Int(max(1, maximumReviewIntervalDays))
         cfg.intervalMultiplier = Float(intervalMultiplierPercent / 100)
         cfg.hardMultiplier = Float(hardMultiplierPercent / 100)
         cfg.easyMultiplier = Float(easyMultiplierPercent / 100)
-        cfg.disableAutoplay = disableAutoplay
-        cfg.waitForAudio = waitForAudio
+        cfg.disableAutoplay = !playsAudioAutomatically
+        cfg.skipQuestionWhenReplayingAnswer = !replaysQuestionWithAnswer
 
         cfg.easyDaysPercentages = easyDayPercentages.map { Float($0 / 100) }
 
-        if fsrsEnabled {
-            let parsed = parseFloats(fsrsWeightsText)
-            if !parsed.isEmpty {
-                // Newer FSRS revisions write to params6; clear the older slots
-                // so the backend uses the current generation.
-                cfg.fsrsParams6 = parsed
-                cfg.fsrsParams5 = []
-                cfg.fsrsParams4 = []
-            }
-        } else {
-            cfg.fsrsParams6 = []
+        // Written only when edited here: the text is rounded, and a preset keeps
+        // its weights while FSRS is switched off.
+        if fsrsEnabled, fsrsWeightsText != formatWeights(currentWeights(from: base.config)) {
+            // Newer FSRS revisions write to params6; clear the older slots so
+            // the backend uses the current generation. No weights at all means
+            // the engine's defaults.
+            cfg.fsrsParams6 = parseFloats(fsrsWeightsText)
             cfg.fsrsParams5 = []
             cfg.fsrsParams4 = []
         }
