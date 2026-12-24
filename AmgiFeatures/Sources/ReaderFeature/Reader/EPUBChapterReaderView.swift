@@ -190,7 +190,9 @@ struct EPUBChapterReaderView: View {
             EPUBPageViewControllerHost(
                 book: book,
                 chapterContents: model.chapterContents,
-                chapterIndex: Binding(get: { chapterIndex }, set: changeChapter),
+                // A closure on purpose: passing the method itself crashes Swift 6.2.4
+                // while it builds the release version.
+                chapterIndex: Binding(get: { chapterIndex }, set: { changeChapter($0) }),
                 styleTokens: styleTokens,
                 pendingRestoreFraction: position.restoreTarget,
                 pagingEnabled: lookupRequest == nil,
