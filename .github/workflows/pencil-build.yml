@@ -86,16 +86,19 @@ jobs:
       - name: Build the unsigned app
         run: |
           set -o pipefail
-          xcodebuild archive \
+          # Not "archive": it keeps AnkiClients behind a link that does not exist
+          # yet when the build looks for the file named after -force_load.
+          xcodebuild build \
             -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Release \
-            -archivePath "$RUNNER_TEMP/AmgiApp.xcarchive" -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ReleaseData" -destination 'generic/platform=iOS' \
             ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO \
             -IDEBuildingContinueBuildingAfterErrors=YES -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation \
             2>&1 | tee build.log
-          APP=$(find "$RUNNER_TEMP/AmgiApp.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
-          test -n "$APP"
+          APP="$RUNNER_TEMP/ReleaseData/Build/Products/Release-iphoneos/AmgiApp.app"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -r "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          # An archive leaves the symbols out as well.
+          (cd "$RUNNER_TEMP/ipa/Payload/AmgiApp.app" && xcrun strip -STx AmgiApp PlugIns/AmgiWidget.appex/AmgiWidget && du -sh . && lipo -info AmgiApp)
           (cd "$RUNNER_TEMP/ipa" && zip -qr AmgiApp-pencil-unsigned.ipa Payload && shasum -a 256 AmgiApp-pencil-unsigned.ipa)
 
       - name: Upload the app
@@ -136,7 +139,6 @@ jobs:
     steps: *app-steps
 
   screens:
-    needs: app
     runs-on: macos-26
     timeout-minutes: 120
     steps:
