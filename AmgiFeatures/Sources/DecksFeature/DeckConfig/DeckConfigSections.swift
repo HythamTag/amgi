@@ -95,8 +95,8 @@ struct DailyLimitsSection: View {
 
     var body: some View {
         Section(L("Daily Limits")) {
-            Stepper(L("New cards/day: \(newCardsPerDay)"), value: $newCardsPerDay, in: 0...9999)
-            Stepper(L("Reviews/day: \(reviewsPerDay)"), value: $reviewsPerDay, in: 0...9999)
+            NumberRow(title: L("New cards/day"), value: $newCardsPerDay, range: 0...9999)
+            NumberRow(title: L("Reviews/day"), value: $reviewsPerDay, range: 0...9999)
             Toggle(L("New cards ignore review limit"), isOn: $newCardsIgnoreReviewLimit)
             Toggle(L("Apply all parent limits"), isOn: $applyAllParentLimits)
         }
@@ -117,8 +117,8 @@ struct NewCardsSection: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             }
-            Stepper(L("Graduating interval: \(graduatingGoodDays)d"), value: $graduatingGoodDays, in: 0...365)
-            Stepper(L("Easy interval: \(graduatingEasyDays)d"), value: $graduatingEasyDays, in: 0...365)
+            NumberRow(title: L("Graduating interval"), value: $graduatingGoodDays, range: 0...9999, unit: L("days"))
+            NumberRow(title: L("Easy interval"), value: $graduatingEasyDays, range: 0...9999, unit: L("days"))
         }
     }
 }
@@ -137,7 +137,7 @@ struct LapsesSection: View {
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             }
-            Stepper(L("Leech threshold: \(leechThreshold)"), value: $leechThreshold, in: 1...9999)
+            NumberRow(title: L("Leech threshold"), value: $leechThreshold, range: 0...9999)
             Picker(L("Leech action"), selection: $leechAction) {
                 Text("Suspend card", bundle: .module).tag(LeechAction.suspend)
                 Text("Tag only", bundle: .module).tag(LeechAction.tagOnly)
@@ -220,7 +220,7 @@ struct TimerSection: View {
     var body: some View {
         Section(L("Answer timer")) {
             Toggle(L("Show answer timer"), isOn: $showTimer)
-            Stepper(L("Max answer seconds: \(capAnswerTimeToSecs)"), value: $capAnswerTimeToSecs, in: 5...600, step: 5)
+            NumberRow(title: L("Max answer seconds"), value: $capAnswerTimeToSecs, range: 1...7200)
             Toggle(L("Stop timer on answer"), isOn: $stopTimerOnAnswer)
         }
     }
@@ -273,7 +273,7 @@ struct AdvancedSection: View {
 
     var body: some View {
         Section(L("Advanced (SM-2)")) {
-            Stepper(L("Maximum review interval: \(maximumReviewIntervalDays)d"), value: $maximumReviewIntervalDays, in: 1...36500, step: 30)
+            NumberRow(title: L("Maximum review interval"), value: $maximumReviewIntervalDays, range: 1...36500, unit: L("days"))
             LabeledSlider(
                 label: L("Interval multiplier"),
                 value: $intervalMultiplierPercent,
@@ -388,18 +388,15 @@ struct EasyDaysSection: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        // FSRS interprets these as per-weekday workload multipliers; only
-        // shown when FSRS is enabled, matching Anki desktop's gating.
+        // Only shown when FSRS is enabled, matching Anki desktop's gating.
         Section {
             if fsrsEnabled {
                 ForEach(0..<7, id: \.self) { idx in
-                    LabeledSlider(
-                        label: Self.weekdayLabel(idx),
-                        value: $easyDayPercentages[idx],
-                        in: 50...150,
-                        step: 5,
-                        valueText: "\(Int(easyDayPercentages[idx]))%"
-                    )
+                    Picker(Self.weekdayLabel(idx), selection: workload(on: idx)) {
+                        Text("Normal", bundle: .module).tag(100.0)
+                        Text("Reduced", bundle: .module).tag(50.0)
+                        Text("Minimum", bundle: .module).tag(0.0)
+                    }
                 }
             } else {
                 Text("Enable FSRS to configure Easy Days.", bundle: .module)
@@ -408,7 +405,7 @@ struct EasyDaysSection: View {
         } header: {
             Text("Easy Days", bundle: .module)
         } footer: {
-            Text("Reduce the daily workload on specific weekdays. 100% means a normal day; lower values back off reviews on that day.", bundle: .module)
+            Text("Choose the days on which you want fewer reviews.", bundle: .module)
         }
     }
 }
@@ -421,6 +418,43 @@ struct ApplySection: View {
             Toggle(L("Apply to subdecks"), isOn: $applyToChildren)
         } footer: {
             Text("Settings will be applied to this deck and any nested subdecks that share its preset.", bundle: .module)
+        }
+    }
+}
+
+/// A whole number to type, with a stepper for small changes.
+struct NumberRow: View {
+    let title: String
+    @Binding var value: Int32
+    let range: ClosedRange<Int32>
+    var unit: String?
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: AmgiSpacing.sm) {
+                TextField(title, text: text)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+                    .monospacedDigit()
+                    .foregroundStyle(palette.textPrimary)
+                    .labelsHidden()
+                if let unit { Text(unit) }
+                Stepper(title, value: $value, in: range)
+                    .labelsHidden()
+            }
+        }
+    }
+
+    /// Text instead of a formatted value: the latter arrives only when the
+    /// field loses focus, which is too late for a tap on Save. The lower bound
+    /// has to wait for saving, or "3" could not be deleted to type "5".
+    private var text: Binding<String> {
+        Binding {
+            String(value)
+        } set: {
+            value = min(Int32($0.filter(\.isWholeNumber).suffix(6)) ?? 0, range.upperBound)
         }
     }
 }
@@ -456,6 +490,15 @@ struct LabeledSlider: View {
 }
 
 private extension EasyDaysSection {
+    func workload(on day: Int) -> Binding<Double> {
+        Binding {
+            let value = easyDayPercentages[day]
+            return value == 100 || value == 0 ? value : 50
+        } set: {
+            easyDayPercentages[day] = $0
+        }
+    }
+
     /// Anki stores easyDaysPercentages indexed Mon=0..Sun=6. Use fixed
     /// short labels rather than `Calendar.shortWeekdaySymbols` so the UI
     /// order matches the underlying storage regardless of locale.

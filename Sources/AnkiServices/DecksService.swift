@@ -120,12 +120,13 @@ extension DecksService: DependencyKey {
             },
             updateDeckConfig: { deckId, config, applyToChildren, fsrsEnabled, newCardsIgnoreReviewLimit, applyAllParentLimits, fsrsHealthCheck in
                 let context = try backend.invoke(.deckConfigsForUpdate(deckId: deckId))
+                let (preset, limits) = splittingDeckLimits(of: config, in: context)
                 let request = UpdateDeckConfigsRequest(
                     targetDeckID: deckId,
-                    configs: [config],
+                    configs: [preset],
                     mode: applyToChildren ? .applyToChildren : .normal,
                     cardStateCustomizer: context.cardStateCustomizer,
-                    limits: context.currentDeck?.limits,
+                    limits: limits,
                     newCardsIgnoreReviewLimit: newCardsIgnoreReviewLimit,
                     fsrs: fsrsEnabled,
                     applyAllParentLimits: applyAllParentLimits,
@@ -202,6 +203,31 @@ extension DecksService: DependencyKey {
             }
         )
     }()
+}
+
+/// A deck can have limits of its own that win over its preset. Values edited
+/// for such a deck belong to the deck; its preset, which other decks share,
+/// keeps its own.
+package func splittingDeckLimits(
+    of config: DeckConfig, in context: DeckConfigsForUpdate
+) -> (preset: DeckConfig, limits: DeckConfigsForUpdate.CurrentDeck.Limits?) {
+    guard var limits = context.currentDeck?.limits,
+          let stored = context.allConfig.first(where: { $0.config.id == config.id })?.config
+    else { return (config, context.currentDeck?.limits) }
+    var preset = config
+    if limits.new != nil {
+        limits.new = config.config.newPerDay
+        preset.config.newPerDay = stored.config.newPerDay
+    }
+    if limits.review != nil {
+        limits.review = config.config.reviewsPerDay
+        preset.config.reviewsPerDay = stored.config.reviewsPerDay
+    }
+    if limits.desiredRetention != nil {
+        limits.desiredRetention = config.config.desiredRetention
+        preset.config.desiredRetention = stored.config.desiredRetention
+    }
+    return (preset, limits)
 }
 
 private func makeUpdateRequest(

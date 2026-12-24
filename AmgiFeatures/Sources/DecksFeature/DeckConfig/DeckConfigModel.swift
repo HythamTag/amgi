@@ -97,7 +97,8 @@ final class DeckConfigModel {
     var disableAutoplay = false
     var waitForAudio = false
 
-    // Easy Days — per-weekday FSRS workload multipliers (Mon..Sun, 50..150%).
+    // Easy Days, Mon..Sun. The engine knows three values: 100 is a normal day,
+    // 0 the minimum, and everything else counts as reduced.
     var easyDayPercentages: [Double] = Array(repeating: 100, count: 7)
 
     struct LoadedConfig {
@@ -178,13 +179,15 @@ final class DeckConfigModel {
     func apply(config: DeckConfig, context: DeckConfigsForUpdate) {
         loaded = LoadedConfig(config: config, context: context)
         let cfg = config.config
-        newCardsPerDay = Int32(cfg.newPerDay)
-        reviewsPerDay = Int32(cfg.reviewsPerDay)
+        // Limits of the deck itself win over the preset's; saving keeps them apart.
+        let limits = context.currentDeck?.limits
+        newCardsPerDay = Int32(limits?.new ?? cfg.newPerDay)
+        reviewsPerDay = Int32(limits?.review ?? cfg.reviewsPerDay)
         learningStepsText = formatSteps(cfg.learnSteps)
         relearningStepsText = formatSteps(cfg.relearnSteps)
         graduatingGoodDays = Int32(cfg.graduatingIntervalGood)
         graduatingEasyDays = Int32(cfg.graduatingIntervalEasy)
-        leechThreshold = Int32(max(1, cfg.leechThreshold))
+        leechThreshold = Int32(cfg.leechThreshold)
         leechAction = cfg.leechAction
 
         newCardsIgnoreReviewLimit = context.newCardsIgnoreReviewLimit
@@ -192,7 +195,7 @@ final class DeckConfigModel {
         fsrsHealthCheck = context.fsrsHealthCheck
         fsrsEnabled = context.fsrs
 
-        if let override = context.currentDeck?.limits?.desiredRetention {
+        if let override = limits?.desiredRetention {
             desiredRetentionPercent = Double(override * 100)
         } else {
             desiredRetentionPercent = cfg.desiredRetention > 0 ? Double(cfg.desiredRetention * 100) : 90
@@ -214,7 +217,7 @@ final class DeckConfigModel {
         interdayLearningMix = cfg.interdayLearningMix
 
         showTimer = cfg.showTimer
-        capAnswerTimeToSecs = Int32(max(5, cfg.capAnswerTimeToSecs))
+        capAnswerTimeToSecs = Int32(cfg.capAnswerTimeToSecs)
         stopTimerOnAnswer = cfg.stopTimerOnAnswer
 
         secondsToShowQuestion = Double(cfg.secondsToShowQuestion)
@@ -256,7 +259,7 @@ final class DeckConfigModel {
         cfg.relearnSteps = parseSteps(relearningStepsText)
         cfg.graduatingIntervalGood = Int(max(0, graduatingGoodDays))
         cfg.graduatingIntervalEasy = Int(max(0, graduatingEasyDays))
-        cfg.leechThreshold = Int(max(1, leechThreshold))
+        cfg.leechThreshold = Int(max(0, leechThreshold))   // 0 = off
         cfg.leechAction = leechAction
         cfg.desiredRetention = Float(desiredRetentionPercent / 100)
         cfg.historicalRetention = Float(historicalRetentionPercent / 100)
@@ -274,7 +277,7 @@ final class DeckConfigModel {
         cfg.interdayLearningMix = interdayLearningMix
 
         cfg.showTimer = showTimer
-        cfg.capAnswerTimeToSecs = Int(max(5, capAnswerTimeToSecs))
+        cfg.capAnswerTimeToSecs = Int(max(1, capAnswerTimeToSecs))
         cfg.stopTimerOnAnswer = stopTimerOnAnswer
 
         cfg.secondsToShowQuestion = Float(max(0, secondsToShowQuestion))
@@ -289,7 +292,7 @@ final class DeckConfigModel {
         cfg.disableAutoplay = disableAutoplay
         cfg.waitForAudio = waitForAudio
 
-        cfg.easyDaysPercentages = easyDayPercentages.map { Float(max(50, min(150, $0)) / 100) }
+        cfg.easyDaysPercentages = easyDayPercentages.map { Float($0 / 100) }
 
         if fsrsEnabled {
             let parsed = parseFloats(fsrsWeightsText)

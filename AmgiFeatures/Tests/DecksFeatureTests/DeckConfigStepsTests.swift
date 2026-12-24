@@ -45,4 +45,29 @@ struct DeckConfigStepsTests {
         #expect(model.formatSteps([]).isEmpty)
         #expect(model.parseSteps("").isEmpty)
     }
+
+    /// "Off" and "minimum" are both zero, and saving something else must not
+    /// change them.
+    @Test func zeroSurvivesOpeningAndSaving() {
+        let model = model()
+        var config = DeckConfig(config: .init(leechThreshold: 0))
+        config.config.easyDaysPercentages = [1, 1, 1, 1, 1, 0.5, 0]
+        model.apply(config: config, context: .init())
+        model.newCardsPerDay = 7
+
+        let saved = model.editedConfig(from: config).config
+        #expect(saved.leechThreshold == 0)
+        #expect(saved.easyDaysPercentages == [1, 1, 1, 1, 1, 0.5, 0])
+        #expect(saved.newPerDay == 7)
+    }
+
+    @Test func aDeckWithItsOwnLimitsShowsThem() {
+        let model = model()
+        let config = DeckConfig(config: .init(newPerDay: 20, reviewsPerDay: 200))
+        model.apply(config: config, context: DeckConfigsForUpdate(
+            currentDeck: .init(limits: .init(new: 5))
+        ))
+        #expect(model.newCardsPerDay == 5)
+        #expect(model.reviewsPerDay == 200)
+    }
 }

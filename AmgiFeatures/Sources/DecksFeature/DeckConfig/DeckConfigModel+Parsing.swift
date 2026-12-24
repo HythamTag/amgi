@@ -22,6 +22,7 @@ extension DeckConfigModel {
                 if t.hasSuffix("d"), let v = Float(t.dropLast()) { return v * 1440 }
                 return Float(t)
             }
+            .filter { $0 >= 0 && $0.isFinite }
     }
 
     func formatSteps(_ values: [Float]) -> String {
