@@ -411,28 +411,30 @@ private struct IOEditingToolbar: View, Equatable {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                IOToolbarIconButton(systemImage: "arrow.uturn.backward") { undoManager?.undo() }
+                IOToolbarIconButton(title: L("Undo"), systemImage: "arrow.uturn.backward") { undoManager?.undo() }
                     .disabled(!canUndo)
 
-                IOToolbarIconButton(systemImage: "arrow.uturn.forward") { undoManager?.redo() }
+                IOToolbarIconButton(title: L("Redo"), systemImage: "arrow.uturn.forward") { undoManager?.redo() }
                     .disabled(!canRedo)
 
-                IOToolbarIconButton(systemImage: "trash", action: onDelete)
+                IOToolbarIconButton(title: L("Delete"), systemImage: "trash", action: onDelete)
                     .disabled(selectionCount == 0)
 
-                IOToolbarIconButton(systemImage: "plus.square.on.square", action: onDuplicate)
+                IOToolbarIconButton(title: L("Duplicate"), systemImage: "plus.square.on.square", action: onDuplicate)
                     .disabled(selectionCount == 0)
 
                 IOToolbarIconButton(
+                    title: L("Select All"),
                     systemImage: allMasksSelected ? "checkmark.circle.fill" : "checkmark.circle",
                     action: onToggleSelectAll
                 )
                 .disabled(!hasMasks)
 
-                IOToolbarIconButton(systemImage: "arrow.left.arrow.right", action: onInvertSelection)
+                IOToolbarIconButton(title: L("Invert Selection"), systemImage: "arrow.left.arrow.right", action: onInvertSelection)
                     .disabled(!hasMasks)
 
                 IOToolbarIconButton(
+                    title: L("See Through Masks"),
                     systemImage: showsTranslucentMasks ? "circle.lefthalf.filled" : "circle",
                     action: onToggleTranslucency
                 )
@@ -458,10 +460,11 @@ private struct IOArrangeToolbar: View, Equatable {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
-                IOToolbarIconButton(systemImage: "link", action: onGroup)
+                IOToolbarIconButton(title: L("Group"), systemImage: "link", action: onGroup)
                     .disabled(selectionCount < 2)
 
                 IOToolbarIconButton(
+                    title: L("Ungroup"),
                     systemImage: "link.slash",
                     fallbackSystemImage: "scissors",
                     action: onUngroup
@@ -473,13 +476,14 @@ private struct IOArrangeToolbar: View, Equatable {
                         Button(mode.label) { onAlign(mode) }
                     }
                 } label: {
-                    IOToolbarIcon(systemImage: "align.horizontal.left")
+                    IOToolbarIcon(title: L("Align"), systemImage: "align.horizontal.left")
                 }
                 .disabled(selectionCount == 0)
 
-                IOToolbarIconButton(systemImage: "plus.magnifyingglass") { onZoom(.zoomIn) }
-                IOToolbarIconButton(systemImage: "minus.magnifyingglass") { onZoom(.zoomOut) }
+                IOToolbarIconButton(title: L("Zoom In"), systemImage: "plus.magnifyingglass") { onZoom(.zoomIn) }
+                IOToolbarIconButton(title: L("Zoom Out"), systemImage: "minus.magnifyingglass") { onZoom(.zoomOut) }
                 IOToolbarIconButton(
+                    title: L("Zoom to Fit"),
                     systemImage: "arrow.up.left.and.down.right.magnifyingglass"
                 ) { onZoom(.fit) }
             }
@@ -498,15 +502,15 @@ private struct IOPaletteChip: View {
     var body: some View {
         VStack(spacing: 3) {
             Image(systemName: systemImage)
-                .font(.system(size: 12, weight: .semibold))
+                .amgiFont(.bodyEmphasis)
             Text(title)
-                .amgiFont(size: 10, weight: .medium, relativeTo: .caption2)
+                .amgiFont(size: 11, weight: .medium, relativeTo: .caption2)
                 .lineLimit(2)
                 .minimumScaleFactor(0.65)
                 .multilineTextAlignment(.center)
         }
         .foregroundStyle(isSelected ? palette.onAccent : palette.textPrimary)
-        .frame(maxWidth: .infinity, minHeight: 42)
+        .frame(maxWidth: .infinity, minHeight: 48)
         .padding(.horizontal, 2)
         .background(
             isSelected ? palette.accent : palette.surfaceElevated,
@@ -516,19 +520,21 @@ private struct IOPaletteChip: View {
 }
 
 private struct IOToolbarIconButton: View {
+    let title: String
     let systemImage: String
     var fallbackSystemImage: String? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            IOToolbarIcon(systemImage: systemImage, fallbackSystemImage: fallbackSystemImage)
+            IOToolbarIcon(title: title, systemImage: systemImage, fallbackSystemImage: fallbackSystemImage)
         }
         .buttonStyle(.pressScale)
     }
 }
 
 private struct IOToolbarIcon: View {
+    let title: String
     let systemImage: String
     var fallbackSystemImage: String? = nil
 
@@ -542,8 +548,9 @@ private struct IOToolbarIcon: View {
         }
 
         Image(systemName: resolvedSymbol)
-            .font(.system(size: 13, weight: .semibold))
-            .amgiToolbarIconButton(size: 30)
+            .amgiFont(.bodyEmphasis)
+            .amgiToolbarIconButton(size: 44)
+            .accessibilityLabel(title)
     }
 }
 #endif

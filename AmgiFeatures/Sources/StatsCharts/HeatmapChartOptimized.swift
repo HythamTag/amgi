@@ -180,7 +180,7 @@ private extension HeatmapChartOptimized {
             ForEach(grid.weeks) { week in
                 if let label = week.monthLabel {
                     Text(label)
-                        .font(.system(size: 9))
+                        .font(.system(size: 11))
                         .foregroundStyle(palette.textSecondary)
                         .fixedSize()
                         .frame(width: cellSize + cellSpacing, alignment: .leading)
@@ -197,7 +197,7 @@ private extension HeatmapChartOptimized {
             VStack(spacing: cellSpacing) {
                 ForEach(0..<7, id: \.self) { day in
                     Text(weekdayLabel(day))
-                        .font(.system(size: 8))
+                        .font(.system(size: 11))
                         .foregroundStyle(palette.textSecondary)
                         .frame(width: weekdayLabelWidth, height: cellSize)
                 }

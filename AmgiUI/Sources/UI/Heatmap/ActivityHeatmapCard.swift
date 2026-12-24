@@ -230,7 +230,7 @@ private struct HeatmapMonthHeader: View {
             ForEach(grid.weeks) { week in
                 if let label = week.monthLabel {
                     Text(label)
-                        .font(.system(size: 9))
+                        .font(.system(size: 11))
                         .foregroundStyle(palette.textSecondary)
                         .fixedSize()
                         .frame(width: cellSize + cellSpacing, alignment: .leading)
@@ -283,7 +283,7 @@ private struct HeatmapCellGrid: View {
         VStack(spacing: cellSpacing) {
             ForEach(0..<7, id: \.self) { dayIndex in
                 Text(weekdayLabel(dayIndex))
-                    .font(.system(size: 8))
+                    .font(.system(size: 11))
                     .foregroundStyle(palette.textSecondary)
                     .frame(width: weekdayLabelWidth, height: cellSize)
             }
