@@ -6,8 +6,10 @@
 //
 
 package import SwiftUI
+import AppCore
 import AppShared
 import Dependencies
+import Sharing
 
 /// The whole sync flow behind one modifier: the trigger (published as
 /// `EnvironmentValues.startSync` so any toolbar below can fire it), the
@@ -26,6 +28,8 @@ private struct SyncFlowModifier: ViewModifier {
 
     @State private var toast = SyncToastController()
     @State private var showSheet = false
+    @Shared(.appStorage(SyncPreferences.Keys.automatic)) private var syncsAutomatically = true
+    @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         content
@@ -41,11 +45,23 @@ private struct SyncFlowModifier: ViewModifier {
             .onChange(of: SyncToastController.needsAttention(coordinator.state)) { _, needs in
                 if needs { showSheet = true }
             }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                // Switching between apps for a moment needs no new sync.
+                if phase == .active { syncAutomatically(minimumAge: 300) }
+            }
+            .onChange(of: CollectionLifecycle.shared.isStudying) { _, isStudying in
+                if !isStudying { syncAutomatically(minimumAge: 0) }
+            }
             .onChange(of: coordinator.state) { _, newState in
-                toast.handle(newState)
+                if !coordinator.isAutomatic { toast.handle(newState) }
                 if case .success = newState { store.invalidateAll() }
             }
             .syncToastOverlay(toast.toast, onDismiss: { toast.dismiss() })
+    }
+
+    private func syncAutomatically(minimumAge: TimeInterval) {
+        guard syncsAutomatically else { return }
+        Task { await coordinator.startAutomaticSync(minimumAge: minimumAge) }
     }
 }
 
@@ -83,7 +99,11 @@ package struct SyncAction: Equatable {
         guard let toast else { return }
         @Dependency(\.syncCoordinator) var coordinator
         toast.presentSyncing()
-        Task { await coordinator.startSync() }
+        Task {
+            await coordinator.startSync()
+            // When it could not start, no change of state would end the message.
+            toast.handle(coordinator.state)
+        }
     }
 
     package static func == (lhs: SyncAction, rhs: SyncAction) -> Bool {

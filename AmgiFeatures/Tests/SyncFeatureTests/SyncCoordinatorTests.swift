@@ -132,6 +132,63 @@ import AppShared
     }
 
     @Test @MainActor
+    func automaticSyncKeepsQuietAboutAMissingConnection() async throws {
+        try await withDependencies {
+            $0.appStorageKeyFormatWarningEnabled = false
+            $0.syncClient.sync = { throw SyncError(message: "Network unreachable") }
+        } operation: {
+            let coordinator = try makeCoordinator()
+            coordinator.isSignedIn = { true }
+            coordinator.isServerReachable = { true }
+            await coordinator.startAutomaticSync()
+            await coordinator.waitForSync()
+            #expect(coordinator.state == .idle)
+            #expect(coordinator.logEntries.contains { $0.level == .error })
+        }
+    }
+
+    @Test @MainActor
+    func automaticSyncStillAsksWhenBothSidesDiffer() async throws {
+        try await withDependencies {
+            $0.appStorageKeyFormatWarningEnabled = false
+            $0.syncClient.sync = { throw SyncError.fullSyncRequired }
+        } operation: {
+            let coordinator = try makeCoordinator()
+            coordinator.isSignedIn = { true }
+            coordinator.isServerReachable = { true }
+            await coordinator.startAutomaticSync()
+            await coordinator.waitForSync()
+            guard case .needsFullSync = coordinator.state else {
+                Issue.record("expected .needsFullSync, got \(coordinator.state)")
+                return
+            }
+        }
+    }
+
+    /// `syncClient.sync` is not stubbed: calling it would fail the test.
+    @Test @MainActor
+    func automaticSyncWaitsForItsMoment() async throws {
+        try await withDependencies {
+            $0.appStorageKeyFormatWarningEnabled = false
+        } operation: {
+            let coordinator = try makeCoordinator()
+            coordinator.isServerReachable = { true }
+            coordinator.isSignedIn = { false }
+            await coordinator.startAutomaticSync()
+
+            coordinator.isSignedIn = { true }
+            coordinator.lifecycle.isStudying = true
+            await coordinator.startAutomaticSync()
+
+            coordinator.lifecycle.isStudying = false
+            coordinator.isServerReachable = { false }
+            await coordinator.startAutomaticSync()
+            #expect(coordinator.state == .idle)
+            #expect(coordinator.logEntries.isEmpty)
+        }
+    }
+
+    @Test @MainActor
     func startSyncErrorTransitions() async throws {
         try await withDependencies {
             $0.appStorageKeyFormatWarningEnabled = false

@@ -37,13 +37,14 @@ public struct RootView: View {
 
     @State private var pendingReviewDeckId: DeckID?
     @State private var showImport = false
+    @State private var openedFile: URL?
     @State private var refreshID = UUID()
     @State private var wordSheet: WordSpotlightSheet?
     private let wordSpotlight = WordSpotlightController.shared
     @State private var lastLoad = Date()
 
     @Shared(.appStorage(ReaderPreferences.Keys.showTab))
-    private var showReaderTab: Bool = true
+    private var showReaderTab: Bool = false
 
     public var body: some View {
         routed
@@ -80,6 +81,10 @@ public struct RootView: View {
                 }
             }
             .onOpenURL { url in
+                if url.isFileURL {
+                    openedFile = url
+                    return
+                }
                 if let link = WordSpotlightLink(url: url) {
                     wordSheet = .word(link)
                     return
@@ -157,7 +162,7 @@ public struct RootView: View {
         }
         // still drives the tabs not yet on CollectionStore
         .syncFlow { refreshID = UUID() }
-        .deckImport(isPresented: $showImport) {
+        .deckImport(isPresented: $showImport, file: $openedFile) {
             store.invalidateAll()
             refreshID = UUID()
         }

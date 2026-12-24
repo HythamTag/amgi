@@ -33,8 +33,11 @@ package final class SyncCoordinator {
     private(set) var state: SyncState = .idle
     private(set) var logEntries: [SyncLogEntry] = []
     private(set) var requiresLogin: Bool = false
+    /// Whether nobody asked for the sync that is running, so it stays quiet
+    /// unless it needs an answer.
+    private(set) var isAutomatic = false
 
-    var lastSuccessfulSync: Date? {
+    package var lastSuccessfulSync: Date? {
         lastSyncedAtUnix > 0 ? Date(timeIntervalSince1970: lastSyncedAtUnix) : nil
     }
 
@@ -46,6 +49,17 @@ package final class SyncCoordinator {
         KeychainHelper.deleteHostKey()
         KeychainHelper.deleteUsername()
         KeychainHelper.deleteCurrentEndpoint()
+    }
+    @ObservationIgnored var isSignedIn: @MainActor () -> Bool = {
+        KeychainHelper.loadEndpoint() != nil && KeychainHelper.loadHostKey()?.isEmpty == false
+    }
+    /// The engine keeps the collection locked while it waits for the server,
+    /// so an automatic sync asks first whether there is one to talk to.
+    @ObservationIgnored var isServerReachable: @MainActor () async -> Bool = {
+        guard let endpoint = KeychainHelper.loadEndpoint(), let url = URL(string: endpoint) else { return false }
+        var request = URLRequest(url: url, timeoutInterval: 3)
+        request.httpMethod = "HEAD"
+        return (try? await URLSession.shared.data(for: request)) != nil
     }
     let lifecycle: CollectionLifecycle
     /// Set by `cancel()`. Distinct from `activeTask` because cancellation is
@@ -153,13 +167,30 @@ package final class SyncCoordinator {
         }
     }
 
-    func startSync() async {
+    /// Syncs without being asked: when the app opens and after studying. Does
+    /// nothing while cards are being answered, when signed out, while an
+    /// earlier sync still waits for an answer, or when the last one is younger
+    /// than `minimumAge` seconds.
+    func startAutomaticSync(minimumAge: TimeInterval = 0) async {
+        guard isSignedIn(), !requiresLogin, !lifecycle.isStudying else { return }
+        if case .needsFullSync = state { return }
+        if let last = lastSuccessfulSync, Date.now.timeIntervalSince(last) < minimumAge { return }
+        guard activeTask == nil, await isServerReachable() else { return }
+        // Studying may have started in the meantime.
+        guard activeTask == nil, !lifecycle.isStudying else { return }
+        await startSync(automatic: true)
+    }
+
+    func startSync(automatic: Bool = false) async {
         guard admit() else {
+            // Asked for by hand now, so the running one may show itself.
+            if !automatic { isAutomatic = false }
             appendLog("Sync already in progress", level: .warning)
             return
         }
 
         clearLog()
+        isAutomatic = automatic
         // Whoever starts a sync has signed in again, or is about to be asked.
         requiresLogin = false
         state = .syncing(message: L("Connecting…"))
@@ -194,7 +225,8 @@ package final class SyncCoordinator {
             } catch {
                 guard !self.finishCancellationIfNeeded() else { return }
                 self.appendLog("Sync failed: \(error.localizedDescription)", level: .error)
-                self.state = .error(error.localizedDescription)
+                // Without a connection the next one simply tries again.
+                self.state = self.isAutomatic ? .idle : .error(error.localizedDescription)
             }
         }
     }
@@ -206,6 +238,7 @@ package final class SyncCoordinator {
         }
 
         guard admit() else { return }
+        isAutomatic = false
         let label = direction == .upload ? L("Uploading collection") : L("Downloading collection")
         state = .syncing(message: label)
         if direction == .upload {
@@ -240,6 +273,7 @@ package final class SyncCoordinator {
         }
 
         guard admit() else { return }
+        isAutomatic = false
         state = .syncing(message: L("Preparing merge..."))
         appendLog("Merge started")
 
@@ -386,7 +420,7 @@ private extension SyncCoordinator {
             return
         }
         appendLog("Collection synced; media sync failed: \(mediaFailure)", level: .error)
-        state = .error(L("Collection synced, but media failed: \(mediaFailure)"))
+        state = isAutomatic ? .success(summary) : .error(L("Collection synced, but media failed: \(mediaFailure)"))
     }
 
     static func mediaProgressMessage(_ progress: MediaSyncProgress?) -> String {
