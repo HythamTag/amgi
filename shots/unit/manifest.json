@@ -1,0 +1,60 @@
+[
+  {
+    "attachments" : [
+      {
+        "arguments" : [
+          "\"page\"",
+          "(1366.0, 1024.0)"
+        ],
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "ACDC0C34-EF2F-4C62-B4C6-CB3C10A3433A",
+        "deviceName" : "iPad Pro 13-inch (M4)",
+        "exportedFileName" : "E4F69631-9E62-4532-8286-2297E164B3F1.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "review-page-1366x1024_0_1D39DC5C-BB80-41B3-B0A5-5762C01BFB20.png",
+        "timestamp" : 1798147597
+      },
+      {
+        "arguments" : [
+          "\"page\"",
+          "(1024.0, 1366.0)"
+        ],
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "ACDC0C34-EF2F-4C62-B4C6-CB3C10A3433A",
+        "deviceName" : "iPad Pro 13-inch (M4)",
+        "exportedFileName" : "5A0E4CC9-7095-4273-A7DC-0BF7F6533C18.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "review-page-1024x1366_0_C2F11A9E-D476-4F65-AA28-85EDA9CBCA3B.png",
+        "timestamp" : 1798147602
+      },
+      {
+        "arguments" : [
+          "\"card\"",
+          "(1366.0, 1024.0)"
+        ],
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "ACDC0C34-EF2F-4C62-B4C6-CB3C10A3433A",
+        "deviceName" : "iPad Pro 13-inch (M4)",
+        "exportedFileName" : "B0E6680D-A17D-4B43-99A9-0C2DAD3998BF.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "review-card-1366x1024_0_A5A5B155-FB7D-4F44-9B40-50949580E251.png",
+        "timestamp" : 1798147608
+      },
+      {
+        "arguments" : [
+          "\"card\"",
+          "(1024.0, 1366.0)"
+        ],
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "ACDC0C34-EF2F-4C62-B4C6-CB3C10A3433A",
+        "deviceName" : "iPad Pro 13-inch (M4)",
+        "exportedFileName" : "0DCEF200-464F-4817-96CB-CB0F3CFDE748.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "review-card-1024x1366_0_A64B41BF-6B61-40E9-9780-7309E2B82691.png",
+        "timestamp" : 1798147613
+      }
+    ],
+    "testIdentifier" : "InkScreenTests/reviewerShowsWriting(placement:size:)",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppTests/InkScreenTests/reviewerShowsWriting(placement:size:)"
+  }
+]
