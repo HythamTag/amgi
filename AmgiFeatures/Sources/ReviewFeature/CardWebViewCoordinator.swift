@@ -47,6 +47,11 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     var openLinksExternally: Bool = true
     weak var currentWebView: WKWebView?
     private(set) var inkLayer: InkWebLayer?
+    private var paperInkBottom = 0
+    var paperScript: String { "window.amgiSetInkBottom && window.amgiSetInkBottom(\(paperInkBottom));" }
+    /// Where the writing ended when the answer was opened. It stays the same
+    /// while the answer is up, so the text never moves under the pencil.
+    private var answerInkBottom: Int?
 
     // MARK: Callbacks (injected by makeCoordinator)
 
@@ -92,9 +97,31 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
                 guard let webView else { return }
                 self?.forwardTap(at: point, in: webView)
             }
+            layer.onPaperChange = { [weak self, weak webView] bottom in
+                self?.sizePaper(below: bottom, in: webView)
+            }
             inkLayer = layer
         }
         inkLayer?.apply(state)
+    }
+
+    private func sizePaper(below bottom: CGFloat, in webView: WKWebView?) {
+        paperInkBottom = Int(bottom.rounded(.up))
+        guard isPageLoaded else { return }
+        webView?.evaluateJavaScript(paperScript) { _, error in
+            if let error { Log.review.error("Paper size update failed: \(error)") }
+        }
+    }
+
+    /// The place below which the answer may start, `0` for no writing.
+    func inkBottom(isAnswerSide: Bool) -> Int {
+        guard isAnswerSide, let inkLayer, inkLayer.isVisible else {
+            answerInkBottom = nil
+            return 0
+        }
+        let bottom = answerInkBottom ?? Int(inkLayer.inkBottom.rounded(.up))
+        answerInkBottom = bottom
+        return bottom
     }
 
     /// The ink layer covers the card, so a finger's tap reaches the page only
@@ -283,7 +310,7 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
 
         guard let pendingUpdateScript else { return }
         self.pendingUpdateScript = nil
-        webView.evaluateJavaScript(paddingScript + pendingUpdateScript) { _, error in
+        webView.evaluateJavaScript(paperScript + paddingScript + pendingUpdateScript) { _, error in
             if let error {
                 Log.review.error("evaluateJavaScript error: \(error)")
             }

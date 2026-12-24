@@ -951,30 +951,30 @@
         }
       }
     },
-    "Cards with plain text only are drawn by the app. Turn this off to see every card exactly as its template describes it." : {
+    "Cards with plain text only are drawn by the app. Turn this off to see every card exactly as its template describes it. Cards you write on always use their template." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文字だけのカードはアプリが描画します。オフにすると、すべてのカードがテンプレートどおりに表示されます。"
+            "value" : "文字だけのカードはアプリが描画します。オフにすると、すべてのカードがテンプレートどおりに表示されます。書き込みをするカードには、常にテンプレートが使われます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "텍스트만 있는 카드는 앱이 직접 그립니다. 끄면 모든 카드가 템플릿 그대로 표시됩니다."
+            "value" : "텍스트만 있는 카드는 앱이 직접 그립니다. 끄면 모든 카드가 템플릿 그대로 표시됩니다. 필기하는 카드는 항상 템플릿으로 표시됩니다."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "纯文本卡片由应用绘制。关闭后，每张卡片都会完全按照模板显示。"
+            "value" : "纯文本卡片由应用绘制。关闭后，每张卡片都会完全按照模板显示。可手写的卡片始终使用其模板。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "純文字卡片由 App 繪製。關閉後，每張卡片都會完全按照模板顯示。"
+            "value" : "純文字卡片由 App 繪製。關閉後，每張卡片都會完全按照模板顯示。可手寫的卡片一律使用其模板。"
           }
         }
       }

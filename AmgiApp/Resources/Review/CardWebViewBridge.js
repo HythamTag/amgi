@@ -177,6 +177,58 @@ function amgiApplyCardState(state) {
     document.body.style.removeProperty('padding-bottom');
     document.body.classList.toggle('amgi-centered', !s.alignTop);
     if (qa) qa.style.setProperty('--amgi-card-padding-bottom', (s.cardPaddingBottom || 0) + 'px');
+    amgiSizePaper();
+}
+
+// ===== Handwriting =====
+// The ink lies above the page and scrolls with it. The page gives it free
+// paper below the last line, and the answer starts under what was written.
+function amgiSizePaper() {
+    var bottom = window.__amgiInkBottom || 0;
+    if (bottom > 0) {
+        document.body.style.setProperty('min-height', 'max(calc(100vh - 40px), calc(' + bottom + 'px + 60vh))', 'important');
+    } else {
+        document.body.style.removeProperty('min-height');
+    }
+}
+
+function amgiSetInkBottom(bottom) {
+    window.__amgiInkBottom = bottom;
+    amgiSizePaper();
+}
+window.amgiSetInkBottom = amgiSetInkBottom;
+
+function amgiAnswerMarker() {
+    var qa = document.getElementById('qa');
+    return document.getElementById('answer') || (qa && qa.querySelector('hr'));
+}
+
+// Only ever moves the answer: the question and the ink around it stay put. A
+// template that does not repeat the question gets its answer below the ink too.
+function amgiPlaceAnswerBelowInk() {
+    var old = document.getElementById('amgi-ink-room');
+    if (old) old.remove();
+    var qa = document.getElementById('qa');
+    var bottom = amgiCardState().inkBottom || 0;
+    if (!qa || !bottom || !amgiIsAnswerSide()) return;
+    var marker = amgiAnswerMarker();
+    var top = (marker || qa).getBoundingClientRect().top + window.scrollY;
+    var height = Math.ceil(bottom + 24 - top);
+    if (height <= 0) return;
+    var room = document.createElement('div');
+    room.id = 'amgi-ink-room';
+    room.setAttribute('aria-hidden', 'true');
+    room.style.cssText = 'display:block;height:' + height + 'px;margin:0;padding:0;border:0';
+    if (marker) marker.before(room); else qa.prepend(room);
+}
+
+// The end of the writing and the start of the answer, together on screen.
+function amgiScrollToAnswer() {
+    var room = document.getElementById('amgi-ink-room');
+    var start = room ? room.getBoundingClientRect().bottom : amgiAnswerMarker()?.getBoundingClientRect().top;
+    if (start === undefined || !amgiIsAnswerSide()) return;
+    var top = start + window.scrollY;
+    window.scrollTo(0, Math.max(0, top - window.innerHeight * 0.45));
 }
 
 // ===== Lookup (tap → amgiLookupText) =====
@@ -1245,7 +1297,7 @@ function _showQuestion(html, prefetchHTML, bodyclass, autoplay, replayMode, alig
     });
 }
 
-function _showAnswer(html, bodyclass, autoplay, replayMode, alignTop, cardPaddingBottom, lookupPopupEnabled, dictionaryScanLength) {
+function _showAnswer(html, bodyclass, autoplay, replayMode, alignTop, cardPaddingBottom, lookupPopupEnabled, dictionaryScanLength, inkBottom) {
     amgiQueueAction(function() {
         return amgiUpdateQA(
             html,
@@ -1259,16 +1311,27 @@ function _showAnswer(html, bodyclass, autoplay, replayMode, alignTop, cardPaddin
                 alignTop: !!alignTop,
                 cardPaddingBottom: cardPaddingBottom || 0,
                 renderedAt: Date.now(),
-                prefetchHTML: ''
+                prefetchHTML: '',
+                inkBottom: inkBottom || 0
             },
             function() {
                 // scroll to answer after images load
+                if (inkBottom) return;
                 amgiAllImagesLoaded().then(function() {
                     var marker = document.getElementById('answer');
                     if (marker) marker.scrollIntoView();
                 });
             },
             function() {
+                if (inkBottom) {
+                    // Formulas have their final size only now, late images even later.
+                    amgiPlaceAnswerBelowInk();
+                    amgiScrollToAnswer();
+                    amgiAllImagesLoaded().then(function() {
+                        amgiPlaceAnswerBelowInk();
+                        amgiScrollToAnswer();
+                    });
+                }
                 var hasTemplateManagedMedia = amgiHasTemplateManagedMedia();
                 if (amgiAutoplayEnabled() && !hasTemplateManagedMedia) replaySequential(collectAudioQueue('answerOnly'));
             }

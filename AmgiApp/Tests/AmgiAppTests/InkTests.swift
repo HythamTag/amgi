@@ -184,6 +184,67 @@ struct InkScreenTests {
         #expect(scroll.panGestureRecognizer.allowedTouchTypes.contains(pencil))
     }
 
+    /// One page from top to bottom: question, writing, answer.
+    @Test(arguments: ["<hr id=answer>", "<hr class=divider>"], [400.0, 1500.0])
+    func answerStartsBelowTheWriting(divider: String, end: Double) async throws {
+        let name = "InkScreenTests.answer"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let ink = InkModel(defaults: defaults, supportsPencil: true)
+        try await withDependencies {
+            $0.mediaClient.folderURL = { nil }
+        } operation: {
+            let question = "<p id=q>Where is the robot?</p>"
+            func card(answer: Bool) -> CardWebView {
+                CardWebView(
+                    html: answer ? question + divider + "<p id=a>At (3, 4)</p>" : question,
+                    autoplayEnabled: false, isAnswerSide: answer, contentAlignment: .top,
+                    ink: ink, inkState: ink.canvasState(for: .card)
+                )
+            }
+            let coordinator = card(answer: false).makeCoordinator()
+            let web = card(answer: false).makeWebView(coordinator: coordinator)
+            web.frame = CGRect(x: 0, y: 0, width: 800, height: 1000)
+            let controller = UIViewController()
+            controller.view.addSubview(web)
+            let window = try show(controller, size: web.frame.size)
+            defer {
+                window.isHidden = true
+                CardWebView.dismantleWebView(web, coordinator: coordinator)
+            }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+            func top(of id: String) async throws -> Double {
+                let script = "(() => { const e = document.getElementById('\(id)'); return e && getComputedStyle(qa).opacity === '1' ? e.getBoundingClientRect().top + scrollY : -1; })()"
+                while true {
+                    if let top = try? await web.evaluateJavaScript(script) as? Double, top >= 0 { return top }
+                    try #require(ContinuousClock.now < deadline)
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+            }
+
+            card(answer: false).updateWebView(web, coordinator: coordinator)
+            let questionTop = try await top(of: "q")
+            let canvas = try #require(canvases(in: web).first)
+            canvas.drawing = PKDrawing(strokes: [
+                line(from: CGPoint(x: 60, y: 120), to: CGPoint(x: 300, y: 120)),
+                line(from: CGPoint(x: 60, y: end), to: CGPoint(x: 300, y: end)),
+            ])
+            canvas.delegate?.canvasViewDrawingDidChange?(canvas)
+            // There is always paper to go on writing.
+            while web.scrollView.contentSize.height < end + 400 {
+                try #require(ContinuousClock.now < deadline)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            #expect(canvas.frame.height >= web.scrollView.contentSize.height - 1)
+
+            card(answer: true).updateWebView(web, coordinator: coordinator)
+            let answerTop = try await top(of: "a")
+            #expect(answerTop > end)
+            #expect(answerTop < end + 200)
+            #expect(try await top(of: "q") == questionTop)
+        }
+    }
+
     @Test func fingerTapReachesTheCardUnderTheInk() async throws {
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
         let controller = UIViewController()

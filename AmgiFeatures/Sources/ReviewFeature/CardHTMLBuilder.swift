@@ -78,7 +78,8 @@ extension CardWebView {
         autoplayEnabled: Bool,
         replayMode: String,
         alignTop: Bool,
-        cardPaddingBottom: Int
+        cardPaddingBottom: Int,
+        inkBottom: Int = 0
     ) -> String {
         let htmlLit = jsStringLiteral(processedHTML)
         let cssLit = jsStringLiteral(cardCSS)
@@ -88,7 +89,7 @@ extension CardWebView {
         let applyCSS = "amgiSetCardCSS(\(cssLit));"
 
         if isAnswerSide {
-            return applyCSS + "_showAnswer(\(htmlLit),\(jsStringLiteral(bodyClass)),\(autoplay),\(jsStringLiteral(replayMode)),\(alignTopStr),\(cardPaddingBottom),\(lookupEnabled),\(dictionaryScanLength)" + ");"
+            return applyCSS + "_showAnswer(\(htmlLit),\(jsStringLiteral(bodyClass)),\(autoplay),\(jsStringLiteral(replayMode)),\(alignTopStr),\(cardPaddingBottom),\(lookupEnabled),\(dictionaryScanLength),\(inkBottom)" + ");"
         } else {
             let prefetchLit = jsStringLiteral(prefetchHTML ?? "")
             return applyCSS + "_showQuestion(\(htmlLit),\(prefetchLit),\(jsStringLiteral(bodyClass)),\(autoplay),\(jsStringLiteral(replayMode)),\(alignTopStr),\(cardPaddingBottom),\(lookupEnabled),\(dictionaryScanLength)" + ");"

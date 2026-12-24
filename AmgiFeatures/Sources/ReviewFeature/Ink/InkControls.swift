@@ -49,7 +49,7 @@ struct InkPagePanel: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        InkCanvas(ink: ink, surface: .page, state: ink.canvasState(for: .page))
+        InkCanvas(ink: ink, state: ink.canvasState(for: .page))
             .background(palette.surface)
     }
 }

@@ -56,7 +56,7 @@ struct ReviewSettingsView: View {
         } header: {
             Text(L("Card Display"))
         } footer: {
-            Text(L("Cards with plain text only are drawn by the app. Turn this off to see every card exactly as its template describes it."))
+            Text(L("Cards with plain text only are drawn by the app. Turn this off to see every card exactly as its template describes it. Cards you write on always use their template."))
         }
     }
 

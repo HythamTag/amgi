@@ -53,7 +53,10 @@ private final class InkSnapshot: NSObject {
 @MainActor
 final class InkCanvasDriver: NSObject {
     let canvas = InkCanvasView()
-    var onInkChange: (() -> Void)?
+    /// `true` when the app put other ink on the canvas, `false` for a stroke.
+    var onInkChange: ((_ isOtherInk: Bool) -> Void)?
+    var onWritingEnd: (() -> Void)?
+    private(set) var isWriting = false
 
     private let ink: InkModel
     private let surface: InkSurface
@@ -87,12 +90,13 @@ final class InkCanvasDriver: NSObject {
     private func reload() {
         isReloading = true
         defer { isReloading = false }
+        isWriting = false
         let drawing = ink.drawing(on: surface)
         canvas.startOver(with: drawing)
         if drawing.strokes.isEmpty, canvas.isScrollEnabled {
             canvas.setContentOffset(.zero, animated: false)
         }
-        onInkChange?()
+        onInkChange?(true)
     }
 
     /// The system shows the palette for the first responder only.
@@ -111,36 +115,37 @@ final class InkCanvasDriver: NSObject {
 
 extension InkCanvasDriver: PKCanvasViewDelegate {
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+        isWriting = true
         // A text field may have taken the palette away in between.
         if applied?.showsPalette == true, !canvas.isFirstResponder { updatePalette() }
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
+        isWriting = false
         ink.strokeEnded(on: canvas)
+        onWritingEnd?()
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard !isReloading else { return }
         ink.record(canvasView.drawing, on: surface)
-        onInkChange?()
+        onInkChange?(false)
     }
 }
 
 // MARK: - SwiftUI canvas
 
-/// The side page (scrolls, grows with the ink), and the layer above a card
-/// drawn by the built-in renderer (fixed, as large as the card area).
+/// The side page: scrolls, and grows with the ink.
 struct InkCanvas: UIViewRepresentable {
     let ink: InkModel
-    let surface: InkSurface
     let state: InkCanvasState
 
     func makeCoordinator() -> InkCanvasDriver {
-        InkCanvasDriver(ink: ink, surface: surface)
+        InkCanvasDriver(ink: ink, surface: .page)
     }
 
     func makeUIView(context: Context) -> InkCanvasContainer {
-        InkCanvasContainer(driver: context.coordinator, scrolls: surface == .page)
+        InkCanvasContainer(driver: context.coordinator)
     }
 
     func updateUIView(_ view: InkCanvasContainer, context: Context) {
@@ -150,16 +155,13 @@ struct InkCanvas: UIViewRepresentable {
 
 final class InkCanvasContainer: UIView {
     private let canvas: InkCanvasView
-    private let scrolls: Bool
 
-    init(driver: InkCanvasDriver, scrolls: Bool) {
+    init(driver: InkCanvasDriver) {
         canvas = driver.canvas
-        self.scrolls = scrolls
         super.init(frame: .zero)
-        canvas.isScrollEnabled = scrolls
-        canvas.alwaysBounceVertical = scrolls
+        canvas.alwaysBounceVertical = true
         addSubview(canvas)
-        driver.onInkChange = { [weak self] in self?.updatePaper() }
+        driver.onInkChange = { [weak self] _ in self?.updatePaper() }
     }
 
     @available(*, unavailable)
@@ -173,9 +175,7 @@ final class InkCanvasContainer: UIView {
 
     private func updatePaper() {
         let drawing = canvas.drawing
-        let paper = scrolls
-            ? InkPaper.size(viewport: bounds.size, ink: drawing.strokes.isEmpty ? nil : drawing.bounds)
-            : bounds.size
+        let paper = InkPaper.size(viewport: bounds.size, ink: drawing.strokes.isEmpty ? nil : drawing.bounds)
         if canvas.contentSize != paper { canvas.contentSize = paper }
     }
 }
@@ -193,6 +193,17 @@ final class InkWebLayer: NSObject {
     private let fingerTap = UITapGestureRecognizer()
     /// Called with a tap of a finger or pointer, in the card's own coordinates.
     var onFingerTap: ((CGPoint) -> Void)?
+    /// Called with the end of the writing when the card needs more paper below
+    /// it, and whenever another card's ink takes the place of the last one's.
+    var onPaperChange: ((CGFloat) -> Void)?
+
+    var isVisible: Bool { !driver.canvas.isHidden }
+
+    /// The lowest point of the ink, in the card's own coordinates.
+    var inkBottom: CGFloat {
+        let drawing = driver.canvas.drawing
+        return drawing.strokes.isEmpty ? 0 : drawing.bounds.maxY
+    }
 
     init(ink: InkModel, scrollView: UIScrollView) {
         driver = InkCanvasDriver(ink: ink, surface: .card)
@@ -209,6 +220,8 @@ final class InkWebLayer: NSObject {
         observation = scrollView.observe(\.contentSize) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.layout() }
         }
+        driver.onInkChange = { [weak self] isOtherInk in self?.updatePaper(isOtherInk: isOtherInk) }
+        driver.onWritingEnd = { [weak self] in self?.layout() }
     }
 
     func apply(_ state: InkCanvasState) {
@@ -230,8 +243,17 @@ final class InkWebLayer: NSObject {
         onFingerTap?(recognizer.location(in: driver.canvas))
     }
 
-    private func layout() {
+    private func updatePaper(isOtherInk: Bool) {
         guard let scrollView else { return }
+        let bottom = inkBottom
+        if isOtherInk || bottom + scrollView.bounds.height * 0.4 > scrollView.contentSize.height {
+            onPaperChange?(bottom)
+        }
+    }
+
+    /// Never during a stroke: a canvas that changes its size would drop it.
+    private func layout() {
+        guard let scrollView, !driver.isWriting else { return }
         let size = CGSize(
             width: max(scrollView.contentSize.width, scrollView.bounds.width),
             height: max(scrollView.contentSize.height, scrollView.bounds.height)

@@ -214,7 +214,8 @@ struct CardWebView {
                 autoplayEnabled: autoplayEnabled,
                 replayMode: replayMode.rawValue,
                 alignTop: alignTop,
-                cardPaddingBottom: cardPaddingBottom
+                cardPaddingBottom: cardPaddingBottom,
+                inkBottom: coordinator.inkBottom(isAnswerSide: isAnswerSide)
             )
             // Only when the card content actually changes. Unconditionally,
             // any unrelated re-render — including the audio callback writing

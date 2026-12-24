@@ -113,11 +113,6 @@ struct ReviewCardArea: View {
 
     private var cardRegion: some View {
         cardFlipRegion
-            .overlay {
-                if isNativeMode, ink.placement == .card {
-                    InkCanvas(ink: ink, surface: .card, state: ink.canvasState(for: .card))
-                }
-            }
             .onChange(of: session.stopAudioRequestID) { _, _ in
                 if isNativeMode { nativeAudioPlayer.stop() }
             }
@@ -172,8 +167,14 @@ struct ReviewCardArea: View {
         .padding(.vertical, AmgiSpacing.md)
     }
 
+    /// Question, writing and answer share one page that scrolls. Only the web
+    /// view can lay that out, so it draws every card that is written on.
+    private var renderMode: ResolvedRenderMode {
+        ink.placement == .card ? .html : session.resolvedMode
+    }
+
     private var isNativeMode: Bool {
-        if case .native = session.resolvedMode { return true }
+        if case .native = renderMode { return true }
         return false
     }
 
@@ -197,7 +198,7 @@ struct ReviewCardArea: View {
 
     @ViewBuilder
     private func cardSurface(isBack: Bool) -> some View {
-        switch session.resolvedMode {
+        switch renderMode {
         case .native(let front, let back):
             NativeCardView(
                 content: isBack ? back : front,
@@ -246,7 +247,7 @@ struct ReviewCardArea: View {
     /// - Parameter skipsQuestion: leaves out what the answer only repeats from
     ///   the question above its `<hr id=answer>`.
     private func playNativeAudio(skipsQuestion: Bool = false) {
-        guard case .native(let front, let back) = session.resolvedMode else { return }
+        guard case .native(let front, let back) = renderMode else { return }
         var files = session.showAnswer ? back.audioFiles : front.audioFiles
         if skipsQuestion, session.showAnswer, files.starts(with: front.audioFiles),
            session.backHTML.contains(/id=["']?answer/) {

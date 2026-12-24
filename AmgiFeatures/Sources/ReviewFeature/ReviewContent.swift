@@ -52,7 +52,8 @@ struct ReviewContent: View {
 
     private var matchesCard: Bool {
         guard autoMatchCardBackground, session.startError == nil, !session.isFinished,
-              session.currentCardId != nil, case .html = session.resolvedMode else { return false }
+              session.currentCardId != nil else { return false }
+        if ink.placement != .card, case .native = session.resolvedMode { return false }
         return session.cardChromeColor != .clear
     }
 
