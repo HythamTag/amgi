@@ -87,9 +87,28 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
         guard let ink, let state else { return }
         if inkLayer == nil {
             guard state.isVisible else { return }
-            inkLayer = InkWebLayer(ink: ink, scrollView: webView.scrollView)
+            let layer = InkWebLayer(ink: ink, scrollView: webView.scrollView)
+            layer.onFingerTap = { [weak self, weak webView] point in
+                guard let webView else { return }
+                self?.forwardTap(at: point, in: webView)
+            }
+            inkLayer = layer
         }
         inkLayer?.apply(state)
+    }
+
+    /// The ink layer covers the card, so a finger's tap reaches the page only
+    /// through here. Links are resolved natively: the page's own link handler
+    /// rejects scripted clicks, which keeps a card from opening links itself.
+    private func forwardTap(at point: CGPoint, in webView: WKWebView) {
+        Task { [weak self, weak webView] in
+            let result = try? await webView?.callAsyncJavaScript(
+                Self.forwardTapScript,
+                arguments: ["px": Double(point.x), "py": Double(point.y)],
+                contentWorld: Self.linkWorld
+            )
+            if let href = result as? String { self?.openLink(href) }
+        }
     }
 
     // MARK: - WKScriptMessageHandler
@@ -282,6 +301,20 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
 }
 
 extension CardWebViewCoordinator {
+    /// Returns the link under the tap, or clicks the element there.
+    static let forwardTapScript = """
+        const x = px - window.scrollX, y = py - window.scrollY;
+        const target = document.elementFromPoint(x, y);
+        if (!target) return null;
+        const anchor = target.closest('a[href]');
+        const href = anchor ? anchor.getAttribute('href') : null;
+        if (href && !href.startsWith('#') && !href.startsWith('javascript:')) return anchor.href || href;
+        target.dispatchEvent(new MouseEvent('click', {
+            bubbles: true, cancelable: true, view: window, clientX: x, clientY: y
+        }));
+        return null;
+        """
+
     static let linkWorld = WKContentWorld.world(name: "amgiLinks")
 
     static let linkTapScript = """

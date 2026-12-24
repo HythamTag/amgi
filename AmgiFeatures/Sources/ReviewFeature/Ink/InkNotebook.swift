@@ -13,44 +13,6 @@ enum InkSurface: Hashable {
     case page
 }
 
-/// One surface's ink with its own undo history. The history lives here and not
-/// in `PKCanvasView.undoManager`, which belongs to the window and would keep
-/// strokes of a card that has already left the screen.
-struct InkSheet {
-    static let historyLimit = 100
-
-    private(set) var drawing = PKDrawing()
-    private var undoStack: [PKDrawing] = []
-    private var redoStack: [PKDrawing] = []
-
-    var canUndo: Bool { !undoStack.isEmpty }
-    var canRedo: Bool { !redoStack.isEmpty }
-    var isEmpty: Bool { drawing.strokes.isEmpty }
-
-    mutating func record(_ newDrawing: PKDrawing) {
-        undoStack.append(drawing)
-        if undoStack.count > Self.historyLimit { undoStack.removeFirst() }
-        redoStack.removeAll()
-        drawing = newDrawing
-    }
-
-    mutating func undo() {
-        guard let last = undoStack.popLast() else { return }
-        redoStack.append(drawing)
-        drawing = last
-    }
-
-    mutating func redo() {
-        guard let next = redoStack.popLast() else { return }
-        undoStack.append(drawing)
-        drawing = next
-    }
-
-    mutating func clear() {
-        record(PKDrawing())
-    }
-}
-
 /// Ink for the card under review. Every attempt starts on clean paper; the ink
 /// of the attempt before is kept so that undoing a review brings it back.
 struct InkNotebook {
@@ -63,13 +25,13 @@ struct InkNotebook {
     }
 
     private var position: Position?
-    private var sheets: [InkSurface: InkSheet] = [:]
-    private var previous: (cardId: CardID, sheets: [InkSurface: InkSheet])?
+    private var drawings: [InkSurface: PKDrawing] = [:]
+    private var previous: (cardId: CardID, drawings: [InkSurface: PKDrawing])?
     private var isRestoring = false
 
-    subscript(surface: InkSurface) -> InkSheet {
-        get { sheets[surface] ?? InkSheet() }
-        set { sheets[surface] = newValue }
+    subscript(surface: InkSurface) -> PKDrawing {
+        get { drawings[surface] ?? PKDrawing() }
+        set { drawings[surface] = newValue }
     }
 
     /// Returns whether the ink on screen has to be replaced.
@@ -85,7 +47,7 @@ struct InkNotebook {
         // The undo count can rise before the card itself changes back.
         if new.undone > old.undone { isRestoring = true }
         if isRestoring, let previous, previous.cardId == new.cardId {
-            sheets = previous.sheets
+            drawings = previous.drawings
             self.previous = nil
             isRestoring = false
             return true
@@ -93,10 +55,10 @@ struct InkNotebook {
 
         guard new.cardId != old.cardId || new.reviewed > old.reviewed else { return false }
         isRestoring = false
-        if let cardId = old.cardId, sheets.values.contains(where: { !$0.isEmpty }) {
-            previous = (cardId, sheets)
+        if let cardId = old.cardId, drawings.values.contains(where: { !$0.strokes.isEmpty }) {
+            previous = (cardId, drawings)
         }
-        sheets = [:]
+        drawings = [:]
         return true
     }
 }

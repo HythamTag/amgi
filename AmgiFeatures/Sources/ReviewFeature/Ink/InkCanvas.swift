@@ -7,20 +7,58 @@ import PencilKit
 import SwiftUI
 import UIKit
 
+// MARK: - Canvas view
+
+/// Keeps its own undo history. The one of the window would still hold strokes
+/// of a card that has already left the screen.
+final class InkCanvasView: PKCanvasView {
+    private let history = UndoManager()
+    var onWindowChange: (() -> Void)?
+
+    override var undoManager: UndoManager? { history }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        onWindowChange?()
+    }
+
+    /// New paper: nothing from before can be undone.
+    func startOver(with newDrawing: PKDrawing) {
+        drawing = newDrawing
+        history.removeAllActions()
+    }
+
+    /// A change by the app that the user can take back.
+    func replaceInk(with newDrawing: PKDrawing) {
+        let old = drawing
+        guard old != newDrawing else { return }
+        history.registerUndo(withTarget: self, selector: #selector(restore), object: InkSnapshot(drawing: old))
+        drawing = newDrawing
+    }
+
+    @objc private func restore(_ snapshot: InkSnapshot) {
+        replaceInk(with: snapshot.drawing)
+    }
+}
+
+private final class InkSnapshot: NSObject {
+    let drawing: PKDrawing
+
+    init(drawing: PKDrawing) { self.drawing = drawing }
+}
+
 // MARK: - Driver
 
-/// Keeps one `PKCanvasView` and one surface of the `InkModel` in step.
+/// Keeps one canvas and one surface of the `InkModel` in step.
 @MainActor
 final class InkCanvasDriver: NSObject {
-    let canvas = PKCanvasView()
+    let canvas = InkCanvasView()
     var onInkChange: (() -> Void)?
 
     private let ink: InkModel
     private let surface: InkSurface
     private var applied: InkCanvasState?
-    /// The canvas reports every new drawing, also the ones put there by
-    /// `reload()`. Only what follows a touch of the user is new ink.
-    private var isUserInk = false
+    private var isReloading = false
 
     init(ink: InkModel, surface: InkSurface) {
         self.ink = ink
@@ -31,49 +69,60 @@ final class InkCanvasDriver: NSObject {
         canvas.contentInsetAdjustmentBehavior = .never
         canvas.accessibilityIdentifier = surface == .page ? "review.ink.page" : "review.ink.card"
         canvas.delegate = self
-        let pencil = UIPencilInteraction()
-        pencil.delegate = self
-        canvas.addInteraction(pencil)
+        canvas.onWindowChange = { [weak self] in self?.updatePalette() }
+        ink.picker.addObserver(canvas)
     }
 
     func apply(_ state: InkCanvasState) {
         guard state != applied else { return }
-        if applied?.tool != state.tool { canvas.tool = state.tool.pencilKitTool }
+        let old = applied
+        applied = state
         canvas.drawingPolicy = state.allowsFinger ? .anyInput : .pencilOnly
         canvas.overrideUserInterfaceStyle = state.style
         canvas.isHidden = !state.isVisible
-        let needsReload = applied?.generation != state.generation
-        applied = state
-        if needsReload { reload() }
+        if old?.generation != state.generation { reload() }
+        if old?.showsPalette != state.showsPalette || old?.style != state.style { updatePalette() }
     }
 
     private func reload() {
-        let drawing = ink.sheet(on: surface).drawing
-        isUserInk = false
-        canvas.drawing = drawing
+        isReloading = true
+        defer { isReloading = false }
+        let drawing = ink.drawing(on: surface)
+        canvas.startOver(with: drawing)
         if drawing.strokes.isEmpty, canvas.isScrollEnabled {
             canvas.setContentOffset(.zero, animated: false)
         }
         onInkChange?()
     }
+
+    /// The system shows the palette for the first responder only.
+    private func updatePalette() {
+        guard let applied, canvas.window != nil else { return }
+        if applied.showsPalette { ink.picker.colorUserInterfaceStyle = applied.style }
+        ink.picker.setVisible(applied.showsPalette, forFirstResponder: canvas)
+        if applied.showsPalette {
+            ink.activate(canvas)
+            canvas.becomeFirstResponder()
+        } else if canvas.isFirstResponder {
+            canvas.resignFirstResponder()
+        }
+    }
 }
 
 extension InkCanvasDriver: PKCanvasViewDelegate {
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
-        isUserInk = true
+        // A text field may have taken the palette away in between.
+        if applied?.showsPalette == true, !canvas.isFirstResponder { updatePalette() }
+    }
+
+    func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
+        ink.strokeEnded(on: canvas)
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-        guard isUserInk else { return }
+        guard !isReloading else { return }
         ink.record(canvasView.drawing, on: surface)
         onInkChange?()
-    }
-}
-
-extension InkCanvasDriver: UIPencilInteractionDelegate {
-    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
-        guard UIPencilInteraction.preferredTapAction != .ignore else { return }
-        ink.toggleEraser()
     }
 }
 
@@ -100,7 +149,7 @@ struct InkCanvas: UIViewRepresentable {
 }
 
 final class InkCanvasContainer: UIView {
-    private let canvas: PKCanvasView
+    private let canvas: InkCanvasView
     private let scrolls: Bool
 
     init(driver: InkCanvasDriver, scrolls: Bool) {
@@ -136,17 +185,26 @@ final class InkCanvasContainer: UIView {
 /// Ink on a card drawn by the web view. The canvas sits inside the web view's
 /// own scroll view, so ink and card scroll as one.
 @MainActor
-final class InkWebLayer {
+final class InkWebLayer: NSObject {
     private let driver: InkCanvasDriver
     private weak var scrollView: UIScrollView?
     private var observation: NSKeyValueObservation?
     private let cardTouchTypes: [NSNumber]
+    private let fingerTap = UITapGestureRecognizer()
+    /// Called with a tap of a finger or pointer, in the card's own coordinates.
+    var onFingerTap: ((CGPoint) -> Void)?
 
     init(ink: InkModel, scrollView: UIScrollView) {
         driver = InkCanvasDriver(ink: ink, surface: .card)
         self.scrollView = scrollView
         cardTouchTypes = scrollView.panGestureRecognizer.allowedTouchTypes
+        super.init()
         driver.canvas.isScrollEnabled = false
+        // The canvas covers the card, so links and players below it would not
+        // hear a finger any more.
+        fingerTap.allowedTouchTypes = [UITouch.TouchType.direct, .indirectPointer].map { NSNumber(value: $0.rawValue) }
+        fingerTap.addTarget(self, action: #selector(tapped))
+        driver.canvas.addGestureRecognizer(fingerTap)
         scrollView.addSubview(driver.canvas)
         observation = scrollView.observe(\.contentSize) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.layout() }
@@ -155,6 +213,7 @@ final class InkWebLayer {
 
     func apply(_ state: InkCanvasState) {
         driver.apply(state)
+        fingerTap.isEnabled = !state.allowsFinger
         guard let scrollView else { return }
         let pan = scrollView.panGestureRecognizer
         // While writing, the pencil must never scroll the card. A finger that
@@ -165,6 +224,10 @@ final class InkWebLayer {
         pan.minimumNumberOfTouches = state.isVisible && state.allowsFinger ? 2 : 1
         scrollView.bringSubviewToFront(driver.canvas)
         layout()
+    }
+
+    @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
+        onFingerTap?(recognizer.location(in: driver.canvas))
     }
 
     private func layout() {

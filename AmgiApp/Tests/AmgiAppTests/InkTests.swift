@@ -44,56 +44,39 @@ struct InkNotebookTests {
         InkNotebook.Position(cardId: CardID(card), reviewed: reviewed, undone: undone)
     }
 
-    @Test func undoAndRedoWalkThroughTheStrokes() {
-        let first = drawing(1), second = drawing(2)
-        var sheet = InkSheet()
-        sheet.record(first)
-        sheet.record(second)
-        sheet.undo()
-        #expect(sheet.drawing == first)
-        sheet.undo()
-        #expect(sheet.isEmpty && !sheet.canUndo && sheet.canRedo)
-        sheet.redo()
-        #expect(sheet.drawing == first)
-        sheet.clear()
-        #expect(sheet.isEmpty)
-        sheet.undo()
-        #expect(sheet.drawing == first)
-    }
-
     @Test func nextCardStartsCleanAndUndoneReviewBringsInkBack() {
         let first = drawing(1), second = drawing(3)
         var book = InkNotebook()
         #expect(!book.move(to: position(1, reviewed: 0)))
-        book[.page].record(first)
+        book[.page] = first
         #expect(book.move(to: position(1, reviewed: 1)))
-        #expect(book[.page].isEmpty)
+        #expect(book[.page].strokes.isEmpty)
         #expect(book.move(to: position(2, reviewed: 1)))
-        book[.page].record(second)
+        book[.page] = second
         // The counters change first, the card follows.
         #expect(!book.move(to: position(2, reviewed: 0, undone: 1)))
-        #expect(book[.page].drawing == second)
+        #expect(book[.page] == second)
         #expect(book.move(to: position(1, reviewed: 0, undone: 1)))
-        #expect(book[.page].drawing == first)
+        #expect(book[.page] == first)
     }
 
     @Test func sameCardAfterAgainStartsClean() {
         let ink = drawing()
         var book = InkNotebook()
         _ = book.move(to: position(1, reviewed: 0))
-        book[.card].record(ink)
+        book[.card] = ink
         #expect(book.move(to: position(1, reviewed: 1)))
-        #expect(book[.card].isEmpty)
+        #expect(book[.card].strokes.isEmpty)
         #expect(book.move(to: position(1, reviewed: 0, undone: 1)))
-        #expect(book[.card].drawing == ink)
+        #expect(book[.card] == ink)
     }
 
     @Test func missingCardKeepsTheInk() {
         var book = InkNotebook()
         _ = book.move(to: position(1, reviewed: 0))
-        book[.page].record(drawing())
+        book[.page] = drawing()
         #expect(!book.move(to: InkNotebook.Position(cardId: nil, reviewed: 0, undone: 0)))
-        #expect(!book[.page].isEmpty)
+        #expect(!book[.page].strokes.isEmpty)
     }
 
     @Test func paperKeepsFreeSpaceBelowTheInk() {
@@ -103,20 +86,44 @@ struct InkNotebookTests {
             == CGSize(width: 900, height: 2800))
     }
 
-    @Test func settingsSurviveARestart() throws {
+    @Test func pencilWritesOnTheCardWithoutAnySetup() throws {
         let name = "InkNotebookTests.settings"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        let ink = InkModel(defaults: defaults)
-        #expect(ink.placement == .off)
-        ink.toggle()
-        #expect(ink.placement == .page)
-        ink.setPlacement(.card)
-        ink.toggle()
-        let next = InkModel(defaults: defaults)
-        #expect(next.placement == .off)
-        next.toggle()
-        #expect(next.placement == .card)
+        #expect(InkModel(defaults: defaults, supportsPencil: false).placement == .off)
+
+        let ink = InkModel(defaults: defaults, supportsPencil: true)
+        #expect(ink.placement == .card)
+        #expect(!ink.showsPalette)
+        // The first stroke brings the tools up, putting them away keeps writing on.
+        ink.strokeEnded(on: InkCanvasView())
+        #expect(ink.showsPalette)
+        ink.togglePalette()
+        #expect(!ink.showsPalette && ink.placement == .card)
+        ink.strokeEnded(on: InkCanvasView())
+        #expect(!ink.showsPalette)
+
+        ink.setPlacement(.page)
+        ink.setPlacement(.off)
+        let next = InkModel(defaults: defaults, supportsPencil: true)
+        #expect(next.placement == .off && !next.showsPalette)
+        next.togglePalette()
+        #expect(next.placement == .page && next.showsPalette)
+    }
+
+    @Test func clearingCanBeUndoneButNotAcrossCards() {
+        let ink = drawing(2)
+        let canvas = InkCanvasView()
+        canvas.startOver(with: ink)
+        #expect(canvas.undoManager?.canUndo == false)
+        canvas.replaceInk(with: PKDrawing())
+        #expect(canvas.drawing.strokes.isEmpty)
+        canvas.undoManager?.undo()
+        #expect(canvas.drawing == ink)
+        canvas.undoManager?.redo()
+        #expect(canvas.drawing.strokes.isEmpty)
+        canvas.startOver(with: PKDrawing())
+        #expect(canvas.undoManager?.canUndo == false && canvas.undoManager?.canRedo == false)
     }
 }
 
@@ -128,7 +135,7 @@ struct InkScreenTests {
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
         window.rootViewController = controller
-        window.isHidden = false
+        window.makeKeyAndVisible()
         window.layoutIfNeeded()
         return window
     }
@@ -137,7 +144,7 @@ struct InkScreenTests {
         let name = "InkScreenTests.web"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        let ink = InkModel(defaults: defaults)
+        let ink = InkModel(defaults: defaults, supportsPencil: false)
         let scroll = UIScrollView(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
         scroll.contentSize = CGSize(width: 400, height: 900)
         let coordinator = CardWebView(html: "").makeCoordinator()
@@ -161,28 +168,59 @@ struct InkScreenTests {
         scroll.contentSize = CGSize(width: 400, height: 2400)
         #expect(canvas.frame.height == 2400)
 
-        // Ink the app sets is not the user's and must not enter the history.
+        // New ink is kept, and the next card starts on clean paper.
+        ink.move(to: InkNotebook.Position(cardId: CardID(1), reviewed: 0, undone: 0))
         canvas.drawing = drawing()
         canvas.delegate?.canvasViewDrawingDidChange?(canvas)
-        #expect(!ink.sheet(on: .card).canUndo)
-        canvas.delegate?.canvasViewDidBeginUsingTool?(canvas)
-        canvas.delegate?.canvasViewDrawingDidChange?(canvas)
-        #expect(ink.sheet(on: .card).drawing.strokes.count == 1)
-        ink.undo(on: .card)
+        #expect(ink.drawing(on: .card).strokes.count == 1)
+        ink.move(to: InkNotebook.Position(cardId: CardID(2), reviewed: 1, undone: 0))
         layer.apply(ink.canvasState(for: .card))
         #expect(canvas.drawing.strokes.isEmpty)
+        #expect(ink.drawing(on: .card).strokes.isEmpty)
 
-        ink.toggle()
+        ink.setPlacement(.off)
         layer.apply(ink.canvasState(for: .card))
         #expect(canvas.isHidden)
         #expect(scroll.panGestureRecognizer.allowedTouchTypes.contains(pencil))
+    }
+
+    @Test func fingerTapReachesTheCardUnderTheInk() async throws {
+        let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 400, height: 600))
+        let controller = UIViewController()
+        controller.view.addSubview(web)
+        let window = try show(controller, size: CGSize(width: 400, height: 600))
+        defer { window.isHidden = true }
+        web.loadHTMLString("""
+            <meta name="viewport" content="width=device-width"><body style="margin:0">
+            <button style="display:block;width:400px;height:100px" onclick="document.title='pressed'">Play</button>
+            <a style="display:block;height:100px" href="https://example.org/page">Link</a><p>Text</p></body>
+            """, baseURL: nil)
+        let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+        while (try? await web.evaluateJavaScript("document.querySelector('p') !== null") as? Bool) != true {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        func tap(_ y: Double) async throws -> String? {
+            try await web.callAsyncJavaScript(
+                CardWebViewCoordinator.forwardTapScript,
+                arguments: ["px": 50.0, "py": y], contentWorld: CardWebViewCoordinator.linkWorld
+            ) as? String
+        }
+        #expect(try await tap(50) == nil)
+        #expect(try await web.evaluateJavaScript("document.title") as? String == "pressed")
+        #expect(try await tap(150) == "https://example.org/page")
+        #expect(try await tap(500) == nil)
     }
 
     @Test(arguments: ["page", "card"], [CGSize(width: 1366, height: 1024), CGSize(width: 1024, height: 1366)])
     func reviewerShowsWriting(placement: String, size: CGSize) async throws {
         let defaults = UserDefaults.standard
         defaults.set(placement, forKey: ReviewPreferences.Keys.inkPlacement)
-        defer { defaults.removeObject(forKey: ReviewPreferences.Keys.inkPlacement) }
+        defaults.set(true, forKey: ReviewPreferences.Keys.inkShowsPalette)
+        defer {
+            defaults.removeObject(forKey: ReviewPreferences.Keys.inkPlacement)
+            defaults.removeObject(forKey: ReviewPreferences.Keys.inkShowsPalette)
+        }
 
         try await withDependencies {
             $0.context = .preview
@@ -214,16 +252,19 @@ struct InkScreenTests {
                 line(from: CGPoint(x: 60, y: 260 + 40 * $0), to: CGPoint(x: 380, y: 240 + 40 * $0),
                      color: $0 == 2 ? .systemRed : .black)
             })
-            paper.delegate?.canvasViewDidBeginUsingTool?(paper)
             paper.delegate?.canvasViewDrawingDidChange?(paper)
             // MathJax and the ink both render outside this process.
             try await Task.sleep(for: .seconds(4))
+            // The palette lives in a window of its own.
+            let windows = (window.windowScene?.windows ?? [window]).filter { !$0.isHidden }.sorted { $0.windowLevel < $1.windowLevel }
             let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                for layer in windows { layer.drawHierarchy(in: layer.frame, afterScreenUpdates: true) }
             }
             let data = try #require(image.pngData())
             Attachment.record(data, named: "review-\(placement)-\(Int(size.width))x\(Int(size.height)).png")
             #expect(canvas() === paper)
+            // Apple's palette follows the first responder.
+            #expect(paper.isFirstResponder)
         }
     }
 }

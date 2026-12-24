@@ -10,75 +10,56 @@ import Observation
 import PencilKit
 import UIKit
 
-/// Where writing is switched on.
+/// Where the pencil writes.
 enum InkPlacement: String {
     case off
     case page
     case card
 }
 
-enum InkColor: String, CaseIterable, Identifiable {
-    case black
-    case blue
-    case red
-    case green
-
-    var id: String { rawValue }
-
-    /// PencilKit shows black ink as white on dark paper by itself.
-    var uiColor: UIColor {
-        switch self {
-        case .black: .black
-        case .blue: .systemBlue
-        case .red: .systemRed
-        case .green: .systemGreen
-        }
-    }
-}
-
-enum InkTool: Equatable {
-    case pen(InkColor)
-    case eraser
-
-    static let penWidth: CGFloat = 3
-
-    @MainActor var pencilKitTool: any PKTool {
-        switch self {
-        case .pen(let color): PKInkingTool(.pen, color: color.uiColor, width: Self.penWidth)
-        case .eraser: PKEraserTool(.vector)
-        }
-    }
-}
-
 /// What a canvas needs to show. `generation` rises only when the app replaces
-/// the ink (undo, redo, clear, next card), never for the user's own strokes.
+/// the ink (next card, undone review), never for the user's own strokes.
 struct InkCanvasState: Equatable {
-    var tool: InkTool
     var allowsFinger: Bool
     var isVisible: Bool
+    var showsPalette: Bool
     var style: UIUserInterfaceStyle
     var generation: Int
 }
 
 @Observable @MainActor
 final class InkModel {
+    /// Room the system palette needs below the answer buttons.
+    static let paletteHeight: CGFloat = 96
+
     private(set) var placement: InkPlacement
-    private(set) var tool: InkTool = .pen(.black)
     private(set) var allowsFinger: Bool
+    /// `nil` until the first stroke: the palette stays away from people who
+    /// review without a pencil, and appears by itself for those who write.
+    private var palettePreference: Bool?
     private(set) var generation = 0
     private var notebook = InkNotebook()
 
-    @ObservationIgnored private var lastColor: InkColor = .black
     @ObservationIgnored private var lastPlacement: InkPlacement
     @ObservationIgnored private let defaults: UserDefaults
+    /// One palette for both surfaces, so the pen stays the same when the place
+    /// of writing changes.
+    @ObservationIgnored private(set) lazy var picker: PKToolPicker = makePicker()
+    @ObservationIgnored private weak var activeCanvas: InkCanvasView?
 
-    init(defaults: UserDefaults = .standard) {
+    var showsPalette: Bool { placement != .off && palettePreference == true }
+
+    init(
+        defaults: UserDefaults = .standard,
+        supportsPencil: Bool = UIDevice.current.userInterfaceIdiom == .pad
+    ) {
         self.defaults = defaults
         let stored = defaults.string(forKey: ReviewPreferences.Keys.inkPlacement).flatMap(InkPlacement.init(rawValue:))
         let last = defaults.string(forKey: ReviewPreferences.Keys.inkLastPlacement).flatMap(InkPlacement.init(rawValue:))
-        placement = stored ?? .off
-        lastPlacement = last ?? .page
+        placement = stored ?? (supportsPencil ? .card : .off)
+        lastPlacement = last ?? .card
         allowsFinger = defaults.bool(forKey: ReviewPreferences.Keys.inkAllowsFinger)
+        palettePreference = defaults.object(forKey: ReviewPreferences.Keys.inkShowsPalette) as? Bool
     }
 
     // MARK: Settings
@@ -89,10 +70,17 @@ final class InkModel {
         guard newValue != .off else { return }
         lastPlacement = newValue
         defaults.set(newValue.rawValue, forKey: ReviewPreferences.Keys.inkLastPlacement)
+        setShowsPalette(true)
     }
 
-    func toggle() {
-        setPlacement(placement == .off ? lastPlacement : .off)
+    /// The toolbar button: brings the palette up or puts it away. Writing
+    /// itself stays on, as it does in Notes.
+    func togglePalette() {
+        if placement == .off {
+            setPlacement(lastPlacement)
+        } else {
+            setShowsPalette(!showsPalette)
+        }
     }
 
     func setAllowsFinger(_ newValue: Bool) {
@@ -100,36 +88,42 @@ final class InkModel {
         defaults.set(newValue, forKey: ReviewPreferences.Keys.inkAllowsFinger)
     }
 
-    func select(_ newTool: InkTool) {
-        tool = newTool
-        if case .pen(let color) = newTool { lastColor = color }
+    private func setShowsPalette(_ newValue: Bool) {
+        palettePreference = newValue
+        defaults.set(newValue, forKey: ReviewPreferences.Keys.inkShowsPalette)
     }
 
-    func toggleEraser() {
-        select(tool == .eraser ? .pen(lastColor) : .eraser)
+    private func makePicker() -> PKToolPicker {
+        let picker = PKToolPicker()
+        picker.stateAutosaveName = "AmgiReview"
+        // The choice lives in the reviewer's own menu, next to the placement.
+        picker.showsDrawingPolicyControls = false
+        let clear = UIAction(title: L("Clear Writing"), image: UIImage(systemName: "trash")) { [weak self] _ in
+            self?.clear()
+        }
+        picker.accessoryItem = UIBarButtonItem(primaryAction: clear)
+        return picker
     }
 
     // MARK: Ink
 
-    func sheet(on surface: InkSurface) -> InkSheet { notebook[surface] }
+    func drawing(on surface: InkSurface) -> PKDrawing { notebook[surface] }
 
     func record(_ drawing: PKDrawing, on surface: InkSurface) {
-        notebook[surface].record(drawing)
+        notebook[surface] = drawing
     }
 
-    func undo(on surface: InkSurface) {
-        notebook[surface].undo()
-        generation += 1
+    func strokeEnded(on canvas: InkCanvasView) {
+        activeCanvas = canvas
+        if palettePreference == nil { setShowsPalette(true) }
     }
 
-    func redo(on surface: InkSurface) {
-        notebook[surface].redo()
-        generation += 1
+    func activate(_ canvas: InkCanvasView) {
+        activeCanvas = canvas
     }
 
-    func clear(_ surface: InkSurface) {
-        notebook[surface].clear()
-        generation += 1
+    func clear() {
+        activeCanvas?.replaceInk(with: PKDrawing())
     }
 
     func move(to position: InkNotebook.Position) {
@@ -137,10 +131,11 @@ final class InkModel {
     }
 
     func canvasState(for surface: InkSurface, style: UIUserInterfaceStyle = .unspecified) -> InkCanvasState {
-        InkCanvasState(
-            tool: tool,
+        let isVisible = surface == .page ? placement == .page : placement == .card
+        return InkCanvasState(
             allowsFinger: allowsFinger,
-            isVisible: surface == .page ? placement == .page : placement == .card,
+            isVisible: isVisible,
+            showsPalette: isVisible && showsPalette,
             style: style,
             generation: generation
         )

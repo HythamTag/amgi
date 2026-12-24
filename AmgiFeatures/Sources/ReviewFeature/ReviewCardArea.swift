@@ -86,10 +86,6 @@ struct ReviewCardArea: View {
             )
             .padding(.horizontal)
 
-            if ink.placement == .card {
-                InkToolbar(ink: ink, surface: .card)
-            }
-
             // The card stays the first child in both layouts, so opening the
             // page never rebuilds the web view.
             let layout = isWide
@@ -150,6 +146,8 @@ struct ReviewCardArea: View {
             .contentMargins(.bottom, controlsHeight, for: .scrollContent)
             .overlay(alignment: .bottom) {
                 controls
+                    // The system palette floats above the bottom edge.
+                    .padding(.bottom, ink.showsPalette ? InkModel.paletteHeight : 0)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { height in
                         controlsHeight = height
                     }
