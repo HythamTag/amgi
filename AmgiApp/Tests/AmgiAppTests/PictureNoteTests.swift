@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Suite("Picture notes")
 struct PictureNoteTests {
-    private static let mask = "{{c1::image-occlusion:rect:left=.1:top=.2:width=.3:height=.4}}"
+    nonisolated private static let mask = "{{c1::image-occlusion:rect:left=.1:top=.2:width=.3:height=.4}}"
 
     /// A visit to another tab loads the page once more.
     @Test func changesStayWhenThePageComesBackAndAreSavedOnce() async throws {

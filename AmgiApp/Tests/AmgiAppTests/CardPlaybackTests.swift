@@ -242,9 +242,9 @@ struct CardPlaybackTests {
             let window = try host(webView)
             defer { window.isHidden = true }
             defer { CardWebView.dismantleWebView(webView, coordinator: coordinator) }
-            func showsCard() async throws -> Bool {
-                let text = try? await webView.evaluateJavaScript("document.getElementById('qa')?.textContent ?? ''") as? String
-                return text?.contains("What is a policy?") == true
+            @MainActor func showsCard() async throws -> Bool {
+                let text = try? await webView.evaluateJavaScript("document.getElementById('qa')?.textContent ?? ''")
+                return (text as? String)?.contains("What is a policy?") == true
             }
             card.updateWebView(webView, coordinator: coordinator)
             #expect(try await wait(showsCard))

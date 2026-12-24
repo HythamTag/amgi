@@ -1,7 +1,7 @@
 import AnkiClients
 import AnkiKit
 import AppCore
-import AppShared
+@testable import AppShared
 import Dependencies
 import Foundation
 import PencilKit
@@ -48,16 +48,21 @@ struct InkNotebookTests {
     @Test func nextCardStartsCleanAndUndoneReviewBringsInkBack() {
         let first = drawing(1), second = drawing(3)
         var book = InkNotebook()
-        #expect(!book.move(to: position(1, reviewed: 0)))
+        var changed = book.move(to: position(1, reviewed: 0))
+        #expect(!changed)
         book[.page] = first
-        #expect(book.move(to: position(1, reviewed: 1)))
+        changed = book.move(to: position(1, reviewed: 1))
+        #expect(changed)
         #expect(book[.page].strokes.isEmpty)
-        #expect(book.move(to: position(2, reviewed: 1)))
+        changed = book.move(to: position(2, reviewed: 1))
+        #expect(changed)
         book[.page] = second
         // The counters change first, the card follows.
-        #expect(!book.move(to: position(2, reviewed: 0, undone: 1)))
+        changed = book.move(to: position(2, reviewed: 0, undone: 1))
+        #expect(!changed)
         #expect(book[.page] == second)
-        #expect(book.move(to: position(1, reviewed: 0, undone: 1)))
+        changed = book.move(to: position(1, reviewed: 0, undone: 1))
+        #expect(changed)
         #expect(book[.page] == first)
     }
 
@@ -66,9 +71,11 @@ struct InkNotebookTests {
         var book = InkNotebook()
         _ = book.move(to: position(1, reviewed: 0))
         book[.card] = ink
-        #expect(book.move(to: position(1, reviewed: 1)))
+        var changed = book.move(to: position(1, reviewed: 1))
+        #expect(changed)
         #expect(book[.card].strokes.isEmpty)
-        #expect(book.move(to: position(1, reviewed: 0, undone: 1)))
+        changed = book.move(to: position(1, reviewed: 0, undone: 1))
+        #expect(changed)
         #expect(book[.card] == ink)
     }
 
@@ -76,7 +83,8 @@ struct InkNotebookTests {
         var book = InkNotebook()
         _ = book.move(to: position(1, reviewed: 0))
         book[.page] = drawing()
-        #expect(!book.move(to: InkNotebook.Position(cardId: nil, reviewed: 0, undone: 0)))
+        let changed = book.move(to: InkNotebook.Position(cardId: nil, reviewed: 0, undone: 0))
+        #expect(!changed)
         #expect(!book[.page].strokes.isEmpty)
     }
 
@@ -223,7 +231,7 @@ struct InkScreenTests {
             $0.mediaClient.folderURL = { nil }
         } operation: {
             let question = "<p id=q>Where is the robot?</p>"
-            func card(answer: Bool) -> CardWebView {
+            @MainActor func card(answer: Bool) -> CardWebView {
                 CardWebView(
                     html: answer ? question + divider + "<p id=a>At (3, 4)</p>" : question,
                     autoplayEnabled: false, isAnswerSide: answer, contentAlignment: .top,
@@ -241,10 +249,11 @@ struct InkScreenTests {
                 CardWebView.dismantleWebView(web, coordinator: coordinator)
             }
             let deadline = ContinuousClock.now.advanced(by: .seconds(20))
-            func top(of id: String) async throws -> Double {
+            @MainActor func top(of id: String) async throws -> Double {
                 let script = "(() => { const e = document.getElementById('\(id)'); return e && getComputedStyle(qa).opacity === '1' ? e.getBoundingClientRect().top + scrollY : -1; })()"
                 while true {
-                    if let top = try? await web.evaluateJavaScript(script) as? Double, top >= 0 { return top }
+                    let result = try? await web.evaluateJavaScript(script)
+                    if let top = result as? Double, top >= 0 { return top }
                     try #require(ContinuousClock.now < deadline)
                     try await Task.sleep(for: .milliseconds(50))
                 }
@@ -315,45 +324,52 @@ struct InkScreenTests {
             $0.context = .preview
             $0.mediaClient.folderURL = { nil }
         } operation: {
-            let question = "<p>Write the policy gradient theorem and explain each term.</p>"
-            let answer = "<hr>\\[\\nabla_\\theta J(\\theta) = \\mathbb{E}_{\\pi_\\theta}\\left[\\nabla_\\theta \\log \\pi_\\theta(a|s)\\, Q^{\\pi}(s,a)\\right]\\]"
-            let session = ReviewSession.preview(showAnswer: true, front: question, back: question + answer)
-            session.currentQueuedCard = QueuedReviewCard.preview(cardId: CardID(1), noteId: NoteID(1), ord: 0)
-            let host = UIHostingController(rootView: ReviewContent(
-                session: session, showRemainingDays: true, autoMatchCardBackground: false,
-                openLinksExternally: true, cardContentAlignment: "center", tapLookup: false,
-                showNextReviewTime: true, destination: .constant(nil), onDismiss: {}
-            ))
-            let window = try show(host, size: size)
-            defer { window.isHidden = true }
-
-            let id = "review.ink.\(placement)"
-            let deadline = ContinuousClock.now.advanced(by: .seconds(20))
-            func canvas() -> PKCanvasView? {
-                canvases(in: host.view).first { $0.accessibilityIdentifier == id && !$0.isHidden && $0.bounds.height > 100 }
-            }
-            while canvas() == nil {
-                try #require(ContinuousClock.now < deadline)
-                try await Task.sleep(for: .milliseconds(100))
-            }
-            let paper = try #require(canvas())
-            paper.drawing = PKDrawing(strokes: (0..<5).map {
-                line(from: CGPoint(x: 60, y: 260 + 40 * $0), to: CGPoint(x: 380, y: 240 + 40 * $0),
-                     color: $0 == 2 ? .systemRed : .black)
-            })
-            paper.delegate?.canvasViewDrawingDidChange?(paper)
-            // MathJax and the ink both render outside this process.
-            try await Task.sleep(for: .seconds(4))
-            // The palette lives in a window of its own.
-            let windows = (window.windowScene?.windows ?? [window]).filter { !$0.isHidden }.sorted { $0.windowLevel < $1.windowLevel }
-            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-                for layer in windows { layer.drawHierarchy(in: layer.frame, afterScreenUpdates: true) }
-            }
-            let data = try #require(image.pngData())
-            Attachment.record(data, named: "review-\(placement)-\(Int(size.width))x\(Int(size.height)).png")
-            #expect(canvas() === paper)
-            // Apple's palette follows the first responder.
-            #expect(paper.isFirstResponder)
+            try await writeInReviewer(placement: placement, size: size)
         }
+    }
+
+    private func writeInReviewer(placement: String, size: CGSize) async throws {
+        let question = "<p>Write the policy gradient theorem and explain each term.</p>"
+        let answer = "<hr>\\[\\nabla_\\theta J(\\theta) = \\mathbb{E}_{\\pi_\\theta}\\left[\\nabla_\\theta \\log \\pi_\\theta(a|s)\\, Q^{\\pi}(s,a)\\right]\\]"
+        let session = ReviewSession.preview(showAnswer: true, front: question, back: question + answer)
+        session.currentQueuedCard = QueuedReviewCard.preview(cardId: CardID(1), noteId: NoteID(1), ord: 0)
+        let host = UIHostingController(rootView: ReviewContent(
+            session: session, showRemainingDays: true, autoMatchCardBackground: false,
+            openLinksExternally: true, cardContentAlignment: "center", tapLookup: false,
+            showNextReviewTime: true, destination: .constant(nil), onDismiss: {}
+        ))
+        let window = try show(host, size: size)
+        defer { window.isHidden = true }
+
+        let id = "review.ink.\(placement)"
+        let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+        func canvas() -> PKCanvasView? {
+            canvases(in: host.view).first { $0.accessibilityIdentifier == id && !$0.isHidden && $0.bounds.height > 100 }
+        }
+        while canvas() == nil {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        let paper = try #require(canvas())
+        let strokes = (0..<5).map { (row: Int) -> PKStroke in
+            let y = CGFloat(260 + 40 * row)
+            let color: UIColor = row == 2 ? .systemRed : .black
+            return line(from: CGPoint(x: 60, y: y), to: CGPoint(x: 380, y: y - 20), color: color)
+        }
+        paper.drawing = PKDrawing(strokes: strokes)
+        paper.delegate?.canvasViewDrawingDidChange?(paper)
+        // MathJax and the ink both render outside this process.
+        try await Task.sleep(for: .seconds(4))
+        // The palette lives in a window of its own.
+        let all: [UIWindow] = window.windowScene?.windows ?? [window]
+        let windows = all.filter { !$0.isHidden }.sorted { $0.windowLevel < $1.windowLevel }
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            for layer in windows { layer.drawHierarchy(in: layer.frame, afterScreenUpdates: true) }
+        }
+        let data = try #require(image.pngData())
+        Attachment.record(data, named: "review-\(placement)-\(Int(size.width))x\(Int(size.height)).png")
+        #expect(canvas() === paper)
+        // Apple's palette follows the first responder.
+        #expect(paper.isFirstResponder)
     }
 }
