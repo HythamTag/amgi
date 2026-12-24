@@ -79,7 +79,7 @@ Test these failures with `CollectionTransitionTests`.
 Put reusable operations in shared modules. Check direct dependencies in `Project.swift`, not only imports.
 The following list omits the `Feature` suffix:
 
-- `Decks → Browse, Review`
+- `Decks → Browse`
 - `Review → Browse, Templates`
 - `Reader → Browse`
 - `Settings → Browse, Review, Sync, Templates`

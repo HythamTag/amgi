@@ -11,12 +11,10 @@ import AnkiKit
 import CasePaths
 
 /// Single source of truth for every modal axis on the deck-detail screen:
-/// full-screen review, sheets, and alerts. (There was a fourth, `importer`,
-/// until import was consolidated into the Library toolbar on 2026-09-18.)
+/// sheets and alerts. Studying is not one of them: the app's root opens it for
+/// every screen, through `LibraryActions.study`.
 @CasePathable
 enum DeckDetailDestination {
-    /// Studies this deck, or the session deck Custom Study made.
-    case review(DeckID)
     case alert(DeckDetailAlert)
     case sheet(DeckDetailSheet)
 }

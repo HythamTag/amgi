@@ -17,8 +17,9 @@ import SwiftUI
 import Theme
 import SyncFeature
 
-/// The app's top level. A tab bar that iPad can turn into a sidebar; each tab
-/// owns its navigation. Side effects go to the host through closures and
+/// The app's top level. The tab bar stays a bar: Library, Subjects, Browse and
+/// Settings have a list at the side, and a second sidebar would stand next to
+/// it. Each tab owns its navigation. Side effects go to the host through closures and
 /// `\.startSync`, so this view holds no I/O or sync state.
 ///
 /// `refreshID` is *handed to* the tabs that reload from it, not applied as an
@@ -76,7 +77,7 @@ struct MainTabView: View {
                 SettingsView(onSwitchProfile: { await switchProfile(to: $0) })
             }
         }
-        .tabViewStyle(.sidebarAdaptable)
+        .tabViewStyle(.tabBarOnly)
         .background {
             Button(L("Settings")) { selection = .settings }
                 .keyboardShortcut(",", modifiers: .command)

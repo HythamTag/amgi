@@ -37,7 +37,7 @@ package struct StatsDashboardView: View {
         )
         .scrollContentBackground(.hidden)
         .background(palette.background)
-        .navigationTitle(L("Statistics"))
+        .navigationTitle(L("Stats"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {

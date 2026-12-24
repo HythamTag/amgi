@@ -54,7 +54,9 @@ struct DeckConfigView: View {
                 onDelete: { Task { await model.deletePreset() } },
                 onDiscard: onDismiss
             ))
-            .task { await model.loadConfig() }
+            // Also runs on the way back from an inner page. Loading again would
+            // throw away what was changed there.
+            .task { if !model.hasLoadedConfig { await model.loadConfig() } }
     }
 
     @ToolbarContentBuilder

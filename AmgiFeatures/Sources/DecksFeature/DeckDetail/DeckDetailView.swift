@@ -55,16 +55,12 @@ struct DeckDetailView: View {
 
     var body: some View {
         contentWithToolbar
-            .modifier(SheetCoverModifier(
+            .modifier(SheetModifier(
                 destination: $destination,
-                onReviewDismiss: {
-                    destination = nil
-                    store.invalidateAll()
-                },
                 onSheetDismiss: {
                     guard let session = newSession else { return }
                     newSession = nil
-                    destination = .review(session)
+                    actions.study(session)
                 },
                 sheetContent: { sheet in AnyView(sheetContent(for: sheet)) }
             ))
@@ -123,7 +119,7 @@ struct DeckDetailView: View {
                 )
                 .padding(.vertical, AmgiSpacing.sm)
                 if model.counts.total > 0 {
-                    StudyButton(title: L("Study")) { destination = .review(deck.id) }
+                    StudyButton(title: L("Study")) { actions.study(deck.id) }
                         .accessibilityIdentifier("deck.study")
                 } else {
                     Label(L("All done for today"), systemImage: "checkmark.circle.fill")
@@ -202,7 +198,7 @@ struct DeckDetailView: View {
     private var toolbarContent: some ToolbarContent {
         if !deck.isFiltered {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(L("Add Note"), systemImage: "square.and.pencil") { destination = .sheet(.addNote) }
+                Button(L("Add Note…"), systemImage: "square.and.pencil") { destination = .sheet(.addNote) }
                     .keyboardShortcut("n", modifiers: .command)
             }
         }

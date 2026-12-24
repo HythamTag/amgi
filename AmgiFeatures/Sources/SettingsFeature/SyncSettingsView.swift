@@ -41,10 +41,9 @@ struct SyncSettingsView: View {
         }
         .syncLoginSheet(isPresented: $showLogin, onSuccess: refreshAccount)
         .onAppear(perform: refreshAccount)
-        .confirmationDialog(
+        .alert(
             L("Disable Sync?"),
-            isPresented: $showDisableConfirm,
-            titleVisibility: .visible
+            isPresented: $showDisableConfirm
         ) {
             Button(L("Disable"), role: .destructive) { disableSync() }
             Button(L("Cancel"), role: .cancel) {}

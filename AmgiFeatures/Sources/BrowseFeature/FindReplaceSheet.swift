@@ -49,7 +49,7 @@ struct FindReplaceSheet: View {
                 ToolbarItem(placement: .confirmationAction) { replaceControl }
             }
             .interactiveDismissDisabled(model.isWorking)
-            .confirmationDialog(L("Replace in notes?"), isPresented: $confirming, titleVisibility: .visible) {
+            .alert(L("Replace in notes?"), isPresented: $confirming) {
                 confirmActions
             } message: {
                 Text(confirmMessage, bundle: .module)

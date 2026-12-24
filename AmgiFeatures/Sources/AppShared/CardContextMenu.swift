@@ -101,7 +101,7 @@ public struct CardActionSections: View {
                 Label(L("Forget Card"), systemImage: "arrow.counterclockwise")
             }
             Button { model.showSetDueDate = true } label: {
-                Label(L("Set Due Date"), systemImage: "calendar.badge.clock")
+                Label(L("Set Due Date…"), systemImage: "calendar.badge.clock")
             }
         }
 
@@ -125,7 +125,7 @@ public struct CardActionSections: View {
 
             Section {
                 Button(role: .destructive) { confirmDeleteNote = true } label: {
-                    Label(L("Delete Note"), systemImage: "trash")
+                    Label(L("Delete Note…"), systemImage: "trash")
                 }
             }
         }
@@ -181,10 +181,9 @@ private struct CardActionPresentations: ViewModifier {
             } message: {
                 Text(model.errorMessage ?? L("An unknown error occurred."))
             }
-            .confirmationDialog(
+            .alert(
                 L("Delete this note?"),
-                isPresented: $confirmDeleteNote,
-                titleVisibility: .visible
+                isPresented: $confirmDeleteNote
             ) {
                 Button(L("Delete"), role: .destructive) {
                     guard let noteId else { return }

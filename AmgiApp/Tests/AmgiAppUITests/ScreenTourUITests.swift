@@ -21,7 +21,7 @@ final class ScreenTourUITests: XCTestCase {
         tap(app.staticTexts["Machine Learning"].firstMatch)
         sheet("a-custom-study", menu: "More", item: "Custom Study…")
         sheet("b-deck-options", menu: "More", item: "Deck Options…")
-        sheet("c-add-note", menu: "Add Note", item: nil)
+        sheet("c-add-note", menu: "Add Note…", item: nil)
 
         open("Browse")
         let note = app.cells.firstMatch
@@ -36,6 +36,31 @@ final class ScreenTourUITests: XCTestCase {
             tap(app.buttons[page].firstMatch)
             shot("details-h-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))")
         }
+    }
+
+    /// What is changed on an inner page of the options is still there after
+    /// going back and in again.
+    func testDeckOptionsKeepChanges() {
+        launch(.portrait, .light)
+        tap(app.staticTexts["Machine Learning"].firstMatch)
+        tap(app.buttons["More"].firstMatch)
+        tap(app.buttons["Deck Options…"].firstMatch)
+        let page = app.buttons["Bury siblings"].firstMatch
+        XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !(page.exists && page.isHittable) { app.swipeUp() }
+        tap(page)
+
+        let toggle = app.switches.firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        let before = toggle.value as? String
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let after = app.switches.firstMatch.value as? String
+        XCTAssertNotEqual(before, after)
+        tap(app.navigationBars["Bury siblings"].buttons.firstMatch)
+        tap(page)
+        XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.switches.firstMatch.value as? String, after)
+        shot("options-kept")
     }
 
     /// Writes on a slide, circles its formula and writes the derivation.

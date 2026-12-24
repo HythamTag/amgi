@@ -56,10 +56,9 @@ struct AccountsSettingsView: View {
         .sheet(isPresented: Binding($destination.add)) {
             addProfileSheet
         }
-        .confirmationDialog(
+        .alert(
             L("Delete \(pendingDelete?.displayName ?? "")?"),
             isPresented: Binding($destination.confirmDelete),
-            titleVisibility: .visible,
             presenting: pendingDelete
         ) { account in
             Button(L("Delete profile only"), role: .destructive) {

@@ -69,10 +69,9 @@ struct StartupErrorView: View {
         .padding(AmgiSpacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .themedRoot()
-        .confirmationDialog(
+        .alert(
             L("Reset this profile's collection?"),
-            isPresented: $showResetConfirm,
-            titleVisibility: .visible
+            isPresented: $showResetConfirm
         ) {
             Button(L("Delete Collection"), role: .destructive) { reset() }
             Button(L("Cancel"), role: .cancel) {}

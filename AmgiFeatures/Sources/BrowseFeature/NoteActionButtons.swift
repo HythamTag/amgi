@@ -42,7 +42,7 @@ struct NoteActionButtons: View {
                 Button(L("Remove Mark"), systemImage: "star.slash") { run(.unmark) }
                 Button(L("Add Tags…"), systemImage: "tag") { present(.tags(ids)) }
                 if ids.count > 1 {
-                    Button(L("Find & Replace"), systemImage: "text.magnifyingglass") {
+                    Button(L("Find & Replace…"), systemImage: "text.magnifyingglass") {
                         present(.findReplace(ids))
                     }
                 }

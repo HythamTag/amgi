@@ -5,6 +5,7 @@
 //  Created by Vladimir Gusev on 14.05.2026.
 //
 
+import CasePaths
 import SwiftUI
 import Theme
 import SwiftNavigation
@@ -39,8 +40,18 @@ struct DeckConfigPresentations: ViewModifier {
                     fallbackPresetName: fallbackPresetName
                 )
             }
-            .sheet(item: $destination.prompt) { prompt in
-                promptSheet(prompt)
+            .alert(
+                promptTitle,
+                isPresented: Binding($destination.prompt),
+                presenting: destination?[case: \.prompt]
+            ) { prompt in
+                TextField(L("Preset name"), text: prompt == .createPreset ? $newPresetName : $renamePresetDraft)
+                Button(L("Cancel"), role: .cancel) {}
+                Button(prompt == .createPreset ? L("Create") : L("Rename")) { confirm(prompt) }
+            } message: { prompt in
+                if prompt == .createPreset {
+                    Text("Cloned from \(currentPresetName.map { "\"\($0)\"" } ?? L("the current preset")) and selected for this deck.", bundle: .module)
+                }
             }
             .navigationDestination(item: $destination.route) { route in
                 switch route {
@@ -50,29 +61,14 @@ struct DeckConfigPresentations: ViewModifier {
             }
     }
 
-    @ViewBuilder
-    private func promptSheet(_ prompt: DeckConfigPrompt) -> some View {
-        switch prompt {
-        case .createPreset:
-            TextPromptSheet(
-                title: L("Add Preset"),
-                placeholder: L("Preset name"),
-                footer: L("Cloned from \(currentPresetName.map { "\"\($0)\"" } ?? L("the current preset")) and selected for this deck."),
-                confirmLabel: L("Create"),
-                isValid: { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
-                onConfirm: { _ in await onCreate() },
-                text: $newPresetName
-            )
-        case .renamePreset:
-            TextPromptSheet(
-                title: L("Rename Preset"),
-                placeholder: L("Preset name"),
-                footer: nil,
-                confirmLabel: L("Save"),
-                isValid: { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
-                onConfirm: { _ in await onRename() },
-                text: $renamePresetDraft
-            )
+    private var promptTitle: String {
+        destination?[case: \.prompt] == .renamePreset ? L("Rename Preset") : L("Add Preset")
+    }
+
+    private func confirm(_ prompt: DeckConfigPrompt) {
+        Task {
+            let failure = await (prompt == .createPreset ? onCreate() : onRename())
+            if let failure { destination = .alert(.presetError(failure)) }
         }
     }
 }

@@ -245,10 +245,9 @@ private struct BackupAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog(
+            .alert(
                 L("Delete backup?"),
                 isPresented: Binding($destination.confirmDelete),
-                titleVisibility: .visible,
                 presenting: pendingDelete
             ) { entry in
                 Button(L("Delete"), role: .destructive) { onDelete(entry) }

@@ -175,7 +175,6 @@ let project = AmgiModule.project(
                 .target(name: "AppCore"),
                 .target(name: "AppShared"),
                 .target(name: "BrowseFeature"),
-                .target(name: "ReviewFeature"),
                 .project(target: "AnkiKit", path: .relativeToRoot(".")),
                 .project(target: "AnkiClients", path: .relativeToRoot(".")),
                 .project(target: "Theme", path: .relativeToRoot("AmgiUI")),

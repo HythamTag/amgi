@@ -44,10 +44,9 @@ struct AddImageOcclusionNoteView: View {
             .navigationBarTitleDisplayMode(.inline)
             .task { await model.loadDecks() }
             .interactiveDismissDisabled(model.hasUnsavedChanges)
-            .confirmationDialog(
+            .alert(
                 L("Discard this note?"),
-                isPresented: $showDiscardConfirm,
-                titleVisibility: .visible
+                isPresented: $showDiscardConfirm
             ) {
                 Button(L("Discard"), role: .destructive) { dismiss() }
                 Button(L("Cancel"), role: .cancel) {}

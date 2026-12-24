@@ -8,19 +8,20 @@ package import SwiftUI
 import Theme
 import UI
 
-/// One folder for each subject: PDFs, handwritten notes and the deck.
+/// The subjects in a list, with the selected one beside it. On iPhone the
+/// subject opens on top of the list.
 package struct SubjectsView: View {
     private let files: SubjectFiles
     private let onStudy: (DeckID) -> Void
 
-    @Environment(\.palette) private var palette
     @State private var subjects: [Subject] = []
-    @State private var path: [Subject] = []
+    @State private var selection: Subject?
     @State private var isNaming = false
     @State private var renamed: Subject?
     @State private var name = ""
     @State private var deleted: Subject?
     @State private var error: String?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     package init(onStudy: @escaping (DeckID) -> Void) {
         files = SubjectFiles()
@@ -28,70 +29,91 @@ package struct SubjectsView: View {
     }
 
     package var body: some View {
-        NavigationStack(path: $path) {
+        NavigationSplitView {
             list
-                .navigationTitle(L("Subjects"))
-                .navigationBarTitleDisplayMode(.large)
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button(L("New Subject"), systemImage: "plus") { startNaming(nil) }
-                            .accessibilityIdentifier("subjects.new")
-                    }
-                }
-                .navigationDestination(for: Subject.self) { subject in
-                    SubjectView(subject: subject, files: files, onStudy: onStudy)
-                }
+        } detail: {
+            NavigationStack { page }
+                .id(selection)
         }
+        .navigationSplitViewStyle(.balanced)
         .onAppear(perform: load)
         .alert(renamed == nil ? L("New Subject") : L("Rename Subject"), isPresented: $isNaming) {
             TextField(L("Name"), text: $name)
             Button(L("Cancel"), role: .cancel) {}
             Button(renamed == nil ? L("Create") : L("Rename"), action: saveName)
         }
-        .confirmationDialog(
-            L("Delete “\(deleted?.name ?? "")”?"), isPresented: Binding(
-                get: { deleted != nil }, set: { if !$0 { deleted = nil } }
-            ), titleVisibility: .visible, presenting: deleted
+        .alert(
+            L("Delete “\(deleted?.name ?? "")”?"),
+            isPresented: Binding(get: { deleted != nil }, set: { if !$0 { deleted = nil } }),
+            presenting: deleted
         ) { subject in
             Button(L("Delete"), role: .destructive) { delete(subject) }
+            Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
             Text("Its PDFs in Amgi, your notes and everything you wrote on them are deleted. This can't be undone. Your cards stay.", bundle: .module)
         }
         .subjectError($error)
     }
 
+    // MARK: List
+
     private var list: some View {
-        List {
+        List(selection: $selection) {
             ForEach(subjects) { subject in
                 NavigationLink(value: subject) {
-                    SubjectRow(subject: subject, contents: files.contents(of: subject))
+                    Label(subject.name, systemImage: "folder")
                 }
-                .contextMenu { actions(for: subject) }
-                .swipeActions(edge: .trailing) { actions(for: subject) }
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button(L("Delete"), systemImage: "trash", role: .destructive) { deleted = subject }
+                    Button(L("Rename"), systemImage: "pencil") { startNaming(subject) }
+                }
+                .contextMenu {
+                    Button(L("Rename…"), systemImage: "pencil") { startNaming(subject) }
+                    Button(L("Delete…"), systemImage: "trash", role: .destructive) { deleted = subject }
+                }
             }
-            .groupedRows()
         }
-        .groupedPage()
-        .overlay {
-            if subjects.isEmpty {
-                ContentUnavailableView {
-                    Label(L("No Subjects"), systemImage: "folder")
-                } description: {
-                    Text("A subject keeps your lecture PDFs, your notes and your deck in one place.", bundle: .module)
-                } actions: {
-                    Button(L("New Subject")) { startNaming(nil) }
-                        .buttonStyle(.borderedProminent)
-                }
+        .listStyle(.sidebar)
+        .navigationTitle(L("Subjects"))
+        .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 420)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(L("New Subject…"), systemImage: "plus") { startNaming(nil) }
+                    .accessibilityIdentifier("subjects.new")
             }
+        }
+        .overlay {
+            // Beside the list, the page says it.
+            if subjects.isEmpty, sizeClass == .compact { noSubjects }
         }
     }
 
+    // MARK: Page
+
     @ViewBuilder
-    private func actions(for subject: Subject) -> some View {
-        Button(L("Delete…"), systemImage: "trash") { deleted = subject }
-            .tint(palette.danger)
-        Button(L("Rename…"), systemImage: "pencil") { startNaming(subject) }
+    private var page: some View {
+        if let selection {
+            SubjectView(
+                subject: selection, files: files, onStudy: onStudy,
+                onRename: { startNaming(selection) }, onDelete: { deleted = selection }
+            )
+        } else {
+            noSubjects
+        }
     }
+
+    private var noSubjects: some View {
+        ContentUnavailableView {
+            Label(L("No Subjects"), systemImage: "folder")
+        } description: {
+            Text("A subject keeps your lecture PDFs, your notes and your deck in one place.", bundle: .module)
+        } actions: {
+            Button(L("New Subject…")) { startNaming(nil) }
+                .buttonStyle(.borderedProminent)
+        }
+    }
+
+    // MARK: Actions
 
     private func load() {
         do {
@@ -99,6 +121,10 @@ package struct SubjectsView: View {
         } catch {
             self.error = error.localizedDescription
         }
+        // The Files app can change the folders too.
+        if let selected = selection, !subjects.contains(selected) { selection = nil }
+        // Beside the list there is always a page.
+        if sizeClass == .regular, selection == nil { selection = subjects.first }
     }
 
     private func startNaming(_ subject: Subject?) {
@@ -109,12 +135,9 @@ package struct SubjectsView: View {
 
     private func saveName() {
         do {
-            if let renamed {
-                _ = try files.rename(renamed, to: name)
-            } else {
-                path = [try files.create(name)]
-            }
+            let saved = try renamed.map { try files.rename($0, to: name) } ?? files.create(name)
             load()
+            selection = subjects.first { $0.id == saved.id }
         } catch {
             self.error = error.localizedDescription
         }
@@ -127,31 +150,6 @@ package struct SubjectsView: View {
             self.error = error.localizedDescription
         }
         load()
-    }
-}
-
-private struct SubjectRow: View {
-    let subject: Subject
-    let contents: SubjectContents
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        HStack(spacing: AmgiSpacing.md) {
-            Image(systemName: "folder.fill")
-                .foregroundStyle(palette.accent)
-                .frame(width: 30)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(subject.name)
-                    .amgiFont(.body)
-                    .foregroundStyle(palette.textPrimary)
-                Text(verbatim: L("\(contents.documents.count) PDFs") + " · " + L("\(contents.notes.count) notes"))
-                    .amgiFont(.caption)
-                    .foregroundStyle(palette.textSecondary)
-            }
-        }
-        .frame(minHeight: 44)
     }
 }
 

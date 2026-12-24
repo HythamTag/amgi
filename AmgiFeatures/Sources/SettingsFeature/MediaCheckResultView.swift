@@ -50,10 +50,9 @@ struct MediaCheckResultView: View {
         } message: {
             Text(model.actionMessage ?? "")
         }
-        .confirmationDialog(
+        .alert(
             L("Empty trash?"),
-            isPresented: $showEmptyTrashConfirm,
-            titleVisibility: .visible
+            isPresented: $showEmptyTrashConfirm
         ) {
             Button(L("Empty Trash"), role: .destructive) {
                 Task { await model.emptyTrash() }

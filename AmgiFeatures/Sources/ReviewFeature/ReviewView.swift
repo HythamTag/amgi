@@ -70,6 +70,7 @@ package struct ReviewView: View {
             openLinksExternally: openLinksExternally,
             cardContentAlignment: cardContentAlignment,
             tapLookup: tapLookup && hasDictionary,
+            hasDictionary: hasDictionary,
             showNextReviewTime: showNextReviewTime,
             destination: $destination,
             onDismiss: onDismiss

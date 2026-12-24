@@ -41,10 +41,9 @@ package struct AddNoteView: View {
                 .navigationTitle(L("Add Note"))
                 .navigationBarTitleDisplayMode(.inline)
                 .interactiveDismissDisabled(model.hasUnsavedChanges || recordingActive || model.isSaving)
-                .confirmationDialog(
+                .alert(
                     L("Discard this note?"),
-                    isPresented: $showDiscardConfirm,
-                    titleVisibility: .visible
+                    isPresented: $showDiscardConfirm
                 ) {
                     Button(L("Discard"), role: .destructive) {
                         #if canImport(UIKit)

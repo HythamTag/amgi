@@ -106,9 +106,9 @@ package struct BrowseView: View {
 
     private var addMenu: some View {
         Menu {
-            Button(L("Add Note"), systemImage: "square.and.pencil") { destination = .addNote }
+            Button(L("Add Note…"), systemImage: "square.and.pencil") { destination = .addNote }
                 .keyboardShortcut("n", modifiers: .command)
-            Button(L("Add Image Occlusion"), systemImage: "rectangle.on.rectangle") {
+            Button(L("Add Image Occlusion…"), systemImage: "rectangle.on.rectangle") {
                 destination = .addImageOcclusion
             }
         } label: {
@@ -139,7 +139,7 @@ package struct BrowseView: View {
                     .keyboardShortcut("f", modifiers: .command)
                 Button(L("Tags…"), systemImage: "tag") { destination = .allTags }
                 Button(L("Find Duplicates"), systemImage: "doc.on.doc") { destination = .duplicates }
-                Button(L("Find & Replace"), systemImage: "text.magnifyingglass") {
+                Button(L("Find & Replace…"), systemImage: "text.magnifyingglass") {
                     destination = .findReplace([])
                 }
             }
@@ -262,7 +262,7 @@ struct BrowseList: View {
                 } description: {
                     Text("Notes you add or import appear here.", bundle: .module)
                 } actions: {
-                    Button(L("Add Note")) { present(.addNote) }
+                    Button(L("Add Note…")) { present(.addNote) }
                 }
             } else {
                 ContentUnavailableView.search(text: model.searchText)

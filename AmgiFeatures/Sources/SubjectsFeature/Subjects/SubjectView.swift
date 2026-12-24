@@ -28,6 +28,8 @@ struct SubjectView: View {
     let subject: Subject
     let files: SubjectFiles
     let onStudy: (DeckID) -> Void
+    let onRename: () -> Void
+    let onDelete: () -> Void
 
     @Environment(\.palette) private var palette
     @State private var contents = SubjectContents()
@@ -48,17 +50,9 @@ struct SubjectView: View {
         }
         .groupedPage()
         .navigationTitle(subject.name)
-        .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Menu {
-                    Button(L("PDFs or a Folder…"), systemImage: "doc.badge.plus") { isAdding = true }
-                    Button(L("New Note…"), systemImage: "square.and.pencil", action: startNote)
-                } label: {
-                    Label(L("Add"), systemImage: "plus")
-                }
-                .accessibilityIdentifier("subjects.add")
-            }
+            ToolbarItem(placement: .topBarTrailing) { addMenu }
+            ToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
         .onAppear(perform: load)
         .fileImporter(
@@ -80,16 +74,47 @@ struct SubjectView: View {
             Button(L("Cancel"), role: .cancel) {}
             Button(L("Create"), action: createNote)
         }
-        .confirmationDialog(
-            L("Delete “\(deleted?.name ?? "")”?"), isPresented: Binding(
-                get: { deleted != nil }, set: { if !$0 { deleted = nil } }
-            ), titleVisibility: .visible, presenting: deleted
+        .alert(
+            L("Delete “\(deleted?.name ?? "")”?"),
+            isPresented: Binding(get: { deleted != nil }, set: { if !$0 { deleted = nil } }),
+            presenting: deleted
         ) { file in
             Button(L("Delete"), role: .destructive) { delete(file) }
+            Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
             Text("Everything you wrote on it is deleted too. This can't be undone.", bundle: .module)
         }
         .subjectError($error)
+    }
+
+    // MARK: Toolbar
+
+    private var addMenu: some View {
+        Menu {
+            Button(L("PDFs or a Folder…"), systemImage: "doc.badge.plus") { isAdding = true }
+            Button(L("New Note…"), systemImage: "square.and.pencil", action: startNote)
+        } label: {
+            Label(L("Add"), systemImage: "plus")
+        }
+        .accessibilityIdentifier("subjects.add")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Section {
+                Button(L("Choose Deck…"), systemImage: "rectangle.stack") { picksDeck = true }
+                if settings.deckID != nil {
+                    Button(L("Remove Deck"), systemImage: "minus.circle") { change { $0 = SubjectSettings() } }
+                }
+            }
+            Section {
+                Button(L("Rename Subject…"), systemImage: "pencil", action: onRename)
+                Button(L("Delete Subject…"), systemImage: "trash", role: .destructive, action: onDelete)
+            }
+        } label: {
+            Label(L("More"), systemImage: "ellipsis")
+        }
+        .accessibilityIdentifier("subjects.more")
     }
 
     // MARK: Deck
@@ -100,13 +125,9 @@ struct SubjectView: View {
                 Button { onStudy(DeckID(id)) } label: {
                     row(settings.deckName?.components(separatedBy: "::").last ?? L("Deck"), detail: L("Study now"), symbol: "rectangle.stack")
                 }
-                .contextMenu {
-                    Button(L("Choose Another Deck…"), systemImage: "rectangle.stack.badge.plus") { picksDeck = true }
-                    Button(L("Remove from Subject"), systemImage: "minus.circle") { change { $0 = SubjectSettings() } }
-                }
             } else {
                 Button { picksDeck = true } label: {
-                    row(L("Choose a Deck…"), detail: nil, symbol: "rectangle.stack.badge.plus")
+                    row(L("Choose Deck…"), detail: nil, symbol: "rectangle.stack.badge.plus")
                 }
             }
         } header: {
@@ -153,8 +174,8 @@ struct SubjectView: View {
     private var noteSection: some View {
         Section {
             ForEach(contents.notes) { fileRow($0, symbol: "square.and.pencil", detail: nil) }
-            Button(action: startNote) {
-                row(L("New Note…"), detail: nil, symbol: "plus")
+            if contents.notes.isEmpty {
+                Button(action: startNote) { row(L("New Note…"), detail: nil, symbol: "plus") }
             }
         } header: {
             Text("Notes", bundle: .module)
@@ -166,9 +187,8 @@ struct SubjectView: View {
 
     private func fileRow(_ file: SubjectFile, symbol: String, detail: String?) -> some View {
         Button { show(file) } label: { row(file.name, detail: detail, symbol: symbol) }
-            .swipeActions(edge: .trailing) {
-                Button(L("Delete…"), systemImage: "trash") { deleted = file }
-                    .tint(palette.danger)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(L("Delete"), systemImage: "trash", role: .destructive) { deleted = file }
             }
             .contextMenu {
                 Button(L("Delete…"), systemImage: "trash", role: .destructive) { deleted = file }

@@ -64,10 +64,9 @@ struct MaintenanceView: View {
         }
         .navigationTitle(L("Maintenance"))
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(
+        .alert(
             L("Reset Everything?"),
             isPresented: $showResetConfirm,
-            titleVisibility: .visible,
             presenting: resetProfileID
         ) { profileID in
             Button(L("Reset"), role: .destructive) { Task { await model.resetEverything(for: profileID) } }

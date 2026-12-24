@@ -177,10 +177,9 @@ private struct WorkspacePresentations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog(
+            .alert(
                 L("Discard changes?"),
-                isPresented: $destination.discardConfirmation,
-                titleVisibility: .visible
+                isPresented: $destination.discardConfirmation
             ) {
                 Button(L("Discard"), role: .destructive) { onDiscard() }
                 Button(L("Cancel"), role: .cancel) {}

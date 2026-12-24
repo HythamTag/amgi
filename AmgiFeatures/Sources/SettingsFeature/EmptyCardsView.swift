@@ -127,10 +127,9 @@ private struct EmptyCardsPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .confirmationDialog(
+            .alert(
                 L("Delete empty cards?"),
-                isPresented: $destination.confirmDeleteAll,
-                titleVisibility: .visible
+                isPresented: $destination.confirmDeleteAll
             ) {
                 Button(L("Delete"), role: .destructive, action: onConfirmDeleteAll)
                 Button(L("Cancel"), role: .cancel) {}

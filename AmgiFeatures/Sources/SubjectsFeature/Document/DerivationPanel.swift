@@ -44,8 +44,9 @@ struct DerivationPanel: View {
             Button(L("Cancel"), role: .cancel) {}
             Button(L("Rename")) { model.rename(derivation, to: newTitle) }
         }
-        .confirmationDialog(L("Delete this derivation?"), isPresented: $confirmsDelete, titleVisibility: .visible) {
+        .alert(L("Delete this derivation?"), isPresented: $confirmsDelete) {
             Button(L("Delete"), role: .destructive) { model.delete(derivation) }
+            Button(L("Cancel"), role: .cancel) {}
         } message: {
             Text("Its writing is deleted too. The document stays as it is.", bundle: .module)
         }

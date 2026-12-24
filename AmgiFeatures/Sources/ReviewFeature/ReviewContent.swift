@@ -33,6 +33,7 @@ struct ReviewContent: View {
     let openLinksExternally: Bool
     let cardContentAlignment: String
     let tapLookup: Bool
+    var hasDictionary = false
     let showNextReviewTime: Bool
     @Binding var destination: ReviewDestination?
     let onDismiss: () -> Void
@@ -100,6 +101,7 @@ struct ReviewContent: View {
                     CardActionsMenu(
                         session: session,
                         cardActions: cardActions,
+                        showsLookup: hasDictionary,
                         destination: $destination,
                         confirmDeleteNote: $confirmDeleteNote
                     )
@@ -345,6 +347,7 @@ private struct ReviewUndoButton: View {
 private struct CardActionsMenu: View {
     let session: ReviewSession
     let cardActions: CardContextMenuModel
+    let showsLookup: Bool
     @Binding var destination: ReviewDestination?
     @Binding var confirmDeleteNote: Bool
 
@@ -376,13 +379,9 @@ private struct CardActionsMenu: View {
                 }
                 .disabled(session.currentTemplateTarget == nil)
 
-                Button {
+                if showsLookup {
                     // Empty initial query opens the popup focused for typing.
-                    // Future enhancement: forward CardWebView text-selection so
-                    // the query is pre-populated.
-                    destination = .lookup("")
-                } label: {
-                    Label(L("Look Up"), systemImage: "character.book.closed")
+                    Button(L("Look Up…"), systemImage: "character.book.closed") { destination = .lookup("") }
                 }
 
                 Button {
@@ -410,7 +409,7 @@ private struct CardActionsMenu: View {
                 )
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: "ellipsis")
                 .foregroundStyle(
                     cardActions.currentFlag == 0
                         ? (chromeForeground ?? palette.accent)

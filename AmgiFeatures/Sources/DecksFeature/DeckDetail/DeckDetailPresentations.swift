@@ -10,7 +10,6 @@ import AnkiKit
 import Theme
 import SwiftNavigation
 import SwiftUINavigation
-import ReviewFeature
 import UniformTypeIdentifiers  // UTType.data
 
 // Two ViewModifiers split out from `DeckDetailView.body` so the SwiftUI
@@ -18,17 +17,13 @@ import UniformTypeIdentifiers  // UTType.data
 // wrappers on the closure returns keep the outer body type stable across
 // sheet/alert variants.
 
-struct SheetCoverModifier: ViewModifier {
+struct SheetModifier: ViewModifier {
     let destination: Binding<DeckDetailDestination?>
-    let onReviewDismiss: () -> Void
     let onSheetDismiss: () -> Void
     let sheetContent: (DeckDetailSheet) -> AnyView
 
     func body(content: Content) -> some View {
         content
-            .fullScreenCover(item: destination.review) { deckId in
-                ReviewView(deckId: deckId) { onReviewDismiss() }
-            }
             .sheet(item: destination.sheet, onDismiss: onSheetDismiss) { sheet in
                 sheetContent(sheet)
             }
