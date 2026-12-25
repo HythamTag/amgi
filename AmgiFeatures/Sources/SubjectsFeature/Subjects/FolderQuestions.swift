@@ -99,7 +99,7 @@ extension FolderTint {
     }
 }
 
-private struct ExamDateSheet: View {
+struct ExamDateSheet: View {
     let store: FolderStore
     let subject: Subject
 

@@ -49,6 +49,8 @@ package struct SubjectView: View {
     @State private var renamed: SubjectFile?
     @State private var newName = ""
     @State private var deleted: SubjectFile?
+    @State private var planned: PlanTaskDraft?
+    @State private var numbers = PlanNumbers()
     @State private var error: String?
 
     package init(subject: Subject, store: FolderStore, actions: LibraryActions) {
@@ -96,6 +98,7 @@ package struct SubjectView: View {
         .sheet(isPresented: $picksDeck) {
             DeckPickerSheet(title: L("Cards of This Folder")) { connect($0.id, name: $0.name) }
         }
+        .sheet(item: $planned) { TaskSheet(store: store, numbers: numbers, draft: $0) }
         .sheet(isPresented: $showsSlides) { CardsAndSlidesView(subject: subject, store: store) }
         .sheet(item: $newNotebook) { kind in
             NotebookSheet(kind: kind, purpose: .new(folder: subject.name), notebook: kind.paper) { name, notebook in
@@ -343,6 +346,8 @@ package struct SubjectView: View {
                 Button(L("Delete"), systemImage: "trash", role: .destructive) { deleted = file }
             }
             .contextMenu {
+                Button(L("Add to the Plan…"), systemImage: "calendar.badge.plus") { planned = .file(file, subject) }
+                    .accessibilityIdentifier("subjects.plan")
                 Button(L("Rename…"), systemImage: "pencil") {
                     newName = file.name
                     renamed = file

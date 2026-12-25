@@ -16,13 +16,17 @@ import UI
 /// selected one beside it. On iPhone a category opens on top of the list.
 package struct SettingsView: View {
     private let onSwitchProfile: (AmgiAccount) async -> Void
+    private let onDone: (() -> Void)?
 
-    /// - Parameter onSwitchProfile: profile switching closes/reopens the
-    ///   collection, cancels sync and flips the keychain anchor — composition-
-    ///   root work that lives in `RootFeature/ProfileSwitching.swift`. Same
-    ///   shape as `LibraryView.onSwitchProfile`.
-    package init(onSwitchProfile: @escaping (AmgiAccount) async -> Void) {
+    /// - Parameters:
+    ///   - onSwitchProfile: profile switching closes/reopens the collection,
+    ///     cancels sync and flips the keychain anchor — composition-root work
+    ///     that lives in `RootFeature/ProfileSwitching.swift`. Same shape as
+    ///     `LibraryView.onSwitchProfile`.
+    ///   - onDone: closes the settings where they are a sheet.
+    package init(onSwitchProfile: @escaping (AmgiAccount) async -> Void, onDone: (() -> Void)? = nil) {
         self.onSwitchProfile = onSwitchProfile
+        self.onDone = onDone
     }
 
     @State private var selection: SettingsCategory?
@@ -72,6 +76,13 @@ package struct SettingsView: View {
         }
         .groupedPage()
         .navigationTitle(L("Settings"))
+        .toolbar {
+            if let onDone {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Done"), action: onDone).accessibilityIdentifier("settings.done")
+                }
+            }
+        }
         .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 420)
     }
 

@@ -5,7 +5,9 @@ import XCTest
 final class WordSpotlightUITests: XCTestCase {
     func testSettingsEntryRequiresConfirmedSource() {
         let app = launchApp()
-        let settings = app.tabBars.buttons["Settings"]
+        // On iPhone Settings is a button on Home.
+        let onHome = app.buttons["home.settings"].firstMatch
+        let settings = onHome.waitForExistence(timeout: 10) ? onHome : app.tabBars.buttons["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         let language = app.buttons["settings.language"]

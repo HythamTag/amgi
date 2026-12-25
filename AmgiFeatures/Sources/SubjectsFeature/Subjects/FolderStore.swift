@@ -4,6 +4,7 @@
 //
 
 package import AnkiKit
+package import AppCore
 package import Foundation
 package import Observation
 import Theme
@@ -21,6 +22,8 @@ package final class FolderStore {
     private(set) var settings: [Subject.ID: SubjectSettings] = [:]
     let files: SubjectFiles
     let recent: RecentFiles
+    /// What someone wants to do on which day.
+    package let plan: PlanStore
 
     /// The questions that are open now; `folderQuestions` shows them.
     var naming: Naming?
@@ -36,10 +39,12 @@ package final class FolderStore {
     init(files: SubjectFiles, recent: RecentFiles) {
         self.files = files
         self.recent = recent
+        plan = PlanStore(root: files.root)
     }
 
     /// Also after the Files app may have changed the folders.
     package func load() {
+        plan.load()
         do {
             let found = try files.subjects()
             settings = Dictionary(uniqueKeysWithValues: found.map { ($0.id, files.settings(of: $0)) })
@@ -105,6 +110,8 @@ package final class FolderStore {
     /// Changes when a folder gets another deck or exam.
     package var examPlansKey: [Subject.ID: Date] { settings.compactMapValues { $0.deckID == nil ? nil : $0.examDate } }
 
+    package var examDays: [StudyDay] { settings.values.compactMap(\.examDate).map { StudyDay($0) } }
+
     // MARK: Questions
 
     package func startNew() {
@@ -126,6 +133,7 @@ package final class FolderStore {
             case .rename(let old):
                 saved = try files.rename(old, to: nameField)
                 recent.rename(folder: old.id, to: saved.id)
+                plan.change { $0.rename(folder: old.id, to: saved.id) }
             }
             load()
             return subjects.first { $0.id == saved.id }
@@ -139,6 +147,7 @@ package final class FolderStore {
         do {
             try files.delete(subject)
             recent.remove(folder: subject.id)
+            plan.change { $0.remove(folder: subject.id) }
         } catch {
             self.error = error.localizedDescription
         }

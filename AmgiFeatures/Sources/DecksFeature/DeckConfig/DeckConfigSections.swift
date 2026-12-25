@@ -5,9 +5,10 @@
 //  Created by Vladimir Gusev on 14.05.2026.
 //
 
+import AnkiKit
 import SwiftUI
 import Theme
-import AnkiKit
+import UI
 
 // Section structs for the deck-options Form. Each is dedicated so SwiftUI can
 // skip its body when its inputs don't change — e.g. tapping a Stepper in
@@ -405,43 +406,6 @@ struct ApplySection: View {
             Toggle(L("Apply to subdecks"), isOn: $applyToChildren)
         } footer: {
             Text("Settings will be applied to this deck and any nested subdecks that share its preset.", bundle: .module)
-        }
-    }
-}
-
-/// A whole number to type, with a stepper for small changes.
-struct NumberRow: View {
-    let title: String
-    @Binding var value: Int32
-    let range: ClosedRange<Int32>
-    var unit: String?
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        LabeledContent(title) {
-            HStack(spacing: AmgiSpacing.sm) {
-                TextField(title, text: text)
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .monospacedDigit()
-                    .foregroundStyle(palette.textPrimary)
-                    .labelsHidden()
-                if let unit { Text(unit) }
-                Stepper(title, value: $value, in: range)
-                    .labelsHidden()
-            }
-        }
-    }
-
-    /// Text instead of a formatted value: the latter arrives only when the
-    /// field loses focus, which is too late for a tap on Save. The lower bound
-    /// has to wait for saving, or "3" could not be deleted to type "5".
-    private var text: Binding<String> {
-        Binding {
-            String(value)
-        } set: {
-            value = min(Int32($0.filter(\.isWholeNumber).suffix(6)) ?? 0, range.upperBound)
         }
     }
 }

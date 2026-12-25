@@ -17,6 +17,8 @@ import Observation
 @Observable @MainActor
 final class TimingModel {
     let deck: DeckInfo
+    /// Counted from today.
+    private let freeDays: Set<Int>
 
     var plan = TimingPlan()
     /// Also for all decks inside this one.
@@ -43,7 +45,10 @@ final class TimingModel {
     @ObservationIgnored @Dependency(\.statsClient) private var statsClient
     @ObservationIgnored @Dependency(\.collectionStore) private var store
 
-    init(deck: DeckInfo) { self.deck = deck }
+    init(deck: DeckInfo, days: StudyDays = StudyDays()) {
+        self.deck = deck
+        freeDays = days.freeOffsets()
+    }
 
     var generation: Int { store.generation }
 
@@ -125,7 +130,7 @@ final class TimingModel {
     // MARK: The exam
 
     var way: TimingForecast.Way? {
-        plan.exam.flatMap { TimingForecast.way(to: $0, quietDays: plan.quietDays, waiting: waiting) }
+        plan.exam.flatMap { TimingForecast.way(to: $0, quietDays: plan.quietDays, waiting: waiting, free: freeDays) }
     }
 
     func choose(_ kind: TimingPlan.Kind, exam: Date?) {

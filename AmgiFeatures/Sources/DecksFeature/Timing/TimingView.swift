@@ -21,10 +21,10 @@ struct TimingView: View {
     @State private var showsAllOptions = false
     @State private var saveFailed = false
 
-    init(deck: DeckInfo, exam: Date?, onExam: @escaping (Date) -> Void) {
+    init(deck: DeckInfo, exam: Date?, days: StudyDays, onExam: @escaping (Date) -> Void) {
         self.exam = exam
         self.onExam = onExam
-        _model = State(initialValue: TimingModel(deck: deck))
+        _model = State(initialValue: TimingModel(deck: deck, days: days))
     }
 
     private var isWide: Bool { width > 860 }

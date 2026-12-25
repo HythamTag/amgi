@@ -29,17 +29,21 @@ package struct LibraryActions {
     /// The exam of the folder that a deck belongs to.
     package var exam: (DeckInfo) -> Date?
     package var setExam: (DeckInfo, Date) -> Void
+    /// Free days, for the plans until an exam.
+    package var days: () -> StudyDays
 
     package init(
         study: @escaping (DeckID) -> Void = { _ in },
         showCards: @escaping (DeckInfo) -> Void = { _ in },
         exam: @escaping (DeckInfo) -> Date? = { _ in nil },
-        setExam: @escaping (DeckInfo, Date) -> Void = { _, _ in }
+        setExam: @escaping (DeckInfo, Date) -> Void = { _, _ in },
+        days: @escaping () -> StudyDays = { StudyDays() }
     ) {
         self.study = study
         self.showCards = showCards
         self.exam = exam
         self.setExam = setExam
+        self.days = days
     }
 }
 
@@ -67,7 +71,7 @@ package struct DeckPartView: View {
         case .cards:
             DeckDetailView(deck: deck, title: title)
         case .timing:
-            TimingView(deck: deck, exam: actions.exam(deck)) { actions.setExam(deck, $0) }
+            TimingView(deck: deck, exam: actions.exam(deck), days: actions.days()) { actions.setExam(deck, $0) }
                 .navigationTitle(title ?? deck.title)
         case .progress:
             DeckProgressView(deck: deck)

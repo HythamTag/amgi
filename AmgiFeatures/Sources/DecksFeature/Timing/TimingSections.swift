@@ -5,7 +5,7 @@
 
 import AppCore
 import Charts
-import SwiftUI
+package import SwiftUI
 import Theme
 import UI
 
@@ -168,12 +168,14 @@ struct ExamSection: View {
 }
 
 /// Seven buttons; each tap goes from full to half to a little.
-struct WeekSection: View {
-    @Binding var days: [TimingPlan.DayLoad]
+package struct WeekSection: View {
+    @Binding private var days: [DayLoad]
 
     @Environment(\.palette) private var palette
 
-    var body: some View {
+    package init(days: Binding<[DayLoad]>) { _days = days }
+
+    package var body: some View {
         Section {
             HStack(spacing: AmgiSpacing.xs) {
                 ForEach(days.indices, id: \.self) { index in
@@ -206,7 +208,7 @@ struct WeekSection: View {
         .accessibilityHint(L("Changes how many cards this day gets"))
     }
 
-    private func textColor(_ load: TimingPlan.DayLoad) -> Color {
+    private func textColor(_ load: DayLoad) -> Color {
         switch load {
         case .full: palette.onAccent
         case .half: palette.accent
@@ -214,7 +216,7 @@ struct WeekSection: View {
         }
     }
 
-    private func tileColor(_ load: TimingPlan.DayLoad) -> Color {
+    private func tileColor(_ load: DayLoad) -> Color {
         switch load {
         case .full: palette.accent
         case .half: palette.accentSoft
@@ -223,7 +225,7 @@ struct WeekSection: View {
     }
 }
 
-private extension TimingPlan.DayLoad {
+private extension DayLoad {
     var next: Self { Self(rawValue: rawValue + 1) ?? .full }
 
     var text: String {

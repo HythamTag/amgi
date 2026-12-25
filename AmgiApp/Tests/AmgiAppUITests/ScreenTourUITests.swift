@@ -360,6 +360,72 @@ final class ScreenTourUITests: XCTestCase {
         shot("board-8-folder", settle: 2)
     }
 
+    /// Makes a map of a lecture from its slides, and shows it in all ways.
+    func testMap() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Map…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("Policy Gradient")
+        shot("map-1-new", settle: 2)
+        name.typeText("\n")
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        for word in ["REINFORCE", "Baseline", "Actor-Critic"] {
+            tap(app.buttons["map.new"].firstMatch)
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+            app.typeText(word + "\n")
+        }
+        shot("map-2-boxes", settle: 2)
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        shot("map-3-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
+        for way in ["List", "Wall", "Map"] {
+            tap(app.buttons["subjects.document.menu"].firstMatch)
+            tap(app.buttons[way].firstMatch)
+            shot("map-4-\(way.lowercased())", settle: 2)
+        }
+        tap(app.segmentedControls.buttons["Test"].firstMatch)
+        shot("map-5-test", settle: 2)
+    }
+
+    /// Plans a lecture over several days, does the first part, and makes a day
+    /// free.
+    func testPlan() {
+        launch(.landscapeLeft, .light)
+        open("Plan")
+        shot("plan-1-empty", settle: 3)
+        tap(app.buttons["plan.add"].firstMatch)
+        tap(app.buttons["plan.file"].firstMatch)
+        shot("plan-2-files", settle: 2)
+        tap(app.buttons["plan.file.Policy Gradients"].firstMatch)
+        shot("plan-3-read", settle: 2)
+        tap(app.buttons["plan.save"].firstMatch)
+        tap(app.buttons["plan.add"].firstMatch)
+        tap(app.segmentedControls.buttons["Other"].firstMatch)
+        let words = app.textFields["plan.words"].firstMatch
+        tap(words)
+        words.typeText("Print the formulas")
+        shot("plan-4-other")
+        tap(app.buttons["plan.save"].firstMatch)
+        shot("plan-5-week", settle: 2)
+        tap(app.buttons["plan.done"].firstMatch)
+        tap(app.buttons["plan.exams"].firstMatch)
+        shot("plan-6-exams", settle: 2)
+        tap(app.buttons["Next month"].firstMatch)
+        tap(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'plan.free.'")).element(boundBy: 9))
+        shot("plan-7-free-day")
+        tap(app.buttons["Done"].firstMatch)
+        tap(app.segmentedControls.buttons["Month"].firstMatch)
+        shot("plan-8-month", settle: 2)
+        open("Home")
+        shot("plan-9-home", settle: 2)
+        XCUIDevice.shared.orientation = .portrait
+        open("Plan")
+        shot("plan-10-portrait", settle: 2)
+    }
+
     /// Makes a card from a slide, studies the cards of that page and sees the
     /// slide beside its card.
     func testCardsOfASlide() {
@@ -453,10 +519,14 @@ final class ScreenTourUITests: XCTestCase {
         if openFirstCard() {
             shot("\(name)-7-note", settle: 2)
         }
-        for tab in ["Stats", "Settings", "Decks"] {
+        for tab in ["Plan", "Stats", "Decks"] {
             open(tab)
-            shot("\(name)-8-\(tab.lowercased())", settle: tab == "Stats" ? 3 : 1)
+            shot("\(name)-8-\(tab.lowercased())", settle: tab == "Decks" ? 1 : 3)
         }
+        open("Home")
+        let settings = app.buttons["home.settings"].firstMatch
+        if settings.waitForExistence(timeout: 5) { tap(settings) } else { open("Settings") }
+        shot("\(name)-8-settings", settle: 1)
         print(app.debugDescription)
     }
 

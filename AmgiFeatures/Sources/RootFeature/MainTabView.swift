@@ -38,7 +38,7 @@ struct MainTabView: View {
     @Dependency(\.collectionStore) private var collection
 
     private enum Place: Hashable {
-        case home, decks, cards, read, stats, settings
+        case home, plan, decks, cards, read, stats, settings
         case folder(Subject.ID)
     }
 
@@ -49,10 +49,14 @@ struct MainTabView: View {
     /// On iPhone folders open on top of Home, and decks on top of those.
     @State private var homePath = NavigationPath()
     @State private var lastHomeFolder: Subject?
+    @State private var showsSettings = false
 
     var body: some View {
         TabView(selection: $selection) {
             Tab(L("Home"), systemImage: "house", value: Place.home) { home }
+            Tab(L("Plan"), systemImage: "calendar", value: Place.plan) {
+                NavigationStack { PlanView(store: folders, onStudy: onStudy) }
+            }
             Tab(L("Decks"), systemImage: "rectangle.stack", value: Place.decks) {
                 LibraryView(
                     onSwitchProfile: { await switchProfile(to: $0) },
@@ -76,10 +80,11 @@ struct MainTabView: View {
                     StatsDashboardView(refreshID: refreshID)
                 }
             }
-            Tab(L("Settings"), systemImage: "gearshape", value: Place.settings) {
-                SettingsView(onSwitchProfile: { await switchProfile(to: $0) })
+            // On iPhone five places fit; Settings is a button on Home there.
+            if sizeClass != .compact {
+                Tab(L("Settings"), systemImage: "gearshape", value: Place.settings) { settings(onDone: nil) }
+                folderSection
             }
-            if sizeClass != .compact { folderSection }
         }
         .tabViewStyle(.sidebarAdaptable)
         .defaultAdaptableTabBarPlacement(.sidebar)
@@ -87,21 +92,29 @@ struct MainTabView: View {
             // A new folder opens; a renamed one stays open.
             if old == nil || selection == .folder(old ?? "") || homeFolder?.id == old { open(folder) }
         }
+        .sheet(isPresented: $showsSettings) { settings { showsSettings = false } }
         .onAppear { folders.load() }
-        .task(id: ExamPlansKey(generation: collection.generation, exams: folders.examPlansKey, isActive: scenePhase == .active)) {
+        .task(id: ExamPlansKey(
+            generation: collection.generation, exams: folders.examPlansKey, free: folders.plan.days.free, isActive: scenePhase == .active
+        )) {
             guard scenePhase == .active else { return }
-            await ExamPlans().refresh(exam: { folders.ownExam(of: $0) })
+            await FreeDayCards().move(folders.plan.days, exams: folders.examDays)
+            await ExamPlans().refresh(exam: { folders.ownExam(of: $0) }, days: folders.plan.days)
         }
         .onChange(of: folders.subjects) { _, now in leaveMissingFolders(now) }
         .onChange(of: sizeClass) { _, new in
             // The sidebar with the folders is gone, but not the open folder.
-            if new == .compact, case .folder(let id) = selection {
+            guard new == .compact else { return }
+            if case .folder(let id) = selection {
                 selection = .home
                 if let folder = folders.subjects.first(where: { $0.id == id }) { showOnHome(folder) }
+            } else if selection == .settings {
+                selection = .home
+                showsSettings = true
             }
         }
         .background {
-            Button(L("Settings")) { selection = .settings }
+            Button(L("Settings"), action: openSettings)
                 .keyboardShortcut(",", modifiers: .command)
                 .opacity(0)
                 .accessibilityHidden(true)
@@ -110,9 +123,20 @@ struct MainTabView: View {
 
     private var home: some View {
         NavigationStack(path: $homePath) {
-            HomeView(store: folders, onStudy: onStudy, onOpenFolder: open, onImportDeck: onImport)
-                .navigationDestination(for: Subject.self) { folderPage($0) }
+            HomeView(
+                store: folders, onStudy: onStudy, onOpenFolder: open, onImportDeck: onImport,
+                onPlan: { selection = .plan }, onSettings: sizeClass == .compact ? { openSettings() } : nil
+            )
+            .navigationDestination(for: Subject.self) { folderPage($0) }
         }
+    }
+
+    private func settings(onDone: (() -> Void)?) -> some View {
+        SettingsView(onSwitchProfile: { await switchProfile(to: $0) }, onDone: onDone)
+    }
+
+    private func openSettings() {
+        if sizeClass == .compact { showsSettings = true } else { selection = .settings }
     }
 
     @TabContentBuilder<Place>
@@ -141,15 +165,17 @@ struct MainTabView: View {
     private var deckActions: LibraryActions {
         LibraryActions(
             study: onStudy, showCards: showCards,
-            exam: { folders.exam(of: $0) }, setExam: { folders.setExam($1, of: $0) }
+            exam: { folders.exam(of: $0) }, setExam: { folders.setExam($1, of: $0) },
+            days: { folders.plan.days }
         )
     }
 
     /// The exam plans need a look after a sync, on a new day, and when an exam
-    /// moves.
+    /// or a free day moves.
     private struct ExamPlansKey: Equatable {
         let generation: Int
         let exams: [Subject.ID: Date]
+        let free: Set<StudyDay>
         let isActive: Bool
     }
 

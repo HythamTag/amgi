@@ -4,7 +4,9 @@
 //
 
 package import AnkiKit
+import AppCore
 import AppShared
+import DecksFeature
 package import SwiftUI
 import Theme
 import UI
@@ -15,22 +17,30 @@ package struct HomeView: View {
     private let onStudy: (DeckID) -> Void
     private let onOpenFolder: (Subject) -> Void
     private let onImportDeck: () -> Void
+    private let onPlan: () -> Void
+    /// Where Settings has no place of its own.
+    private let onSettings: (() -> Void)?
 
     @State private var model = HomeModel()
     @State private var lastOpened: [LastOpened] = []
     @State private var opened: DocumentModel?
     @State private var error: String?
+    @State private var newTask: PlanTaskDraft?
+    @State private var numbers = PlanNumbers()
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
 
     package init(
         store: FolderStore, onStudy: @escaping (DeckID) -> Void,
-        onOpenFolder: @escaping (Subject) -> Void, onImportDeck: @escaping () -> Void
+        onOpenFolder: @escaping (Subject) -> Void, onImportDeck: @escaping () -> Void,
+        onPlan: @escaping () -> Void, onSettings: (() -> Void)? = nil
     ) {
         self.store = store
         self.onStudy = onStudy
         self.onOpenFolder = onOpenFolder
         self.onImportDeck = onImportDeck
+        self.onPlan = onPlan
+        self.onSettings = onSettings
     }
 
     /// The numbers depend on the cards and on the settings of the folders.
@@ -44,6 +54,7 @@ package struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: AmgiSpacing.xl) {
                 today
+                TodayTasks(store: store, onOpen: open, onPlan: onPlan)
                 folders
                 if !lastOpened.isEmpty { recentFiles }
             }
@@ -55,8 +66,15 @@ package struct HomeView: View {
         .background(palette.background)
         .navigationTitle(L("Home"))
         .toolbar {
+            if let onSettings {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(L("Settings"), systemImage: "gearshape", action: onSettings)
+                        .accessibilityIdentifier("home.settings")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button(L("Something to Do…"), systemImage: "checklist") { newTask = .new(on: .today()) }
                     Button(L("New Folder…"), systemImage: "folder.badge.plus") { store.startNew() }
                     Button(L("Import Cards…"), systemImage: "square.and.arrow.down", action: onImportDeck)
                 } label: {
@@ -73,7 +91,17 @@ package struct HomeView: View {
             await model.load(folders: store.subjects, settings: store.settings)
         }
         .covers(with: $opened, onClose: reload, onStudy: onStudy)
+        .sheet(item: $newTask) { TaskSheet(store: store, numbers: numbers, draft: $0) }
         .subjectError($error)
+        .planError(store.plan)
+    }
+
+    private func open(_ task: PlanTask) {
+        do {
+            opened = try store.open(task)
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private func reload() {
@@ -136,6 +164,7 @@ package struct HomeView: View {
     }
 
     private var detail: String? {
+        if store.plan.days.free.contains(.today()) { return L("This is a free day. What is left waits for you.") }
         if model.due.isEmpty { return L("Nothing is due. New cards come tomorrow.") }
         return model.minutes.map { L("About \($0) minutes") }
     }

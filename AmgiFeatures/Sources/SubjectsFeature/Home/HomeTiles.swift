@@ -59,6 +59,16 @@ struct FolderTile: View {
 }
 
 enum ExamText {
+    /// Beside the date: how much time is left.
+    static func left(_ exam: Date, now: Date = .now) -> String {
+        switch HomeNumbers.days(until: exam, from: now) {
+        case ..<0: L("over")
+        case 0: L("today")
+        case 1: L("tomorrow")
+        case let days: L("\(days) days")
+        }
+    }
+
     /// `nil` when the exam is over.
     static func short(_ exam: Date, now: Date = .now) -> String? {
         switch HomeNumbers.days(until: exam, from: now) {

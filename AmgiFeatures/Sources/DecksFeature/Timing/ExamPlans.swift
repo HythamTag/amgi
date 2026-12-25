@@ -22,8 +22,10 @@ package struct ExamPlans {
     package init() {}
 
     /// Does something only once a day, or when an exam has moved.
-    /// - Parameter exam: the exam of the folder whose deck this is.
-    package func refresh(exam: (DeckInfo) -> Date?, now: Date = .now) async {
+    /// - Parameters:
+    ///   - exam: the exam of the folder whose deck this is.
+    ///   - days: free days get no new cards, so the others get more.
+    package func refresh(exam: (DeckInfo) -> Date?, days: StudyDays = StudyDays(), now: Date = .now) async {
         do {
             let decks = try await store.tree().flattened().filter { !$0.isFiltered }
             guard let first = decks.first else { return }
@@ -37,7 +39,7 @@ package struct ExamPlans {
             for options in marked {
                 // The tree lists a deck before those inside it.
                 guard let deck = users[options.id]?.first else { continue }
-                if try await refresh(options, of: deck, exam: exam(deck), now: now) { hasChanged = true }
+                if try await refresh(options, of: deck, exam: exam(deck), days: days, now: now) { hasChanged = true }
             }
             if hasChanged { store.apply(CollectionChanges(deck: true, studyQueues: true)) }
         } catch is CancellationError {
@@ -48,7 +50,7 @@ package struct ExamPlans {
         }
     }
 
-    private func refresh(_ shared: DeckConfig, of deck: DeckInfo, exam: Date?, now: Date) async throws -> Bool {
+    private func refresh(_ shared: DeckConfig, of deck: DeckInfo, exam: Date?, days: StudyDays, now: Date) async throws -> Bool {
         let context = try await deckClient.fetchDeckConfigContext(deck.id)
         var options = shared.applying(context.currentDeck?.limits)
         let old = options.config
@@ -60,7 +62,9 @@ package struct ExamPlans {
             let graphs = try await statsClient.fetchGraphs(DeckSearch.term(deck.name), 1)
             let waiting = graphs.cardCounts.excludingInactive.newCards
             if let date = plan.exam,
-               let way = TimingForecast.way(to: date, quietDays: plan.quietDays, waiting: waiting, now: now), way.daysLeft > 0 {
+               let way = TimingForecast.way(
+                to: date, quietDays: plan.quietDays, waiting: waiting, free: days.freeOffsets(from: .today(now)), now: now
+               ), way.daysLeft > 0 {
                 plan.newPerDay = way.newPerDay
             }
             options.config = plan.applied(to: old, now: now)

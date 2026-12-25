@@ -27,19 +27,36 @@ enum TimingForecast {
     /// - Parameters:
     ///   - waiting: new cards that were never shown.
     ///   - due: cards by the day they are due; days before today count for today.
-    static func cardsPerDay(_ plan: TimingPlan, waiting: Int, due: [Int: Int], days: Int = 28) -> [Int] {
+    ///   - free: days without cards; theirs go to the days around them.
+    static func cardsPerDay(
+        _ plan: TimingPlan, waiting: Int, due: [Int: Int], days: Int = 28, free: Set<Int> = [], exams: [Int] = []
+    ) -> [Int] {
         guard days > 0 else { return [] }
         let gaps = Set(visits(plan.times).map(\.day)).subtracting([0]).sorted()
+        let places = Dictionary(uniqueKeysWithValues: free.map { ($0, FreeDays.targets(for: $0, free: free, exams: exams)) })
         var repeats = Array(repeating: 0, count: days)
-        for (day, cards) in due where day < days { repeats[max(0, day)] += cards }
+        for (day, cards) in due where day < days {
+            guard day > 0, let places = places[day], !places.isEmpty else {
+                repeats[max(0, day)] += cards
+                continue
+            }
+            for (index, place) in places.enumerated() where place < days {
+                repeats[place] += cards / places.count + (index < cards % places.count ? 1 : 0)
+            }
+        }
         var waiting = waiting
         var late = 0
         return (0..<days).map { day in
-            let new = min(max(0, plan.newPerDay), waiting)
+            let isFree = free.contains(day)
+            let new = isFree ? 0 : min(max(0, plan.newPerDay), waiting)
             waiting -= new
-            for gap in gaps where day + gap < days { repeats[day + gap] += new }
+            for gap in gaps {
+                // The day before a free one can be today, which has passed.
+                let place = places[day + gap]?.first { $0 > day } ?? day + gap
+                if place < days { repeats[place] += new }
+            }
             let ready = repeats[day] + late
-            let shown = min(ready, max(0, plan.repeatsPerDay))
+            let shown = isFree ? 0 : min(ready, max(0, plan.repeatsPerDay))
             late = ready - shown
             return new + shown
         }
@@ -57,14 +74,31 @@ enum TimingForecast {
 
     /// How many new cards a day it takes to have seen all of them in time.
     /// `nil` when the exam is over.
-    static func way(to exam: Date, quietDays: Int, waiting: Int, now: Date = .now, calendar: Calendar = .current) -> Way? {
+    /// - Parameter free: days without cards, counted from today.
+    static func way(
+        to exam: Date, quietDays: Int, waiting: Int, free: Set<Int> = [], now: Date = .now, calendar: Calendar = .current
+    ) -> Way? {
         let left = calendar.days(from: now, to: exam)
         guard left >= 0 else { return nil }
         // Today counts, the exam day does not.
-        let room = left - quietDays
-        let days = max(1, room > 0 ? room : left)
+        func learning(_ days: Int) -> Int { days <= 0 ? 0 : (0..<days).count { !free.contains($0) } }
+        let room = learning(left - quietDays)
+        let days = max(1, room > 0 ? room : learning(left))
         let perDay = (waiting + days - 1) / days
-        let needed = perDay == 0 ? 0 : (waiting + perDay - 1) / perDay
-        return Way(daysLeft: left, newPerDay: perDay, lastNewDay: max(0, needed - 1), isLate: room <= 0 && waiting > 0)
+        return Way(
+            daysLeft: left, newPerDay: perDay, lastNewDay: lastNewDay(waiting: waiting, perDay: perDay, free: free) ?? 0,
+            isLate: room <= 0 && waiting > 0
+        )
+    }
+
+    /// The day on which the last new card is shown. `nil` when there is none.
+    static func lastNewDay(waiting: Int, perDay: Int, free: Set<Int> = []) -> Int? {
+        guard waiting > 0, perDay > 0 else { return nil }
+        var left = (waiting + perDay - 1) / perDay, day = 0
+        while true {
+            if !free.contains(day) { left -= 1 }
+            if left <= 0 { return day }
+            day += 1
+        }
     }
 }

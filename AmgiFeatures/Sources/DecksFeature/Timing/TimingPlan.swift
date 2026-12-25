@@ -28,11 +28,6 @@ struct TimingPlan: Equatable, Sendable {
         case shortRepeat
     }
 
-    /// The engine knows three kinds of days.
-    enum DayLoad: Int, CaseIterable, Sendable {
-        case full, half, little
-    }
-
     var kind = Kind.automatic
     var times = Self.suggestedTimes
     /// After the last time: stay there, or let the engine plan on.
@@ -43,7 +38,7 @@ struct TimingPlan: Equatable, Sendable {
     var newPerDay = 20
     var repeatsPerDay = 200
     /// Monday first.
-    var days = Array(repeating: DayLoad.full, count: 7)
+    var days = StudyDays.fullWeek
     var exam: Date?
     /// Days between the last new card and the exam.
     var quietDays = 7

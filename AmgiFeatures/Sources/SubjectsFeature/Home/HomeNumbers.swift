@@ -27,22 +27,22 @@ enum HomeNumbers {
         let folder: String?
     }
 
-    /// Folders by exam, then decks without a folder. No card counts twice.
+    typealias FolderDeck = (id: String, name: String, exam: Date?, deck: DeckTreeNode)
+
+    /// Folders by exam, and the decks without a folder. No card counts twice.
     ///
     /// A deck inside the deck of another folder is part of that one. A deck
     /// that only holds decks of folders is not offered itself, but the other
     /// decks in it are. Cards that lie directly in such a deck are left out:
     /// they can't be studied without the decks below.
-    static func due(
-        folders: [(id: String, name: String, exam: Date?, deck: DeckTreeNode)], in tree: [DeckTreeNode], now: Date = .now
-    ) -> [Due] {
+    static func parts(
+        folders: [FolderDeck], in tree: [DeckTreeNode], now: Date = .now
+    ) -> (folders: [FolderDeck], rest: [DeckTreeNode]) {
         let all = Set(folders.map(\.deck.id))
         let inside = Set(folders.flatMap { $0.deck.flattened().map(\.id) })
         var taken: Set<DeckID> = []
-        var result: [Due] = []
-        for folder in folders.sorted(by: { order($0.exam, before: $1.exam, now: now) })
-        where !inside.contains(folder.deck.id) && taken.insert(folder.deck.id).inserted {
-            result.append(Due(id: folder.deck.id, name: folder.name, cards: folder.deck.counts.total, folder: folder.id))
+        let own = folders.sorted { order($0.exam, before: $1.exam, now: now) }.filter {
+            !inside.contains($0.deck.id) && taken.insert($0.deck.id).inserted
         }
         var rest: [DeckTreeNode] = []
         func addRest(_ nodes: [DeckTreeNode]) {
@@ -55,8 +55,15 @@ enum HomeNumbers {
             }
         }
         addRest(tree)
-        result += opened(rest).map { Due(id: $0.id, name: $0.name, cards: $0.counts.total, folder: nil) }
-        return result.filter { $0.cards > 0 }
+        return (own, rest)
+    }
+
+    /// What there is to study today.
+    static func due(folders: [FolderDeck], in tree: [DeckTreeNode], now: Date = .now) -> [Due] {
+        let parts = parts(folders: folders, in: tree, now: now)
+        let own = parts.folders.map { Due(id: $0.deck.id, name: $0.name, cards: $0.deck.counts.total, folder: $0.id) }
+        let rest = opened(parts.rest).map { Due(id: $0.id, name: $0.name, cards: $0.counts.total, folder: nil) }
+        return (own + rest).filter { $0.cards > 0 }
     }
 
     /// A single deck that only holds other decks says nothing about what to
@@ -75,11 +82,16 @@ enum HomeNumbers {
     /// About how many minutes `cards` take, from the last 30 days. `nil`
     /// when there are too few answers to say.
     static func minutes(for cards: Int, reviews: ReviewCountsAndTimes) -> Int? {
+        guard cards > 0, let seconds = secondsPerCard(reviews) else { return nil }
+        return max(1, Int((Double(cards) * seconds / 60).rounded()))
+    }
+
+    static func secondsPerCard(_ reviews: ReviewCountsAndTimes) -> Double? {
         let days = -29...0
         let answers = days.reduce(0) { $0 + (reviews.count[$1].map(total) ?? 0) }
         let milliseconds = days.reduce(0) { $0 + (reviews.time[$1].map(total) ?? 0) }
-        guard cards > 0, answers >= 20, milliseconds > 0 else { return nil }
-        return max(1, Int((Double(cards) * Double(milliseconds) / Double(answers) / 60_000).rounded()))
+        guard answers >= 20, milliseconds > 0 else { return nil }
+        return Double(milliseconds) / Double(answers) / 1000
     }
 
     private static func total(_ day: ReviewCountsAndTimes.Reviews) -> Int {
