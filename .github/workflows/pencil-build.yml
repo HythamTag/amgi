@@ -179,7 +179,7 @@ jobs:
       matrix:
         mac: [macos-15]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 200
+    timeout-minutes: 210
     outputs: *mac-outputs
     env: &screens-env
       # The simulator of an Intel Mac needs an engine of its own.
@@ -307,12 +307,22 @@ jobs:
             -skip-testing:AmgiAppUITests \
             2>&1 | tee test.log
 
+      # What is wrong there should not wait for the pictures.
+      - name: Publish the result of the tests
+        if: always()
+        continue-on-error: true
+        env:
+          TOKEN: ${{ github.token }}
+        run: scripts/publish_shots.sh "build ${{ steps.build.outcome }} tests ${{ steps.test.outcome }}" unit
+
       - name: Take pictures of the screens
         id: tour
         if: always() && steps.build.outcome == 'success'
         continue-on-error: true
-        # So that the pictures are collected even when a tour hangs.
-        timeout-minutes: 120
+        # So that the iPhone gets its turn even when a tour hangs.
+        timeout-minutes: 130
+        env:
+          TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
           exec > >(tee tour.log) 2>&1
@@ -339,16 +349,21 @@ jobs:
           mise exec python@3.12 -- python -m venv "$RUNNER_TEMP/computer"
           "$RUNNER_TEMP/computer/bin/pip" install -q cryptography==51.0.1 && "$RUNNER_TEMP/computer/bin/python" AmgiApp/Tests/Fixtures/test_computer.py 8377 &
           COMPUTER=$!
-          xcrun simctl io "$DEVICE" recordVideo --codec h264 --force shots/tour.mp4 &
-          FILM=$!
-          xcodebuild test-without-building \
-            -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Debug \
-            -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -resultBundlePath "$RUNNER_TEMP/tour.xcresult" -parallel-testing-enabled NO \
-            -only-testing:AmgiAppUITests/ScreenTourUITests && RESULT=0 || RESULT=$?
+          # Eight tours at a time, in the order of their names.
+          RESULT=0
+          GROUP=0
+          TOURS=$(grep -o 'func test[A-Za-z]*' AmgiApp/Tests/AmgiAppUITests/ScreenTourUITests.swift | sed 's/func //' | LC_ALL=C sort)
+          GROUPS_OF_TOURS=$(( ($(echo "$TOURS" | wc -l) + 7) / 8 ))
+          while read -r -a names; do
+            GROUP=$((GROUP + 1))
+            xcodebuild test-without-building \
+              -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Debug \
+              -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+              -resultBundlePath "$RUNNER_TEMP/tour-$GROUP.xcresult" -parallel-testing-enabled NO \
+              "${names[@]/#/-only-testing:AmgiAppUITests/ScreenTourUITests/}" < /dev/null || RESULT=$?
+            scripts/publish_shots.sh "tests ${{ steps.test.outcome }} tours $GROUP of $GROUPS_OF_TOURS" "tour-$GROUP" < /dev/null || true
+          done < <(echo "$TOURS" | xargs -n 8)
           kill "$COMPUTER" 2>/dev/null || true
-          kill -INT "$FILM" 2>/dev/null || true
-          wait "$FILM" 2>/dev/null || true
           exit "$RESULT"
 
       # A few screens on an iPhone, which is also a narrow window of an iPad.
@@ -382,43 +397,11 @@ jobs:
             -resultBundlePath "$RUNNER_TEMP/phone.xcresult" -parallel-testing-enabled NO \
             -only-testing:AmgiAppUITests/PhoneTourUITests
 
-      - name: Collect the pictures
-        if: always()
-        run: |
-          for part in unit tour phone; do
-            mkdir -p "shots/$part"
-            if [ -d "$RUNNER_TEMP/$part.xcresult" ]; then
-              xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$part.xcresult" --output-path "shots/$part" || true
-              xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/$part.xcresult" > "shots/$part/summary.json" || true
-            fi
-          done
-          # GitHub refuses files over 100 MB.
-          find shots -name '*.mp4' -size +95M -delete || true
-          find shots -name '*.png' -size +200k -exec sips -Z 1600 {} \; > /dev/null || true
-
-      # A branch can be fetched without a browser login; artifacts cannot.
-      - name: Publish the results on the build-shots branch
+      - name: Publish all results
         if: always()
         env:
           TOKEN: ${{ github.token }}
-        run: |
-          OUT="$RUNNER_TEMP/out"
-          mkdir -p "$OUT"
-          cp -R shots "$OUT/" 2>/dev/null || true
-          for log in build.log test.log tour.log phone.log; do
-            if [ -f "$log" ]; then gzip -c "$log" > "$OUT/$log.gz"; fi
-          done
-          READERS=$(python3 scripts/readers/prepare.py --check > /dev/null 2>&1 && echo there || echo missing)
-          echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }} tests ${{ steps.test.outcome }} pictures ${{ steps.tour.outcome }} phone ${{ steps.phone.outcome }} readers $READERS" > "$OUT/status.txt"
-          cd "$OUT"
-          BRANCH=build-shots-macos-26
-          if [ "$GITHUB_REF_NAME" = feature/pencil-next ]; then BRANCH=$BRANCH-next; fi
-          git init -q -b "$BRANCH"
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Results for $GITHUB_SHA"
-          git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "$BRANCH"
+        run: scripts/publish_shots.sh "all done, job ${{ job.status }} tests ${{ steps.test.outcome }} pictures ${{ steps.tour.outcome }} phone ${{ steps.phone.outcome }}" phone
 
   screens-2:
     needs: screens
@@ -428,7 +411,7 @@ jobs:
       matrix:
         mac: [macos-26]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 200
+    timeout-minutes: 210
     outputs: *mac-outputs
     env: *screens-env
     steps: *screens-steps
@@ -438,7 +421,7 @@ jobs:
     if: "!cancelled() && needs.screens-2.result != 'skipped' && needs.screens-2.result != 'success' && needs.screens-2.outputs.mac != 'yes'"
     strategy: *older-mac
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 200
+    timeout-minutes: 210
     outputs: *mac-outputs
     env: *screens-env
     steps: *screens-steps
@@ -448,7 +431,7 @@ jobs:
     if: "!cancelled() && needs.screens-3.result != 'skipped' && needs.screens-3.result != 'success' && needs.screens-3.outputs.mac != 'yes'"
     strategy: *newer-mac
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 200
+    timeout-minutes: 210
     outputs: *mac-outputs
     env: *screens-env
     steps: *screens-steps
