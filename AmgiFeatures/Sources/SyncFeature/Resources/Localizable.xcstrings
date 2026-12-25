@@ -47,52 +47,6 @@
         }
       }
     },
-    "↑ %lld notes sent" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "↑ %lld note sent"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "↑ %lld notes sent"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑ %lld 件のノートを送信"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑ 노트 %lld개 보냄"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑ 发送 %lld 条笔记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↑ 傳送 %lld 條筆記"
-          }
-        }
-      }
-    },
     "↓ %lld cards received" : {
       "localizations" : {
         "en" : {
@@ -135,52 +89,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "↓ 收到 %lld 張卡片"
-          }
-        }
-      }
-    },
-    "↓ %lld notes received" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "↓ %lld note received"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "↓ %lld notes received"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↓ %lld 件のノートを受信"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↓ 노트 %lld개 받음"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↓ 收到 %lld 条笔记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "↓ 收到 %lld 條筆記"
           }
         }
       }

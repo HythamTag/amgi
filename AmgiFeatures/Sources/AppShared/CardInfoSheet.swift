@@ -105,7 +105,7 @@ public struct CardInfoSheet: View {
             row(L("Deck"), pathText(info.deck))
             if let home = info.homeDeck { row(L("Home Deck"), pathText(home)) }
             row(L("Deck Options Preset"), info.preset)
-            row(L("Note Type"), info.notetype)
+            row(L("Card Type"), info.notetype)
             row(L("Card Type"), info.template)
             row(L("Added"), dayText(info.added))
         }

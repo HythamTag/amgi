@@ -146,7 +146,7 @@ struct DeckConfigView: View {
     private var moreSection: some View {
         Section(L("More Options")) {
             NavigationLink(L("Display Order")) { orderPage }
-            NavigationLink(L("Bury siblings")) {
+            NavigationLink(L("Sister Cards")) {
                 OptionsPage {
                     BurySection(
                         buryNew: $model.buryNew,
@@ -154,7 +154,7 @@ struct DeckConfigView: View {
                         buryInterdayLearning: $model.buryInterdayLearning
                     )
                 }
-                .navigationTitle(L("Bury siblings"))
+                .navigationTitle(L("Sister Cards"))
             }
             // FSRS spreads the reviews; without it these days mean nothing.
             if model.fsrsEnabled {

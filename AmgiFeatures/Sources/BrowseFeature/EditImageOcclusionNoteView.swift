@@ -35,7 +35,7 @@ struct EditImageOcclusionNoteView: View {
             model: model,
             onEditMasks: { showOcclusionEditor = true }
         )
-        .navigationTitle(L("Edit Image Occlusion"))
+        .navigationTitle(L("Edit Card"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -167,7 +167,7 @@ struct EditImageOcclusionContent: View {
     model.tagsText = "anatomy biology"
     return NavigationStack {
         EditImageOcclusionContent(model: model, onEditMasks: {})
-            .navigationTitle("Edit Image Occlusion")
+            .navigationTitle("Edit Card")
             .navigationBarTitleDisplayMode(.inline)
     }
 }

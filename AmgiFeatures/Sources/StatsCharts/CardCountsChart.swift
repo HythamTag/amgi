@@ -28,8 +28,8 @@ public struct CardCountsChart: View {
             (L("Relearning"), Int(c.relearn), palette.cardStateRelearn),
             (L("Young"), Int(c.young), palette.cardStateReview),
             (L("Mature"), Int(c.mature), palette.cardStateMature),
-            (L("Suspended"), Int(c.suspended), palette.cardStateSuspended),
-            (L("Buried"), Int(c.buried), palette.textTertiary),
+            (L("Paused"), Int(c.suspended), palette.cardStateSuspended),
+            (L("Not today"), Int(c.buried), palette.textTertiary),
         ].filter { $0.count > 0 }
     }
 

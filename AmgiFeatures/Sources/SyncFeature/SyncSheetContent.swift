@@ -143,8 +143,8 @@ struct SyncSheetContent: View {
     private func counts(_ summary: SyncSummary) -> some View {
         if summary.cardsPulled > 0 { Text("\u{2193} \(summary.cardsPulled) cards received", bundle: .module) }
         if summary.cardsPushed > 0 { Text("\u{2191} \(summary.cardsPushed) cards sent", bundle: .module) }
-        if summary.notesPulled > 0 { Text("\u{2193} \(summary.notesPulled) notes received", bundle: .module) }
-        if summary.notesPushed > 0 { Text("\u{2191} \(summary.notesPushed) notes sent", bundle: .module) }
+        if summary.notesPulled > 0 { Text("\u{2193} \(summary.notesPulled) cards received", bundle: .module) }
+        if summary.notesPushed > 0 { Text("\u{2191} \(summary.notesPushed) cards sent", bundle: .module) }
         if summary == SyncSummary() { Text("Everything up to date", bundle: .module) }
     }
 

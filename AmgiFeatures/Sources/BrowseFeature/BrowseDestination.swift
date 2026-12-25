@@ -104,7 +104,7 @@ struct BrowsePresentations: ViewModifier {
     private func dialogs(_ content: some View) -> some View {
         content
             .alert(
-                L("Delete \(destination?.delete?.count ?? 0) notes?"),
+                L("Delete \(destination?.delete?.count ?? 0) cards?"),
                 isPresented: Binding($destination.delete),
                 presenting: destination?.delete
             ) { ids in

@@ -40,18 +40,18 @@ struct AddImageOcclusionNoteView: View {
                 onEditMasks: { showOcclusionEditor = true }
             )
             .toolbarVisibility(.hidden, for: .tabBar)
-            .navigationTitle(L("Image Occlusion"))
+            .navigationTitle(L("Picture with Hidden Parts"))
             .navigationBarTitleDisplayMode(.inline)
             .task { await model.loadDecks() }
             .interactiveDismissDisabled(model.hasUnsavedChanges)
             .alert(
-                L("Discard this note?"),
+                L("Discard this card?"),
                 isPresented: $showDiscardConfirm
             ) {
                 Button(L("Discard"), role: .destructive) { dismiss() }
                 Button(L("Cancel"), role: .cancel) {}
             } message: {
-                Text("The note hasn't been saved yet. Discarding loses the image and its masks.", bundle: .module)
+                Text("The card isn't saved yet. The picture and its masks would be lost.", bundle: .module)
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -120,12 +120,12 @@ struct AddImageOcclusionContent: View {
             }
 
             Section {
-                Text("Add Image Occlusion", bundle: .module)
+                Text("Picture with Hidden Parts", bundle: .module)
                     .foregroundStyle(palette.textPrimary)
             } header: {
-                Text("Note Type", bundle: .module)
+                Text("Card Type", bundle: .module)
             } footer: {
-                Text("Pick an image, draw occlusions over the regions you want to test, then save.", bundle: .module)
+                Text("Choose a picture and cover the parts you want to be asked about.", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }
@@ -212,7 +212,7 @@ struct AddImageOcclusionContent: View {
             selectedItem: .constant(nil),
             onEditMasks: {}
         )
-        .navigationTitle("Image Occlusion")
+        .navigationTitle("Picture with Hidden Parts")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

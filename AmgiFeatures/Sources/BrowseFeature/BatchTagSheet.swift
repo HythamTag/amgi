@@ -66,7 +66,7 @@ struct BatchTagSheet: View {
                     }
                 }
             }
-            .navigationTitle(L("Add tags to \(noteIDs.count) notes"))
+            .navigationTitle(L("Add tags to \(noteIDs.count) cards"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

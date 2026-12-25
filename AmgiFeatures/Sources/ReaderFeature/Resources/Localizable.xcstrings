@@ -1507,34 +1507,6 @@
         }
       }
     },
-    "Field names from the notetype that holds your book chapters. Each note becomes a chapter; chapters with the same Book ID collapse into one book." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本の章を保存しているノートタイプのフィールド名です。各ノートが 1 つの章になり、本の ID が同じ章は 1 冊にまとめられます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "책의 장을 담은 노트 유형의 필드 이름입니다. 노트 하나가 장 하나가 되며, 책 ID가 같은 장은 한 권으로 묶입니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "存放书籍章节的笔记模板中的字段名称。每条笔记成为一个章节；书籍 ID 相同的章节会合并为一本书。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "存放書籍章節的筆記類型中的欄位名稱。每條筆記成為一個章節；書籍 ID 相同的章節會合併為一本書。"
-          }
-        }
-      }
-    },
     "Find" : {
       "localizations" : {
         "ja" : {

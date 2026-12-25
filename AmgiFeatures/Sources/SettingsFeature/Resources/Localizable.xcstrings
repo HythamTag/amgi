@@ -363,34 +363,6 @@
         }
       }
     },
-    "Affected notes" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "対象のノート"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "영향받는 노트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受影响的笔记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "受影響的筆記"
-          }
-        }
-      }
-    },
     "Amgi is free software under AGPL-3.0; the full source of every release is at github.com/antigluten/amgi. It uses the official Anki Rust backend, which remains the work of its authors." : {
       "localizations" : {
         "ja" : {
@@ -1203,34 +1175,6 @@
         }
       }
     },
-    "Choose a note type" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノートタイプを選択"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "노트 유형 선택"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择笔记模板"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選擇筆記類型"
-          }
-        }
-      }
-    },
     "Choose a source to preview a word before enabling the widget." : {
       "localizations" : {
         "ja" : {
@@ -1563,34 +1507,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入空卡片"
-          }
-        }
-      }
-    },
-    "Couldn't open note" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノートを開けませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "노트를 열 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法打开笔记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法開啟筆記"
           }
         }
       }
@@ -3209,52 +3125,6 @@
         }
       }
     },
-    "Found %lld notes with empty cards" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Found %lld note with empty cards"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Found %lld notes with empty cards"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "空のカードを含むノートが %lld 件見つかりました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "빈 카드가 있는 노트 %lld개를 찾았습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找到 %lld 条含有空卡片的笔记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找到 %lld 條含有空卡片的筆記"
-          }
-        }
-      }
-    },
     "Frequency font" : {
       "localizations" : {
         "ja" : {
@@ -4315,90 +4185,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無"
-          }
-        }
-      }
-    },
-    "Note id: %lld" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノート ID: %lld"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "노트 ID: %lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "笔记 ID：%lld"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "筆記 ID：%lld"
-          }
-        }
-      }
-    },
-    "Note type" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノートタイプ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "노트 유형"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "笔记模板"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "筆記類型"
-          }
-        }
-      }
-    },
-    "Note unavailable" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノートを利用できません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "노트를 사용할 수 없음"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "笔记不可用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "筆記不可用"
           }
         }
       }
@@ -6223,34 +6009,6 @@
         }
       }
     },
-    "That note no longer exists." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "そのノートはもう存在しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "그 노트는 더 이상 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该笔记已不存在。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "該筆記已不存在。"
-          }
-        }
-      }
-    },
     "Theme" : {
       "localizations" : {
         "ja" : {
@@ -6643,34 +6401,6 @@
         }
       }
     },
-    "Uses up to 500 notes. Suspended, buried, cloze and media-only entries are skipped. Viewing a word does not grade its card." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最大 500 件のノートを使います。休止中、除外中、穴埋め、メディアのみの項目はスキップされます。単語を表示してもカードは採点されません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "노트를 최대 500개까지 사용합니다. 일시중단, 미뤄짐, 빈칸 채우기, 미디어만 있는 항목은 건너뜁니다. 단어를 봐도 카드가 채점되지 않습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最多使用 500 条笔记。已暂停、已搁置、填空和仅含媒体的条目会被跳过。查看单词不会对其卡片评分。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最多使用 500 條筆記。已擱置、已推遲、填空和僅含媒體的條目會被跳過。檢視單詞不會對其卡片評分。"
-          }
-        }
-      }
-    },
     "Verifies the integrity of your local Anki collection." : {
       "localizations" : {
         "ja" : {
@@ -6807,34 +6537,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "詞彙牌組"
-          }
-        }
-      }
-    },
-    "Will also delete the note (all cards empty)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノートも削除されます（すべてのカードが空）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "노트도 삭제됩니다 (모든 카드가 비어 있음)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "也会删除该笔记（所有卡片均为空）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "也會刪除該筆記（所有卡片均為空）"
           }
         }
       }
@@ -7115,6 +6817,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Amgi 可離線使用。如需在裝置間同步，請新增你有權使用的相容伺服器。"
+          }
+        }
+      }
+    },
+    "Found %lld cards with nothing on them" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Found one card with nothing on it"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Found %lld cards with nothing on them"
+                }
+              }
+            }
           }
         }
       }

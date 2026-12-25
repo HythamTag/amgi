@@ -77,7 +77,7 @@ struct ReaderConfigurationView: View {
             } header: {
                 Text("Field mapping", bundle: .module)
             } footer: {
-                Text("Field names from the notetype that holds your book chapters. Each note becomes a chapter; chapters with the same Book ID collapse into one book.", bundle: .module)
+                Text("The fields of the card type that holds your book. Each card becomes a chapter; chapters with the same Book ID make one book.", bundle: .module)
             }
 
             if let loadError = model.loadError {

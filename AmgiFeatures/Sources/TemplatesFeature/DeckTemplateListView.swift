@@ -41,7 +41,7 @@ package struct DeckTemplateListView: View {
         .overlay { emptyState }
         .navigationTitle(L("Card Templates"))
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $searchText, prompt: L("Search notetypes"))
+        .searchable(text: $searchText, prompt: L("Search"))
         .sheet(item: $editorTarget) { target in
             TemplateEditorView(
                 notetypeId: target.id,
@@ -49,19 +49,19 @@ package struct DeckTemplateListView: View {
                 mode: .manager
             )
         }
-        .alert(L("Rename notetype"), isPresented: Binding($renameTarget), presenting: renameTarget) { target in
+        .alert(L("Rename Card Type"), isPresented: Binding($renameTarget), presenting: renameTarget) { target in
             TextField(L("New name"), text: $newName)
             Button(L("Cancel"), role: .cancel) {}
             Button(L("Save")) { Task { await model.rename(target, to: newName) } }
         }
-        .alert(L("Delete notetype"), isPresented: Binding($deleteTarget), presenting: deleteTarget) { target in
+        .alert(L("Delete Card Type"), isPresented: Binding($deleteTarget), presenting: deleteTarget) { target in
             Button(L("Delete"), role: .destructive) { Task { await model.delete(target) } }
             Button(L("Cancel"), role: .cancel) {}
         } message: { target in
-            Text("Delete \"\(target.name)\"? Cards using this notetype will be removed too.", bundle: .module)
+            Text("Delete \"\(target.name)\"? Its cards are deleted too.", bundle: .module)
         }
         .alert(
-            L("Couldn't update notetype"), isPresented: Binding($model.actionError), presenting: model.actionError
+            L("Couldn't Change the Card Type"), isPresented: Binding($model.actionError), presenting: model.actionError
         ) { _ in
             Button(L("OK"), role: .cancel) {}
         } message: { reason in
@@ -105,9 +105,9 @@ package struct DeckTemplateListView: View {
             )
         } else if model.entries.isEmpty {
             ContentUnavailableView(
-                L("No notetypes"),
+                L("No Card Types"),
                 systemImage: "square.stack.3d.up.slash",
-                description: Text("This collection has no notetypes yet.", bundle: .module)
+                description: Text("Card types come with imported decks.", bundle: .module)
             )
         } else if entries.isEmpty {
             ContentUnavailableView.search(text: searchText)

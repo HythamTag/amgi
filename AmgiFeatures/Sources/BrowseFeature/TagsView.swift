@@ -88,7 +88,7 @@ struct TagsView: View {
             ContentUnavailableView(
                 L("No Tags"),
                 systemImage: "tag",
-                description: Text("Tags you add to notes appear here.", bundle: .module)
+                description: Text("Tags you add to cards appear here.", bundle: .module)
             )
         } else if matches.isEmpty {
             ContentUnavailableView.search(text: searchText)
@@ -111,20 +111,20 @@ private struct TagDialogs: ViewModifier {
                 Button(L("Rename")) { Task { await model.rename(tag, to: newName) } }
                 Button(L("Cancel"), role: .cancel) {}
             } message: { _ in
-                Text("The new name applies to every note with this tag.", bundle: .module)
+                Text("The new name applies to every card with this tag.", bundle: .module)
             }
             .alert(L("Delete Tag?"), isPresented: Binding($deleting), presenting: deleting) { tag in
                 Button(L("Delete"), role: .destructive) { Task { await model.delete(tag) } }
                 Button(L("Cancel"), role: .cancel) {}
             } message: { tag in
-                Text("“\(tag)” is removed from every note. The notes themselves stay.", bundle: .module)
+                Text("“\(tag)” is removed from every card. The cards themselves stay.", bundle: .module)
             }
             .alert(L("Unused Tags Cleared"), isPresented: Binding($model.cleanupCount), presenting: model.cleanupCount) { _ in
                 Button(L("OK")) {}
             } message: { count in
                 Text(count == 0
                     ? L("Every tag in your collection is still in use.")
-                    : L("Removed \(count) tags that no note was using."))
+                    : L("Removed \(count) tags that no card was using."))
             }
             .alert(L("Couldn't update tags"), isPresented: Binding($model.errorMessage), presenting: model.errorMessage) { _ in
                 Button(L("OK")) {}

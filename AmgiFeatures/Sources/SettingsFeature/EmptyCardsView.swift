@@ -95,8 +95,8 @@ struct EmptyCardsView: View {
         do {
             guard let note = try await model.fetchNote(id) else {
                 destination = .error(.init(
-                    title: L("Note unavailable"),
-                    message: L("That note no longer exists.")
+                    title: L("This card is gone"),
+                    message: L("It was deleted.")
                 ))
                 return
             }
@@ -105,7 +105,7 @@ struct EmptyCardsView: View {
                 : .editNote(note)
         } catch {
             destination = .error(.init(
-                title: L("Couldn't open note"),
+                title: L("Couldn't open the card"),
                 message: error.localizedDescription
             ))
         }
@@ -198,7 +198,7 @@ struct EmptyCardsContent: View {
     private var summarySection: some View {
         Section {
             Label(
-                L("Found \(model.noteEntries.count) notes with empty cards"),
+                L("Found \(model.noteEntries.count) cards with nothing on them"),
                 systemImage: "rectangle.stack.badge.minus"
             )
             .amgiStatusText(.warning)
@@ -223,7 +223,7 @@ struct EmptyCardsContent: View {
                 } label: {
                     HStack(alignment: .top, spacing: AmgiSpacing.sm) {
                         VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                            Text("Note id: \(entry.id.rawValue)", bundle: .module)
+                            Text("Number: \(entry.id.rawValue)", bundle: .module)
                                 .amgiFont(.body, .monospacedDigits)
                                 .foregroundStyle(palette.textPrimary)
                             Text("\(entry.emptyCards) of \(entry.totalCards) cards empty", bundle: .module)
@@ -233,7 +233,7 @@ struct EmptyCardsContent: View {
                                 .amgiFont(.caption)
                                 .foregroundStyle(palette.textSecondary)
                             if entry.willDeleteNote {
-                                Text("Will also delete the note (all cards empty)", bundle: .module)
+                                Text("The whole card is deleted: nothing is on it", bundle: .module)
                                     .amgiStatusText(.danger, font: .caption)
                             }
                         }
@@ -247,7 +247,7 @@ struct EmptyCardsContent: View {
                 .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            Text(L("Affected notes"))
+            Text(L("These cards"))
         }
     }
 

@@ -133,18 +133,18 @@ struct LapsesSection: View {
     @Binding var leechAction: LeechAction
 
     var body: some View {
-        Section(L("Lapses")) {
-            LabeledContent(L("Relearning steps")) {
+        Section(L("After a Wrong Answer")) {
+            LabeledContent(L("Steps")) {
                 TextField("10m", text: $relearningStepsText)
                     .multilineTextAlignment(.trailing)
                     .amgiFont(.body, .monospaced)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             }
-            NumberRow(title: L("Leech threshold"), value: $leechThreshold, range: 0...9999)
-            Picker(L("Leech action"), selection: $leechAction) {
-                Text("Suspend card", bundle: .module).tag(LeechAction.suspend)
-                Text("Tag only", bundle: .module).tag(LeechAction.tagOnly)
+            NumberRow(title: L("Often missed after"), value: $leechThreshold, range: 0...9999)
+            Picker(L("An often missed card"), selection: $leechAction) {
+                Text("Is paused", bundle: .module).tag(LeechAction.suspend)
+                Text("Gets a tag", bundle: .module).tag(LeechAction.tagOnly)
             }
         }
     }
@@ -166,17 +166,17 @@ struct OrderSection: View {
             }
             Picker(L("New gather priority"), selection: $newCardGatherPriority) {
                 Text("Deck", bundle: .module).tag(NewCardGatherPriority.deck)
-                Text("Deck, then random notes", bundle: .module).tag(NewCardGatherPriority.deckThenRandomNotes)
+                Text("Deck, then random questions", bundle: .module).tag(NewCardGatherPriority.deckThenRandomNotes)
                 Text("Position — lowest first", bundle: .module).tag(NewCardGatherPriority.lowestPosition)
                 Text("Position — highest first", bundle: .module).tag(NewCardGatherPriority.highestPosition)
-                Text("Random notes", bundle: .module).tag(NewCardGatherPriority.randomNotes)
+                Text("Random questions", bundle: .module).tag(NewCardGatherPriority.randomNotes)
                 Text("Random cards", bundle: .module).tag(NewCardGatherPriority.randomCards)
             }
             Picker(L("New card sort order"), selection: $newCardSortOrder) {
                 Text("Card template, then gather order", bundle: .module).tag(NewCardSortOrder.template)
                 Text("Gather order", bundle: .module).tag(NewCardSortOrder.noSort)
                 Text("Card template, then random", bundle: .module).tag(NewCardSortOrder.templateThenRandom)
-                Text("Random note, then template", bundle: .module).tag(NewCardSortOrder.randomNoteThenTemplate)
+                Text("Random question, then its cards", bundle: .module).tag(NewCardSortOrder.randomNoteThenTemplate)
                 Text("Random", bundle: .module).tag(NewCardSortOrder.randomCard)
             }
             Picker(L("New/review mix"), selection: $newMix) {
@@ -188,12 +188,12 @@ struct OrderSection: View {
                 Text("Mixed by day", bundle: .module).tag(ReviewCardOrder.day)
                 Text("Day, then deck", bundle: .module).tag(ReviewCardOrder.dayThenDeck)
                 Text("Deck, then day", bundle: .module).tag(ReviewCardOrder.deckThenDay)
-                Text("Intervals — ascending", bundle: .module).tag(ReviewCardOrder.intervalsAscending)
-                Text("Intervals — descending", bundle: .module).tag(ReviewCardOrder.intervalsDescending)
-                Text("Retrievability — descending", bundle: .module).tag(ReviewCardOrder.retrievabilityDescending)
+                Text("Short breaks first", bundle: .module).tag(ReviewCardOrder.intervalsAscending)
+                Text("Long breaks first", bundle: .module).tag(ReviewCardOrder.intervalsDescending)
+                Text("Best known first", bundle: .module).tag(ReviewCardOrder.retrievabilityDescending)
                 Text("Random", bundle: .module).tag(ReviewCardOrder.random)
             }
-            Picker(L("Interday learning mix"), selection: $interdayLearningMix) {
+            Picker(L("Cards in learning"), selection: $interdayLearningMix) {
                 Text("Mix with reviews", bundle: .module).tag(ReviewMix.mixWithReviews)
                 Text("After reviews", bundle: .module).tag(ReviewMix.afterReviews)
                 Text("Before reviews", bundle: .module).tag(ReviewMix.beforeReviews)
@@ -208,10 +208,12 @@ struct BurySection: View {
     @Binding var buryInterdayLearning: Bool
 
     var body: some View {
-        Section(L("Bury siblings")) {
-            Toggle(L("Bury new siblings"), isOn: $buryNew)
-            Toggle(L("Bury review siblings"), isOn: $buryReviews)
-            Toggle(L("Bury interday-learning siblings"), isOn: $buryInterdayLearning)
+        Section {
+            Toggle(L("New cards"), isOn: $buryNew)
+            Toggle(L("Cards you know"), isOn: $buryReviews)
+            Toggle(L("Cards in learning"), isOn: $buryInterdayLearning)
+        } footer: {
+            Text("One question can make several cards, for example forwards and backwards. On: only one of these sister cards comes on the same day.", bundle: .module)
         }
     }
 }

@@ -22,8 +22,8 @@ struct FindReplaceSheet: View {
 
     private var confirmMessage: LocalizedStringKey {
         model.noteIDs.isEmpty
-            ? "This changes matching notes across the whole collection. You can undo it afterwards."
-            : "This changes matching notes among ^[\(model.noteIDs.count) selected note](inflect: true). You can undo it afterwards."
+            ? "This changes matching cards across the whole collection. You can undo it afterwards."
+            : "This changes matching notes among ^[\(model.noteIDs.count) selected card](inflect: true). You can undo it afterwards."
     }
 
     // Empty `noteIDs` means the whole collection.
@@ -49,7 +49,7 @@ struct FindReplaceSheet: View {
                 ToolbarItem(placement: .confirmationAction) { replaceControl }
             }
             .interactiveDismissDisabled(model.isWorking)
-            .alert(L("Replace in notes?"), isPresented: $confirming) {
+            .alert(L("Replace in cards?"), isPresented: $confirming) {
                 confirmActions
             } message: {
                 Text(confirmMessage, bundle: .module)
@@ -76,9 +76,9 @@ struct FindReplaceSheet: View {
     @ViewBuilder
     private var scope: some View {
         if model.noteIDs.isEmpty {
-            Text("Applies to every note in the collection.", bundle: .module)
+            Text("Applies to all cards.", bundle: .module)
         } else {
-            Text("Applies to ^[\(model.noteIDs.count) selected note](inflect: true).", bundle: .module)
+            Text("Applies to ^[\(model.noteIDs.count) selected card](inflect: true).", bundle: .module)
         }
     }
 
@@ -115,7 +115,7 @@ struct FindReplaceSheet: View {
                 switch outcome {
                 case .updated(let count):
                     Label {
-                        Text("^[\(count) note](inflect: true) updated", bundle: .module)
+                        Text("^[\(count) card](inflect: true) updated", bundle: .module)
                     } icon: {
                         Image(systemName: "checkmark.circle")
                     }

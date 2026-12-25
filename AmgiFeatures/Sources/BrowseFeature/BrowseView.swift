@@ -71,7 +71,7 @@ package struct BrowseView: View {
         BrowseList(model: model, selection: $selection) { destination = $0 }
             .safeAreaInset(edge: .top, spacing: 0) { BrowseFilterChips(model: model) }
             .environment(\.editMode, $editMode)
-            .searchable(text: $model.searchText, prompt: L("Search notes..."))
+            .searchable(text: $model.searchText, prompt: L("Search all cards"))
             .searchFocused($searchFocused)
             .navigationTitle(isSelecting ? L("\(selection.count) Selected") : L("All Cards"))
             .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 460)
@@ -108,9 +108,9 @@ package struct BrowseView: View {
 
     private var addMenu: some View {
         Menu {
-            Button(L("Add Note…"), systemImage: "square.and.pencil") { destination = .addNote }
+            Button(L("New Card…"), systemImage: "square.and.pencil") { destination = .addNote }
                 .keyboardShortcut("n", modifiers: .command)
-            Button(L("Add Image Occlusion…"), systemImage: "rectangle.on.rectangle") {
+            Button(L("Hide Parts of a Picture…"), systemImage: "rectangle.on.rectangle") {
                 destination = .addImageOcclusion
             }
         } label: {
@@ -160,12 +160,12 @@ package struct BrowseView: View {
                 .id(id)
         } else if selection.isEmpty {
             ContentUnavailableView(
-                L("No Note Selected"),
+                L("No Card Selected"),
                 systemImage: "note.text",
-                description: Text("Choose a note from the list to read or edit it.", bundle: .module)
+                description: Text("Choose a card from the list to read or change it.", bundle: .module)
             )
         } else {
-            ContentUnavailableView(L("\(selection.count) Notes Selected"), systemImage: "square.stack")
+            ContentUnavailableView(L("\(selection.count) Cards Selected"), systemImage: "square.stack")
         }
     }
 }
@@ -251,7 +251,7 @@ struct BrowseList: View {
                 }
             } else if model.isFiltered {
                 ContentUnavailableView {
-                    Label(L("No Matching Notes"), systemImage: "line.3.horizontal.decrease.circle")
+                    Label(L("No Matching Cards"), systemImage: "line.3.horizontal.decrease.circle")
                 } description: {
                     Text(model.filterSummary ?? "")
                 } actions: {
@@ -259,11 +259,11 @@ struct BrowseList: View {
                 }
             } else if model.searchText.isEmpty {
                 ContentUnavailableView {
-                    Label(L("No Notes Yet"), systemImage: "note.text")
+                    Label(L("No Cards Yet"), systemImage: "note.text")
                 } description: {
-                    Text("Notes you add or import appear here.", bundle: .module)
+                    Text("Cards you add or import appear here.", bundle: .module)
                 } actions: {
-                    Button(L("Add Note…")) { present(.addNote) }
+                    Button(L("New Card…")) { present(.addNote) }
                 }
             } else {
                 ContentUnavailableView.search(text: model.searchText)

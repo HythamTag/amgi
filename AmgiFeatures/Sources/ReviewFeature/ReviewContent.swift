@@ -366,7 +366,7 @@ private struct CardActionsMenu: View {
                 Button {
                     destination = session.currentNote.map(ReviewDestination.editNote)
                 } label: {
-                    Label(L("Edit Note"), systemImage: "pencil")
+                    Label(L("Edit Card"), systemImage: "pencil")
                 }
                 .disabled(session.currentNote == nil)
 

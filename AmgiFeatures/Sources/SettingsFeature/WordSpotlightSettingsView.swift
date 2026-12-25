@@ -102,8 +102,8 @@ package struct WordSpotlightSettingsView: View {
                 ForEach(model.decks) { Text($0.name).tag($0.id.rawValue) }
             }
             .accessibilityIdentifier("wordSpotlight.deck")
-            Picker(L("Note type"), selection: $model.preferences.notetypeID) {
-                Text("Choose a note type", bundle: .module).tag(Int64(0))
+            Picker(L("Card type"), selection: $model.preferences.notetypeID) {
+                Text("Choose a card type", bundle: .module).tag(Int64(0))
                 ForEach(model.notetypes) { Text($0.name).tag($0.id.rawValue) }
             }
             fieldPicker(L("Word"), selection: $model.preferences.termField)
@@ -123,7 +123,7 @@ package struct WordSpotlightSettingsView: View {
         } header: {
             Text("Your vocabulary", bundle: .module)
         } footer: {
-            Text("Uses up to 500 notes. Suspended, buried, cloze and media-only entries are skipped. Viewing a word does not grade its card.", bundle: .module)
+            Text("Uses up to 500 cards. Paused cards and cards without words are left out. Looking at a word does not count as an answer.", bundle: .module)
         }
     }
 

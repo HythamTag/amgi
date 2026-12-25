@@ -23,7 +23,7 @@ enum CardWriterError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noNoteType: L("There is no note type with just a question and an answer. Add the note type “Basic” in Settings first.")
+        case .noNoteType: L("There is no card type with just a question and an answer. Add the card type “Basic” in Settings first.")
         }
     }
 }

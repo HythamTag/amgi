@@ -103,7 +103,7 @@ struct DeckDetailView: View {
                 Text("No cards yet. Add some to start studying.", bundle: .module)
                     .foregroundStyle(palette.textSecondary)
                 if !deck.isFiltered {
-                    StudyButton(title: L("Add Note…"), systemImage: "plus") { destination = .sheet(.addNote) }
+                    StudyButton(title: L("New Card…"), systemImage: "plus") { destination = .sheet(.addNote) }
                 }
             } else {
                 DueSummary(
@@ -139,7 +139,7 @@ struct DeckDetailView: View {
             Button(L("Rebuild"), systemImage: "arrow.clockwise") { Task { await runRebuild() } }
             Button(L("Empty Deck"), systemImage: "tray") { destination = .alert(.empty) }
         } footer: {
-            Text("A filtered deck borrows cards from other decks. Emptying it returns them.", bundle: .module)
+            Text("This deck borrows cards from other decks. Emptying it gives them back.", bundle: .module)
         }
         .disabled(model.actionInFlight)
     }
@@ -183,7 +183,7 @@ struct DeckDetailView: View {
     private var toolbarContent: some ToolbarContent {
         if !deck.isFiltered {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(L("Add Note…"), systemImage: "square.and.pencil") { destination = .sheet(.addNote) }
+                Button(L("New Card…"), systemImage: "square.and.pencil") { destination = .sheet(.addNote) }
                     .keyboardShortcut("n", modifiers: .command)
             }
         }

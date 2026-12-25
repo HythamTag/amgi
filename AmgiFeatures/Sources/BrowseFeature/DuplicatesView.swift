@@ -50,7 +50,7 @@ package struct DuplicatesView: View {
             ContentUnavailableView(
                 L("No Duplicates"),
                 systemImage: "checkmark.circle",
-                description: Text("No two notes in your collection share a first field.", bundle: .module)
+                description: Text("No two cards have the same question.", bundle: .module)
             )
 
         case .loaded(let groups):
@@ -67,7 +67,7 @@ package struct DuplicatesView: View {
             } header: {
                 Text("\(groups.count) groups", bundle: .module)
             } footer: {
-                Text("Notes are duplicates when their first fields match once formatting is ignored — the same rule Anki uses when it warns you while adding a note.", bundle: .module)
+                Text("Cards are the same when their first fields have the same text. Bold and colours do not count.", bundle: .module)
             }
         }
         .scrollContentBackground(.hidden)
@@ -95,7 +95,7 @@ package struct DuplicatesView: View {
                 Text(group.value)
                     .amgiFont(.body)
                     .lineLimit(1)
-                Text("\(group.noteIDs.count) notes", bundle: .module)
+                Text("\(group.noteIDs.count) cards", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }

@@ -72,11 +72,11 @@ public final class CardContextMenuModel {
     }
 
     func deleteNote(_ noteId: NoteID) async -> Bool? {
-        await run(L("Delete note failed")) { try await noteClient.delete(noteId); return true }
+        await run(L("Couldn't Delete the Card")) { try await noteClient.delete(noteId); return true }
     }
 
     func toggleMarked(_ noteId: NoteID) async -> Bool? {
-        await run(L("Mark note failed")) {
+        await run(L("Couldn't Mark the Card")) {
             if isMarkedNote {
                 try await tagClient.removeTagFromNotes(NoteMark.tag, [noteId])
             } else {

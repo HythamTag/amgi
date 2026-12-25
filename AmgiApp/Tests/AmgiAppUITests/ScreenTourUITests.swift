@@ -21,13 +21,13 @@ final class ScreenTourUITests: XCTestCase {
         open("Decks")
         tap(app.staticTexts["Machine Learning"].firstMatch)
         sheet("a-custom-study", menu: "More", item: "Custom Study…")
-        sheet("c-add-note", menu: "Add Note…", item: nil)
+        sheet("c-add-note", menu: "New Card…", item: nil)
 
         open("All Cards")
-        let note = app.cells.firstMatch
-        if note.waitForExistence(timeout: 10), note.isHittable { note.tap() }
-        sheet("d-card-info", menu: "Note actions", item: "Card Info…", close: "Done")
-        sheet("e-change-deck", menu: "Note actions", item: "Change Deck…")
+        openFirstCard()
+        sheet("d-card-info", menu: "Card Actions", item: "Card Info…", close: "Done")
+        sheet("e-change-deck", menu: "Card Actions", item: "Move to Deck…")
+        editor()
         sheet("f-tags", menu: "More", item: "Tags…", close: "Done")
         sheet("g-filter", menu: "Filter", item: nil, close: "Done")
 
@@ -36,6 +36,42 @@ final class ScreenTourUITests: XCTestCase {
             tap(app.buttons[page].firstMatch)
             shot("details-h-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))")
         }
+    }
+
+    /// Many cards open as closed groups: first the group, then the card.
+    @discardableResult
+    private func openFirstCard() -> Bool {
+        let group = app.buttons["browse.group"].firstMatch
+        guard group.waitForExistence(timeout: 15) else { return false }
+        let card = app.cells.firstMatch
+        if !card.waitForExistence(timeout: 2) { group.tap() }
+        guard card.waitForExistence(timeout: 10), card.isHittable else { return false }
+        card.tap()
+        return true
+    }
+
+    /// The card beside the list, and its editor.
+    private func editor() {
+        shot("editor-1-card", settle: 2)
+        tap(app.buttons["card.edit"].firstMatch)
+        XCTAssertTrue(app.buttons["editor.save"].firstMatch.waitForExistence(timeout: 10))
+        shot("editor-2-edit", settle: 3)
+        app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1)).tap()
+        tap(app.buttons["editor.formula"].firstMatch)
+        let tex = app.textFields["formula.tex"].firstMatch
+        XCTAssertTrue(tex.waitForExistence(timeout: 10))
+        tex.typeText("x^2")
+        shot("editor-3-formula", settle: 2)
+        tap(app.buttons["formula.done"].firstMatch)
+        tap(app.segmentedControls.buttons["Code"].firstMatch)
+        shot("editor-4-code", settle: 2)
+        tap(app.segmentedControls.buttons["Before"].firstMatch)
+        shot("editor-5-before", settle: 2)
+        tap(app.buttons["Cancel"].firstMatch)
+        tap(app.buttons["Discard Changes"].firstMatch)
+        tap(app.buttons["card.date"].firstMatch)
+        shot("editor-6-date", settle: 2)
+        tap(app.buttons["Cancel"].firstMatch)
     }
 
     /// The three ways to plan a deck, and the changes to all its cards.
@@ -91,7 +127,7 @@ final class ScreenTourUITests: XCTestCase {
         tap(app.staticTexts["Machine Learning"].firstMatch)
         tap(app.segmentedControls.buttons["Timing"].firstMatch)
         openAllOptions()
-        let page = app.buttons["Bury siblings"].firstMatch
+        let page = app.buttons["Sister Cards"].firstMatch
         XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 10))
         for _ in 0..<8 where !(page.exists && page.isHittable) { app.swipeUp() }
         tap(page)
@@ -102,7 +138,7 @@ final class ScreenTourUITests: XCTestCase {
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         let after = app.switches.firstMatch.value as? String
         XCTAssertNotEqual(before, after)
-        tap(app.navigationBars["Bury siblings"].buttons.firstMatch)
+        tap(app.navigationBars["Sister Cards"].buttons.firstMatch)
         tap(page)
         XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(app.switches.firstMatch.value as? String, after)
@@ -222,9 +258,7 @@ final class ScreenTourUITests: XCTestCase {
 
         open("All Cards")
         shot("\(name)-6-all-cards", settle: 2)
-        let note = app.cells.firstMatch
-        if note.waitForExistence(timeout: 10), note.isHittable {
-            note.tap()
+        if openFirstCard() {
             shot("\(name)-7-note", settle: 2)
         }
         for tab in ["Stats", "Settings", "Decks"] {

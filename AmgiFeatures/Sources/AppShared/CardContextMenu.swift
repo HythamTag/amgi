@@ -109,23 +109,23 @@ public struct CardActionSections: View {
             Section {
                 Button { act { await model.toggleMarked(noteId) } } label: {
                     Label(
-                        model.isMarkedNote ? L("Unmark Note") : L("Mark Note"),
+                        model.isMarkedNote ? L("Remove Mark") : L("Mark"),
                         systemImage: model.isMarkedNote ? "star.slash" : "star"
                     )
                 }
                 if model.hasSiblings {
                     Button { act { await model.suspendNote(noteId) } } label: {
-                        Label(L("Pause All Cards of This Note"), systemImage: "pause.circle.fill")
+                        Label(L("Pause Its Sister Cards Too"), systemImage: "pause.circle.fill")
                     }
                     Button { act { await model.buryNote(noteId) } } label: {
-                        Label(L("None of This Note Today"), systemImage: "moon.zzz.fill")
+                        Label(L("No Sister Cards Today"), systemImage: "moon.zzz.fill")
                     }
                 }
             }
 
             Section {
                 Button(role: .destructive) { confirmDeleteNote = true } label: {
-                    Label(L("Delete Note…"), systemImage: "trash")
+                    Label(L("Delete Card…"), systemImage: "trash")
                 }
             }
         }
@@ -182,7 +182,7 @@ private struct CardActionPresentations: ViewModifier {
                 Text(model.errorMessage ?? L("An unknown error occurred."))
             }
             .alert(
-                L("Delete this note?"),
+                L("Delete this card?"),
                 isPresented: $confirmDeleteNote
             ) {
                 Button(L("Delete"), role: .destructive) {
@@ -193,7 +193,7 @@ private struct CardActionPresentations: ViewModifier {
                 }
                 Button(L("Cancel"), role: .cancel) { }
             } message: {
-                Text("This deletes the note and all its cards.", bundle: .module)
+                Text("Its sister cards are deleted too.", bundle: .module)
             }
             .sheet(isPresented: $model.showSetDueDate) {
                 ChangeDateSheet(count: 1) { days in

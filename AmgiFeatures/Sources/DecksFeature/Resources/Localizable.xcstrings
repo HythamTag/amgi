@@ -81,34 +81,6 @@
     "10m" : {
       "shouldTranslate" : false
     },
-    "Add Note…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノートを追加…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "노트 추가…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加笔记…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增筆記…"
-          }
-        }
-      }
-    },
     "Add Preset" : {
       "localizations" : {
         "ja" : {
@@ -469,118 +441,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恢復 %lld 張已推遲的卡片"
-          }
-        }
-      }
-    },
-    "Bury interday-learning siblings" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "関連する日をまたぐ習得中カードを除外"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "interday 학습 형제 카드 미루기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搁置关联的跨日学习卡片"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "推遲關聯的跨日學習卡片"
-          }
-        }
-      }
-    },
-    "Bury new siblings" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "関連する新規カードを除外"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "새 형제 카드 미루기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搁置关联的新卡片"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "推遲關聯的新卡片"
-          }
-        }
-      }
-    },
-    "Bury review siblings" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "関連する復習カードを除外"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복습 형제 카드 미루기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搁置关联的复习卡片"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "推遲關聯的複習卡片"
-          }
-        }
-      }
-    },
-    "Bury siblings" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "関連カードの出題を分ける"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "형제 카드 미루기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搁置关联卡片"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "推遲關聯卡片"
           }
         }
       }
@@ -1565,34 +1425,6 @@
         }
       }
     },
-    "Deck, then random notes" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デッキ順、次にランダムなノート"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "덱 순서, 그다음 무작위 노트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按牌组，再随机笔记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按牌組，再隨機筆記"
-          }
-        }
-      }
-    },
     "Delete" : {
       "localizations" : {
         "ja" : {
@@ -2517,34 +2349,6 @@
         }
       }
     },
-    "Interday learning mix" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "日をまたぐ習得中カードの表示順"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "interday 학습 카드 순서"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "跨日学习卡片的展示顺序"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "跨日學習卡片的展示順序"
-          }
-        }
-      }
-    },
     "Interval multiplier" : {
       "localizations" : {
         "ja" : {
@@ -2597,62 +2401,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "間隔"
-          }
-        }
-      }
-    },
-    "Intervals — ascending" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "間隔 — 昇順"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복습간격 — 오름차순"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "间隔——升序"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "間隔——升序"
-          }
-        }
-      }
-    },
-    "Intervals — descending" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "間隔 — 降順"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복습간격 — 내림차순"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "间隔——降序"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "間隔——降序"
           }
         }
       }
@@ -2765,34 +2513,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "初學間隔"
-          }
-        }
-      }
-    },
-    "Leech action" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リーチの処理"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leech 처리"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记忆难点处理"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記憶難點處理"
           }
         }
       }
@@ -4029,62 +3749,6 @@
         }
       }
     },
-    "Random note, then template" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ランダムなノート、次にテンプレート順"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무작위 노트, 그다음 템플릿 순서"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "随机笔记，再按模板"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隨機筆記，再按模板"
-          }
-        }
-      }
-    },
-    "Random notes" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ランダムなノート"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "무작위 노트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "随机笔记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隨機筆記"
-          }
-        }
-      }
-    },
     "Rebuilt — %lld cards" : {
       "localizations" : {
         "en" : {
@@ -4127,34 +3791,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已重建 — %lld 張卡片"
-          }
-        }
-      }
-    },
-    "Relearning steps" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再習得ステップ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재학습 단계"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重学间隔"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重學間隔"
           }
         }
       }
@@ -4295,34 +3931,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記憶保留率與成本"
-          }
-        }
-      }
-    },
-    "Retrievability — descending" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "想起可能性 — 降順"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "인출 가능성 — 내림차순"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可提取性——降序"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可提取性——降序"
           }
         }
       }
@@ -4999,34 +4607,6 @@
         }
       }
     },
-    "Suspend card" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードを休止"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "카드 일시중단"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂停卡片"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "擱置卡片"
-          }
-        }
-      }
-    },
     "Switch Profile" : {
       "localizations" : {
         "ja" : {
@@ -5079,34 +4659,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同步"
-          }
-        }
-      }
-    },
-    "Tag only" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タグのみ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "태그만 달기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅加标签"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "僅加標籤"
           }
         }
       }
@@ -5811,34 +5363,6 @@
         }
       }
     },
-    "A filtered deck borrows cards from other decks. Emptying it returns them." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フィルターデッキは他のデッキからカードを借ります。空にすると元のデッキに戻ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "필터 덱은 다른 덱에서 카드를 빌립니다. 비우면 원래 덱으로 돌아갑니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "筛选牌组从其他牌组借用卡片。清空后卡片会归还。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "篩選牌組從其他牌組借用卡片。清空後卡片會歸還。"
-          }
-        }
-      }
-    },
     "Subdecks" : {
       "localizations" : {
         "ja" : {
@@ -5919,34 +5443,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示卡片"
-          }
-        }
-      }
-    },
-    "Add Note" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ノートを追加"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "노트 추가"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添加笔记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增筆記"
           }
         }
       }
@@ -6525,34 +6021,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "畢業間隔"
-          }
-        }
-      }
-    },
-    "Leech threshold" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リーチの判定回数"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leech 기준"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记忆难点阈值"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "記憶難點閾值"
           }
         }
       }
