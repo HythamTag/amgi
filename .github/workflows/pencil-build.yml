@@ -173,7 +173,9 @@ jobs:
   # One Mac only: GitHub pauses forks that use too many.
   # So the same job asks again, up to four times, one after the other, and for
   # both kinds of Mac: each has its own queue.
+  # With "[app only]" in the message there is just the app, to try it on an iPad.
   screens:
+    if: "!contains(github.event.head_commit.message, '[app only]')"
     strategy: &older-mac
       fail-fast: false
       matrix:
