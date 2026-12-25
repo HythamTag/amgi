@@ -30,9 +30,11 @@ struct PageLook: Hashable, Sendable {
     var folder: URL?
     /// Words and pieces of a slide in a colour.
     var highlights: [Highlight] = []
+    /// Of a printed page, on the screen only.
+    var colour = PrintColour.white
 
     var tint: PaperTint {
-        if case .paper(let paper) = base { paper.tint } else { .white }
+        if case .paper(let paper) = base { paper.tint } else { colour.tint }
     }
 }
 
@@ -66,6 +68,25 @@ extension PDFPage {
         draw(with: .cropBox, to: context)
     }
 
+    /// The page in shades of grey, row by row, stretched to this size.
+    func greys(width: Int, height: Int) -> [UInt8] {
+        let empty = [UInt8](repeating: 255, count: width * height), size = shownSize
+        guard size.width > 0, size.height > 0, let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ), let image = thumbnail(of: CGSize(width: width * 3, height: height * 3), for: .cropBox).cgImage else { return empty }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        guard let data = context.makeImage()?.dataProvider?.data as Data?, data.count >= empty.count else { return empty }
+        return [UInt8](data.prefix(empty.count))
+    }
+
+    /// More dark than light, such as a slide with a black background.
+    var isDark: Bool {
+        let greys = greys(width: 32, height: 24)
+        return greys.count { $0 < 110 } * 2 > greys.count
+    }
+
     /// Where a stretch of text lies on paper; `nil` on a rotated page.
     func paperRect(_ rect: CGRect) -> CGRect? {
         let box = bounds(for: .cropBox)
@@ -82,10 +103,12 @@ extension PDFPage {
 /// `PaperLayout`. It keeps the documents open, so it belongs to one thread.
 final class PageArtist {
     private var documents: [URL: PDFDocument] = [:]
+    /// Pages that are dark in the file itself.
+    private var dark: [URL: [Int: Bool]] = [:]
 
     func document(at url: URL) -> PDFDocument? {
         if let open = documents[url] { return open }
-        let document = PDFDocument(url: url)
+        let document = PDFDocument.readable(url)
         documents[url] = document
         return document
     }
@@ -94,8 +117,8 @@ final class PageArtist {
     func draw(_ look: PageLook, in context: CGContext, visible: CGRect? = nil) {
         switch look.base {
         case .pdf(let url, let page):
-            document(at: url)?.page(at: page)?.drawOnPaper(context)
-            look.highlights.forEach { draw($0, in: context) }
+            drawPrint(url, page, look.colour, in: context)
+            look.highlights.forEach { draw($0, isDark: look.tint.isDark, in: context) }
         case .paper(let paper):
             PaperPrint(paper, size: look.size, part: visible)
                 .draw(in: context, on: paper.tint, visible: visible ?? CGRect(origin: .zero, size: look.size))
@@ -108,14 +131,44 @@ final class PageArtist {
 }
 
 private extension PageArtist {
+    /// At night light and dark change places, but every colour stays the one it
+    /// is: blue words are light blue then.
+    func drawPrint(_ url: URL, _ number: Int, _ colour: PrintColour, in context: CGContext) {
+        guard let page = document(at: url)?.page(at: number) else { return }
+        guard colour != .white else { return page.drawOnPaper(context) }
+        let slide = CGRect(origin: .zero, size: PaperLayout.slide(for: page.shownSize))
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.clip(to: slide)
+        func fill(_ color: UIColor, _ mode: CGBlendMode) {
+            context.setBlendMode(mode)
+            context.setFillColor(color.cgColor)
+            context.fill(slide)
+        }
+        fill(PaperTint.white.color, .normal)
+        page.drawOnPaper(context)
+        guard colour == .night else { return fill(colour.tint.color, .multiply) }
+        // A slide that is dark already is right as it is.
+        let isDark = dark[url]?[number] ?? page.isDark
+        dark[url, default: [:]][number] = isDark
+        guard !isDark else { return }
+        fill(PaperTint.white.color, .difference)
+        context.setBlendMode(.color)
+        context.beginTransparencyLayer(in: slide, auxiliaryInfo: nil)
+        fill(PaperTint.white.color, .normal)
+        page.drawOnPaper(context)
+        context.endTransparencyLayer()
+        fill(colour.tint.color, .screen)
+    }
+
     /// Like a real pen, the words stay as dark as they were. On a dark slide
     /// that would show nothing, so there is a little colour on top.
-    func draw(_ highlight: Highlight, in context: CGContext) {
+    func draw(_ highlight: Highlight, isDark: Bool, in context: CGContext) {
         context.saveGState()
         defer { context.restoreGState() }
         for rect in highlight.rects {
             let path = CGPath(roundedRect: rect.insetBy(dx: -3, dy: -1), cornerWidth: 3, cornerHeight: 3, transform: nil)
-            for (mode, strength) in [(CGBlendMode.multiply, 0.45), (.normal, 0.08)] {
+            for (mode, strength) in isDark ? [(CGBlendMode.screen, 0.4)] : [(CGBlendMode.multiply, 0.45), (.normal, 0.08)] {
                 context.setBlendMode(mode)
                 context.setFillColor(highlight.tint.color.withAlphaComponent(strength).cgColor)
                 context.addPath(path)

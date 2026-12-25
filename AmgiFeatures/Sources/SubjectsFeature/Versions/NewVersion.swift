@@ -6,7 +6,6 @@
 import Foundation
 import PDFKit
 import PencilKit
-import UIKit
 
 /// A file that takes the place of another one, such as the corrected slides of
 /// a lecture.
@@ -48,31 +47,14 @@ extension VersionChanges {
 
     @concurrent
     private static func pages(of file: SubjectFile) async throws -> [PageMatcher.Page] {
-        guard let document = PDFDocument(url: file.url) else { throw SubjectFileError.unreadable(file.name) }
+        guard let document = PDFDocument.opened(file.url) else { throw SubjectFileError.unreadable(file.name) }
+        guard !document.isLocked else { throw SubjectFileError.locked(file.name) }
         return (0..<document.pageCount).map { number in
             autoreleasepool {
                 let page = document.page(at: number)
-                return PageMatcher.Page(text: page?.string ?? "", picture: page.map(picture) ?? [])
+                return PageMatcher.Page(text: page?.string ?? "", picture: page?.greys(width: PageMatcher.Page.width, height: PageMatcher.Page.height) ?? [])
             }
         }
-    }
-
-    private static func picture(of page: PDFPage) -> [UInt8] {
-        let width = PageMatcher.Page.width, height = PageMatcher.Page.height
-        var bytes = [UInt8](repeating: 255, count: width * height)
-        let size = page.shownSize
-        guard size.width > 0, size.height > 0, let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
-            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
-        ) else { return bytes }
-        // Every page fills the picture, whatever its shape is.
-        let shown = page.thumbnail(of: CGSize(width: width * 3, height: height * 3), for: .cropBox)
-        guard let image = shown.cgImage else { return bytes }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let data = context.makeImage()?.dataProvider?.data as Data?, data.count >= bytes.count else { return bytes }
-        bytes = [UInt8](data.prefix(bytes.count))
-        return bytes
     }
 }
 
@@ -214,7 +196,7 @@ extension SubjectFiles {
     func replace(_ version: NewVersion, pages: [Int: Int], leaving: Set<Int> = [], in subject: Subject) async throws -> NewVersion {
         let identity = try makeIdentity(of: version.old, in: subject)
         let writing = writing(on: version.old, of: subject), target = self.writing(on: version.new, of: subject)
-        let count = PDFDocument(url: version.new.url)?.pageCount
+        let count = PDFDocument.readable(version.new.url)?.pageCount
 
         // Everything is made in a copy first: when one step fails, both files
         // are as they were.

@@ -431,14 +431,14 @@ final class ScreenTourUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
         tap(app.buttons["exam.handIn"].firstMatch)
         shot("exam-5-question")
-        tap(app.buttons["Hand In"].allElementsBoundByIndex.last ?? app.buttons["Hand In"].firstMatch)
+        tapLast("Hand In")
         shot("exam-6-check", settle: 4)
         tap(app.buttons["exam.points.all"].firstMatch)
         tap(app.buttons["Next Question"].firstMatch)
         tap(app.buttons["exam.points.none"].firstMatch)
         tap(app.buttons["exam.points.list"].firstMatch)
         shot("exam-7-points", settle: 2)
-        tap(app.buttons["Done"].allElementsBoundByIndex.last ?? app.buttons["Done"].firstMatch)
+        tapLast("Done")
         tap(app.buttons["exam.done"].firstMatch)
         shot("exam-8-practice", settle: 3)
     }
@@ -506,10 +506,41 @@ final class ScreenTourUITests: XCTestCase {
         tap(app.buttons["subjects.document.menu"].firstMatch)
         tap(app.buttons["subjects.marks"].firstMatch)
         shot("highlight-6-list", settle: 3)
-        tap(app.buttons["Close"].allElementsBoundByIndex.last ?? app.buttons["Close"].firstMatch)
+        tapLast("Close")
         tap(app.buttons["Close"].firstMatch)
         tap(app.buttons["subjects.marks"].firstMatch)
         shot("highlight-7-folder", settle: 3)
+    }
+
+    /// A handout with a password, and then its pages at night.
+    func testPasswordAndSlideColours() {
+        launch(.landscapeLeft, .light)
+        open("Statistics")
+        tap(app.staticTexts["Handout"].firstMatch)
+        let field = app.secureTextFields["password.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        shot("password-1-asks", settle: 2)
+        field.typeText("median\n")
+        XCTAssertTrue(app.staticTexts["That is not the password. Look at capital letters too."].firstMatch.waitForExistence(timeout: 5))
+        shot("password-2-wrong")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "mean\n")
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        shot("password-3-open", settle: 2)
+        for (name, label) in [("warm", "Warm"), ("night", "Night")] {
+            tap(app.buttons["subjects.document.menu"].firstMatch)
+            tap(app.buttons["Slide Colour"].firstMatch)
+            if name == "warm" { shot("colour-1-menu") }
+            tap(app.buttons[label].firstMatch)
+            shot("colour-2-\(name)", settle: 2)
+        }
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        tap(app.buttons["Slide Colour"].firstMatch)
+        tap(app.buttons["White"].firstMatch)
+        tap(app.buttons["Close"].firstMatch)
+        // The app knows the password now.
+        tap(app.staticTexts["Handout"].firstMatch)
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
     }
 
     /// Corrected slides came: what is different, and the writing goes along.
@@ -810,6 +841,11 @@ final class ScreenTourUITests: XCTestCase {
             return
         }
         element.tap()
+    }
+
+    /// The button of the sheet on top, when the page below has the same one.
+    private func tapLast(_ label: String) {
+        tap(app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last ?? app.buttons[label].firstMatch)
     }
 
     private func shot(_ name: String, settle: TimeInterval = 1) {

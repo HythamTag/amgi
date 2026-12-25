@@ -65,6 +65,7 @@ enum SubjectFileError: LocalizedError {
     case nameTaken(String)
     case unreadable(String)
     case locked(String)
+    case lockedPages(String)
     case damaged(String)
     case noDocuments(String)
     case notAdded([String])
@@ -82,7 +83,8 @@ enum SubjectFileError: LocalizedError {
         case .sameFile(let name): L("This is the same file as “\(name)”. Nothing is different.")
         case .noPicture(let name): L("“\(name)” can't be read as a picture.")
         case .noMap(let name): L("“\(name)” can't be read as a map. Save it as OPML in the other app first.")
-        case .locked(let name): L("“\(name)” is protected with a password.")
+        case .locked(let name): L("“\(name)” has a password. Open it once and type the password first.")
+        case .lockedPages(let name): L("“\(name)” has a password. Save it without one to use its pages here.")
         case .damaged(let name): L("“\(name)” is damaged. The file stays as it is.")
         case .noDocuments(let name): L("There are no PDFs in “\(name)”.")
         case .notAdded(let names): L("These files couldn't be added: \(names.formatted())")
@@ -416,7 +418,6 @@ struct SubjectFiles: Sendable {
         guard let document = PDFDocument(url: source), document.pageCount > 0 || document.isLocked else {
             throw SubjectFileError.unreadable(name)
         }
-        guard !document.isLocked else { throw SubjectFileError.locked(name) }
         let present = folder.appending(path: "\(name).pdf")
         if FileManager.default.contentsEqual(atPath: source.path, andPath: present.path) { return nil }
         let url = Self.freeURL(name, "pdf", in: folder)

@@ -4,6 +4,7 @@
 //
 
 import AnkiKit
+import CoreGraphics
 import Foundation
 
 /// The slides that someone chose for the cards of a folder. What a card says

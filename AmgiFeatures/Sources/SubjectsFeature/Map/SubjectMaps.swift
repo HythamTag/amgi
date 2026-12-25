@@ -4,6 +4,7 @@
 //
 
 import AnkiBackend
+import CoreGraphics
 import Foundation
 import Theme
 

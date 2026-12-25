@@ -38,6 +38,23 @@ struct VideoFolders: Sendable {
         return OpenVideoFolders(urls: open)
     }
 
+    /// For a list of them.
+    struct Folder: Identifiable, Equatable {
+        /// `nil` while it can't be reached, such as on a disk that is not
+        /// plugged in.
+        let name: String?
+        fileprivate let bookmark: Data
+
+        var id: Data { bookmark }
+    }
+
+    var list: [Folder] { saved.map { Folder(name: Self.folder($0)?.url.lastPathComponent, bookmark: $0) } }
+
+    /// The videos stay where they are.
+    func forget(_ folder: Folder) {
+        UserDefaults.standard.set(saved.filter { $0 != folder.bookmark }, forKey: Self.key)
+    }
+
     private var saved: [Data] { UserDefaults.standard.array(forKey: Self.key) as? [Data] ?? [] }
 
     private static func folder(_ data: Data) -> (url: URL, isStale: Bool)? {

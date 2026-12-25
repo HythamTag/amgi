@@ -288,7 +288,7 @@ extension SubjectFiles {
     func pageCount(of file: SubjectFile, in subject: Subject) -> Int? {
         if file.isBoard || file.isMap { return nil }
         if file.isNotebook { return writing(on: file, of: subject).loadIndex().notebook?.pages.count }
-        return PDFDocument(url: file.url)?.pageCount
+        return PDFDocument.readable(file.url)?.pageCount
     }
 }
 

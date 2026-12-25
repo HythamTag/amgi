@@ -158,7 +158,7 @@ struct ExamStartSheet: View {
 enum ExamPages {
     static func outline(of url: URL) async -> ExamOutline {
         let found = try? await backendOffload {
-            guard let pdf = PDFDocument(url: url) else { return ExamOutline() }
+            guard let pdf = PDFDocument.readable(url) else { return ExamOutline() }
             return ExamReader.read((0..<pdf.pageCount).map { page in autoreleasepool { pdf.page(at: page)?.string ?? "" } })
         }
         return found ?? ExamOutline()

@@ -315,7 +315,7 @@ jobs:
           # A lecture and its corrected version, as someone would copy them there.
           mkdir -p "$DATA/Documents/Subjects/Statistics"
           cp "AmgiApp/Tests/Fixtures/Policy Gradients.pdf" "$DATA/Documents/Subjects/Statistics/Lecture 3.pdf"
-          cp "AmgiApp/Tests/Fixtures/Lecture 3 (corrected).pdf" "$DATA/Documents/Subjects/Statistics/"
+          cp "AmgiApp/Tests/Fixtures/Lecture 3 (corrected).pdf" AmgiApp/Tests/Fixtures/Handout.pdf "$DATA/Documents/Subjects/Statistics/"
           mkdir -p shots
           xcrun simctl io "$DEVICE" recordVideo --codec h264 --force shots/tour.mp4 &
           FILM=$!

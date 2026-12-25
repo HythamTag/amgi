@@ -98,9 +98,14 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored var zoomBoard: ((BoardZoom) -> Void)?
     @ObservationIgnored var undoTyping: ((_ isRedo: Bool) -> Void)?
 
+    /// Its password is not known yet.
+    private(set) var isLocked = false
+    /// Of printed pages, on the screen only.
+    var colour = SlideColour.shownNow
+
     /// `nil` for a notebook.
     @ObservationIgnored let document: PDFDocument?
-    @ObservationIgnored private let slides: [CGSize]
+    @ObservationIgnored private var slides: [CGSize]
     @ObservationIgnored private var ink: [InkKey: PKDrawing] = [:]
     @ObservationIgnored private var unsaved: Set<InkKey> = []
     @ObservationIgnored private var isIndexUnsaved = false
@@ -114,15 +119,14 @@ final class DocumentModel: Identifiable {
         self.deckID = deckID
         self.folder = folder
         self.tools = tools
-        let document = file.isNotebook ? nil : PDFDocument(url: file.url)
+        let document = file.isNotebook ? nil : PDFDocument.opened(file.url)
+        isLocked = document?.isLocked == true
         self.document = document
         var index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
         folder.dropOldPages(of: &index)
         folder.dropUnusedItemFiles(of: index)
         self.index = index
-        slides = (0..<(document?.pageCount ?? 0)).map { number in
-            PaperLayout.slide(for: document?.page(at: number)?.shownSize ?? .zero)
-        }
+        slides = Self.slides(of: document)
         layout = Self.layout(of: index, slides: slides)
         if layout.pages.indices.contains(index.lastPage) {
             currentPage = index.lastPage
@@ -134,6 +138,22 @@ final class DocumentModel: Identifiable {
         mode = .read
         map?.fit()
         updateTools()
+    }
+
+    private static func slides(of document: PDFDocument?) -> [CGSize] {
+        guard let document, !document.isLocked else { return [] }
+        return (0..<document.pageCount).map { PaperLayout.slide(for: document.page(at: $0)?.shownSize ?? .zero) }
+    }
+
+    /// - Returns: whether this is the password.
+    func unlock(with password: String, keeps: Bool) -> Bool {
+        guard let document, document.unlock(withPassword: password), !document.isLocked else { return false }
+        PDFPasswords.shared.add(password, keeps: keeps)
+        slides = Self.slides(of: document)
+        layout = Self.layout(of: index, slides: slides)
+        isLocked = false
+        if layout.pages.indices.contains(index.lastPage) { show(page: index.lastPage) }
+        return true
     }
 
     private static func layout(of index: WritingIndex, slides: [CGSize]) -> PaperLayout {
@@ -149,7 +169,9 @@ final class DocumentModel: Identifiable {
     func key(of page: Int) -> InkKey { index.key(of: page) }
 
     func look(of page: Int) -> PageLook {
-        index.look(of: page, size: layout.slides[page], document: file.url, folder: folder.url)
+        var look = index.look(of: page, size: layout.slides[page], document: file.url, folder: folder.url)
+        look.colour = colour
+        return look
     }
 
     /// With everything that was put on it.

@@ -3,6 +3,7 @@ import AnkiKit
 import AppCore
 import AppShared
 import Dependencies
+import CoreGraphics
 import Foundation
 import Testing
 @testable import DecksFeature

@@ -23,6 +23,8 @@ struct DocumentPages: UIViewRepresentable {
         var selected: Piece?
         var map: MapShown?
         var allowsFinger: Bool
+        /// Of printed pages.
+        var colour = PrintColour.white
         var accent: Color
 
         /// Where a board is scrolled to comes from the screen itself. If it

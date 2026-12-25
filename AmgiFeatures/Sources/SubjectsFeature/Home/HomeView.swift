@@ -59,6 +59,7 @@ package struct HomeView: View {
     package var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AmgiSpacing.xl) {
+                StorageHint(store: store)
                 today
                 if let away = model.away {
                     WelcomeBack(away: away, free: store.plan.days.freeOffsets(), exam: nextExam, store: store)

@@ -11,7 +11,7 @@ actor LectureReader {
     static let shared = LectureReader()
 
     func outline(of url: URL) -> LectureOutline? {
-        guard let document = PDFDocument(url: url), document.pageCount > 0 else { return nil }
+        guard let document = PDFDocument.readable(url), document.pageCount > 0 else { return nil }
         let contents = Self.contents(of: document)
         let first = document.page(at: 0)?.shownSize ?? .zero
         // A page that stands is a script, and has more on it than one topic.

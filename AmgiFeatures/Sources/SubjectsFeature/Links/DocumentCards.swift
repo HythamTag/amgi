@@ -48,7 +48,7 @@ final class DocumentCards {
         try? await read()
         let cards = cards, files = files, subject = subject
         let found = try? await backendOffload { () -> [Int: [SlideCard]] in
-            guard let (place, file) = files.find(source, in: [subject]), let document = PDFDocument(url: file.url) else { return [:] }
+            guard let (place, file) = files.find(source, in: [subject]), let document = PDFDocument.readable(file.url) else { return [:] }
             let sorted = SortedCards(
                 cards, of: file, in: place.id, identity: files.identity(of: file, in: place), pageCount: document.pageCount, sheets: nil,
                 lectures: LectureFiles(files.contents(of: subject).documents), choices: files.links(of: subject).all

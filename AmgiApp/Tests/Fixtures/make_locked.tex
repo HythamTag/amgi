@@ -1,0 +1,8 @@
+% A handout with a password, for the page that asks for it:
+%   pdflatex make_locked.tex
+%   python3 -c "import pikepdf as p; p.open('make_locked.pdf').save('Handout.pdf', encryption=p.Encryption(user='mean', owner='mean'))"
+\documentclass[aspectratio=169,12pt]{beamer}\usepackage{amsmath}\setbeamertemplate{navigation symbols}{}
+\begin{document}
+\begin{frame}{The sample mean}The mean of $n$ samples is\[\bar x=\frac1n\sum_{i=1}^n x_i .\]\textcolor{blue}{More samples} make it \textcolor{red}{less noisy}.\end{frame}
+\begin{frame}{The sample variance}It divides by $n-1$, because the mean was taken from the same samples:\[s^2=\frac1{n-1}\sum_{i=1}^n (x_i-\bar x)^2 .\]\end{frame}
+\end{document}

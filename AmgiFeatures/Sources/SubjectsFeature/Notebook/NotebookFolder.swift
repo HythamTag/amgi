@@ -79,7 +79,7 @@ extension WritingFolder {
         guard let pdf = PrintedPages.pdf(from: data), let document = PDFDocument(data: pdf) else {
             throw SubjectFileError.unreadable(name)
         }
-        guard !document.isLocked else { throw SubjectFileError.locked(name) }
+        guard !document.isLocked else { throw SubjectFileError.lockedPages(name) }
         guard document.pageCount > 0 else { throw SubjectFileError.unreadable(name) }
         let file = "print-\(UUID().uuidString).pdf"
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)

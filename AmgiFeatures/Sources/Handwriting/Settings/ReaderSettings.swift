@@ -3,8 +3,8 @@
 //  Handwriting
 //
 
+import AppCore
 package import Foundation
-import Security
 import Theme
 
 /// How writing is turned into type.
@@ -83,32 +83,16 @@ package enum OnlineToken {
     /// Where someone gets one.
     package static let page = URL(string: "https://aistudio.baidu.com/account/accessToken")
 
-    private static var query: [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.amgiapp.handwriting",
-            kSecAttrAccount as String: "paddleocr",
-        ]
-    }
+    private static let secret = DeviceSecret(service: "com.amgiapp.handwriting", account: "paddleocr")
 
     package static var value: String? {
-        var found: CFTypeRef?
-        let wanted = query.merging([kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]) { $1 }
-        guard unsafe SecItemCopyMatching(wanted as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
-        return String(data: data, encoding: .utf8).flatMap { $0.isEmpty ? nil : $0 }
+        secret.data.flatMap { String(data: $0, encoding: .utf8) }.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// `nil` forgets it. Returns whether it worked.
     @discardableResult
     package static func save(_ token: String?) -> Bool {
-        guard let token = token?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty else {
-            return [errSecSuccess, errSecItemNotFound].contains(SecItemDelete(query as CFDictionary))
-        }
-        let data = [kSecValueData as String: Data(token.utf8)]
-        // In place, so that a failure does not lose the old one.
-        let update = SecItemUpdate(query as CFDictionary, data as CFDictionary)
-        guard update == errSecItemNotFound else { return update == errSecSuccess }
-        let new = query.merging(data) { $1 }
-            .merging([kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 }
-        return SecItemAdd(new as CFDictionary, nil) == errSecSuccess
+        let token = token?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return secret.save(token.isEmpty ? nil : Data(token.utf8))
     }
 }

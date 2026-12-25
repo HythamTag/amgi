@@ -79,7 +79,7 @@ actor PageReader {
             read.append(found)
             return found.words
         }
-        guard let pdf = PDFDocument(url: document) else { return nil }
+        guard let pdf = PDFDocument.readable(document) else { return nil }
         let words = PageWords(pages: (0..<pdf.pageCount).map { page in autoreleasepool { pdf.page(at: page)?.string ?? "" } })
         read = read.suffix(Self.limit - 1) + [(key, words)]
         return words

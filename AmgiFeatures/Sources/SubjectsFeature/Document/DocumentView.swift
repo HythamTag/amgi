@@ -79,6 +79,7 @@ struct DocumentView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
         }
+        .slideColour(of: model)
         .onChange(of: scenePhase) { _, phase in
             guard phase != .active else { return }
             finish()
@@ -184,7 +185,9 @@ struct DocumentView: View {
 
     @ViewBuilder
     private var pages: some View {
-        if model.pageCount == 0 {
+        if model.isLocked {
+            PDFPasswordView(model: model)
+        } else if model.pageCount == 0 {
             ContentUnavailableView(L("This PDF can't be opened"), systemImage: "doc.questionmark")
         } else {
             GeometryReader { space in
@@ -319,15 +322,22 @@ struct DocumentView: View {
                 }
             }
             .buttonStyle(.plain)
+            .disabled(model.isLocked)
             .accessibilityHint(model.map != nil ? L("Shows all boxes") : model.isBoard ? L("Shows what is on this board") : L("Shows all pages"))
         }
-        if sizeClass != .compact {
+        if sizeClass != .compact, !model.isLocked {
             ToolbarItem(placement: .principal) {
                 modePicker
                     .pickerStyle(.segmented)
                     .fixedSize()
             }
         }
+        // Nothing to do before the pages are there.
+        if !model.isLocked { tools }
+    }
+
+    @ToolbarContentBuilder
+    private var tools: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if model.mode == .write {
                 Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.undo() }
@@ -360,6 +370,7 @@ struct DocumentView: View {
 
     private var subtitle: String {
         if let map = model.map?.map { return map.isOfFolder ? L("Map of the whole folder") : map.about.map { L("Map of “\($0.name)”") } ?? L("Map") }
+        if model.isLocked { return L("Has a password") }
         return model.isBoard ? L("Board") : L("Page \(model.currentPage + 1) of \(model.pageCount)")
     }
 
@@ -464,6 +475,7 @@ struct DocumentView: View {
                     Button(L("Paper…"), systemImage: "squareshape.split.3x3") { paperPage = PaperPage(id: model.currentPage) }
                         .accessibilityIdentifier("notebook.paper")
                 }
+                if model.document != nil { SlideColourMenu() }
                 if !model.isBoard { spaceItems }
                 Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() }
                 Toggle(isOn: Binding(get: { model.tools.allowsFinger }, set: { model.tools.setAllowsFinger($0) })) {

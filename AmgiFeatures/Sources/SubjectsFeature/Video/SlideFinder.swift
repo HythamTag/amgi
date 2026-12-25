@@ -47,7 +47,7 @@ enum SlideFinder {
     /// One for every page, also when a page can't be drawn: the numbers have
     /// to stay right.
     private static func pictures(of document: URL) async -> [SlideMatcher.Picture] {
-        let count = PDFDocument(url: document)?.pageCount ?? 0, renderer = PageRenderer()
+        let count = PDFDocument.readable(document)?.pageCount ?? 0, renderer = PageRenderer()
         var pictures: [SlideMatcher.Picture] = []
         for page in 0..<count {
             let image = await renderer.page(page, of: document, pixels: 480)?.cgImage

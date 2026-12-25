@@ -51,7 +51,8 @@ extension SubjectFiles {
     private static let trashFile = "trash.json"
 
     /// Hidden: the Files app would show it as one more folder.
-    private var trash: URL { root.appending(path: ".Trash", directoryHint: .isDirectory) }
+    static let trashFolder = ".Trash"
+    private var trash: URL { root.appending(path: Self.trashFolder, directoryHint: .isDirectory) }
 
     private func place(of item: TrashItem) -> Subject {
         Subject(url: trash.appending(path: item.id.uuidString, directoryHint: .isDirectory))
