@@ -26,10 +26,12 @@ struct PickedPage: Sendable {
 
 /// The same three choices wherever a page can come from outside.
 struct PageSourceButtons: View {
+    /// For a picture on a page, not for whole pages.
+    var isPicture = false
     let onChoose: (PageSource) -> Void
 
     var body: some View {
-        Button(L("PDF or Picture…"), systemImage: "doc") { onChoose(.files) }
+        Button(isPicture ? L("From Files…") : L("PDF or Picture…"), systemImage: isPicture ? "folder" : "doc") { onChoose(.files) }
         Button(L("Photo…"), systemImage: "photo") { onChoose(.photos) }
         if PageSource.canScan {
             Button(L("Scan Paper…"), systemImage: "doc.viewfinder") { onChoose(.camera) }
@@ -39,14 +41,15 @@ struct PageSourceButtons: View {
 
 extension View {
     func pageImporter(
-        _ source: Binding<PageSource?>, onPick: @escaping ([PickedPage]) -> Void, onError: @escaping (any Error) -> Void
+        _ source: Binding<PageSource?>, isPicture: Bool = false, onPick: @escaping ([PickedPage]) -> Void, onError: @escaping (any Error) -> Void
     ) -> some View {
-        modifier(PageImporter(source: source, onPick: onPick, onError: onError))
+        modifier(PageImporter(source: source, isPicture: isPicture, onPick: onPick, onError: onError))
     }
 }
 
 private struct PageImporter: ViewModifier {
     @Binding var source: PageSource?
+    let isPicture: Bool
     let onPick: ([PickedPage]) -> Void
     let onError: (any Error) -> Void
 
@@ -58,7 +61,7 @@ private struct PageImporter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fileImporter(isPresented: shows(.files), allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
+            .fileImporter(isPresented: shows(.files), allowedContentTypes: isPicture ? [.image] : [.pdf, .image], allowsMultipleSelection: true) { result in
                 do {
                     onPick(try result.get().map(Self.read))
                 } catch {

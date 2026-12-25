@@ -99,13 +99,14 @@ struct DocumentExport: Sendable {
         }
 
         let drawing = drawing(page.ink)
-        let last = drawing?.bounds.maxY ?? 0
+        let last = max(drawing?.bounds.maxY ?? 0, page.look?.items.map(\.shownRect.maxY).max() ?? 0)
         var from: CGFloat = 0
         var marks = page.marks
         while true {
             // A line of writing is not cut in two where that can be avoided.
             let limit = from + Self.sheet.height - top - margin
-            let end = drawing.map { breakPoint(in: $0, from: from, to: limit) } ?? limit
+            let things = (page.look?.items.map(\.shownRect) ?? []) + (drawing?.strokes.map(\.renderBounds) ?? [])
+            let end = breakPoint(in: things, from: from, to: limit)
             if let look = page.look { drawPaper(look, from: from, by: artist, on: paper) }
             if let drawing {
                 draw(
@@ -127,7 +128,9 @@ struct DocumentExport: Sendable {
         paper.saveGState()
         paper.translateBy(x: 0, y: -from)
         let sheet = CGRect(x: 0, y: from, width: Self.sheet.width, height: Self.sheet.height)
-        artist.draw(PageLook(base: look.base, size: CGSize(width: look.size.width, height: max(look.size.height, sheet.maxY))), in: paper, visible: sheet)
+        var long = look
+        long.size.height = max(look.size.height, sheet.maxY)
+        artist.draw(long, in: paper, visible: sheet)
         paper.restoreGState()
     }
 
@@ -155,15 +158,11 @@ struct DocumentExport: Sendable {
         return top + size.height + 30
     }
 
-    /// The lowest height up to `limit` that no stroke crosses.
-    private func breakPoint(in drawing: PKDrawing, from start: CGFloat, to limit: CGFloat) -> CGFloat {
-        guard drawing.bounds.maxY > limit else { return limit }
+    /// The lowest height up to `limit` that nothing crosses.
+    private func breakPoint(in things: [CGRect], from start: CGFloat, to limit: CGFloat) -> CGFloat {
         var end = limit
-        for stroke in drawing.strokes.map(\.renderBounds).sorted(by: { $0.minY > $1.minY })
-        where stroke.minY < end && stroke.maxY > end {
-            end = stroke.minY
-        }
-        // One very tall stroke: cut it rather than leave the sheet empty.
+        for thing in things.sorted(by: { $0.minY > $1.minY }) where thing.minY < end && thing.maxY > end { end = thing.minY }
+        // Something very tall: cut it rather than leave the sheet empty.
         return end > start + (limit - start) / 3 ? end : limit
     }
 
@@ -206,7 +205,7 @@ extension DocumentModel {
         let derivations = Dictionary(grouping: index.sortedDerivations, by: \.page)
         for (number, paper) in layout.pages.enumerated() where numbers?.contains(number) != false {
             let own = derivations[number] ?? []
-            let look = look(of: number), ink = inkData(of: number)
+            let look = fullLook(of: number), ink = inkData(of: number)
             pages.append(DocumentExport.Page(
                 look: look, size: paper.size, ink: ink,
                 marks: own.map {

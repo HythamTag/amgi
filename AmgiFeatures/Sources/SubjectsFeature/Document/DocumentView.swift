@@ -23,8 +23,10 @@ struct DocumentView: View {
         let id: Int
     }
 
-    let model: DocumentModel
+    @Bindable var model: DocumentModel
     let onClose: () -> Void
+    /// Shows another document, for the slide of a piece.
+    let onOpen: (DocumentModel) -> Void
 
     @State private var contents: DocumentContentsSheet.Tab?
     @State private var showsContents = false
@@ -38,6 +40,9 @@ struct DocumentView: View {
     @State private var paperPage: PaperPage?
     @State private var changesCover = false
     @State private var pageSource: PageSource?
+    /// The next picture comes on a page and does not become one.
+    @State private var isForPicture = false
+    @State private var formula: FormulaSheet.Request?
     @State private var error: String?
     @State private var isExporting = false
 
@@ -74,14 +79,32 @@ struct DocumentView: View {
                 }
             }
         }
-        .pageImporter($pageSource) { picked in
-            do {
-                try model.addPages(from: picked, after: model.currentPage)
-            } catch {
-                self.error = error.localizedDescription
+        .pageImporter($pageSource, isPicture: isForPicture) { picked in
+            perform {
+                if isForPicture {
+                    for one in picked { try model.addPicture(one.data, name: one.name, at: model.middleSpot) }
+                } else {
+                    try model.addPages(from: picked, after: model.currentPage)
+                }
             }
         } onError: {
             error = $0.localizedDescription
+        }
+        .sheet(item: $formula) { request in
+            FormulaSheet(request: request) { tex, picture, size in
+                perform {
+                    if let item = request.item {
+                        try model.change(item, to: tex, picture: picture, size: size)
+                    } else {
+                        try model.addFormula(tex, picture: picture, size: size, at: request.spot)
+                    }
+                }
+            }
+        }
+        .onChange(of: model.wish) { _, wish in
+            guard let wish else { return }
+            model.wish = nil
+            grant(wish)
         }
         .subjectError($error)
         .overlay(alignment: .bottom) {
@@ -124,6 +147,8 @@ struct DocumentView: View {
                         isLooping: model.isLooping,
                         mode: model.mode,
                         liftedCovers: model.liftedCovers,
+                        chosenItem: model.chosenItem,
+                        typing: model.typing,
                         target: model.target,
                         allowsFinger: model.tools.allowsFinger,
                         accent: palette.accent
@@ -219,15 +244,15 @@ struct DocumentView: View {
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if model.mode == .write {
-                Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.tools.undo() }
+                Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.undo() }
                 Button(L("Pens"), systemImage: model.tools.showsPalette ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle") {
                     model.tools.togglePalette()
                 }
             }
             Button(L("Loop"), systemImage: "lasso") { model.isLooping.toggle() }
                 .accessibilityIdentifier("subjects.loop")
-            if model.isNotebook, sizeClass != .compact {
-                Menu { newPageItems } label: { Label(L("Add"), systemImage: "plus") }
+            if canAdd, sizeClass != .compact {
+                Menu { newItems } label: { Label(L("Add"), systemImage: "plus") }
                     .accessibilityIdentifier("notebook.add")
             }
             menu
@@ -238,6 +263,8 @@ struct DocumentView: View {
                 }
         }
     }
+
+    private var canAdd: Bool { model.mode == .write || model.isNotebook }
 
     private var modePicker: some View {
         Picker(L("Mode"), selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
@@ -252,7 +279,7 @@ struct DocumentView: View {
         Menu {
             if sizeClass == .compact {
                 modePicker
-                if model.isNotebook { Section { newPageItems } }
+                if canAdd { Menu(L("Add"), systemImage: "plus") { newItems } }
             }
             Section {
                 let isBookmarked = model.index.bookmarks.contains(model.currentPage)
@@ -277,7 +304,7 @@ struct DocumentView: View {
                         model.removeSpace(below: model.currentPage)
                     }
                 }
-                Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.tools.redo() }
+                Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() }
                 Toggle(isOn: Binding(get: { model.tools.allowsFinger }, set: { model.tools.setAllowsFinger($0) })) {
                     Label(L("Draw with Finger"), systemImage: "hand.draw")
                 }
@@ -303,13 +330,40 @@ struct DocumentView: View {
     }
 
     @ViewBuilder
+    private var newItems: some View {
+        if model.mode == .write {
+            Section(L("On This Page")) {
+                Button(L("Text"), systemImage: "character.textbox") { model.addText() }
+                    .accessibilityIdentifier("subjects.add.text")
+                Button(L("Sticky Note"), systemImage: "note.text") { model.addNote() }
+                    .accessibilityIdentifier("subjects.add.note")
+                Button(L("Formula…"), systemImage: "function") {
+                    formula = FormulaSheet.Request(spot: model.middleSpot)
+                }
+                .accessibilityIdentifier("subjects.add.formula")
+                Menu(L("Picture"), systemImage: "photo") { PageSourceButtons(isPicture: true) { choose($0, isForPicture: true) } }
+                Button(L("Paste"), systemImage: "doc.on.clipboard") {
+                    perform { if try !model.paste() { show(message: L("There is nothing to paste")) } }
+                }
+                .accessibilityIdentifier("subjects.add.paste")
+            }
+        }
+        if model.isNotebook { newPageItems }
+    }
+
+    @ViewBuilder
     private var newPageItems: some View {
         Section {
             Button(L("New Page"), systemImage: "plus") { model.addPage(after: model.currentPage) }
                 .accessibilityIdentifier("notebook.newPage")
             Button(L("Copy of This Page"), systemImage: "plus.square.on.square") { model.copyPages([model.currentPage]) }
         }
-        Section(L("Page From")) { PageSourceButtons { pageSource = $0 } }
+        Section(L("Page From")) { PageSourceButtons { choose($0, isForPicture: false) } }
+    }
+
+    private func choose(_ source: PageSource, isForPicture: Bool) {
+        self.isForPicture = isForPicture
+        pageSource = source
     }
 
     private func deletePage() {
@@ -322,6 +376,31 @@ struct DocumentView: View {
         model.restorePages(deletedPages)
         deletedPages = []
         message = nil
+    }
+
+    // MARK: Items
+
+    private func perform(_ action: () throws -> Void) {
+        do { try action() } catch { self.error = error.localizedDescription }
+    }
+
+    private func grant(_ wish: ItemWish) {
+        switch wish {
+        case .formula(let spot, let item): formula = FormulaSheet.Request(spot: spot, item: item)
+        case .card(let item):
+            if let words = item.text {
+                present(CardMakerModel(deckID: model.deckID, words: words))
+            } else {
+                present(CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: item.page, rect: item.rect) })
+            }
+        case .source(let source):
+            model.save()
+            perform {
+                guard let open = model.openSource else { return }
+                let new = try open(source, model.openDocuments)
+                if new !== model { onOpen(new) }
+            }
+        }
     }
 
     // MARK: Pieces
@@ -344,8 +423,8 @@ struct DocumentView: View {
                 if choice == .share {
                     shared = Shared(item: picture)
                 } else {
-                    UIPasteboard.general.image = picture
-                    show(message: L("Copied"))
+                    ItemClipboard.copy(picture, from: model.source(of: piece))
+                    show(message: L("Copied. Put it on any page with + and Paste."))
                 }
             }
         }

@@ -27,6 +27,15 @@ public struct PaperTint: Hashable, Sendable, Codable {
 
     public static let presets: [PaperTint] = [.white, .cream, .grey, .blue, .green, .pink, .black]
 
+    /// Sticky notes are stronger than paper, so that they stand out on it.
+    public static let yellowNote = PaperTint(hex: "FFE27A")
+    public static let blueNote = PaperTint(hex: "BFDDFF")
+    public static let greenNote = PaperTint(hex: "C6EFC4")
+    public static let pinkNote = PaperTint(hex: "FFCDDA")
+    public static let orangeNote = PaperTint(hex: "FFD3A1")
+
+    public static let notes: [PaperTint] = [.yellowNote, .blueNote, .greenNote, .pinkNote, .orangeNote]
+
     /// Ink is drawn light on dark paper.
     public var isDark: Bool {
         let value = UInt32(hex, radix: 16) ?? 0xFFFFFF
@@ -59,6 +68,11 @@ public enum PaperInk: CaseIterable, Hashable, Sendable {
     case wrong, right
 }
 
+/// The colours of typed words: black, and those of the pens.
+public enum WordTint: String, CaseIterable, Codable, Sendable {
+    case black, blue, red, green
+}
+
 #if canImport(UIKit)
 public import UIKit
 
@@ -79,6 +93,17 @@ extension PaperTint {
         case .word: base + (isDark ? "B3" : "A6")
         case .wrong: isDark ? "FF8A80" : "C93C37"
         case .right: isDark ? "6FCF8A" : "2C8443"
+        }
+        return UIColor(amgiHex: hex) ?? .gray
+    }
+
+    /// On dark paper black words are white, as black ink is.
+    public func color(of words: WordTint) -> UIColor {
+        let hex = switch words {
+        case .black: isDark ? "F2F2F4" : "1C1C1E"
+        case .blue: isDark ? "7FB0FF" : "0B4DB3"
+        case .red: isDark ? "FF8A80" : "C62019"
+        case .green: isDark ? "6FCF8A" : "1E7A35"
         }
         return UIColor(amgiHex: hex) ?? .gray
     }

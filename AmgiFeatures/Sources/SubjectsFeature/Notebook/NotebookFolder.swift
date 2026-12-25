@@ -44,11 +44,11 @@ extension WritingFolder {
         index.notebook = notebook
         // First the list: a file too many does no harm, a missing one does.
         guard (try? save(index)) != nil else { return }
-        let left = Set((notebook.pages + notebook.deleted.map(\.page)).compactMap(\.print?.file))
+        let left = index.usedFiles
         for page in gone {
             try? save(nil, for: .sheet(page.id))
             for derivation in page.derivations { try? save(nil, for: .derivation(derivation.id)) }
-            if let file = page.page.print?.file, !left.contains(file) {
+            for file in Set(page.items.compactMap(\.file) + [page.page.print?.file].compactMap(\.self)).subtracting(left) {
                 try? FileManager.default.removeItem(at: url.appending(path: file))
             }
         }

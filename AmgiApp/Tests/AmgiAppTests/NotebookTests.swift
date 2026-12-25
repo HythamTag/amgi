@@ -137,7 +137,7 @@ struct NotebookTests {
         #expect(abs(PaperPrint(try #require(model.index.notebook).paper, size: DocumentExport.sheet).lines[0].from.y - 36) < 0.01)
         let height = model.layout.pages[0].height
         model.record(ink(at: height - 50), for: model.key(of: 0))
-        model.writingEnded(on: 0)
+        model.contentChanged(on: 0)
         #expect(model.layout.pages[0].height > height)
         #expect(written(try open(new[2])) == [400])
     }
@@ -158,15 +158,15 @@ struct NotebookTests {
     @Test func theNextPageIsThereWhenTheLastOneIsFull() throws {
         let model = try notebook()
         model.record(ink(at: 300), for: model.key(of: 0))
-        model.writingEnded(on: 0)
+        model.contentChanged(on: 0)
         #expect(model.pageCount == 1)
         model.record(ink(at: 1200), for: model.key(of: 0))
-        model.writingEnded(on: 0)
-        model.writingEnded(on: 0)
+        model.contentChanged(on: 0)
+        model.contentChanged(on: 0)
         #expect(model.pageCount == 2)
         model.changeNotebook { $0.growsByItself = false }
         model.record(ink(at: 1200), for: model.key(of: 1))
-        model.writingEnded(on: 1)
+        model.contentChanged(on: 1)
         #expect(model.pageCount == 2)
     }
 

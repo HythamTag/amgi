@@ -76,6 +76,7 @@ struct DeletedPage: Codable, Identifiable, Equatable, Sendable {
     var date: Date
     var derivations: [Derivation]
     var covers: [Cover]
+    var items: [PageItem] = []
     var isBookmarked: Bool
 
     var id: UUID { page.id }
@@ -83,27 +84,31 @@ struct DeletedPage: Codable, Identifiable, Equatable, Sendable {
     func isOver(_ now: Date) -> Bool { now.timeIntervalSince(date) > Double(Self.days) * 86_400 }
 }
 
+extension DeletedPage {
+    private enum CodingKeys: String, CodingKey { case page, number, date, derivations, covers, items, isBookmarked }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        page = try values.decode(NotebookPage.self, forKey: .page)
+        number = try values.decode(Int.self, forKey: .number)
+        date = try values.decode(Date.self, forKey: .date)
+        derivations = try values.decode([Derivation].self, forKey: .derivations)
+        covers = try values.decode([Cover].self, forKey: .covers)
+        items = try values.decodeIfPresent(Readable<PageItem>.self, forKey: .items)?.elements ?? []
+        isBookmarked = try values.decode(Bool.self, forKey: .isBookmarked)
+    }
+}
+
 // MARK: Changes to the pages
 
-/// Derivations, covers and bookmarks count pages. So a page never comes or
-/// goes without the numbers of the others.
+/// Everything on a page knows its number. So a page never comes or goes
+/// without the numbers of the others.
 extension WritingIndex {
     /// `new` gives each page its new number, or `nil` when it is gone.
     private mutating func renumber(_ new: (Int) -> Int?) {
-        derivations = derivations.compactMap { old in
-            new(old.page).map { page in
-                var moved = old
-                moved.page = page
-                return moved
-            }
-        }
-        covers = covers.compactMap { old in
-            new(old.page).map { page in
-                var moved = old
-                moved.page = page
-                return moved
-            }
-        }
+        derivations = derivations.renumbered(new)
+        covers = covers.renumbered(new)
+        items = items.renumbered(new)
         space = Dictionary(uniqueKeysWithValues: space.compactMap { page, height in new(page).map { ($0, height) } })
         bookmarks = Set(bookmarks.compactMap(new))
         lastPage = new(lastPage) ?? lastPage
@@ -140,7 +145,7 @@ extension WritingIndex {
             notebook?.deleted.append(DeletedPage(
                 page: pages[number], number: number, date: now,
                 derivations: derivations.filter { $0.page == number }, covers: covers.filter { $0.page == number },
-                isBookmarked: bookmarks.contains(number)
+                items: items.filter { $0.page == number }, isBookmarked: bookmarks.contains(number)
             ))
         }
         let left = pages.indices.filter { !gone.contains($0) }
@@ -159,16 +164,9 @@ extension WritingIndex {
         for old in deleted.sorted(by: { $0.number < $1.number }) {
             let number = min(old.number, notebook?.pages.count ?? 0)
             insert([old.page], at: number)
-            derivations += old.derivations.map { derivation in
-                var back = derivation
-                back.page = number
-                return back
-            }
-            covers += old.covers.map { cover in
-                var back = cover
-                back.page = number
-                return back
-            }
+            derivations += old.derivations.renumbered { _ in number }
+            covers += old.covers.renumbered { _ in number }
+            items += old.items.renumbered { _ in number }
             if old.isBookmarked { bookmarks.insert(number) }
         }
     }

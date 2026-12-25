@@ -59,18 +59,21 @@ struct CardMakerSheet: View {
 
     private var questionSection: some View {
         Section {
-            Group {
-                if let picture = model.picture {
-                    Image(uiImage: picture)
-                        .resizable()
-                        .scaledToFit()
-                        .accessibilityLabel(L("The piece you looped"))
-                } else {
-                    ProgressView()
+            if model.hasPicture {
+                Group {
+                    if let picture = model.picture {
+                        Image(uiImage: picture)
+                            .resizable()
+                            .scaledToFit()
+                            .accessibilityLabel(L("The piece you looped"))
+                    } else {
+                        ProgressView()
+                    }
                 }
+                .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 240)
             }
-            .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 240)
-            TextField(L("Add words to the question"), text: $model.questionText, axis: .vertical)
+            TextField(model.hasPicture ? L("Add words to the question") : L("What should be asked?"), text: $model.questionText, axis: .vertical)
+                .accessibilityIdentifier("subjects.card.question")
         } header: {
             Text("Question", bundle: .module)
         }

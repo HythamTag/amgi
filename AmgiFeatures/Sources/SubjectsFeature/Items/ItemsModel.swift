@@ -1,0 +1,275 @@
+//
+//  ItemsModel.swift
+//  SubjectsFeature
+//
+
+import Foundation
+import PDFKit
+import Theme
+import UIKit
+
+/// A place for something new. Without a point it is the middle of the screen.
+struct PageSpot: Equatable, Sendable {
+    var page: Int
+    var point: CGPoint
+}
+
+/// What needs more than the page itself.
+enum ItemWish: Identifiable, Equatable {
+    /// A new formula, or another one instead of `item`.
+    case formula(PageSpot, item: PageItem?)
+    case card(PageItem)
+    case source(PageItem.Source)
+
+    var id: String {
+        switch self {
+        case .formula(_, let item): "formula\(item?.id.uuidString ?? "")"
+        case .card(let item): "card\(item.id)"
+        case .source(let source): "source\(source.file)\(source.page)"
+        }
+    }
+}
+
+/// Typed words, sticky notes, formulas and pictures on the pages.
+extension DocumentModel {
+    func items(on page: Int) -> [PageItem] { index.items.filter { $0.page == page } }
+
+    func item(_ id: UUID?) -> PageItem? { id.flatMap { id in index.items.first { $0.id == id } } }
+
+    private func size(of page: Int) -> CGSize {
+        layout.pages.indices.contains(page) ? layout.pages[page].size : .zero
+    }
+
+    /// Words at the end of a page move up, and a page that is too short for
+    /// them becomes longer.
+    private func placed(_ item: PageItem) -> PageItem {
+        var new = item.fitted()
+        if new.text != nil {
+            let missing = new.rect.height + 60 - size(of: new.page).height
+            if missing > 0 { addSpace(below: new.page, atLeast: missing) }
+        }
+        new.rect = PageItem.inside(new.rect, of: size(of: new.page))
+        return new
+    }
+
+    /// The middle of the screen, or of the page when nothing is on screen yet.
+    var middleSpot: PageSpot {
+        if let spot = middle?() { return spot }
+        let size = size(of: currentPage)
+        return PageSpot(page: currentPage, point: CGPoint(x: size.width / 2, y: min(size.height / 2, 500)))
+    }
+
+    // MARK: New things
+
+    func addText(at spot: PageSpot? = nil) {
+        let spot = spot ?? middleSpot
+        let width = min(PageItem.textWidth, size(of: spot.page).width - spot.point.x.clamped(to: 0...500))
+        add(.text(TypedText(lines: [.init()])), size: CGSize(width: width, height: 50), at: spot, typing: true)
+    }
+
+    func addNote(at spot: PageSpot? = nil) {
+        let side = PageItem.noteSide
+        add(.note(TypedText(lines: [.init()])), size: CGSize(width: side, height: side), at: spot ?? middleSpot, typing: true)
+    }
+
+    /// `picture` is the formula as a PDF, and `size` how large it is in there.
+    func addFormula(_ tex: String, picture: Data, size: CGSize, at spot: PageSpot) throws {
+        let file = try folder.addItemFile(picture, kind: "formula", type: "pdf")
+        let factor = FormulaPage.onPaper
+        add(.formula(tex: tex, file: file), size: CGSize(width: size.width * factor, height: size.height * factor), at: spot)
+    }
+
+    /// The new formula stays as large as the old one was.
+    func change(_ item: PageItem, to tex: String, picture: Data, size: CGSize) throws {
+        guard case .formula(_, let old) = item.content else { return }
+        let file = try folder.addItemFile(picture, kind: "formula", type: "pdf")
+        var new = item
+        let before = folder.formulaSize(old)
+        let factor = before.width > 0 ? item.rect.width / before.width : FormulaPage.onPaper
+        new.content = .formula(tex: tex, file: file)
+        new.rect.size = CGSize(width: size.width * factor, height: size.height * factor)
+        new.rect = PageItem.inside(new.rect, of: self.size(of: item.page))
+        change(new)
+    }
+
+    func addPicture(_ data: Data, name: String, source: PageItem.Source? = nil, at spot: PageSpot) throws {
+        guard let picture = ItemPicture.made(from: data) else { throw SubjectFileError.noPicture(name) }
+        let file = try folder.addItemFile(picture.data, kind: "picture", type: "jpg")
+        add(.picture(file: file, source: source), size: picture.size, at: spot)
+    }
+
+    /// Words from another app.
+    func addWords(_ words: String, at spot: PageSpot) {
+        add(.text(TypedText(plain: words)), size: CGSize(width: PageItem.textWidth, height: 50), at: spot)
+    }
+
+    func add(_ content: PageItem.Content, size: CGSize, at spot: PageSpot, colour: String? = nil, typing: Bool = false) {
+        let page = self.size(of: spot.page)
+        guard page != .zero else { return }
+        var rect = PageItem.rect(for: size, around: spot.point, on: page)
+        // Not exactly on top of the last one.
+        let taken = Set(items(on: spot.page).map { Spot($0.rect.origin) })
+        while taken.contains(Spot(rect.origin)), rect.maxX + 24 < page.width, rect.maxY + 24 < page.height {
+            rect = rect.offsetBy(dx: 24, dy: 24)
+        }
+        let item = placed(PageItem(page: spot.page, rect: rect, content: content, colour: colour))
+        // Empty words are nothing yet: they can be undone once they are typed.
+        if typing {
+            changeIndex { $0.items.append(item) }
+            type(in: item, isNew: true)
+        } else {
+            setItems(items(on: spot.page) + [item], on: key(of: spot.page))
+            chosenItem = item.id
+        }
+    }
+
+    private struct Spot: Hashable {
+        var x: Int, y: Int
+        init(_ point: CGPoint) { x = Int(point.x.rounded()); y = Int(point.y.rounded()) }
+    }
+
+    // MARK: Changes
+
+    /// All changes end here, so that each one can be undone.
+    private func setItems(_ new: [PageItem], on key: InkKey) {
+        guard let page = (0..<pageCount).first(where: { self.key(of: $0) == key }) else { return }
+        let old = items(on: page)
+        guard new != old else { return }
+        put(new, on: page)
+        allowUndo(to: old, on: key)
+        contentChanged(on: page)
+    }
+
+    private func put(_ new: [PageItem], on page: Int) {
+        changeIndex { index in
+            index.items.removeAll { $0.page == page }
+            index.items += new.renumbered { _ in page }
+        }
+        if let chosenItem, item(chosenItem) == nil { self.chosenItem = nil }
+    }
+
+    private func allowUndo(to old: [PageItem], on key: InkKey) {
+        history?(key)?.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated { model.setItems(old, on: key) }
+        }
+    }
+
+    func change(_ item: PageItem) {
+        let item = placed(item)
+        setItems(items(on: item.page).map { $0.id == item.id ? item : $0 }, on: key(of: item.page))
+    }
+
+    func delete(_ item: PageItem) {
+        setItems(items(on: item.page).filter { $0.id != item.id }, on: key(of: item.page))
+    }
+
+    func duplicate(_ item: PageItem) {
+        let copy = PageItem(page: item.page, rect: item.rect, content: item.content, colour: item.colour)
+            .moved(by: CGSize(width: 24, height: 24), on: size(of: item.page))
+        setItems(items(on: item.page) + [copy], on: key(of: item.page))
+        chosenItem = copy.id
+    }
+
+    // MARK: Typing
+
+    func type(in item: PageItem, isNew: Bool = false) {
+        guard item.text != nil else { return }
+        endTyping()
+        chosenItem = nil
+        typing = TypingState(item: item.id, key: key(of: item.page), before: isNew ? items(on: item.page).filter { $0.id != item.id } : items(on: item.page))
+    }
+
+    /// Every letter is saved, but only the whole change can be undone.
+    func typed(_ text: TypedText) {
+        guard let typing, var item = item(typing.item) else { return }
+        item.text = text
+        let new = placed(item)
+        changeIndex { index in
+            if let place = index.items.firstIndex(where: { $0.id == new.id }) { index.items[place] = new }
+        }
+    }
+
+    func endTyping() {
+        guard let typing else { return }
+        self.typing = nil
+        guard let item = item(typing.item) else { return }
+        // A box without words would be nothing to see and nothing to touch.
+        if case .text(let text) = item.content, text.isEmpty { changeIndex { $0.items.removeAll { $0.id == item.id } } }
+        if items(on: item.page) != typing.before { allowUndo(to: typing.before, on: typing.key) }
+        contentChanged(on: item.page)
+    }
+
+    // MARK: Undo
+
+    /// While someone types they take back the typing, not the last line of the
+    /// pen.
+    func undo() { if typing != nil, let undoTyping { undoTyping(false) } else { tools.undo() } }
+    func redo() { if typing != nil, let undoTyping { undoTyping(true) } else { tools.redo() } }
+
+    // MARK: Slides of pieces
+
+    /// This one and those it goes back to.
+    var openDocuments: [DocumentModel] { Array(sequence(first: self) { $0.origin }) }
+
+    func source(of piece: Piece) -> PageItem.Source {
+        PageItem.Source(
+            subject: subject, file: file.id, name: file.name, page: piece.page,
+            sheet: index.notebook.flatMap { $0.pages.indices.contains(piece.page) ? $0.pages[piece.page].id : nil }, rect: piece.rect
+        )
+    }
+
+    /// Pages of a notebook can have moved since then.
+    func show(_ source: PageItem.Source) {
+        let place = source.sheet.map { id in index.notebook?.pages.firstIndex { $0.id == id } } ?? source.page
+        show(page: min(place ?? source.page, max(pageCount - 1, 0)), rect: place == nil ? nil : source.rect)
+    }
+}
+
+/// An item whose words are being changed.
+struct TypingState: Equatable {
+    var item: UUID
+    var key: InkKey
+    /// What was on the page before.
+    var before: [PageItem]
+}
+
+private extension CGFloat {
+    func clamped(to range: ClosedRange<CGFloat>) -> CGFloat { Swift.min(Swift.max(self, range.lowerBound), range.upperBound) }
+}
+
+/// A picture as it is kept: not larger than a page needs.
+struct ItemPicture {
+    var data: Data
+    /// In the coordinates of `PaperLayout`.
+    var size: CGSize
+
+    private static let longestSide: CGFloat = 2400
+
+    /// Scanned paper comes as a PDF.
+    private static func firstPage(of data: Data) -> UIImage? {
+        guard let page = PDFDocument(data: data)?.page(at: 0) else { return nil }
+        let size = page.shownSize
+        guard size.width > 0, size.height > 0 else { return nil }
+        let factor = longestSide / max(size.width, size.height)
+        return page.thumbnail(of: CGSize(width: size.width * factor, height: size.height * factor), for: .cropBox)
+    }
+
+    static func made(from data: Data) -> ItemPicture? {
+        guard let picture = UIImage(data: data) ?? firstPage(of: data), picture.size.width >= 1, picture.size.height >= 1 else { return nil }
+        let whole = CGSize(width: picture.size.width * picture.scale, height: picture.size.height * picture.scale)
+        let factor = min(1, longestSide / max(whole.width, whole.height))
+        let bounds = CGRect(x: 0, y: 0, width: max(whole.width * factor, 1), height: max(whole.height * factor, 1))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        // On white: a JPEG has no see-through parts.
+        let small = UIGraphicsImageRenderer(bounds: bounds, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(bounds)
+            picture.draw(in: bounds)
+        }
+        guard let data = small.jpegData(compressionQuality: 0.85) else { return nil }
+        return ItemPicture(data: data, size: CGSize(width: bounds.width / 2, height: bounds.height / 2))
+    }
+}

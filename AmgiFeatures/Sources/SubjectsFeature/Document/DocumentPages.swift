@@ -16,6 +16,8 @@ struct DocumentPages: UIViewRepresentable {
         var isLooping: Bool
         var mode: DocumentMode
         var liftedCovers: Set<UUID>
+        var chosenItem: UUID?
+        var typing: TypingState?
         var target: PageTarget?
         var allowsFinger: Bool
         var accent: Color
@@ -77,6 +79,8 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         formulaPicker.isHidden = true
         formulaPicker.onPick = { [weak self] in self?.picked($0) }
         addSubview(formulaPicker)
+        model.middle = { [weak self] in self?.middle }
+        model.history = { [weak self] in self?.history(of: $0) }
         apply(content)
     }
 
@@ -104,7 +108,42 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         updateLayout()
         for page in pages.values { showMarks(on: page) }
         goToTarget()
-        if content.openDerivation == nil { returnPalette() }
+        makeRoomForTyping()
+        if content.openDerivation == nil, content.typing == nil { returnPalette() }
+    }
+
+    // MARK: Items
+
+    /// What is in the middle of the screen: new things go there.
+    private var middle: PageSpot? {
+        guard laidOutWidth > 0, !layout.pages.isEmpty else { return nil }
+        let now = scale * scrollView.zoomScale
+        let center = CGPoint(
+            x: (scrollView.contentOffset.x + bounds.width / 2) / now, y: (scrollView.contentOffset.y + bounds.height * 0.42) / now
+        )
+        let number = layout.page(at: center.y), page = layout.pages[number]
+        return PageSpot(page: number, point: CGPoint(x: center.x - page.minX, y: min(max(center.y - page.minY, 0), page.height)))
+    }
+
+    /// Of the page with this ink. The undo button follows to that page.
+    private func history(of key: InkKey) -> UndoManager? {
+        guard let page = pages.values.first(where: { $0.key == key }) else { return nil }
+        model.tools.activate(page.canvas)
+        return page.canvas.undoManager
+    }
+
+    /// The keyboard covers the lower half. The line that someone types in goes
+    /// up.
+    private func makeRoomForTyping() {
+        let isTyping = content.typing != nil
+        let room = isTyping ? max(bounds.height * 0.6, WritingTools.paletteHeight) : WritingTools.paletteHeight
+        if scrollView.contentInset.bottom != room { scrollView.contentInset.bottom = room }
+        guard let page = pages.values.first(where: { $0.typingFrame != nil }), let frame = page.typingFrame else { return }
+        let line = convert(frame, from: page), top: CGFloat = 60, end = bounds.height * 0.42
+        let move = line.minY < top ? line.minY - top : max(line.maxY - end, 0)
+        guard move != 0 else { return }
+        let offset = scrollView.contentOffset
+        scrollView.setContentOffset(allowed(CGPoint(x: offset.x, y: offset.y + move)), animated: true)
     }
 
     /// New paper waits until the pencil is up. A page of a notebook that came
@@ -133,6 +172,10 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         page.show(
             covers: content.index.covers.filter { $0.page == page.number },
             lifted: content.liftedCovers, isTest: content.mode == .test, accent: tintColor
+        )
+        page.show(
+            items: content.index.items.filter { $0.page == page.number }, chosen: content.chosenItem,
+            typing: content.typing, accent: tintColor
         )
         page.canvas.isUserInteractionEnabled = content.mode == .write
         page.highlight(shownTarget?.page == page.number ? shownTarget?.rect : nil)

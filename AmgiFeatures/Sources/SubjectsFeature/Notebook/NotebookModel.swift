@@ -35,7 +35,8 @@ extension DocumentModel {
         show(page: min(page + 1, pageCount - 1))
     }
 
-    /// Each copy lies behind its original, with the ink and the covers.
+    /// Each copy lies behind its original, with everything on it but the
+    /// derivations.
     func copyPages(_ numbers: Set<Int>) {
         guard let pages = index.notebook?.pages else { return }
         // From the end: the numbers in front stay what they are.
@@ -43,9 +44,13 @@ extension DocumentModel {
             let old = pages[number]
             let copy = NotebookPage(paper: old.paper, print: old.print, height: old.height)
             let covers = index.covers.filter { $0.page == number }
+            let items = index.items.filter { $0.page == number }
             let space = index.space[number]
             changePages {
                 $0.insert([copy], at: number + 1)
+                $0.items += items.map {
+                    PageItem(page: number + 1, rect: $0.rect, content: $0.content, colour: $0.colour)
+                }
                 $0.covers += covers.map { Cover(id: UUID(), page: number + 1, rect: $0.rect) }
                 $0.space[number + 1] = space
             }
@@ -95,8 +100,8 @@ extension DocumentModel {
     /// Ink stays, only what is below it changes. The page stays long enough
     /// for everything that is written on it.
     func setPrint(_ new: NotebookPage, on page: Int) {
-        let drawing = drawing(for: key(of: page))
-        let end = drawing.strokes.isEmpty ? 0 : (drawing.bounds.maxY + 60).rounded(.up)
+        let last = lastContent(on: page)
+        let end = last > 0 ? (last + 60).rounded(.up) : 0
         changePages {
             guard let pages = $0.notebook?.pages, pages.indices.contains(page) else { return }
             let isPaper = new.print == nil

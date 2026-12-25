@@ -56,12 +56,16 @@ enum SubjectFileError: LocalizedError {
     case damaged(String)
     case noDocuments(String)
     case notAdded([String])
+    case noPicture(String)
+    case gone(String)
 
     var errorDescription: String? {
         switch self {
         case .emptyName: L("Enter a name.")
         case .nameTaken(let name): L("“\(name)” already exists.")
         case .unreadable(let name): L("“\(name)” can't be read as a PDF.")
+        case .gone(let name): L("“\(name)” isn't in its folder any more.")
+        case .noPicture(let name): L("“\(name)” can't be read as a picture.")
         case .locked(let name): L("“\(name)” is protected with a password.")
         case .damaged(let name): L("“\(name)” is damaged. The file stays as it is.")
         case .noDocuments(let name): L("There are no PDFs in “\(name)”.")

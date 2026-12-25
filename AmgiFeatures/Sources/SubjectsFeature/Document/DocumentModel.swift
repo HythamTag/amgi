@@ -30,6 +30,7 @@ struct SearchHit: Identifiable, Equatable {
 @Observable @MainActor
 final class DocumentModel: Identifiable {
     let file: SubjectFile
+    let subject: Subject.ID
     let folder: WritingFolder
     let tools: WritingTools
     @ObservationIgnored let renderer = PageRenderer()
@@ -48,9 +49,22 @@ final class DocumentModel: Identifiable {
     private(set) var mode = DocumentMode.write
     /// Covers that were lifted in this test.
     private(set) var liftedCovers: Set<UUID> = []
+    /// The item with the frame around it.
+    var chosenItem: UUID?
+    var typing: TypingState?
+    var wish: ItemWish?
     var saveError: String?
     /// Where new cards go first.
     let deckID: DeckID?
+    /// Opens the document that a piece is from.
+    @ObservationIgnored var openSource: ((PageItem.Source, _ open: [DocumentModel]) throws -> DocumentModel)?
+    /// Closing this document goes back to the one with the piece on it.
+    @ObservationIgnored var origin: DocumentModel?
+    /// Set by the pages on screen: what is in their middle, and what the undo
+    /// button takes back.
+    @ObservationIgnored var middle: (() -> PageSpot?)?
+    @ObservationIgnored var history: ((InkKey) -> UndoManager?)?
+    @ObservationIgnored var undoTyping: ((_ isRedo: Bool) -> Void)?
 
     /// `nil` for a notebook.
     @ObservationIgnored private let document: PDFDocument?
@@ -60,8 +74,11 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored private var isIndexUnsaved = false
     @ObservationIgnored private var saving: Task<Void, Never>?
 
-    init(file: SubjectFile, folder: WritingFolder, tools: WritingTools = WritingTools(), deckID: DeckID? = nil) {
+    init(
+        file: SubjectFile, folder: WritingFolder, tools: WritingTools = WritingTools(), deckID: DeckID? = nil, subject: Subject.ID = ""
+    ) {
         self.file = file
+        self.subject = subject
         self.deckID = deckID
         self.folder = folder
         self.tools = tools
@@ -69,6 +86,7 @@ final class DocumentModel: Identifiable {
         self.document = document
         var index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
         folder.dropOldPages(of: &index)
+        folder.dropUnusedItemFiles(of: index)
         self.index = index
         slides = (0..<(document?.pageCount ?? 0)).map { number in
             PaperLayout.slide(for: document?.page(at: number)?.shownSize ?? .zero)
@@ -86,13 +104,18 @@ final class DocumentModel: Identifiable {
 
     var pageCount: Int { layout.pages.count }
     var isNotebook: Bool { index.notebook != nil }
-    /// The text of a PDF. Handwriting has none.
-    var canSearch: Bool { document != nil }
+    /// The text of a PDF and typed words. Handwriting has none.
+    var canSearch: Bool { document != nil || index.items.contains { $0.text != nil } }
 
     func key(of page: Int) -> InkKey { index.key(of: page) }
 
     func look(of page: Int) -> PageLook {
         index.look(of: page, size: layout.slides[page], document: file.url, folder: folder.url)
+    }
+
+    /// With everything that was put on it.
+    func fullLook(of page: Int) -> PageLook {
+        index.fullLook(of: page, size: layout.slides[page], document: file.url, folder: folder.url)
     }
 
     // MARK: Ink
@@ -156,7 +179,7 @@ final class DocumentModel: Identifiable {
         }
     }
 
-    private func changeIndex(_ change: (inout WritingIndex) -> Void) {
+    func changeIndex(_ change: (inout WritingIndex) -> Void) {
         change(&index)
         isIndexUnsaved = true
         saveSoon()
@@ -173,6 +196,8 @@ final class DocumentModel: Identifiable {
         }
         // What was looped may be on another page now.
         piece = nil
+        if item(chosenItem) == nil { chosenItem = nil }
+        if item(typing?.item) == nil { typing = nil }
         currentPage = min(max(index.lastPage, 0), max(pageCount - 1, 0))
     }
 
@@ -204,6 +229,8 @@ final class DocumentModel: Identifiable {
         guard new != mode else { return }
         mode = new
         isLooping = false
+        endTyping()
+        chosenItem = nil
         // Every test starts with everything hidden.
         liftedCovers = []
         updateTools()
@@ -228,19 +255,19 @@ final class DocumentModel: Identifiable {
     /// A piece of a page as it looks now, with the ink on it.
     func picture(page: Int, rect: CGRect) async -> UIImage? {
         guard layout.slides.indices.contains(page) else { return nil }
-        let area = rect.insetBy(dx: -8, dy: -8).intersection(CGRect(origin: .zero, size: layout.slides[page]))
+        let area = rect.insetBy(dx: -8, dy: -8).intersection(CGRect(origin: .zero, size: layout.pages[page].size))
         guard !area.isNull, area.width >= 1, area.height >= 1 else { return nil }
-        return await renderer.image(of: look(of: page), region: area, pixels: min(area.width * 2, 2000), ink: inkData(of: page))
+        return await renderer.image(of: fullLook(of: page), region: area, pixels: min(area.width * 2, 2000), ink: inkData(of: page))
     }
 
     func thumbnail(of page: Int, pixels: CGFloat) async -> UIImage? {
         guard layout.slides.indices.contains(page) else { return nil }
-        return await thumbnail(look(of: page), ink: inkData(of: page), pixels: pixels)
+        return await thumbnail(fullLook(of: page), ink: inkData(of: page), pixels: pixels)
     }
 
-    /// Of a page that is not in the notebook now.
-    func thumbnail(of page: NotebookPage, pixels: CGFloat) async -> UIImage? {
-        await thumbnail(page.look(in: folder.url), ink: data(for: .sheet(page.id)), pixels: pixels)
+    func thumbnail(of deleted: DeletedPage, pixels: CGFloat) async -> UIImage? {
+        let look = deleted.page.look(in: folder.url).with(deleted.items, in: folder.url)
+        return await thumbnail(look, ink: data(for: .sheet(deleted.id)), pixels: pixels)
     }
 
     /// `pixels` wide, with the ink. Of a long page the beginning.
@@ -284,32 +311,35 @@ final class DocumentModel: Identifiable {
         if case .paper = look(of: page).base { true } else { false }
     }
 
-    func addSpace(below page: Int) {
+    func addSpace(below page: Int, atLeast needed: CGFloat = 1) {
         guard layout.pages.indices.contains(page) else { return }
-        let isPaper = isPaper(page)
+        let isPaper = isPaper(page), more = (needed / Self.spaceStep).rounded(.up) * Self.spaceStep
         changePages {
             if isPaper {
-                $0.notebook?.pages[page].height += Self.spaceStep
+                $0.notebook?.pages[page].height += more
             } else {
-                $0.space[page, default: 0] += Self.spaceStep
+                $0.space[page, default: 0] += more
             }
         }
     }
 
+    /// The lower end of what is written or lies on a page.
+    func lastContent(on page: Int) -> CGFloat {
+        let drawing = drawing(for: key(of: page))
+        let items = index.items.filter { $0.page == page }.map(\.shownRect.maxY)
+        return max(drawing.strokes.isEmpty ? 0 : drawing.bounds.maxY, items.max() ?? 0)
+    }
+
     /// Where the page would end without its empty extra paper.
     private func shortest(_ page: Int) -> CGFloat {
-        let drawing = drawing(for: key(of: page))
-        let end = drawing.strokes.isEmpty ? 0 : drawing.bounds.maxY
-        return isPaper(page) ? max(NotebookPage.sheetHeight, (end + 60).rounded(.up)) : layout.slides[page].height
+        isPaper(page) ? max(NotebookPage.sheetHeight, (lastContent(on: page) + 60).rounded(.up)) : layout.slides[page].height
     }
 
     /// Only empty paper can go.
     func canRemoveSpace(below page: Int) -> Bool {
         guard layout.pages.indices.contains(page) else { return false }
         if isPaper(page) { return layout.pages[page].height > shortest(page) + 1 }
-        guard index.space[page] != nil else { return false }
-        let drawing = drawing(for: key(of: page))
-        return drawing.strokes.isEmpty || drawing.bounds.maxY <= layout.slides[page].height
+        return index.space[page] != nil && lastContent(on: page) <= layout.slides[page].height
     }
 
     func removeSpace(below page: Int) {
@@ -326,15 +356,15 @@ final class DocumentModel: Identifiable {
 
     /// A page that is longer than a sheet, or has paper below it, grows before
     /// the writing reaches its end. A notebook gets its next page instead.
-    func writingEnded(on page: Int) {
+    func contentChanged(on page: Int) {
         guard layout.pages.indices.contains(page) else { return }
-        let drawing = drawing(for: key(of: page)), height = layout.pages[page].height
-        guard !drawing.strokes.isEmpty else { return }
+        let end = lastContent(on: page), height = layout.pages[page].height
+        guard end > 0 else { return }
         let isLong = isPaper(page) ? height > NotebookPage.sheetHeight : index.space[page] != nil
         if isLong {
-            if drawing.bounds.maxY > height - 140 { addSpace(below: page) }
+            if end > height - 140 { addSpace(below: page) }
         } else if let notebook = index.notebook, notebook.growsByItself, page == notebook.pages.count - 1,
-                  drawing.bounds.maxY > height * 0.6 {
+                  end > height * 0.6 {
             let next = NotebookPage(paper: notebook.paper)
             changePages { $0.insert([next], at: page + 1) }
         }
@@ -387,8 +417,16 @@ final class DocumentModel: Identifiable {
 
     func find(_ text: String) -> [SearchHit] {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count > 1, let document else { return [] }
-        return document.findString(text, withOptions: [.caseInsensitive, .diacriticInsensitive])
+        guard text.count > 1 else { return [] }
+        let typed = index.items.sorted { ($0.page, $0.rect.minY) < ($1.page, $1.rect.minY) }.filter {
+            $0.text?.plain.range(of: text, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+        let own = typed.enumerated().map { number, item in
+            let words = (item.text?.plain ?? "").replacingOccurrences(of: "\n", with: " ")
+            return SearchHit(id: number, page: item.page, rect: item.rect, text: words)
+        }
+        guard let document else { return own }
+        return own + document.findString(text, withOptions: [.caseInsensitive, .diacriticInsensitive])
             .prefix(200)
             .enumerated()
             .compactMap { number, selection -> SearchHit? in
@@ -397,7 +435,7 @@ final class DocumentModel: Identifiable {
                 let line = selection.copy() as? PDFSelection
                 line?.extendForLineBoundaries()
                 let shown = (line?.string ?? selection.string ?? text).replacingOccurrences(of: "\n", with: " ")
-                return SearchHit(id: number, page: document.index(for: page), rect: rect, text: shown)
+                return SearchHit(id: own.count + number, page: document.index(for: page), rect: rect, text: shown)
             }
     }
 }

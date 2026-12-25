@@ -221,12 +221,12 @@ struct SubjectsTests {
     @Test func extraPaperGrowsWithTheWritingAndOnlyEmptyPaperGoes() throws {
         let (model, _, _) = try open()
         let slide = model.layout.slides[0].height
-        model.writingEnded(on: 0)
+        model.contentChanged(on: 0)
         #expect(model.layout.pages[0].height == slide)
         model.addSpace(below: 0)
         #expect(model.canRemoveSpace(below: 0))
         model.record(ink(atHeight: slide + 350), for: .page(0))
-        model.writingEnded(on: 0)
+        model.contentChanged(on: 0)
         #expect(model.layout.pages[0].height == slide + 800)
         #expect(!model.canRemoveSpace(below: 0))
         model.removeSpace(below: 0)

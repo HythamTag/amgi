@@ -86,6 +86,6 @@ private struct DeletedPagePicture: View {
             .clipShape(.rect(cornerRadius: AmgiRadius.small))
             .overlay { RoundedRectangle(cornerRadius: AmgiRadius.small).strokeBorder(palette.border, lineWidth: 1) }
             .accessibilityHidden(true)
-            .task(id: page.id) { picture = await model.thumbnail(of: page.page, pixels: 220) }
+            .task(id: page.id) { picture = await model.thumbnail(of: page, pixels: 220) }
     }
 }

@@ -1,0 +1,196 @@
+//
+//  PageItem.swift
+//  SubjectsFeature
+//
+
+import CoreGraphics
+import Foundation
+
+/// Something that was put on a page: typed words, a sticky note, a formula or
+/// a picture. It lies below the ink, so people can write on it.
+struct PageItem: Codable, Identifiable, Hashable, Sendable {
+    enum Content: Codable, Hashable, Sendable {
+        case text(TypedText)
+        case note(TypedText)
+        /// `file` is the formula as it is drawn, a PDF.
+        case formula(tex: String, file: String)
+        case picture(file: String, source: Source?)
+    }
+
+    /// The slide that a picture is a piece of.
+    struct Source: Codable, Hashable, Sendable {
+        /// As `Subject.id` and `SubjectFile.id`.
+        var subject: String
+        var file: String
+        var name: String
+        /// Counted from zero.
+        var page: Int
+        /// The page itself, when it is one of a notebook.
+        var sheet: UUID?
+        var rect: CGRect
+    }
+
+    enum Corner: CaseIterable, Sendable {
+        case topLeft, topRight, bottomLeft, bottomRight
+
+        var isLeft: Bool { self == .topLeft || self == .bottomLeft }
+        var isTop: Bool { self == .topLeft || self == .topRight }
+    }
+
+    let id: UUID
+    /// Counted from zero.
+    var page: Int
+    /// In the coordinates of `PaperLayout`.
+    var rect: CGRect
+    var content: Content
+    /// `RRGGBB`: of the words, or of a sticky note itself.
+    var colour: String?
+
+    init(id: UUID = UUID(), page: Int, rect: CGRect, content: Content, colour: String? = nil) {
+        self.id = id
+        self.page = page
+        self.rect = rect
+        self.content = content
+        self.colour = colour
+    }
+
+    static let smallest: CGFloat = 40
+    static let textWidth: CGFloat = 460
+    static let noteSide: CGFloat = 240
+    /// Below a piece of a slide stands where it is from.
+    static let captionHeight: CGFloat = 26
+
+    var text: TypedText? {
+        get {
+            switch content {
+            case .text(let text), .note(let text): text
+            case .formula, .picture: nil
+            }
+        }
+        set {
+            guard let newValue else { return }
+            switch content {
+            case .text: content = .text(newValue)
+            case .note: content = .note(newValue)
+            case .formula, .picture: break
+            }
+        }
+    }
+
+    /// The file in the folder of the document.
+    var file: String? {
+        switch content {
+        case .text, .note: nil
+        case .formula(_, let file), .picture(let file, _): file
+        }
+    }
+
+    var source: Source? { if case .picture(_, let source) = content { source } else { nil } }
+
+    /// Everything it needs on the page, with the line below a piece.
+    var shownRect: CGRect {
+        guard source != nil else { return rect }
+        return CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + Self.captionHeight)
+    }
+
+    /// Words flow into the new width. All others keep their shape.
+    private var keepsShape: Bool {
+        switch content {
+        case .text, .note: false
+        case .formula, .picture: true
+        }
+    }
+
+    // MARK: Moving
+
+    /// On the page, whatever someone does.
+    static func inside(_ rect: CGRect, of page: CGSize) -> CGRect {
+        CGRect(
+            x: min(max(rect.minX, 0), max(page.width - rect.width, 0)),
+            y: min(max(rect.minY, 0), max(page.height - rect.height, 0)),
+            width: rect.width, height: rect.height
+        )
+    }
+
+    func moved(by move: CGSize, on page: CGSize) -> PageItem {
+        var new = self
+        new.rect = Self.inside(rect.offsetBy(dx: move.width, dy: move.height), of: page)
+        return new
+    }
+
+    /// The opposite corner stays where it is.
+    func resized(_ corner: Corner, by move: CGSize, on page: CGSize) -> PageItem {
+        let room = CGSize(
+            width: corner.isLeft ? rect.maxX : page.width - rect.minX,
+            height: corner.isTop ? rect.maxY : page.height - rect.minY
+        )
+        var size = CGSize(
+            width: rect.width + (corner.isLeft ? -move.width : move.width),
+            height: rect.height + (corner.isTop ? -move.height : move.height)
+        )
+        if keepsShape, rect.width > 0, rect.height > 0 {
+            // The larger of both ways counts, so that it follows the finger.
+            var factor = max(size.width / rect.width, size.height / rect.height)
+            factor = max(factor, Self.smallest / max(rect.width, rect.height))
+            factor = min(factor, room.width / rect.width, room.height / rect.height)
+            size = CGSize(width: rect.width * factor, height: rect.height * factor)
+        } else {
+            size.width = min(max(size.width, Self.smallest * 2), max(room.width, Self.smallest * 2))
+            size.height = min(max(size.height, Self.smallest), max(room.height, Self.smallest))
+        }
+        var new = self
+        new.rect = CGRect(
+            x: corner.isLeft ? rect.maxX - size.width : rect.minX, y: corner.isTop ? rect.maxY - size.height : rect.minY,
+            width: size.width, height: size.height
+        )
+        return new
+    }
+
+    /// A picture or formula with this size at a point: not larger than it is,
+    /// and never wider than most of the page.
+    static func rect(for size: CGSize, around center: CGPoint, on page: CGSize, widest: CGFloat = 0.6) -> CGRect {
+        guard size.width > 0, size.height > 0 else { return CGRect(origin: center, size: .zero) }
+        let factor = min(1, page.width * widest / size.width, page.height * 0.8 / size.height)
+        let shown = CGSize(width: size.width * factor, height: size.height * factor)
+        return inside(
+            CGRect(x: center.x - shown.width / 2, y: center.y - shown.height / 2, width: shown.width, height: shown.height),
+            of: page
+        )
+    }
+}
+
+/// Things that lie on a page with a certain number.
+protocol OnPage {
+    var page: Int { get set }
+}
+
+extension PageItem: OnPage {}
+extension Cover: OnPage {}
+extension Derivation: OnPage {}
+
+extension Array where Element: OnPage {
+    /// `new` gives each page its new number, or `nil` when it is gone.
+    func renumbered(_ new: (Int) -> Int?) -> [Element] {
+        compactMap { old in
+            new(old.page).map { page in
+                var moved = old
+                moved.page = page
+                return moved
+            }
+        }
+    }
+}
+
+/// A list that leaves out what it can't read, instead of failing as a whole.
+struct Readable<Element: Decodable>: Decodable {
+    private struct One: Decodable {
+        let value: Element?
+        init(from decoder: any Decoder) throws { value = try? Element(from: decoder) }
+    }
+
+    let elements: [Element]
+
+    init(from decoder: any Decoder) throws {
+        elements = try [One](from: decoder).compactMap(\.value)
+    }
+}

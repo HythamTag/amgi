@@ -29,6 +29,13 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private let outline = UIView()
     private var marks: [MarkButton] = []
     private var covers: [CoverButton] = []
+    private var items: [UUID: PageItemView] = [:]
+    private var itemFrame: ItemFrameView?
+    private var textView: ItemTextView?
+    private var typedItem: UUID?
+    /// The item that was just touched shows its menu at once.
+    private var opensMenu = false
+    private var pageSize = CGSize.zero
     private var look: PageLook
     private var slide = CGSize.zero
     private var scale: CGFloat = 0
@@ -61,6 +68,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
         isLoading = false
         colourPaper()
         model.tools.attach(canvas)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        tap.delegate = self
+        addGestureRecognizer(tap)
     }
 
     /// Another paper below the same ink.
@@ -75,6 +86,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private func colourPaper() {
         backgroundColor = look.tint.color
         canvas.isOnDarkPaper = look.tint.isDark
+        layoutItems()
         if model.tools.isActive(canvas) { model.tools.activate(canvas) }
     }
 
@@ -91,6 +103,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         self.frame = frame
         self.slide = slide
         self.scale = scale
+        pageSize = CGSize(width: frame.width / scale, height: frame.height / scale)
         slideView.frame = CGRect(x: 0, y: 0, width: slide.width * scale, height: slide.height * scale)
         edge.frame = CGRect(x: 0, y: slideView.frame.maxY, width: bounds.width, height: 1)
         edge.isHidden = bounds.height <= slideView.frame.maxY + 1
@@ -101,6 +114,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         canvas.setPaper(size: CGSize(width: frame.width / scale, height: frame.height / scale), scale: scale)
         layoutMarks()
         layoutCovers()
+        layoutItems()
         loadSlide()
     }
 
@@ -234,6 +248,145 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
     }
 
+    // MARK: Items
+
+    /// They lie between the paper and the ink. The chosen one has its frame,
+    /// and the one that someone types in has its text field above everything.
+    func show(items list: [PageItem], chosen: UUID?, typing: TypingState?, accent: UIColor) {
+        let ids = Set(list.map(\.id))
+        for (id, view) in items where !ids.contains(id) {
+            view.removeFromSuperview()
+            items[id] = nil
+        }
+        for item in list {
+            let view = items[item.id] ?? PageItemView(item: item, folder: model.folder.url)
+            items[item.id] = view
+            // In the order of the list, below the ink.
+            insertSubview(view, belowSubview: canvas)
+            if itemFrame?.item.id != item.id || !isDragging { view.show(item, on: look.tint, scale: scale) }
+            view.isHidden = item.id == typing?.item
+        }
+        frameItem(list.first { $0.id == chosen }, accent: accent)
+        typeIn(list.first { $0.id == typing?.item }, accent: accent)
+    }
+
+    private func layoutItems() {
+        for view in items.values { view.show(view.item, on: look.tint, scale: scale) }
+        if let itemFrame { itemFrame.show(itemFrame.item, page: pageSize, scale: scale) }
+        if let textView, let item = items.values.first(where: \.isHidden)?.item {
+            textView.show(scale: scale)
+            textView.frame = onScreen(item.rect)
+        }
+    }
+
+    private func onScreen(_ rect: CGRect) -> CGRect {
+        CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+    }
+
+    private var isDragging = false
+
+    private func frameItem(_ item: PageItem?, accent: UIColor) {
+        guard let item else {
+            itemFrame?.removeFromSuperview()
+            itemFrame = nil
+            return
+        }
+        guard !isDragging else { return }
+        if itemFrame?.item.id != item.id {
+            itemFrame?.removeFromSuperview()
+            let frame = ItemFrameView(item: item)
+            frame.onChange = { [weak self] new, isEnd in self?.dragged(new, isEnd: isEnd) }
+            frame.onEdit = { [weak self] in self?.edit() }
+            frame.menu = { [weak self] in self?.itemMenu() ?? [] }
+            addSubview(frame)
+            itemFrame = frame
+        }
+        itemFrame?.tintColor = accent
+        itemFrame?.show(item, page: pageSize, scale: scale)
+        if opensMenu {
+            opensMenu = false
+            itemFrame?.layoutIfNeeded()
+            itemFrame?.showMenu()
+        }
+    }
+
+    private func dragged(_ new: PageItem, isEnd: Bool) {
+        isDragging = !isEnd
+        items[new.id]?.show(new, on: look.tint, scale: scale)
+        itemFrame?.show(new, page: pageSize, scale: scale)
+        if isEnd { model.change(new) }
+    }
+
+    private func typeIn(_ item: PageItem?, accent: UIColor) {
+        if let old = textView, typedItem != item?.id {
+            // Without a field of the page it does not end the new typing.
+            textView = nil
+            model.undoTyping = nil
+            old.resignFirstResponder()
+            old.removeFromSuperview()
+        }
+        typedItem = item?.id
+        guard let item, let text = item.text else { return }
+        if textView == nil {
+            let view = ItemTextView(text, colour: item.wordColour(on: look.tint), scale: scale)
+            if let note = item.noteTint { view.backgroundColor = note.color }
+            view.onChange = { [weak self] in self?.model.typed($0) }
+            view.onEnd = { [weak self] in
+                if self?.textView != nil { self?.model.endTyping() }
+            }
+            addSubview(view)
+            textView = view
+            model.undoTyping = { [weak view] isRedo in if isRedo { view?.redoTyping() } else { view?.undoTyping() } }
+            view.becomeFirstResponder()
+        }
+        textView?.tintColor = accent
+        textView?.frame = onScreen(item.rect)
+    }
+
+    /// Where someone types, in the coordinates of this page on screen.
+    var typingFrame: CGRect? {
+        guard let textView else { return nil }
+        guard let end = textView.selectedTextRange?.end else { return textView.frame }
+        let line = textView.caretRect(for: end)
+        guard !line.isNull, !line.isInfinite else { return textView.frame }
+        return convert(line, from: textView).insetBy(dx: 0, dy: -PageItem.padding * scale)
+    }
+
+    private func item(at point: CGPoint) -> PageItem? {
+        guard scale > 0 else { return nil }
+        let onPaper = CGPoint(x: point.x / scale, y: point.y / scale)
+        // The highest one, and a little around a small one.
+        return model.items(on: number).last { $0.rect.insetBy(dx: -6, dy: -6).contains(onPaper) }
+    }
+
+    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        guard model.mode == .write else {
+            // In a test nothing happens by accident.
+            if model.mode == .read, let source = item(at: gesture.location(in: self))?.source { model.wish = .source(source) }
+            return
+        }
+        model.endTyping()
+        let item = item(at: gesture.location(in: self))
+        model.chosenItem = item?.id
+        guard item != nil else { return }
+        opensMenu = true
+        model.tools.activate(canvas)
+    }
+
+    private func edit() {
+        guard let item = model.item(model.chosenItem) else { return }
+        switch item.content {
+        case .text, .note: model.type(in: item)
+        case .formula: model.wish = .formula(PageSpot(page: number, point: item.rect.origin), item: item)
+        case .picture: break
+        }
+    }
+
+    private func itemMenu() -> [UIMenuElement] {
+        guard let item = model.item(model.chosenItem) else { return [] }
+        return ItemMenu(item: item, model: model) { [weak self] in self?.edit() }.elements
+    }
+
     /// Frames a formula or a search result.
     func highlight(_ rect: CGRect?) {
         outline.isHidden = rect == nil
@@ -247,6 +400,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         isWriting = true
+        model.endTyping()
+        model.chosenItem = nil
         model.tools.isWriting = true
         model.tools.activate(canvas)
     }
@@ -254,7 +409,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         isWriting = false
         model.tools.isWriting = false
-        model.writingEnded(on: number)
+        model.contentChanged(on: number)
         onWritingEnd?()
     }
 
@@ -262,6 +417,28 @@ final class PageView: UIView, PKCanvasViewDelegate {
         guard !isLoading else { return }
         model.record(canvasView.drawing, for: key)
     }
+}
+
+extension PageView: UIGestureRecognizerDelegate {
+    /// Only where there is something to choose, or to leave.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if touch.view is UIControl { return false }
+        for own in [itemFrame, textView] where own != nil && touch.view?.isDescendant(of: own ?? self) == true { return false }
+        let item = item(at: touch.location(in: self))
+        return switch model.mode {
+        case .write: item != nil || model.chosenItem != nil || model.typing != nil
+        case .read: item?.source != nil
+        case .test: false
+        }
+    }
+
+    /// A finger that draws waits here, or a touch would leave a dot. A pencil
+    /// never waits.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        model.tools.allowsFinger && other === canvas.drawingGestureRecognizer
+    }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 /// The numbered mark beside a formula.

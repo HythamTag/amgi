@@ -19,6 +19,10 @@ struct PageLook: Hashable, Sendable {
     var base: Base
     /// In the coordinates of `PaperLayout`.
     var size: CGSize
+    /// What was put on the page. The screen has its own views for that.
+    var items: [PageItem] = []
+    /// Where the files of the items are.
+    var folder: URL?
 
     var tint: PaperTint {
         if case .paper(let paper) = base { paper.tint } else { .white }
@@ -76,6 +80,9 @@ final class PageArtist {
         case .paper(let paper):
             PaperPrint(paper, size: look.size).draw(in: context, on: paper.tint, visible: visible ?? CGRect(origin: .zero, size: look.size))
         }
+        for item in look.items where visible?.intersects(item.shownRect) != false {
+            ItemArtist(item: item, folder: look.folder, paper: look.tint).draw(in: context)
+        }
     }
 }
 
@@ -128,7 +135,7 @@ actor PageRenderer {
         }
         let region = CGRect(x: 0, y: 0, width: size.width, height: min(size.height, NotebookPage.sheetHeight))
         return image(
-            of: index.look(of: page, size: size, document: file.url, folder: folder.url), region: region, pixels: pixels,
+            of: index.fullLook(of: page, size: size, document: file.url, folder: folder.url), region: region, pixels: pixels,
             ink: folder.ink(index.key(of: page))
         )
     }
@@ -145,6 +152,20 @@ extension WritingIndex {
             return PageLook(base: .pdf(document, page: page), size: size)
         }
         return notebook.pages[page].look(in: folder)
+    }
+
+    /// With everything that was put on it.
+    func fullLook(of page: Int, size: CGSize, document: URL, folder: URL) -> PageLook {
+        look(of: page, size: size, document: document, folder: folder).with(items.filter { $0.page == page }, in: folder)
+    }
+}
+
+extension PageLook {
+    func with(_ items: [PageItem], in folder: URL) -> PageLook {
+        var full = self
+        full.items = items
+        full.folder = folder
+        return full
     }
 }
 

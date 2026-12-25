@@ -281,6 +281,50 @@ final class ScreenTourUITests: XCTestCase {
         shot("notebook-11-folder", settle: 2)
     }
 
+    /// Puts words, a sticky note and a formula on a page, and a piece of a
+    /// slide that knows where it is from.
+    func testThingsOnAPage() {
+        launch(.portrait, .light)
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Notebook…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("Things\n")
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+
+        tap(app.buttons["notebook.add"].firstMatch)
+        shot("items-1-add")
+        tap(app.buttons["subjects.add.text"].firstMatch)
+        let text = app.textViews["subjects.item.text"].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 10))
+        tap(app.buttons["Heading"].firstMatch)
+        text.typeText("Why a baseline?\n")
+        tap(app.buttons["List"].firstMatch)
+        text.typeText("Less variance\nNo bias\n\nIt only needs the state.")
+        shot("items-2-typing", settle: 2)
+        tap(app.buttons["subjects.item.done"].firstMatch)
+        shot("items-3-text", settle: 2)
+
+        tap(app.buttons["notebook.add"].firstMatch)
+        tap(app.buttons["subjects.add.note"].firstMatch)
+        XCTAssertTrue(text.waitForExistence(timeout: 10))
+        text.typeText("Ask in the exercise")
+        tap(app.buttons["subjects.item.done"].firstMatch)
+
+        tap(app.buttons["notebook.add"].firstMatch)
+        tap(app.buttons["subjects.add.formula"].firstMatch)
+        let tex = app.textFields["formula.tex"].firstMatch
+        XCTAssertTrue(tex.waitForExistence(timeout: 10))
+        tex.typeText("\\nabla_\\theta J(\\theta) = E[G_t \\nabla_\\theta \\log \\pi_\\theta(a|s)]")
+        shot("items-4-formula", settle: 3)
+        tap(app.buttons["formula.save"].firstMatch)
+        XCTAssertTrue(app.otherElements["subjects.item.frame"].firstMatch.waitForExistence(timeout: 10))
+        shot("items-5-page", settle: 2)
+        app.otherElements["subjects.item.frame"].firstMatch.tap()
+        shot("items-6-menu", settle: 2)
+    }
+
     private func loop(from start: CGVector, to end: CGVector, picture: String? = nil) {
         tap(app.buttons["subjects.loop"].firstMatch)
         if let picture { shot(picture) }

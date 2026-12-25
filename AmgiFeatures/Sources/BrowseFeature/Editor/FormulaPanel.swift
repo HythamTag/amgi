@@ -5,7 +5,7 @@
 
 import AppShared
 import Foundation
-import SwiftUI
+package import SwiftUI
 import Theme
 import UI
 
@@ -101,28 +101,19 @@ struct FormulaKey: Hashable, Identifiable {
     }
 }
 
-/// Changes one formula. The card above shows every change at once.
-struct FormulaPanel: View {
-    let page: CardEditorPage
-    let formula: CardEditorPage.Formula
+/// LaTeX with a row of keys for what is hard to type.
+package struct FormulaField: View {
+    @Binding private var tex: String
 
     @Environment(\.palette) private var palette
     @State private var selection: TextSelection?
     @FocusState private var isFocused: Bool
 
-    var body: some View {
+    package init(tex: Binding<String>) { _tex = tex }
+
+    package var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            HStack {
-                Text("Formula", bundle: .module).amgiFont(.cardTitle)
-                Spacer()
-                Button(L("Delete Formula"), systemImage: "trash", role: .destructive) { page.deleteFormula() }
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: 44, minHeight: 44)
-                Button(L("Done")) { page.closeFormula() }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("formula.done")
-            }
-            TextField(L("LaTeX, for example x^2"), text: tex, selection: $selection, axis: .vertical)
+            TextField(L("LaTeX, for example x^2"), text: Binding(get: { tex }, set: { tex = FormulaKey.plain($0) }), selection: $selection, axis: .vertical)
                 .lineLimit(1...4)
                 .amgiFont(.body)
                 .monospaced()
@@ -135,19 +126,8 @@ struct FormulaPanel: View {
                 .padding(AmgiSpacing.md)
                 .background(palette.background, in: .rect(cornerRadius: AmgiRadius.control))
                 .accessibilityIdentifier("formula.tex")
-            if let error = page.formulaError {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .amgiFont(.caption)
-                    .foregroundStyle(palette.danger)
-                    .lineLimit(2)
-            }
             keys
-            Toggle(L("On Its Own Line"), isOn: isBlock)
-                .amgiFont(.body)
         }
-        .padding(AmgiSpacing.lg)
-        .background(palette.surface)
-        .overlay(alignment: .top) { Divider() }
         .task { isFocused = true }
     }
 
@@ -172,24 +152,66 @@ struct FormulaPanel: View {
         .frame(height: 96)
     }
 
-    private var tex: Binding<String> {
-        Binding(get: { formula.tex }, set: { page.change(.init(tex: FormulaKey.plain($0), isBlock: formula.isBlock)) })
-    }
-
-    private var isBlock: Binding<Bool> {
-        Binding(get: { formula.isBlock }, set: { page.change(.init(tex: formula.tex, isBlock: $0)) })
-    }
-
     private func write(_ key: FormulaKey) {
-        let text = formula.tex
+        let text = tex
         var range = text.endIndex..<text.endIndex
         if case .selection(let chosen) = selection?.indices,
            chosen.lowerBound <= text.endIndex, chosen.upperBound <= text.endIndex {
             range = chosen
         }
         let result = key.write(into: text, at: range)
-        page.change(.init(tex: result.text, isBlock: formula.isBlock))
+        tex = result.text
         selection = TextSelection(insertionPoint: result.text.index(result.text.startIndex, offsetBy: result.cursor))
         isFocused = true
+    }
+}
+
+/// What is wrong in a half typed formula.
+package struct FormulaProblem: View {
+    private let text: String
+
+    @Environment(\.palette) private var palette
+
+    package init(_ text: String) { self.text = text }
+
+    package var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle")
+            .amgiFont(.caption)
+            .foregroundStyle(palette.danger)
+            .lineLimit(2)
+    }
+}
+
+/// Changes one formula. The card above shows every change at once.
+struct FormulaPanel: View {
+    let page: CardEditorPage
+    let formula: CardEditorPage.Formula
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            HStack {
+                Text("Formula", bundle: .module).amgiFont(.cardTitle)
+                Spacer()
+                Button(L("Delete Formula"), systemImage: "trash", role: .destructive) { page.deleteFormula() }
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+                Button(L("Done")) { page.closeFormula() }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("formula.done")
+            }
+            if let error = page.formulaError { FormulaProblem(error) }
+            FormulaField(tex: Binding(
+                get: { formula.tex }, set: { page.change(.init(tex: $0, isBlock: formula.isBlock)) }
+            ))
+            Toggle(L("On Its Own Line"), isOn: Binding(
+                get: { formula.isBlock }, set: { page.change(.init(tex: formula.tex, isBlock: $0)) }
+            ))
+            .amgiFont(.body)
+        }
+        .padding(AmgiSpacing.lg)
+        .background(palette.surface)
+        .overlay(alignment: .top) { Divider() }
     }
 }

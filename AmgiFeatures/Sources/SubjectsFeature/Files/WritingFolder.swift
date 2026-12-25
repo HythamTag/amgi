@@ -25,18 +25,21 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var lastPage = 0
     var covers: [Cover] = []
     var bookmarks: Set<Int> = []
+    /// Typed words, formulas and pictures, from the lowest to the highest.
+    var items: [PageItem] = []
     /// The pages of a notebook. A PDF brings its own.
     var notebook: Notebook?
 
     init(
         derivations: [Derivation] = [], space: [Int: CGFloat] = [:], lastPage: Int = 0, covers: [Cover] = [],
-        bookmarks: Set<Int> = [], notebook: Notebook? = nil
+        bookmarks: Set<Int> = [], items: [PageItem] = [], notebook: Notebook? = nil
     ) {
         self.derivations = derivations
         self.space = space
         self.lastPage = lastPage
         self.covers = covers
         self.bookmarks = bookmarks
+        self.items = items
         self.notebook = notebook
     }
 
@@ -49,7 +52,16 @@ struct WritingIndex: Codable, Equatable, Sendable {
         lastPage = try values.decodeIfPresent(Int.self, forKey: .lastPage) ?? 0
         covers = try values.decodeIfPresent([Cover].self, forKey: .covers) ?? []
         bookmarks = try values.decodeIfPresent(Set<Int>.self, forKey: .bookmarks) ?? []
+        items = try values.decodeIfPresent(Readable<PageItem>.self, forKey: .items)?.elements ?? []
         notebook = try values.decodeIfPresent(Notebook.self, forKey: .notebook)
+    }
+
+    /// The PDFs, formulas and pictures that its pages show, also the deleted
+    /// ones.
+    var usedFiles: Set<String> {
+        let deleted = notebook?.deleted ?? []
+        let prints = ((notebook?.pages ?? []) + deleted.map(\.page)).compactMap(\.print?.file)
+        return Set(prints + (items + deleted.flatMap(\.items)).compactMap(\.file))
     }
 
     /// In reading order.
@@ -116,6 +128,39 @@ struct WritingFolder: Sendable {
             try FileManager.default.removeItem(at: file)
         }
     }
+
+    // MARK: Files of items
+
+    /// Returns the name of the new file. A file never changes: “Undo” may need
+    /// the old one.
+    func addItemFile(_ data: Data, kind: String, type: String) throws -> String {
+        let name = "\(kind)-\(UUID().uuidString).\(type)"
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try data.write(to: url.appending(path: name), options: .atomic)
+        return name
+    }
+
+    /// Size of a formula as it was drawn first.
+    func formulaSize(_ file: String) -> CGSize {
+        CGPDFDocument(url.appending(path: file) as CFURL)?.page(at: 1)?.getBoxRect(.mediaBox).size ?? .zero
+    }
+
+    /// Files that no item shows any more, a month after they came. Never when
+    /// the list of the items was damaged once: it may not know all of them.
+    func dropUnusedItemFiles(of index: WritingIndex, now: Date = .now) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        guard !files.contains(where: { $0.pathExtension.hasPrefix("damaged") }) else { return }
+        let used = index.usedFiles
+        for file in files {
+            let name = file.lastPathComponent
+            guard name.hasPrefix("formula-") || name.hasPrefix("picture-"), !used.contains(name),
+                  let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  now.timeIntervalSince(date) > Double(DeletedPage.days) * 86_400 else { continue }
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
+    // MARK: Damage
 
     /// Ink that can't be read is kept under another name, so that the next
     /// stroke does not replace it.

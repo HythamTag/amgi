@@ -13,8 +13,8 @@ import PencilKit
 import Theme
 import UIKit
 
-/// A new card from a piece of a slide: the piece is the question, the answer
-/// is written or typed.
+/// A new card from a piece of a slide, or from typed words: the piece is the
+/// question, the answer is written or typed.
 @Observable @MainActor
 final class CardMakerModel: Identifiable {
     enum AnswerKind: Hashable { case written, typed }
@@ -31,7 +31,7 @@ final class CardMakerModel: Identifiable {
     private(set) var hasLoaded = false
     var error: String?
 
-    @ObservationIgnored private let loadPicture: @MainActor () async -> UIImage?
+    @ObservationIgnored private let loadPicture: (@MainActor () async -> UIImage?)?
     @ObservationIgnored private let preferredDeck: DeckID?
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
     @ObservationIgnored @Dependency(\.mediaClient) private var mediaClient
@@ -45,6 +45,27 @@ final class CardMakerModel: Identifiable {
         loadPicture = picture
     }
 
+    /// Of typed words. Below a heading is the answer to it.
+    init(deckID: DeckID?, words: TypedText) {
+        preferredDeck = deckID
+        answerInk = PKDrawing()
+        loadPicture = nil
+        answerKind = .typed
+        let lines = words.lines
+        if lines.count > 1, lines[0].style == .heading {
+            questionText = lines[0].text
+            answerText = TypedText(lines: Array(lines.dropFirst())).shown
+        } else {
+            answerText = words.shown
+        }
+    }
+
+    var hasPicture: Bool { loadPicture != nil }
+
+    private var hasQuestion: Bool {
+        picture != nil || (!hasPicture && !questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+    }
+
     var hasAnswer: Bool {
         switch answerKind {
         case .written: !answerInk.strokes.isEmpty
@@ -54,17 +75,17 @@ final class CardMakerModel: Identifiable {
 
     /// A card without an answer is allowed on no other screen either: there
     /// would be nothing to compare with.
-    var canSave: Bool { hasLoaded && !isSaving && deck != nil && picture != nil && hasAnswer }
+    var canSave: Bool { hasLoaded && !isSaving && deck != nil && hasQuestion && hasAnswer }
 
     func load() async {
         guard !hasLoaded else { return }
-        async let image = loadPicture()
+        async let image = loadPicture?()
         decks = ((try? await deckClient.fetchAll()) ?? []).filter { !$0.isFiltered }
         // Never a silent guess: without the deck of the subject, people choose.
         deck = decks.first { $0.id == preferredDeck } ?? (decks.count == 1 ? decks.first : nil)
         picture = await image
         hasLoaded = true
-        if picture == nil { error = L("The picture of this piece couldn't be made. Loop it once more.") }
+        if picture == nil, hasPicture { error = L("The picture of this piece couldn't be made. Loop it once more.") }
     }
 
     /// Whether the card is in the collection now.
