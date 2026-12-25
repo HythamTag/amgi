@@ -121,10 +121,8 @@ struct ReviewContent: View {
             }
             .cardChromeToolbar(session: session, enabled: matchesCard)
             .sheet(item: $destination.editNote) { note in
-                NavigationStack {
-                    NoteEditorView(note: note, presentation: .sheet) {
-                        Task { await session.refreshAfterEdit() }
-                    }
+                NoteEditingDestinationView(note: note) {
+                    Task { await session.refreshAfterEdit() }
                 }
             }
             .sheet(item: $destination.editTemplate) { target in
@@ -287,7 +285,7 @@ private struct ReviewTitle: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(session.deckName.components(separatedBy: "::").last ?? "")
+            Text(DeckInfo.title(of: session.deckName))
                 .amgiFont(.bodyEmphasis)
                 .foregroundStyle(chromeForeground ?? palette.textPrimary)
             if session.currentCardId != nil, !session.isFinished {

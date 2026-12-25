@@ -22,14 +22,11 @@ struct EditImageOcclusionNoteView: View {
     @State private var model: EditImageOcclusionModel
     @State private var showOcclusionEditor = false
     @State private var confirmsDiscard = false
-    @Environment(\.scenePhase) private var scenePhase
 
-    private let presentation: NoteEditorView.Presentation
     private let onSave: () -> Void
 
-    init(noteId: NoteID, presentation: NoteEditorView.Presentation, onSave: @escaping () -> Void) {
+    init(noteId: NoteID, onSave: @escaping () -> Void) {
         _model = State(initialValue: EditImageOcclusionModel(noteId: noteId))
-        self.presentation = presentation
         self.onSave = onSave
     }
 
@@ -41,16 +38,14 @@ struct EditImageOcclusionNoteView: View {
         .navigationTitle(L("Edit Image Occlusion"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if presentation == .sheet {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L("Cancel")) {
-                        if model.hasUnsavedChanges { confirmsDiscard = true } else { dismiss() }
-                    }
-                    .amgiToolbarTextButton(tone: .neutral)
+            ToolbarItem(placement: .cancellationAction) {
+                Button(L("Cancel")) {
+                    if model.hasUnsavedChanges { confirmsDiscard = true } else { dismiss() }
                 }
+                .amgiToolbarTextButton(tone: .neutral)
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(L("Save")) { save(thenDismiss: presentation == .sheet) }
+                Button(L("Save")) { save() }
                 .amgiToolbarTextButton()
                 .disabled(!model.canSave)
                 .overlay { if model.isSaving { ProgressView().scaleEffect(0.7) } }
@@ -69,26 +64,20 @@ struct EditImageOcclusionNoteView: View {
                 }
             }
         }
-        .interactiveDismissDisabled(presentation == .sheet && model.hasUnsavedChanges)
+        .interactiveDismissDisabled(model.hasUnsavedChanges)
         .alert(L("Discard your changes?"), isPresented: $confirmsDiscard) {
             Button(L("Discard Changes"), role: .destructive) { dismiss() }
             Button(L("Keep Editing"), role: .cancel) {}
         }
         .task { await model.loadNote() }
-        .onDisappear { if presentation == .page { save() } }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background, presentation == .page { save() }
-        }
     }
 
-    private func save(thenDismiss: Bool = false) {
+    private func save() {
         guard model.canSave else { return }
-        // Captured: a page that saves on its way out is gone when this runs.
-        let editor = model
         Task {
-            guard await editor.save() else { return }
+            guard await model.save() else { return }
             onSave()
-            if thenDismiss { dismiss() }
+            dismiss()
         }
     }
 }

@@ -57,12 +57,12 @@ struct EmptyCardsView: View {
         ))
         .task { await load() }
         .sheet(item: $destination.editNote) { note in
-            NoteEditingDestinationView(note: note, embedInNavigationStack: true) {
+            NoteEditingDestinationView(note: note) {
                 Task { await load() }
             }
         }
         .fullScreenCover(item: $destination.editImageOcclusion) { note in
-            NoteEditingDestinationView(note: note, embedInNavigationStack: true) {
+            NoteEditingDestinationView(note: note) {
                 Task { await load() }
             }
         }

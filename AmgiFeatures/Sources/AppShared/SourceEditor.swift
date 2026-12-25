@@ -1,27 +1,34 @@
 //
-//  TemplateSourceEditor.swift
-//  TemplatesFeature
+//  SourceEditor.swift
+//  AppShared
 //
 //  Created by Vladimir Gusev on 29.04.2026.
 //
 
 import Theme
-import SwiftUI
+package import SwiftUI
 
 #if canImport(UIKit)
-import UIKit
+package import UIKit
 
-struct TemplateSourceEditor: UIViewRepresentable {
+/// Edits code: no corrections, no curly quotes, and shortcuts above the keys.
+package struct SourceEditor: UIViewRepresentable {
     @Binding var text: String
 
     let fieldNames: [String]
     let snippets: [String]
 
-    func makeCoordinator() -> Coordinator {
+    package init(text: Binding<String>, fieldNames: [String] = [], snippets: [String] = []) {
+        _text = text
+        self.fieldNames = fieldNames
+        self.snippets = snippets
+    }
+
+    package func makeCoordinator() -> Coordinator {
         Coordinator(text: $text)
     }
 
-    func makeUIView(context: Context) -> UITextView {
+    package func makeUIView(context: Context) -> UITextView {
         let textView = UITextView()
         textView.delegate = context.coordinator
         textView.isEditable = true
@@ -54,7 +61,7 @@ struct TemplateSourceEditor: UIViewRepresentable {
         return textView
     }
 
-    func updateUIView(_ uiView: UITextView, context: Context) {
+    package func updateUIView(_ uiView: UITextView, context: Context) {
         // CRITICAL: Update the coordinator's binding reference on every render so it always
         // points to the currently active tab's binding (front/back/css). makeCoordinator()
         // runs only once, so without this the coordinator keeps writing to the original
@@ -76,7 +83,7 @@ struct TemplateSourceEditor: UIViewRepresentable {
         )
     }
 
-    final class Coordinator: NSObject, UITextViewDelegate {
+    package final class Coordinator: NSObject, UITextViewDelegate {
         @Binding var text: String
 
         weak var textView: UITextView?
@@ -100,7 +107,7 @@ struct TemplateSourceEditor: UIViewRepresentable {
             _text = binding
         }
 
-        func textViewDidChange(_ textView: UITextView) {
+        package func textViewDidChange(_ textView: UITextView) {
             lastValue = textView.text
             text = textView.text
         }
@@ -115,7 +122,7 @@ struct TemplateSourceEditor: UIViewRepresentable {
     }
 }
 
-private extension TemplateSourceEditor.Coordinator {
+private extension SourceEditor.Coordinator {
     func makeAccessoryView(fieldNames: [String], snippets: [String]) -> UIView {
         // Outer container
         let container = UIView()
@@ -281,13 +288,14 @@ private extension TemplateSourceEditor.Coordinator {
 
 #else
 
-struct TemplateSourceEditor: View {
+package struct SourceEditor: View {
     @Binding var text: String
 
-    let fieldNames: [String]
-    let snippets: [String]
+    package init(text: Binding<String>, fieldNames: [String] = [], snippets: [String] = []) {
+        _text = text
+    }
 
-    var body: some View {
+    package var body: some View {
         TextEditor(text: $text)
             .monospaced()
             .scrollContentBackground(.hidden)

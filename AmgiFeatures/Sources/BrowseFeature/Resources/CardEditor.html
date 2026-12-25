@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<!-- What stands in a card may look like code of this page, but never run. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-amgi' amgi-asset:; style-src 'unsafe-inline'; font-src amgi-asset: data:; img-src amgi-asset: data: https: http:; media-src amgi-asset:">
+<base href="amgi-asset://media/">
+<style nonce="amgi">
+:root { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
+body { margin: 0; padding: 16px; background: transparent; color: var(--text); font: 18px/1.5 -apple-system, system-ui, sans-serif; overflow-wrap: break-word; }
+.amgi-field { background: var(--surface); border: 2px solid transparent; border-radius: 16px; margin-bottom: 12px; overflow: hidden; }
+.amgi-field.is-active { border-color: var(--accent); }
+.amgi-name { font: -apple-system-footnote; font-weight: 600; color: var(--secondary); padding: 12px 16px 0; user-select: none; -webkit-user-select: none; }
+.is-active > .amgi-name { color: var(--accent); }
+.amgi-content { padding: 8px 16px 14px; min-height: 1.5em; outline: none; overflow-x: auto; }
+.amgi-content.is-empty::before { content: attr(data-hint); color: var(--tertiary); position: absolute; pointer-events: none; }
+.amgi-content img { max-width: 100%; height: auto; }
+.amgi-math { cursor: pointer; border-radius: 6px; -webkit-user-select: all; user-select: all; }
+.amgi-math[data-block] { display: block; text-align: center; margin: .3em 0; padding: .2em 0; overflow-x: auto; overflow-y: hidden; }
+.amgi-math.is-open { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent); }
+.amgi-math.is-wrong { box-shadow: 0 0 0 2px var(--danger); }
+.amgi-math:empty::after { content: "\2211"; color: var(--tertiary); padding: 0 .4em; }
+.amgi-sound { display: inline-block; font: -apple-system-footnote; background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 2px 10px; -webkit-user-select: all; user-select: all; }
+.amgi-sound::before { content: "\266A\00A0"; }
+mjx-container { pointer-events: none; }
+</style>
+<style id="amgi-card-css"></style>
+<script nonce="amgi">
+window.MathJax = {
+    tex: { packages: { '[+]': ['mathtools'], '[-]': ['noerrors', 'noundefined', 'textmacros'] } },
+    loader: { load: ['[tex]/mathtools'], paths: { mathjax: 'amgi-asset://assets/mathjax/vendor' } },
+    startup: { typeset: false },
+    options: { enableMenu: false }
+};
+</script>
+<script nonce="amgi" src="amgi-asset://assets/mathjax/vendor/tex-chtml-full.js" async></script>
+</head>
+<body>
+<script nonce="amgi">
+// The fields of one card as they look on the card. A field that nobody touches
+// is never written back, so opening a card cannot change it.
+const amgiEditor = (() => {
+    'use strict';
+    // Gives the cursor a place beside a formula at the edge of a line.
+    const GAP = '\uFEFF';
+    const BLOCKS = 'p,div,ul,ol,li,table,blockquote,pre,h1,h2,h3,h4,h5,h6,hr';
+    let fields = [];
+    let active = null;
+    let open = null;
+    let lastRange = null;
+
+    const post = (message) => window.webkit?.messageHandlers?.amgiEditor?.postMessage(message);
+
+    // MARK: Source to page
+
+    const atom = (kind, text) => {
+        const node = document.createElement('span');
+        node.className = 'amgi-' + kind;
+        node.contentEditable = 'false';
+        if (kind === 'sound') { node.dataset.file = text; node.textContent = text; }
+        return node;
+    };
+
+    const formula = (tex, isBlock) => {
+        const node = atom('math');
+        node.dataset.tex = tex;
+        if (isBlock) node.dataset.block = '';
+        return node;
+    };
+
+    const SPECIAL = /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]|\[sound:([^\]]+)\]/g;
+
+    // Formulas and sounds become one piece each. They may go over line breaks,
+    // so text and breaks that stand together are read together.
+    function makeAtoms(root) {
+        const runs = [];
+        const walk = (parent) => {
+            if (/^(CODE|PRE|SCRIPT|STYLE|TEXTAREA)$/.test(parent.nodeName)) return;
+            let run = [];
+            for (const child of [...parent.childNodes]) {
+                if (child.nodeType === 3 || child.nodeName === 'BR') { run.push(child); continue; }
+                if (run.length) runs.push(run);
+                run = [];
+                if (child.nodeType === 1 && !child.matches('.amgi-math,.amgi-sound')) walk(child);
+            }
+            if (run.length) runs.push(run);
+        };
+        walk(root);
+        for (const run of runs) {
+            const text = run.map((n) => n.nodeType === 3 ? n.data : '\n').join('');
+            const hits = [...text.matchAll(SPECIAL)];
+            for (const hit of hits.reverse()) {
+                const node = hit[3] !== undefined ? atom('sound', hit[3])
+                    : hit[1] !== undefined ? formula(hit[1], false) : formula(hit[2], true);
+                replaceRun(run, hit.index, hit.index + hit[0].length, node);
+            }
+        }
+    }
+
+    function replaceRun(run, start, end, node) {
+        const range = document.createRange();
+        let at = 0;
+        let started = false;
+        for (const part of run) {
+            const length = part.nodeType === 3 ? part.length : 1;
+            if (!started && start < at + length) {
+                if (part.nodeType === 3) range.setStart(part, start - at); else range.setStartBefore(part);
+                started = true;
+            }
+            if (end <= at + length) {
+                if (part.nodeType === 3) range.setEnd(part, end - at); else range.setEndAfter(part);
+                break;
+            }
+            at += length;
+        }
+        range.deleteContents();
+        range.insertNode(node);
+    }
+
+    function addGaps(root) {
+        for (const node of root.querySelectorAll('.amgi-math,.amgi-sound')) {
+            if (!node.previousSibling?.data) node.before(GAP);
+            if (!node.nextSibling?.data) node.after(GAP);
+        }
+    }
+
+    // The way the desktop editor writes a formula.
+    const plainMath = (html) => html.replace(
+        /<anki-mathjax(?:[^>]*?block="(.*?)")?[^>]*?>([\s\S]*?)<\/anki-mathjax>/gi,
+        (_, block, tex) => {
+            tex = tex.replace(/<br[ ]*\/?>/gi, '\n').replace(/^\n+|\n+$/g, '');
+            return block && block !== 'false' ? '\\[' + tex + '\\]' : '\\(' + tex + '\\)';
+        }
+    );
+
+    function fragment(html) {
+        const template = document.createElement('template');
+        template.innerHTML = plainMath(html);
+        makeAtoms(template.content);
+        for (const node of template.content.querySelectorAll('details:not([open])')) {
+            node.open = true;
+            node.dataset.amgiClosed = '';
+        }
+        return template.content;
+    }
+
+    // MARK: Page to source
+
+    // Joining two lines makes WebKit write the look of the old line into a
+    // style. Only styles that came with the card stay.
+    function dropNewStyles(root, known) {
+        for (const node of root.querySelectorAll('[style]')) {
+            if (known.has(node.getAttribute('style'))) continue;
+            node.removeAttribute('style');
+            if (node.nodeName === 'SPAN' && !node.attributes.length) node.replaceWith(...node.childNodes);
+        }
+        for (const node of root.querySelectorAll('font:not([color]):not([size]):not([face])')) node.replaceWith(...node.childNodes);
+    }
+
+    function source(node, known = new Set()) {
+        const copy = document.createElement('template').content;
+        copy.append(...[...node.childNodes].map((child) => child.cloneNode(true)));
+        for (const math of copy.querySelectorAll('.amgi-math')) {
+            const tex = math.dataset.tex;
+            const isBlock = 'block' in math.dataset;
+            math.replaceWith(!tex.trim() ? '' : isBlock ? '\\[' + tex + '\\]' : '\\(' + tex + '\\)');
+        }
+        for (const sound of copy.querySelectorAll('.amgi-sound')) sound.replaceWith('[sound:' + sound.dataset.file + ']');
+        for (const details of copy.querySelectorAll('[data-amgi-closed]')) {
+            details.removeAttribute('open');
+            details.removeAttribute('data-amgi-closed');
+        }
+        dropNewStyles(copy, known);
+        // A list inside a paragraph falls apart when it is read again.
+        for (const p of copy.querySelectorAll('p')) {
+            if (!p.querySelector(BLOCKS)) continue;
+            const div = document.createElement('div');
+            for (const { name, value } of p.attributes) div.setAttribute(name, value);
+            div.append(...p.childNodes);
+            p.replaceWith(div);
+        }
+        const box = document.createElement('div');
+        box.append(copy);
+        // Next to a formula the browser writes a space as a fixed one.
+        const html = box.innerHTML.replace(/\uFEFF&nbsp;(?=[^\s&])/g, ' ').replace(/([^\s;])&nbsp;\uFEFF/g, '$1 ').replaceAll(GAP, '');
+        return /^(<(div|p)>)?(<br>)?(<\/(div|p)>)?$/.test(html) ? '' : html;
+    }
+
+    // MARK: Formulas
+
+    async function draw(node) {
+        const mathjax = window.MathJax;
+        if (!mathjax?.startup?.promise) {
+            await new Promise((done) => document.querySelector('script[src]').addEventListener('load', done, { once: true }));
+        }
+        await window.MathJax.startup.promise;
+        const tex = node.dataset.tex;
+        const display = 'block' in node.dataset;
+        let error = null;
+        if (!tex.trim()) {
+            node.replaceChildren();
+        } else {
+            try {
+                const drawn = await window.MathJax.tex2chtmlPromise(tex, { ...window.MathJax.getMetricsFor(node, display), display });
+                // A later key may have changed it meanwhile.
+                if (node.dataset.tex !== tex) return null;
+                error = drawn.querySelector('mjx-merror')?.dataset.mjxError ?? null;
+                if (error && node.firstChild && node === open) {
+                    // The last good picture stays while the formula is half typed.
+                } else if (error) {
+                    node.textContent = tex;
+                } else {
+                    node.replaceChildren(drawn);
+                }
+            } catch (problem) {
+                error = String(problem?.message ?? problem);
+                node.textContent = tex;
+            }
+        }
+        node.classList.toggle('is-wrong', !!error);
+        return error;
+    }
+
+    async function drawAll(root) {
+        for (const node of root.querySelectorAll('.amgi-math')) await draw(node);
+        const page = window.MathJax.startup.document;
+        page.clear();
+        page.updateDocument();
+    }
+
+    function openFormula(node) {
+        closeFormula();
+        open = node;
+        node.classList.add('is-open');
+        post({ type: 'formula', tex: node.dataset.tex, isBlock: 'block' in node.dataset });
+        requestAnimationFrame(() => node.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    }
+
+    function closeFormula() {
+        const node = open;
+        if (!node) return;
+        open = null;
+        node.classList.remove('is-open');
+        post({ type: 'formulaClosed' });
+        const field = fieldOf(node);
+        if (node.dataset.tex.trim()) {
+            draw(node);
+            placeCaretAfter(node);
+        } else {
+            placeCaretAfter(node);
+            node.remove();
+        }
+        if (field) changed(field);
+    }
+
+    async function setFormula(tex, isBlock) {
+        const node = open;
+        if (!node) return null;
+        node.dataset.tex = tex;
+        if (isBlock) node.dataset.block = ''; else delete node.dataset.block;
+        const error = await draw(node);
+        const field = fieldOf(node);
+        if (field) changed(field);
+        return error;
+    }
+
+    function insertFormula(tex, isBlock) {
+        const field = focusField();
+        if (!field) return;
+        const range = currentRange(field);
+        // What is selected becomes the formula.
+        const chosen = range.toString().replaceAll(GAP, '');
+        const node = formula(tex || chosen, isBlock);
+        remember(field);
+        range.deleteContents();
+        range.insertNode(node);
+        addGaps(field.content);
+        draw(node);
+        openFormula(node);
+        changed(field);
+    }
+
+    // MARK: Steps back. The browser forgets what a script changed, so the
+    // field keeps its own steps: one per word, and one per other change.
+
+    function remember(field) {
+        const html = source(field.content, field.styles);
+        if (field.steps.at(-1) === html) return;
+        field.steps.push(html);
+        if (field.steps.length > 100) field.steps.shift();
+        field.undone = [];
+    }
+
+    function step(from, to) {
+        const field = active ?? fields.find((f) => f[from].length);
+        if (!field?.[from].length) return;
+        const now = source(field.content, field.styles);
+        let html = field[from].pop();
+        if (html === now && field[from].length) html = field[from].pop();
+        if (html === now) return;
+        field[to].push(now);
+        if (open) post({ type: 'formulaClosed' });
+        open = null;
+        fill(field, html);
+        const range = document.createRange();
+        range.selectNodeContents(field.content);
+        range.collapse(false);
+        field.content.focus();
+        select(range);
+        changed(field);
+    }
+
+    // MARK: Fields
+
+    const fieldOf = (node) => fields.find((f) => f.content.contains(node));
+
+    function fill(field, html) {
+        field.content.replaceChildren(fragment(html));
+        addGaps(field.content);
+        mark(field);
+        drawAll(field.content);
+    }
+
+    function mark(field) {
+        const isEmpty = !field.content.textContent.replaceAll(GAP, '').trim()
+            && !field.content.querySelector('img,.amgi-math,.amgi-sound,table,li,hr');
+        field.content.classList.toggle('is-empty', isEmpty);
+    }
+
+    function changed(field) {
+        mark(field);
+        const html = source(field.content, field.styles);
+        if (html === field.sent) return;
+        field.sent = html;
+        field.isTouched = true;
+        post({ type: 'input', field: field.index, html });
+        reportState();
+    }
+
+    function select(range) {
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        lastRange = range.cloneRange();
+    }
+
+    function placeCaretAfter(node) {
+        const range = document.createRange();
+        const next = node.nextSibling;
+        if (next?.nodeType === 3) range.setStart(next, next.data.startsWith(GAP) ? 1 : 0); else range.setStartAfter(node);
+        range.collapse(true);
+        select(range);
+    }
+
+    function focusField() {
+        const field = active ?? fields[0];
+        if (field && document.activeElement !== field.content) {
+            const range = lastRange;
+            field.content.focus();
+            if (range && field.content.contains(range.startContainer)) select(range);
+        }
+        return field;
+    }
+
+    function currentRange(field) {
+        const selection = getSelection();
+        const range = selection.rangeCount ? selection.getRangeAt(0) : null;
+        if (range && field.content.contains(range.startContainer) && field.content.contains(range.endContainer)) return range;
+        const end = document.createRange();
+        end.selectNodeContents(field.content);
+        end.collapse(false);
+        return end;
+    }
+
+    let lastState = '';
+    function reportState() {
+        const state = {
+            type: 'state', field: active ? active.index : -1,
+            bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic'),
+            underline: document.queryCommandState('underline'), list: document.queryCommandState('insertUnorderedList'),
+            canUndo: fields.some((f) => f.steps.length > 0), canRedo: fields.some((f) => f.undone.length > 0)
+        };
+        const text = JSON.stringify(state);
+        if (text !== lastState) { lastState = text; post(state); }
+    }
+
+    function insert(html) {
+        const field = focusField();
+        if (!field) return;
+        const range = currentRange(field);
+        remember(field);
+        range.deleteContents();
+        const piece = fragment(html);
+        const last = piece.lastChild;
+        range.insertNode(piece);
+        addGaps(field.content);
+        if (last) placeCaretAfter(last);
+        drawAll(field.content);
+        changed(field);
+    }
+
+    // MARK: Paste
+
+    const KEPT = { A: ['href'], IMG: ['src', 'alt'], TD: ['colspan', 'rowspan'], TH: ['colspan', 'rowspan'], OL: ['start'] };
+    const TAGS = /^(B|STRONG|I|EM|U|S|SUB|SUP|BR|P|DIV|UL|OL|LI|TABLE|THEAD|TBODY|TR|TD|TH|A|IMG|CODE|PRE|BLOCKQUOTE|HR|H[1-6])$/;
+
+    // Text from elsewhere keeps its form, but not its fonts and colours.
+    function clean(html) {
+        const template = document.createElement('template');
+        template.innerHTML = html;
+        for (const node of [...template.content.querySelectorAll('*')].reverse()) {
+            if (/^(SCRIPT|STYLE|META|LINK|TITLE|HEAD|IFRAME|OBJECT|SVG|BUTTON|INPUT)$/i.test(node.nodeName)) { node.remove(); continue; }
+            if (!TAGS.test(node.nodeName)) { node.replaceWith(...node.childNodes); continue; }
+            for (const { name } of [...node.attributes]) if (!KEPT[node.nodeName]?.includes(name)) node.removeAttribute(name);
+            if (node.nodeName === 'A' && !/^https?:/i.test(node.getAttribute('href') ?? '')) node.replaceWith(...node.childNodes);
+        }
+        const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_COMMENT);
+        const comments = [];
+        while (walker.nextNode()) comments.push(walker.currentNode);
+        comments.forEach((node) => node.remove());
+        const box = document.createElement('div');
+        box.append(template.content);
+        return box.innerHTML.trim();
+    }
+
+    const escaped = (text) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+
+    function readPicture(file) {
+        const reader = new FileReader();
+        reader.onload = () => post({ type: 'picture', kind: file.type, data: String(reader.result).split(',')[1] });
+        reader.readAsDataURL(file);
+    }
+
+    function onPaste(event) {
+        event.preventDefault();
+        const data = event.clipboardData;
+        const picture = [...data.files].find((file) => file.type.startsWith('image/'));
+        const html = data.getData('text/html');
+        if (picture && !/<(p|div|span|table|li)\b/i.test(html)) { readPicture(picture); return; }
+        if (html) { insert(clean(html)); return; }
+        insert(escaped(data.getData('text/plain')).replace(/\r?\n/g, '<br>'));
+    }
+
+    function onCopy(event) {
+        const selection = getSelection();
+        if (!selection.rangeCount || selection.isCollapsed) return;
+        const box = document.createElement('div');
+        box.append(selection.getRangeAt(0).cloneContents());
+        event.preventDefault();
+        const html = source(box);
+        event.clipboardData.setData('text/html', html);
+        box.innerHTML = html;
+        event.clipboardData.setData('text/plain', box.textContent);
+        if (event.type === 'cut') {
+            const field = focusField();
+            remember(field);
+            selection.getRangeAt(0).deleteContents();
+            changed(field);
+        }
+    }
+
+    // MARK: Typing
+
+    // "\(x\)" turns into the formula with its last sign.
+    function convertTyped(field) {
+        const range = getSelection().rangeCount ? getSelection().getRangeAt(0) : null;
+        const node = range?.startContainer;
+        if (node?.nodeType !== 3 || !/\\[)\]]$/.test(node.data.slice(0, range.startOffset))) return;
+        const before = new Set(field.content.querySelectorAll('.amgi-math'));
+        makeAtoms(node.parentNode);
+        const made = [...field.content.querySelectorAll('.amgi-math')].find((n) => !before.has(n));
+        if (!made) return;
+        addGaps(field.content);
+        draw(made);
+        placeCaretAfter(made);
+    }
+
+    function onBeforeInput(event) {
+        const field = fieldOf(event.target);
+        if (!field) return;
+        if (event.inputType === 'historyUndo') { event.preventDefault(); step('steps', 'undone'); return; }
+        if (event.inputType === 'historyRedo') { event.preventDefault(); step('undone', 'steps'); return; }
+        const isNewWord = event.inputType !== 'insertText' || /^\s$/.test(event.data ?? '') || !field.isTyping;
+        if (isNewWord) remember(field);
+        field.isTyping = event.inputType === 'insertText';
+    }
+
+    // MARK: Start
+
+    function look({ css, isDark, colors }) {
+        document.documentElement.classList.toggle('nightMode', isDark);
+        for (const [name, value] of Object.entries(colors)) document.documentElement.style.setProperty('--' + name, value);
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        // The card's own style reaches the fields and nothing else.
+        document.getElementById('amgi-card-css').textContent = '@scope (.amgi-card) {\n' + css + '\n}';
+    }
+
+    function load({ list, hint }) {
+        document.querySelectorAll('.amgi-field').forEach((node) => node.remove());
+        active = null; open = null; lastRange = null;
+        fields = list.map(({ name, html }, index) => {
+            const box = document.createElement('section');
+            box.className = 'amgi-field';
+            const title = document.createElement('div');
+            title.className = 'amgi-name';
+            title.textContent = name;
+            const card = document.createElement('div');
+            card.className = 'amgi-card card';
+            const content = document.createElement('div');
+            content.className = 'amgi-content';
+            content.contentEditable = 'true';
+            content.dataset.hint = hint;
+            content.setAttribute('role', 'textbox');
+            content.setAttribute('aria-multiline', 'true');
+            content.setAttribute('aria-label', name);
+            card.append(content);
+            box.append(title, card);
+            document.body.append(box);
+            const styles = new Set([...fragment(html).querySelectorAll('[style]')].map((n) => n.getAttribute('style')));
+            const field = { index, box, content, styles, steps: [], undone: [], isTyping: false, isTouched: false, sent: null };
+            title.addEventListener('click', () => content.focus());
+            content.addEventListener('focus', () => {
+                if (open && fieldOf(open) !== field) closeFormula();
+                active = field;
+                fields.forEach((f) => f.box.classList.toggle('is-active', f === field));
+                reportState();
+            });
+            content.addEventListener('blur', () => { field.isTyping = false; });
+            content.addEventListener('beforeinput', onBeforeInput);
+            content.addEventListener('input', () => { convertTyped(field); changed(field); });
+            content.addEventListener('paste', onPaste);
+            content.addEventListener('copy', onCopy);
+            content.addEventListener('cut', onCopy);
+            content.addEventListener('click', (event) => {
+                const math = event.target.closest?.('.amgi-math');
+                if (math) { event.preventDefault(); active = field; openFormula(math); } else if (open) closeFormula();
+                if (event.target.closest?.('summary,a')) event.preventDefault();
+            });
+            return field;
+        });
+        for (const [index, field] of fields.entries()) {
+            fill(field, list[index].html);
+            field.sent = source(field.content, field.styles);
+        }
+        document.execCommand('styleWithCSS', false, false);
+        reportState();
+    }
+
+    document.addEventListener('selectionchange', () => {
+        const range = getSelection().rangeCount ? getSelection().getRangeAt(0) : null;
+        if (range && fieldOf(range.startContainer)) lastRange = range.cloneRange();
+        reportState();
+    });
+
+    function format(command) {
+        const field = focusField();
+        if (!field) return;
+        if (command === 'undo') { step('steps', 'undone'); return; }
+        if (command === 'redo') { step('undone', 'steps'); return; }
+        remember(field);
+        document.execCommand(command, false, null);
+        changed(field);
+    }
+
+    // Hides the chosen text on the question side: {{c1::text}}
+    function hide(number) {
+        const field = focusField();
+        if (!field) return;
+        const range = currentRange(field);
+        remember(field);
+        const end = range.cloneRange();
+        end.collapse(false);
+        end.insertNode(document.createTextNode('}}'));
+        const start = range.cloneRange();
+        start.collapse(true);
+        start.insertNode(document.createTextNode('{{c' + number + '::'));
+        changed(field);
+    }
+
+    const highestGap = () => Math.max(0, ...fields.flatMap((f) => [...source(f.content).matchAll(/\{\{c(\d+)::/g)].map((m) => Number(m[1]))));
+
+    // Every field that was changed, with its last word.
+    function finish() {
+        closeFormula();
+        fields.forEach(changed);
+        return fields.map((f) => f.isTouched ? f.sent : null);
+    }
+
+    return { look, load, finish, format, insert, insertFormula, setFormula, closeFormula, hide, highestGap, source: (html) => {
+        const box = document.createElement('div');
+        box.append(fragment(html));
+        addGaps(box);
+        const styles = new Set([...box.querySelectorAll('[style]')].map((n) => n.getAttribute('style')));
+        return source(box, styles);
+    }, clean, deleteFormula: () => { if (open) { open.dataset.tex = ''; closeFormula(); } } };
+})();
+window.amgiEditor = amgiEditor;
+window.addEventListener('load', () => window.webkit?.messageHandlers?.amgiEditor?.postMessage({ type: 'ready' }));
+</script>
+</body>
+</html>

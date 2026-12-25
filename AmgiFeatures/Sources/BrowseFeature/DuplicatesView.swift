@@ -15,6 +15,7 @@ package struct DuplicatesView: View {
 
     @State private var model = DuplicatesModel()
     @State private var expanded: Set<DuplicateGroup.ID> = []
+    @State private var edited: NoteRecord?
 
     package init() {}
 
@@ -24,6 +25,9 @@ package struct DuplicatesView: View {
             .navigationTitle(L("Duplicates"))
             .navigationBarTitleDisplayMode(.inline)
             .task { await model.load() }
+            .sheet(item: $edited) { note in
+                NoteEditingDestinationView(note: note) { Task { await model.load() } }
+            }
     }
 
     @ViewBuilder
@@ -76,13 +80,10 @@ package struct DuplicatesView: View {
     private func groupRow(_ group: DuplicateGroup) -> some View {
         DisclosureGroup(isExpanded: expansionBinding(group)) {
             ForEach(model.notesByGroup[group.id] ?? []) { note in
-                NavigationLink {
-                    NoteEditingDestinationView(note: note) {
-                        Task { await model.load() }
-                    }
-                } label: {
+                Button { edited = note } label: {
                     DuplicateNoteRow(note: note)
                 }
+                .buttonStyle(.plain)
                 .swipeActions {
                     Button(L("Delete"), role: .destructive) {
                         Task { await model.delete(note, from: group) }

@@ -190,7 +190,7 @@ final class TimingModel {
     }
 
     private var freeName: String {
-        let base = deck.name.components(separatedBy: "::").last ?? deck.name
+        let base = deck.title
         let taken = Set(context.allConfig.map { $0.config.name.lowercased() })
         let names = [base] + (2...(taken.count + 2)).map { "\(base) \($0)" }
         return names.first { !taken.contains($0.lowercased()) } ?? base

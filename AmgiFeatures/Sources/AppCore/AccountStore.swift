@@ -143,7 +143,7 @@ public final class AccountStore {
     /// anything reaching for it directly is either doing legacy migration or
     /// operating on all profiles at once. Per-profile work wants
     /// `profileDirectory(for:)`.
-    public static var collectionRoot: URL {
+    nonisolated public static var collectionRoot: URL {
         let appSupport = FileManager.default.urls(
             for: .applicationSupportDirectory, in: .userDomainMask
         ).first ?? URL.applicationSupportDirectory
@@ -152,7 +152,7 @@ public final class AccountStore {
 
     /// Per-profile collection directory. Files inside follow Anki's
     /// layout: `collection.anki2`, `media/`, `media.db`.
-    public static func profileDirectory(for id: String) -> URL {
+    nonisolated public static func profileDirectory(for id: String) -> URL {
         collectionRoot.appendingPathComponent(id, isDirectory: true)
     }
 

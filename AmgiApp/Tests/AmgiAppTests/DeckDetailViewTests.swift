@@ -13,19 +13,19 @@ import AnkiKit
 /// The page is titled with the deck's own name, not with the path to it.
 @Suite struct DeckDetailViewTests {
     @Test func topLevelDeckNameIsUnchanged() {
-        #expect(DeckDetailView.leafName(from: "Books") == "Books")
+        #expect(DeckInfo.title(of: "Books") == "Books")
     }
 
     @Test func subdeckReturnsLeafSegmentOnly() {
-        #expect(DeckDetailView.leafName(from: "Languages::Korean") == "Korean")
+        #expect(DeckInfo.title(of: "Languages::Korean") == "Korean")
     }
 
     @Test func subdeckLeafWithEmojiIsPreserved() {
-        #expect(DeckDetailView.leafName(from: "Languages::📚 Vocab") == "📚 Vocab")
+        #expect(DeckInfo.title(of: "Languages::📚 Vocab") == "📚 Vocab")
     }
 
     @Test func deeplyNestedPathReturnsOnlyTheLeaf() {
-        #expect(DeckDetailView.leafName(from: "A::B::C::D") == "D")
+        #expect(DeckInfo.title(of: "A::B::C::D") == "D")
     }
 }
 

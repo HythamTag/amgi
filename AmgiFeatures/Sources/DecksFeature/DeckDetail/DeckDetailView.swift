@@ -34,14 +34,6 @@ struct DeckDetailView: View {
         _model = State(initialValue: DeckDetailModel(deck: deck))
     }
 
-    private var shortTitle: String {
-        Self.leafName(from: deck.name)
-    }
-
-    static func leafName(from fullName: String) -> String {
-        String(fullName.split(separator: "::", omittingEmptySubsequences: true).last ?? Substring(fullName))
-    }
-
     private var currentAlert: DeckDetailAlert? {
         if case .alert(let a) = destination { return a }
         return nil
@@ -50,7 +42,7 @@ struct DeckDetailView: View {
     private var alertTitle: String {
         guard let alert = currentAlert else { return "" }
         switch alert {
-        case .empty: return L("Empty \"\(shortTitle)\"?")
+        case .empty: return L("Empty \"\(deck.title)\"?")
         case .error(let title, _): return title
         }
     }
@@ -98,7 +90,7 @@ struct DeckDetailView: View {
         }
         .groupedPage()
         .overlay { if !model.hasLoaded { ProgressView() } }
-        .navigationTitle(title ?? shortTitle)
+        .navigationTitle(title ?? deck.title)
         .toolbar { toolbarContent }
     }
 
@@ -236,7 +228,7 @@ private extension DeckDetailView {
             TextPromptSheet(
                 title: L("Create Subdeck"),
                 placeholder: L("Subdeck name"),
-                footer: L("Created inside \(shortTitle)."),
+                footer: L("Created inside \(deck.title)."),
                 confirmLabel: L("Create"),
                 capitalization: .words,
                 isValid: { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
@@ -279,13 +271,13 @@ private extension DeckDetailView {
 
     func runRebuild() async {
         if let err = await model.rebuild() {
-            destination = .alert(.error(title: L("Couldn't rebuild \"\(shortTitle)\""), message: err))
+            destination = .alert(.error(title: L("Couldn't rebuild \"\(deck.title)\""), message: err))
         }
     }
 
     func runEmpty() async {
         if let err = await model.empty() {
-            destination = .alert(.error(title: L("Couldn't empty \"\(shortTitle)\""), message: err))
+            destination = .alert(.error(title: L("Couldn't empty \"\(deck.title)\""), message: err))
         }
     }
 
@@ -294,7 +286,7 @@ private extension DeckDetailView {
         case .success(let url):
             destination = .sheet(.exportFile(url))
         case .failure(let msg):
-            destination = .alert(.error(title: L("Couldn't export \"\(shortTitle)\""), message: msg))
+            destination = .alert(.error(title: L("Couldn't export \"\(deck.title)\""), message: msg))
         }
     }
 

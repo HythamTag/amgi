@@ -24,6 +24,7 @@ enum BrowseDestination {
     case allTags
     case tags(Set<NoteID>)
     case changeDeck(Set<NoteID>)
+    case edit(NoteRecord)
     case info(NoteID)
     /// An empty set means the whole collection.
     case findReplace(Set<NoteID>)
@@ -57,6 +58,9 @@ struct BrowsePresentations: ViewModifier {
         content
             .sheet(isPresented: $destination.addNote) {
                 AddNoteView(preselectedDeckId: model.activeDeck?.id) {}
+            }
+            .sheet(item: $destination.edit) { note in
+                NoteEditingDestinationView(note: note) {}
             }
             .sheet(isPresented: $destination.addImageOcclusion) {
                 AddImageOcclusionNoteView(onSave: {}, preselectedDeckId: model.activeDeck?.id)

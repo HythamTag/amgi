@@ -156,7 +156,7 @@ package struct BrowseView: View {
     @ViewBuilder
     private var detailColumn: some View {
         if !isSelecting, selection.count == 1, let id = selection.first {
-            BrowseNoteDetail(model: model, id: id) { destination = $0 }
+            CardDetail(model: model, id: id) { destination = $0 }
                 .id(id)
         } else if selection.isEmpty {
             ContentUnavailableView(
@@ -324,43 +324,6 @@ private struct BrowseNoteRow: View {
             }
         }
         .amgiFont(.caption)
-    }
-}
-
-// MARK: - BrowseNoteDetail
-
-private struct BrowseNoteDetail: View {
-    let model: BrowseModel
-    let id: NoteID
-    let present: (BrowseDestination) -> Void
-
-    @State private var note: NoteRecord?
-    @State private var isMissing = false
-
-    var body: some View {
-        Group {
-            if let note {
-                NoteEditingDestinationView(note: note) {}
-            } else if isMissing {
-                ContentUnavailableView(L("Note unavailable"), systemImage: "questionmark.folder")
-            } else {
-                ProgressView()
-            }
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    NoteActionButtons(model: model, ids: [id], present: present)
-                } label: {
-                    Label(L("Note actions"), systemImage: "ellipsis")
-                }
-            }
-        }
-        .task(id: model.revision) {
-            let fresh = await model.note(id)
-            if let fresh { note = fresh }
-            isMissing = fresh == nil && note == nil
-        }
     }
 }
 

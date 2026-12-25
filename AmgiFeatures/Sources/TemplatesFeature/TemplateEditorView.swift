@@ -1,4 +1,5 @@
 package import SwiftUI
+import AppShared
 import AppCore
 import Theme
 import UI
@@ -86,7 +87,7 @@ package struct TemplateEditorView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            TemplateSourceEditor(
+            SourceEditor(
                 text: Binding { model.source(of: tab) } set: { model.setSource($0, of: tab) },
                 fieldNames: tab == .css ? [] : model.notetype.fields.map(\.name),
                 snippets: tab.snippets

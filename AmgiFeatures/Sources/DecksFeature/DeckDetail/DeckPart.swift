@@ -68,10 +68,10 @@ package struct DeckPartView: View {
             DeckDetailView(deck: deck, title: title)
         case .timing:
             TimingView(deck: deck, exam: actions.exam(deck)) { actions.setExam(deck, $0) }
-                .navigationTitle(title ?? DeckDetailView.leafName(from: deck.name))
+                .navigationTitle(title ?? deck.title)
         case .progress:
             DeckProgressView(deck: deck)
-                .navigationTitle(title ?? DeckDetailView.leafName(from: deck.name))
+                .navigationTitle(title ?? deck.title)
         }
     }
 }

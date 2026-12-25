@@ -27,6 +27,13 @@ public struct DeckInfo: Sendable, Equatable, Identifiable, Hashable {
         self.counts = counts
         self.isFiltered = isFiltered
     }
+
+    /// The name without the decks above it.
+    public var title: String { Self.title(of: name) }
+
+    public static func title(of name: String) -> String {
+        name.components(separatedBy: "::").last ?? name
+    }
 }
 
 public struct DeckTreeNode: Sendable, Equatable, Identifiable {

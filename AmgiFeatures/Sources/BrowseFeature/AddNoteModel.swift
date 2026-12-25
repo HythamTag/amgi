@@ -35,7 +35,10 @@ final class AddNoteModel {
     var isSaving = false
     var isLoadingFields = false
     var errorMessage: String?
-    /// Notes added since the form opened.
+    private(set) var notetype: Notetype?
+    /// Counts up when the fields change from outside of the editor page.
+    private(set) var revision = 0
+    /// Cards added since the form opened.
     private(set) var addedCount = 0
 
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
@@ -130,10 +133,7 @@ final class AddNoteModel {
         self.initialDraft = initialDraft
     }
 
-    /// Positional projection into `fieldValues`, read through `@Bindable` as
-    /// `$model[fieldAt: index]`. A subscript rather than a
-    /// `Binding(get:set:)`-returning method so the field editors get a stable
-    /// binding instead of a freshly-allocated closure pair on every body pass.
+    /// The value of a field; nothing happens for a field that is not there.
     subscript(fieldAt index: Int) -> String {
         get { index < fieldValues.count ? fieldValues[index] : "" }
         set { if index < fieldValues.count { fieldValues[index] = newValue } }
@@ -183,6 +183,7 @@ final class AddNoteModel {
             let notetype = try await backendOffload { try service.getNotetype(id) }
             // A previous async load must not re-map recordings onto stale fields.
             guard fieldLoadRequest == request, selectedNotetypeId == id else { return }
+            self.notetype = notetype
             reconcileAudio(with: notetype.fieldNames)
             // What was typed so far moves to the field of the same name, or
             // else to the same position. Fields the person hasn't touched
@@ -196,6 +197,7 @@ final class AddNoteModel {
                     ?? (typed.indices.contains(index) && !fieldNames.contains(typedNames[index]) ? index : nil)
                 return source.map { typed[$0] } ?? ""
             }
+            revision += 1
         } catch {
             Log.browse.error("Error loading fields: \(error)")
         }
@@ -208,6 +210,7 @@ final class AddNoteModel {
         fieldValues = fieldNames.map { _ in "" }
         baselineFieldValues = fieldValues
         baselineTags = tags
+        revision += 1
     }
 
     /// Persist the note. Returns whether the write succeeded; on failure
@@ -242,7 +245,7 @@ final class AddNoteModel {
             discardAudio()
             return true
         } catch {
-            errorMessage = L("Failed to add note: \(error.localizedDescription)")
+            errorMessage = L("The card could not be added: \(error.localizedDescription)")
             return false
         }
     }

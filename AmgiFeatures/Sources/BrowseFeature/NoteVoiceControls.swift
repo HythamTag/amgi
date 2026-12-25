@@ -7,14 +7,14 @@ struct NoteVoiceRecordButton: View {
     @Environment(\.palette) private var palette
     let recorder: VoiceRecorder
     let fieldIndex: Int
-    let onRecorded: (URL) -> Void
+    let onRecorded: ((fieldIndex: Int, url: URL)) -> Void
 
     private var isRecordingHere: Bool { recorder.recordingFieldIndex == fieldIndex }
 
     var body: some View {
         Button {
             if isRecordingHere {
-                if let clip = recorder.stop() { onRecorded(clip.url) }
+                if let clip = recorder.stop() { onRecorded(clip) }
             } else {
                 Task { await recorder.start(fieldIndex: fieldIndex) }
             }

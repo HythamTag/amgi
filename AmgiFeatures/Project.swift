@@ -135,6 +135,7 @@ let project = AmgiModule.project(
                 .project(target: "AnkiKit", path: .relativeToRoot(".")),
                 .project(target: "AnkiClients", path: .relativeToRoot(".")),
                 .project(target: "AnkiServices", path: .relativeToRoot(".")),
+                .project(target: "AmgiCardWeb", path: .relativeToRoot(".")),
                 .project(target: "Theme", path: .relativeToRoot("AmgiUI")),
                 .project(target: "UI", path: .relativeToRoot("AmgiUI")),
                 .external(name: "Dependencies"),
@@ -143,6 +144,7 @@ let project = AmgiModule.project(
             ],
             resources: [
                 .glob(pattern: .relativeToManifest("Sources/BrowseFeature/Resources/Localizable.xcstrings")),
+                .glob(pattern: .relativeToManifest("Sources/BrowseFeature/Resources/CardEditor.html")),
             ]
         ),
         AmgiModule.target(

@@ -118,7 +118,7 @@ struct BrowseFilterChips: View {
                     RemovableChip(title: state.title) { model.activeState = nil }
                 }
                 if let deck = model.activeDeck {
-                    RemovableChip(title: deck.name.components(separatedBy: "::").last ?? deck.name) { model.activeDeck = nil }
+                    RemovableChip(title: deck.title) { model.activeDeck = nil }
                 }
                 if let tag = model.activeTag {
                     RemovableChip(title: tag) { model.activeTag = nil }

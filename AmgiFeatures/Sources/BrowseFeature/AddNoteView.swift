@@ -7,17 +7,20 @@
 
 package import SwiftUI
 package import AnkiKit
+import AppShared
 import Theme
+import UI
 #if canImport(UIKit)
 import UIKit
 #endif
 
-/// Add Note container: owns the modal chrome (navigation, toolbar, dismissal)
-/// and drives an `AddNoteModel` for deck/notetype loading and the note write.
-/// The form itself is `AddNoteContent`, bound to the model.
+/// Adds new cards, one after the other, in the same editor that changes them.
+/// Owns the sheet's toolbar and dismissal; `AddNoteModel` loads and saves.
 package struct AddNoteView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
     @State private var model: AddNoteModel
+    @State private var page = CardEditorPage()
     @State private var showDiscardConfirm = false
     @Environment(\.scenePhase) private var scenePhase
     #if canImport(UIKit)
@@ -38,11 +41,11 @@ package struct AddNoteView: View {
     package var body: some View {
         NavigationStack {
             content
-                .navigationTitle(L("Add Note"))
+                .navigationTitle(L("New Card"))
                 .navigationBarTitleDisplayMode(.inline)
                 .interactiveDismissDisabled(model.hasUnsavedChanges || recordingActive || model.isSaving)
                 .alert(
-                    L("Discard this note?"),
+                    L("Discard this card?"),
                     isPresented: $showDiscardConfirm
                 ) {
                     Button(L("Discard"), role: .destructive) {
@@ -54,7 +57,7 @@ package struct AddNoteView: View {
                     }
                     Button(L("Cancel"), role: .cancel) {}
                 } message: {
-                    Text("The note hasn't been added yet. Discarding loses your text and recordings.", bundle: .module)
+                    Text("The card isn't added yet. Your text and recordings would be lost.", bundle: .module)
                 }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -71,6 +74,7 @@ package struct AddNoteView: View {
                         Button(L("Add")) {
                             finishRecording()
                             Task {
+                                await page.finish()
                                 if await model.save() {
                                     onSave()
                                     model.startNextNote()
@@ -81,6 +85,9 @@ package struct AddNoteView: View {
                     }
                 }
                 .task { await model.loadData() }
+                .onAppear { page.onInput = { [model] field, html in model[fieldAt: field] = html } }
+                .onChange(of: model.revision) { showFields() }
+                .sensoryFeedback(.success, trigger: model.addedCount)
                 .onChange(of: scenePhase) {
                     if scenePhase != .active { finishRecording() }
                     #if canImport(UIKit)
@@ -94,6 +101,40 @@ package struct AddNoteView: View {
                     model.discardAudio()
                 }
         }
+        .presentationSizing(.page)
+    }
+
+    private func showFields() {
+        page.show(names: model.fieldNames, values: model.fieldValues, css: model.notetype?.config.css ?? "")
+    }
+
+    private var editor: some View {
+        CardEditor(page: page, isCloze: model.notetype?.config.kind == .cloze) {
+            #if canImport(UIKit)
+            let field = page.activeField ?? 0
+            NoteVoiceRecordButton(recorder: recorder, fieldIndex: recorder.recordingFieldIndex ?? field) { clip in
+                model.attachAudio(clip.url, toField: clip.fieldIndex)
+            }
+            .frame(minWidth: 44, minHeight: 44)
+            .disabled(model.isSaving || model.fieldNames.isEmpty)
+            #endif
+        } details: {
+            #if canImport(UIKit)
+            AddNoteDetails(model: model, recorder: recorder)
+            #else
+            AddNoteDetails(model: model)
+            #endif
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if let message = model.errorMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.danger)
+                    .padding(AmgiSpacing.md)
+                    .frame(maxWidth: .infinity)
+                    .background(palette.surface)
+            }
+        }
     }
 }
 
@@ -101,7 +142,7 @@ extension AddNoteView {
     @ViewBuilder
     private var content: some View {
         #if canImport(UIKit)
-        AddNoteContent(model: model, recorder: recorder)
+        editor
             .alert(L("Microphone access is off"), isPresented: Binding(
                 get: { recorder.failure == .permissionDenied },
                 set: { if !$0 { recorder.failure = nil } }
@@ -135,7 +176,7 @@ extension AddNoteView {
                 recorder.onEndedEarly = { model.attachAudio($0.url, toField: $0.fieldIndex) }
             }
         #else
-        AddNoteContent(model: model)
+        editor
         #endif
     }
 
@@ -165,117 +206,85 @@ extension AddNoteView {
     }
 }
 
-// MARK: - AddNoteContent
+// MARK: - AddNoteDetails
 
-/// The Add Note form: deck + note-type pickers, the note-type's fields, and a
-/// tags field. Bound to an `AddNoteModel`; owns no I/O of its own, so it
-/// renders in a `#Preview` from a seeded model.
-struct AddNoteContent: View {
+/// Where the new card goes, and what it is.
+struct AddNoteDetails: View {
     @Environment(\.palette) private var palette
     @Bindable var model: AddNoteModel
     #if canImport(UIKit)
-    var recorder: VoiceRecorder? = nil
+    let recorder: VoiceRecorder
     #endif
+    @State private var picksDeck = false
 
     var body: some View {
         Form {
-            Section {
-                Picker(L("Deck"), selection: $model.selectedDeckId) {
-                    ForEach(model.decks) { deck in
-                        Text(deck.name).tag(deck.id)
-                    }
-                }
-                .pickerStyle(.navigationLink)
-                Picker(L("Type"), selection: $model.selectedNotetypeId) {
-                    ForEach(model.notetypeNames, id: \.id) { entry in
-                        Text(entry.name).tag(entry.id)
-                    }
-                }
-                .disabled(model.isSaving || (recorder?.isRecording ?? false) || (recorder?.isStarting ?? false))
-                .onChange(of: model.selectedNotetypeId) {
-                    Task { await model.loadFields() }
-                }
-            } footer: {
-                if model.addedCount > 0 {
-                    Text("\(model.addedCount) notes added", bundle: .module)
-                }
-            }
-
-            Section(L("Fields")) {
-                ForEach(Array(model.fieldNames.enumerated()), id: \.element) { index, name in
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(name)
-                                .amgiFont(.caption)
-                                .foregroundStyle(palette.textSecondary)
-                            Spacer()
-                            #if canImport(UIKit)
-                            if let recorder {
-                                NoteVoiceRecordButton(recorder: recorder, fieldIndex: index) { url in
-                                    model.attachAudio(url, toField: index)
-                                }
-                                .disabled(model.isSaving)
-                            }
-                            #endif
-                        }
-                        RichNoteFieldEditor(htmlText: $model[fieldAt: index])
-                        #if canImport(UIKit)
-                        if let recorder, model.fieldAudio.indices.contains(index) {
-                            ForEach(Array(model.fieldAudio[index].enumerated()), id: \.element) { clipIndex, url in
-                                NoteVoiceClipRow(
-                                    title: L("Recording \(clipIndex + 1)"),
-                                    isPlaying: recorder.playingURL == url,
-                                    onPlay: { recorder.togglePlayback(url) },
-                                    onDelete: {
-                                        if recorder.playingURL == url { recorder.stopPlayback() }
-                                        model.removeAudio(url, fromField: index)
-                                    }
-                                )
-                                .disabled(model.isSaving || recorder.isRecording || recorder.isStarting)
-                            }
-                        }
-                        #endif
-                    }
-                }
-            }
-
-            Section(L("Tags")) {
-                TextField(L("Tags (space-separated)"), text: $model.tags)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-            }
-
-            if let errorMessage = model.errorMessage {
+            Group {
                 Section {
-                    Text(errorMessage)
-                        .foregroundStyle(palette.danger)
-                        .amgiFont(.caption)
+                    Button { picksDeck = true } label: {
+                        LabeledContent(L("Deck")) {
+                            Text(model.decks.first { $0.id == model.selectedDeckId }?.title ?? "")
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("add.deck")
+                    Picker(L("Type"), selection: $model.selectedNotetypeId) {
+                        ForEach(model.notetypeNames, id: \.id) { entry in
+                            Text(entry.name).tag(entry.id)
+                        }
+                    }
+                    .disabled(model.isSaving || isRecording)
+                    .onChange(of: model.selectedNotetypeId) {
+                        Task { await model.loadFields() }
+                    }
+                } footer: {
+                    if model.addedCount > 0 {
+                        Text("\(model.addedCount) cards added", bundle: .module)
+                    }
+                }
+                #if canImport(UIKit)
+                if model.hasAudio { recordings }
+                #endif
+                TagsSection(tags: $model.tags)
+            }
+            .groupedRows()
+        }
+        .groupedPage()
+        .sheet(isPresented: $picksDeck) {
+            DeckPickerSheet(title: L("Deck")) { model.selectedDeckId = $0.id }
+        }
+    }
+
+    #if canImport(UIKit)
+    private var isRecording: Bool { recorder.isRecording || recorder.isStarting }
+
+    private var recordings: some View {
+        Section(L("Recordings")) {
+            ForEach(Array(model.fieldAudio.enumerated()), id: \.offset) { field, clips in
+                ForEach(Array(clips.enumerated()), id: \.element) { number, url in
+                    NoteVoiceClipRow(
+                        title: "\(CardEditorPage.title(of: model.fieldNames[field])) \(number + 1)",
+                        isPlaying: recorder.playingURL == url,
+                        onPlay: { recorder.togglePlayback(url) },
+                        onDelete: {
+                            if recorder.playingURL == url { recorder.stopPlayback() }
+                            model.removeAudio(url, fromField: field)
+                        }
+                    )
+                    .disabled(model.isSaving || isRecording)
                 }
             }
         }
-        .disabled(model.isSaving || model.isLoadingFields)
-        .sensoryFeedback(.success, trigger: model.addedCount)
     }
+    #else
+    private var isRecording: Bool { false }
+    #endif
 }
 
 // MARK: - Preview
 
 #if DEBUG
 #Preview {
-    // Seed the model directly: AddNoteContent has no `.task`, so the sample
-    // fields aren't overwritten by a load and no live backend is touched.
-    let model = AddNoteModel()
-    model.decks = [.sample, .filtered]
-    model.selectedDeckId = DeckInfo.sample.id
-    model.notetypeNames = [(NotetypeID(1), "Basic"), (NotetypeID(2), "Cloze")]
-    model.selectedNotetypeId = NotetypeID(1)
-    model.fieldNames = ["Front", "Back"]
-    model.fieldValues = ["안녕하세요", "Hello"]
-    model.tags = "vocab korean"
-    return NavigationStack {
-        AddNoteContent(model: model)
-            .navigationTitle("Add Note")
-            .navigationBarTitleDisplayMode(.inline)
-    }
+    AddNoteView {}
 }
 #endif

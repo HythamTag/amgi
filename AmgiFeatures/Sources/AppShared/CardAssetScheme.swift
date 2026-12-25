@@ -1,18 +1,19 @@
 //
 //  CardAssetScheme.swift
-//  ReviewFeature
+//  AppShared
 //
 //  Created by Vladimir Gusev on 16.04.2026.
 //
 
 import Foundation
-import WebKit
+package import WebKit
 import AmgiCardWeb
 import AnkiClients
 import Dependencies
 
+/// Serves the media of the collection and the math font to a card's page.
 @MainActor
-final class CardAssetScheme: NSObject, WKURLSchemeHandler {
+package final class CardAssetScheme: NSObject, WKURLSchemeHandler {
     /// In-flight asset reads, keyed by task identity.
     private var tasks: [ObjectIdentifier: Task<Void, Never>] = [:]
 
@@ -20,7 +21,9 @@ final class CardAssetScheme: NSObject, WKURLSchemeHandler {
     /// running on every asset a card referenced.
     @Dependency(\.mediaClient) private var mediaClient
 
-    func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
+    package override init() { super.init() }
+
+    package func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
         guard let url = urlSchemeTask.request.url else {
             urlSchemeTask.didFailWithError(URLError(.badURL))
             return
@@ -65,7 +68,7 @@ final class CardAssetScheme: NSObject, WKURLSchemeHandler {
         }
     }
 
-    func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {
+    package func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {
         tasks.removeValue(forKey: ObjectIdentifier(urlSchemeTask))?.cancel()
     }
 }
