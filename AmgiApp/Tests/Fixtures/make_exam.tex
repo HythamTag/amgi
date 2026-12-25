@@ -1,0 +1,28 @@
+% A practice sheet for the simulator, written for this app. Twice:
+%   pdflatex -jobname "Exam Winter" make_exam.tex
+%   pdflatex -jobname "Exam Winter Solution" "\def\solved{1}\input{make_exam.tex}"
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage{amsmath,amssymb}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand{\answer}[2]{\ifdefined\solved\par\medskip\textbf{Answer.} #2\par\bigskip\else\vspace{#1}\fi}
+\begin{document}
+{\LARGE\bfseries Reinforcement Learning: Practice Sheet}
+
+\medskip Working time: 60 minutes \hfill Total: 20 points
+
+\section*{Question 1 (6 points)}
+(a) Write the Bellman equation for the value of a state. (3 points)
+
+(b) Why does value iteration always end near the same values? (3 points)
+\answer{95mm}{$V^\pi(s)=\sum_a\pi(a\mid s)\bigl[r(s,a)+\gamma\sum_{s'}p(s'\mid s,a)V^\pi(s')\bigr]$. The backup is a contraction with factor $\gamma$, so it has one fixed point.}
+
+\section*{Question 2 (8 points)}
+Show that a baseline that depends only on the state does not change the average policy gradient.
+\answer{85mm}{$\mathbb{E}[\nabla_\theta\log\pi_\theta(a\mid s)\,b(s)]=b(s)\,\nabla_\theta\sum_a\pi_\theta(a\mid s)=b(s)\,\nabla_\theta 1=0$.}
+\ifdefined\solved\else\newpage\fi
+\section*{Question 3 (6 points)}
+Name two reasons for a target network in deep Q-learning, and say how it is updated.
+\answer{90mm}{The target stays still for a while, and errors do not feed themselves. Copy the weights every $N$ steps, or move them a little in each step.}
+\end{document}

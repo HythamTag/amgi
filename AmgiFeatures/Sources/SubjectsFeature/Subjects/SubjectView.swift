@@ -18,11 +18,13 @@ package struct SubjectView: View {
     private enum Part: Hashable {
         case files
         case deck(DeckPart)
+        case practice
 
         var title: String {
             switch self {
             case .files: L("Files")
             case .deck(let part): part.title
+            case .practice: L("Practice")
             }
         }
     }
@@ -53,6 +55,11 @@ package struct SubjectView: View {
     @State private var arrived: SubjectFile?
     /// A new page can only open when the sheet is gone.
     @State private var afterSheet: (() -> Void)?
+    /// The sheet that someone wants to solve with a clock.
+    @State private var solved: SubjectFile?
+    @State private var makesExam = false
+    @State private var exam: ExamRun?
+    @State private var examsClosed = 0
     @State private var outlook: ExamOutlook?
     @State private var numbers = PlanNumbers()
     @State private var error: String?
@@ -105,15 +112,21 @@ package struct SubjectView: View {
                 store.setLectures($0, of: subject)
             }
         }
-        .sheet(item: $arrived, onDismiss: {
-            afterSheet?()
-            afterSheet = nil
-        }) { file in
+        .sheet(item: $arrived, onDismiss: runAfterSheet) { file in
             LectureArrivedSheet(
                 store: store, subject: subject, file: file, deck: deck?.asDeckInfo,
                 onOpen: { afterSheet = { show(file) } }, onImport: { afterSheet = actions.importDeck }
             )
         }
+        .sheet(item: $solved, onDismiss: runAfterSheet) { file in
+            ExamStartSheet(file: file, subject: subject, files: files) { run in afterSheet = { exam = run } }
+        }
+        .sheet(isPresented: $makesExam, onDismiss: runAfterSheet) {
+            if let deck {
+                CardExamSetup(deck: deck, subject: subject, files: files) { run in afterSheet = { exam = run } }
+            }
+        }
+        .examCover($exam, files: files, onClose: { examsClosed += 1 }, onStudy: actions.study)
         .sheet(isPresented: $showsSlides) { CardsAndSlidesView(subject: subject, store: store) }
         .sheet(item: $newNotebook) { kind in
             NotebookSheet(kind: kind, purpose: .new(folder: subject.name), notebook: kind.paper) { name, notebook in
@@ -124,6 +137,11 @@ package struct SubjectView: View {
                 }
             }
         }
+    }
+
+    private func runAfterSheet() {
+        afterSheet?()
+        afterSheet = nil
     }
 
     private var parted: some View {
@@ -164,7 +182,7 @@ package struct SubjectView: View {
 
     /// Times and progress belong to a deck.
     private var parts: [Part] {
-        [.files] + (deck == nil ? [.cards] : DeckPart.allCases).map(Part.deck)
+        [.files] + (deck == nil ? [.cards] : DeckPart.allCases).map(Part.deck) + [.practice]
     }
 
     @ViewBuilder
@@ -186,6 +204,11 @@ package struct SubjectView: View {
                 ToolbarItem(placement: .topBarTrailing) { addMenu }
                 ToolbarItem(placement: .topBarTrailing) { moreMenu }
             }
+        case .practice:
+            PracticeView(
+                store: store, subject: subject, documents: contents.documents, deck: deck, changes: examsClosed,
+                onNew: { makesExam = true }, onStart: { solved = $0 }, onOpen: { exam = $0 }, onStudy: study
+            )
         case .deck(let part):
             if let deck {
                 DeckPartView(deck: deck.asDeckInfo, title: subject.name, part: part)
@@ -299,13 +322,19 @@ package struct SubjectView: View {
     private func loadDeck() async {
         do {
             deck = HomeNumbers.deck(of: settings, in: try await collection.tree())
-            if deck == nil, part != .files { part = .deck(.cards) }
+            if deck == nil, case .deck = part { part = .deck(.cards) }
             hasLoadedDeck = true
         } catch is CancellationError {
             return
         } catch {
             self.error = error.localizedDescription
             hasLoadedDeck = true
+        }
+    }
+
+    private func study(_ notes: [Int64]) {
+        Task {
+            do { actions.study(try await ExamRound().start(notes)) } catch { self.error = error.localizedDescription }
         }
     }
 
@@ -394,6 +423,10 @@ package struct SubjectView: View {
                 Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: subject) }
             }
             .contextMenu {
+                if !file.isNotebook {
+                    Button(L("Solve With a Clock…"), systemImage: "stopwatch") { solved = file }
+                        .accessibilityIdentifier("subjects.solve")
+                }
                 Button(L("Add to the Plan…"), systemImage: "calendar.badge.plus") { planned = .file(file, subject) }
                     .accessibilityIdentifier("subjects.plan")
                 Button(L("Rename…"), systemImage: "pencil") {

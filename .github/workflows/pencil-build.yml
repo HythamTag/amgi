@@ -310,6 +310,8 @@ jobs:
           LECTURES="$DATA/Documents/Subjects/Reinforcement Learning/Lectures"
           mkdir -p "$LECTURES"
           cp "AmgiApp/Tests/Fixtures/Policy Gradients.pdf" "$LECTURES/"
+          mkdir -p "$DATA/Documents/Subjects/Reinforcement Learning/Exams"
+          cp AmgiApp/Tests/Fixtures/Exam*.pdf "$DATA/Documents/Subjects/Reinforcement Learning/Exams/"
           mkdir -p shots
           xcrun simctl io "$DEVICE" recordVideo --codec h264 --force shots/tour.mp4 &
           FILM=$!

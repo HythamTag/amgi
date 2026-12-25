@@ -1,0 +1,188 @@
+import AnkiClients
+import AnkiKit
+import Dependencies
+import Foundation
+import PencilKit
+import Testing
+@testable import SubjectsFeature
+
+/// The same numbers in every run.
+private struct Dice: RandomNumberGenerator {
+    var state: UInt64
+
+    mutating func next() -> UInt64 {
+        state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+        return state ^ (state >> 33)
+    }
+}
+
+@MainActor
+@Suite("Exams")
+struct ExamTests {
+    private let root = URL.temporaryDirectory.appending(path: "ExamTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private var subject: Subject { get throws { try SubjectFiles(root: root).create("RL-\(UUID().uuidString.prefix(4))") } }
+
+    private func file(_ name: String, in folder: String = "") -> SubjectFile {
+        SubjectFile(url: root.appending(path: "\(folder)/\(name).pdf"), folder: folder)
+    }
+
+    // MARK: Reading a sheet
+
+    @Test func aSheetSaysItsQuestions() {
+        let outline = ExamReader.read([
+            """
+            Reinforcement Learning: Practice Sheet
+            Working time: 60 minutes Total: 20 points
+            Question 1 (6 points)
+            (a) Write the Bellman equation. (3 points)
+            Question 2 (8 points)
+            Show that a baseline does not change the gradient.
+            """,
+            "Question 3 (6 points)\nName two reasons for a target network.",
+        ])
+        #expect(outline.exercises.map(\.page) == [0, 0, 1])
+        #expect(outline.exercises.map(\.points) == [6, 8, 6])
+        #expect(outline.minutes == 60)
+        #expect(outline.total == 20 && !outline.isIncomplete)
+    }
+
+    @Test func aSolutionIsFoundByItsName() {
+        let exam = file("E01_SS_2017_Exam", in: "Exams"), solution = file("E01_SS_2017_Sample-Solution", in: "Exams")
+        let paper = file("E01_SS_2017_Answer-Sheet", in: "Exams"), other = file("E02_WS_2017-18_Sample-Solution", in: "Exams")
+        let mock = file("Mock Exam 2 - Questions"), answers = file("Mock Exam 2 - Solutions")
+        let lecture = file("05 Policy Gradient", in: "Lectures"), alone = file("Exam SS23 with solutions")
+        let sheets = ExamSheets([lecture, exam, paper, other, solution, mock, answers, alone, file("Exam Cheat Sheet")])
+        #expect(sheets.sheets.map(\.name) == [exam, other, mock, alone].map(\.name))
+        #expect(sheets.solution(for: exam)?.id == solution.id)
+        #expect(sheets.paper(for: exam)?.id == paper.id)
+        #expect(sheets.solution(for: mock)?.id == answers.id)
+        #expect(sheets.solution(for: alone) == nil && sheets.showsAnswers(alone))
+        #expect(sheets.solution(for: lecture) == nil)
+    }
+
+    // MARK: Time
+
+    @Test func theClockStandsStillInABreak() {
+        var clock = ExamClock(limit: 3600, used: 600)
+        #expect(clock.end == nil && clock.left(at: start) == 3000)
+        clock.start(at: start)
+        #expect(clock.end == start.addingTimeInterval(3000))
+        clock.pause(at: start.addingTimeInterval(100))
+        #expect(clock.used(at: start.addingTimeInterval(900)) == 700)
+        clock.start(at: start.addingTimeInterval(1000))
+        #expect(clock.left(at: start.addingTimeInterval(4000)) == -100)
+        #expect([5530, 2480, 59.9, -100, -0.4].map(ExamClock.text) == ["1:32:10", "41:20", "0:59", "+1:40", "0:00"])
+    }
+
+    // MARK: Questions
+
+    @Test func everyTopicIsAsked() {
+        let pools = [
+            ExamMaker.Pool(topic: "A", seen: Array(1...20), weak: [1, 2, 3], new: [21]),
+            ExamMaker.Pool(topic: "B", seen: Array(100...104)), ExamMaker.Pool(topic: "C", seen: [], new: [200]),
+        ]
+        for seed in 1...20 {
+            var dice = Dice(state: UInt64(seed))
+            let chosen = ExamMaker.choose(12, from: pools, prefersWeak: true, using: &dice)
+            #expect(Set(chosen.map(\.note)).count == 12)
+            #expect(chosen.map(\.topic) == chosen.map(\.topic).sorted())
+            #expect(Set(chosen.map(\.note)).isSuperset(of: [1, 2, 3]))
+            // New cards only when there are not enough others.
+            #expect(!chosen.contains { $0.topic == "C" })
+        }
+        let points = ExamMaker.points([2, 8, 5, 3], total: 60)
+        #expect(points.reduce(0, +) == 60)
+        #expect(points[1] > points[2] && points[2] > points[3] && points[3] > points[0])
+        #expect(ExamMaker.points([2, 2, 2], total: 1) == [1, 1, 1])
+    }
+
+    @Test func partsOfADeckAreTopics() {
+        func deck(_ id: Int64, _ name: String, _ children: [DeckTreeNode] = []) -> DeckTreeNode {
+            DeckTreeNode(id: DeckID(id), name: name, fullName: name, children: children)
+        }
+        #expect(ExamCards.topics(of: deck(1, "RL")).map(\.query) == ["deck:\"RL\""])
+        let whole = ExamCards.topics(of: deck(1, "RL", [deck(2, "RL::01 Bandits"), deck(3, "RL::02 MDPs")]))
+        #expect(whole.map(\.name) == ["01 Bandits", "02 MDPs", "RL"])
+        #expect(whole.last?.query == "deck:\"RL\" -deck:\"RL::*\"")
+        let inside = ExamCards.topics(of: deck(1, "KIT", [deck(2, "KIT::RL", [deck(3, "KIT::RL::01"), deck(4, "KIT::RL::02")])]))
+        #expect(inside.map(\.name) == ["01", "02", "RL", "KIT"])
+    }
+
+    @Test func anExamComesFromTheCards() async throws {
+        let exam = try await withDependencies {
+            $0.noteClient.searchIDs = { query, _ in
+                if query.contains("rated:30:1") { return [NoteID(1)] }
+                return query.contains("-is:new") ? (1...5).map { NoteID($0) } : [NoteID(9)]
+            }
+            $0.noteClient.fetch = { NoteRecord(id: $0, guid: "g", mid: NotetypeID(1), mod: 0, flds: "Question \($0.rawValue)\u{1f}Answer", sfld: "", csum: 0) }
+        } operation: {
+            let pools = try await ExamCards().pools([.init(name: "Bandits", query: "deck:\"RL\"")])
+            #expect(pools == [ExamMaker.Pool(topic: "Bandits", seen: [1, 2, 3, 4, 5], weak: [1], new: [9])])
+            return try await ExamCards().exam(.init(minutes: 30, count: 4), from: pools)
+        }
+        #expect(exam.questions.count == 4 && exam.points == 30 && exam.minutes == 30)
+        #expect(exam.questions.allSatisfy { $0.topic == "Bandits" && $0.title == "Question \($0.note ?? 0)" })
+        #expect(exam.questions.contains { $0.note == 1 })
+    }
+
+    // MARK: Tries
+
+    @Test func aTryIsKeptBesideItsSheet() throws {
+        let files = SubjectFiles(root: root), subject = try subject
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sheet = SubjectFile(url: subject.url.appending(path: "Exams/WS24.pdf"), folder: "Exams")
+        let exam = ExamTry(started: start, minutes: 90, questions: [.init(title: "1", points: 4), .init(title: "2", points: 6)])
+        let kept = KeptTry(place: files.newPlace(for: exam, on: sheet, in: subject), exam: exam, sheet: sheet)
+        let run = ExamRun(kept, in: subject)
+        run.goOn(now: start)
+        run.pause(now: start.addingTimeInterval(120))
+        #expect(files.tries(of: sheet, in: subject).first?.exam.seconds == 120)
+        run.goOn(now: start.addingTimeInterval(500))
+        run.handIn(now: start.addingTimeInterval(560))
+        #expect(run.exam.seconds == 180 && run.isHandedIn && run.exam.percent == nil)
+        run.give(9, to: run.exam.questions[0].id)
+        run.give(3, to: run.exam.questions[1].id)
+        let again = try #require(files.tries(of: sheet, in: subject).first)
+        #expect(again.exam == run.exam)
+        #expect(again.exam.got == 7 && again.exam.percent == 70 && again.exam.missed.map(\.title) == ["2"])
+        // What is worth less can't give more.
+        run.setPoints(2, of: run.exam.questions[0].id)
+        #expect(run.exam.got == 5)
+        try files.delete(again)
+        #expect(files.tries(of: sheet, in: subject).isEmpty)
+    }
+
+    @Test func everyQuestionHasItsPaper() throws {
+        let files = SubjectFiles(root: root), subject = try subject
+        defer { try? FileManager.default.removeItem(at: root) }
+        let exam = ExamTry(minutes: nil, questions: [.init(title: "1", points: 4, note: 1), .init(title: "2", points: 6, note: 2)])
+        let kept = KeptTry(place: files.newPlace(for: exam, on: nil, in: subject), exam: exam)
+        let run = ExamRun(kept, in: subject), first = run.exam.questions[0].id
+        let points = [CGPoint(x: 10, y: 10), CGPoint(x: 200, y: 40)].enumerated().map { index, place in
+            PKStrokePoint(location: place, timeOffset: Double(index), size: CGSize(width: 4, height: 4), opacity: 1, force: 1, azimuth: 0, altitude: 1)
+        }
+        run.write(PKDrawing(strokes: [PKStroke(ink: PKInk(.pen), path: PKStrokePath(controlPoints: points, creationDate: start))]), for: first)
+        #expect(run.answered == [first])
+        run.save()
+        let later = ExamRun(try #require(files.cardExams(in: subject).first), in: subject)
+        #expect(later.answered == [first])
+        #expect(files.contents(of: subject) == SubjectContents())
+        later.write(PKDrawing(), for: first)
+        later.save()
+        #expect(ExamRun(kept, in: subject).answered.isEmpty)
+    }
+
+    @Test func onlyTheLastAnswerCounts() {
+        func exam(_ day: Double, _ got: [Int64: Double]) -> ExamTry {
+            ExamTry(started: start.addingTimeInterval(day * 86_400), minutes: 60, handedIn: start, questions: got.sorted { $0.key < $1.key }.map {
+                .init(title: "\($0.key)", points: 10, got: $0.value, note: $0.key, topic: $0.key < 10 ? "Bandits" : "MDPs")
+            })
+        }
+        let tries = [exam(0, [1: 2, 2: 3, 11: 10]), exam(1, [1: 9, 12: 5])]
+        #expect(ExamTry.missedNotes(tries) == [12, 2])
+        #expect(ExamTry.topics(tries).map(\.name) == ["Bandits", "MDPs"])
+        #expect(ExamTry.topics(tries).map(\.got) == [14, 15])
+    }
+}

@@ -413,6 +413,64 @@ final class ScreenTourUITests: XCTestCase {
         shot("trash-3-question")
     }
 
+    /// A sheet of the folder with the clock, and then beside its solution.
+    func testExamSheet() {
+        launch(.landscapeLeft, .light)
+        open("Reinforcement Learning")
+        tap(app.buttons["Practice"].firstMatch)
+        shot("exam-1-practice", settle: 3)
+        let sheet = app.buttons.matching(identifier: "practice.sheet").containing(.staticText, identifier: "Exam Winter").firstMatch
+        if !sheet.waitForExistence(timeout: 3) { app.swipeUp() }
+        tap(sheet)
+        shot("exam-2-start", settle: 3)
+        tap(app.buttons["exam.start"].firstMatch)
+        shot("exam-3-writing", settle: 4)
+        app.scrollViews.firstMatch.swipeUp()
+        tap(app.buttons["exam.more"].firstMatch)
+        shot("exam-4-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        tap(app.buttons["exam.handIn"].firstMatch)
+        shot("exam-5-question")
+        tap(app.buttons["Hand In"].allElementsBoundByIndex.last ?? app.buttons["Hand In"].firstMatch)
+        shot("exam-6-check", settle: 4)
+        tap(app.buttons["exam.points.all"].firstMatch)
+        tap(app.buttons["Next Question"].firstMatch)
+        tap(app.buttons["exam.points.none"].firstMatch)
+        tap(app.buttons["exam.points.list"].firstMatch)
+        shot("exam-7-points", settle: 2)
+        tap(app.buttons["Done"].allElementsBoundByIndex.last ?? app.buttons["Done"].firstMatch)
+        tap(app.buttons["exam.done"].firstMatch)
+        shot("exam-8-practice", settle: 3)
+    }
+
+    /// An exam with questions from the cards.
+    func testCardExam() {
+        launch(.landscapeLeft, .light)
+        open("Reinforcement Learning")
+        tap(app.buttons["Practice"].firstMatch)
+        guard app.buttons["practice.new"].firstMatch.waitForExistence(timeout: 5) else { return shot("cardexam-0-no-cards") }
+        tap(app.buttons["practice.new"].firstMatch)
+        shot("cardexam-1-setup", settle: 3)
+        tap(app.buttons["exam.start"].firstMatch)
+        shot("cardexam-2-question", settle: 4)
+        let paper = app.scrollViews["subjects.paper"].firstMatch
+        if paper.waitForExistence(timeout: 5) {
+            let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2))
+            start.press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3)))
+        }
+        tap(app.buttons["exam.mark"].firstMatch)
+        tap(app.buttons["exam.next"].firstMatch)
+        shot("cardexam-3-next", settle: 2)
+        tap(app.buttons["exam.handIn"].firstMatch)
+        shot("cardexam-4-handin", settle: 2)
+        tap(app.buttons["exam.handIn.yes"].firstMatch)
+        shot("cardexam-5-check", settle: 4)
+        tap(app.buttons["exam.points.all"].firstMatch)
+        shot("cardexam-6-points", settle: 2)
+        tap(app.buttons["exam.done"].firstMatch)
+        shot("cardexam-7-practice", settle: 3)
+    }
+
     func testLecturesToCome() {
         launch(.landscapeLeft, .light)
         open("Reinforcement Learning")
