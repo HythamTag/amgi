@@ -19,8 +19,15 @@ final class PaperCanvasView: PKCanvasView {
         backgroundColor = .clear
         isOpaque = false
         contentInsetAdjustmentBehavior = .never
-        // Paper is white in every theme, so ink keeps its colours too.
+        // Paper keeps its colour in every theme, so ink does too.
         overrideUserInterfaceStyle = .light
+    }
+
+    /// On dark paper PencilKit draws black ink white. The ink itself stays
+    /// the same, so the paper can change at any time.
+    var isOnDarkPaper: Bool {
+        get { overrideUserInterfaceStyle == .dark }
+        set { if newValue != isOnDarkPaper { overrideUserInterfaceStyle = newValue ? .dark : .light } }
     }
 
     @available(*, unavailable)
@@ -57,10 +64,10 @@ extension PKDrawing {
         return picture(of: bounds.insetBy(dx: -12, dy: -12), scale: scale)
     }
 
-    /// In the colours of light paper, whatever the theme of the app.
-    func picture(of rect: CGRect, scale: CGFloat) -> UIImage {
+    /// In the colours for its paper, whatever the theme of the app.
+    func picture(of rect: CGRect, scale: CGFloat, isDark: Bool = false) -> UIImage {
         var picture = UIImage()
-        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+        UITraitCollection(userInterfaceStyle: isDark ? .dark : .light).performAsCurrent {
             picture = image(from: rect, scale: scale)
         }
         return picture

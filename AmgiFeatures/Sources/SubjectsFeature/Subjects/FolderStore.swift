@@ -170,6 +170,12 @@ struct RecentFiles: @unchecked Sendable {
         save(entries.map { $0.folder == folder ? Entry(folder: new, file: $0.file) : $0 })
     }
 
+    /// Its place in the list stays.
+    func renamed(_ file: SubjectFile, to new: SubjectFile, in subject: Subject) {
+        let old = Entry(folder: subject.id, file: file.id)
+        save(entries.map { $0 == old ? Entry(folder: subject.id, file: new.id) : $0 })
+    }
+
     func remove(folder: String) { save(entries.filter { $0.folder != folder }) }
 
     private func save(_ entries: [Entry]) {

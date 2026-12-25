@@ -50,7 +50,7 @@ final class WritingTools {
         picker.stateAutosaveName = "AmgiSubjects"
         // The choice is in the document's own menu.
         picker.showsDrawingPolicyControls = false
-        // Paper is white in every theme.
+        // Paper keeps its colour in every theme.
         picker.colorUserInterfaceStyle = .light
         return picker
     }
@@ -66,6 +66,9 @@ final class WritingTools {
     /// The palette follows the paper that is written on.
     func activate(_ canvas: PaperCanvasView) {
         active = canvas
+        // The colours in the palette look as they will on this paper.
+        let style: UIUserInterfaceStyle = canvas.isOnDarkPaper ? .dark : .light
+        if picker.colorUserInterfaceStyle != style { picker.colorUserInterfaceStyle = style }
         if paletteIsVisible, !canvas.isFirstResponder, canvas.window != nil { canvas.becomeFirstResponder() }
     }
 

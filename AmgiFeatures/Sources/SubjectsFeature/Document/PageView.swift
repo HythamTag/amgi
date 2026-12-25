@@ -8,10 +8,12 @@ import PencilKit
 import Theme
 import UIKit
 
-/// One page: the slide, extra paper below it, the ink and the marks of its
-/// derivations.
+/// One page: the slide or paper, extra paper below it, the ink and the marks
+/// of its derivations.
 final class PageView: UIView, PKCanvasViewDelegate {
     let number: Int
+    /// Tells pages of a notebook apart when their numbers change.
+    let key: InkKey
     let canvas = PaperCanvasView()
     private(set) var isWriting = false
     private(set) var showsInk = false
@@ -27,18 +29,20 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private let outline = UIView()
     private var marks: [MarkButton] = []
     private var covers: [CoverButton] = []
+    private var look: PageLook
     private var slide = CGSize.zero
     private var scale: CGFloat = 0
     private var isLoading = true
-    private var shownPixels: CGFloat = 0
+    private var shown: (look: PageLook, pixels: CGFloat)?
     private var slideTask: Task<Void, Never>?
     private var detailTask: Task<Void, Never>?
 
     init(number: Int, model: DocumentModel) {
         self.number = number
         self.model = model
+        key = model.key(of: number)
+        look = model.look(of: number)
         super.init(frame: .zero)
-        backgroundColor = .white
         clipsToBounds = true
         edge.backgroundColor = .separator
         outline.isHidden = true
@@ -53,9 +57,25 @@ final class PageView: UIView, PKCanvasViewDelegate {
         canvas.accessibilityLabel = L("Page \(number + 1)")
         addSubview(canvas)
         canvas.delegate = self
-        canvas.load(model.drawing(for: .page(number)))
+        canvas.load(model.drawing(for: key))
         isLoading = false
+        colourPaper()
         model.tools.attach(canvas)
+    }
+
+    /// Another paper below the same ink.
+    func show(_ new: PageLook) {
+        guard new != look else { return }
+        look = new
+        colourPaper()
+        dropDetail()
+        if scale > 0 { loadSlide() }
+    }
+
+    private func colourPaper() {
+        backgroundColor = look.tint.color
+        canvas.isOnDarkPaper = look.tint.isDark
+        if model.tools.isActive(canvas) { model.tools.activate(canvas) }
     }
 
     @available(*, unavailable)
@@ -111,11 +131,11 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     private func loadSlide() {
         let pixels = slidePixels
-        guard pixels > 0, abs(pixels - shownPixels) > 1 else { return }
-        shownPixels = pixels
+        guard pixels > 0, shown?.look != look || abs(pixels - (shown?.pixels ?? 0)) > 1 else { return }
+        shown = (look, pixels)
         slideTask?.cancel()
-        slideTask = Task { [weak self, renderer = model.renderer, number] in
-            let image = await renderer.image(page: number, pixels: pixels)
+        slideTask = Task { [weak self, renderer = model.renderer, look] in
+            let image = await renderer.image(of: look, region: CGRect(origin: .zero, size: look.size), pixels: pixels)
             guard !Task.isCancelled, let image else { return }
             self?.slideView.image = image
         }
@@ -129,8 +149,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
         let region = CGRect(x: part.minX / scale, y: part.minY / scale, width: part.width / scale, height: part.height / scale)
         let pixels = part.width * max(traitCollection.displayScale, 1)
         detailTask?.cancel()
-        detailTask = Task { [weak self, renderer = model.renderer, number] in
-            let image = await renderer.image(page: number, region: region, pixels: pixels)
+        detailTask = Task { [weak self, renderer = model.renderer, look] in
+            let image = await renderer.image(of: look, region: region, pixels: pixels)
             guard !Task.isCancelled, let self, let image else { return }
             detailView.image = image
             detailView.frame = part
@@ -240,7 +260,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard !isLoading else { return }
-        model.record(canvasView.drawing, for: .page(number))
+        model.record(canvasView.drawing, for: key)
     }
 }
 

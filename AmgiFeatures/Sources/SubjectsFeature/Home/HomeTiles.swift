@@ -74,8 +74,9 @@ enum ExamText {
 struct LastOpened: Identifiable {
     let subject: Subject
     let file: SubjectFile
-    /// Counted from zero; notes have none.
-    let page: Int?
+    let folder: WritingFolder
+    /// Counted from zero.
+    let page: Int
 
     var id: String { subject.id + "/" + file.id }
 
@@ -87,9 +88,9 @@ struct LastOpened: Identifiable {
             guard let subject = folders[entry.folder] else { return nil }
             let inside = contents[subject.id] ?? store.files.contents(of: subject)
             contents[subject.id] = inside
-            guard let file = (inside.documents + inside.notes).first(where: { $0.id == entry.file }) else { return nil }
-            let page = file.isNote ? nil : store.files.writing(on: file, of: subject).loadIndex().lastPage
-            return LastOpened(subject: subject, file: file, page: page)
+            guard let file = (inside.documents + inside.notebooks).first(where: { $0.id == entry.file }) else { return nil }
+            let folder = store.files.writing(on: file, of: subject)
+            return LastOpened(subject: subject, file: file, folder: folder, page: folder.loadIndex().lastPage)
         }
     }
 }
@@ -106,7 +107,7 @@ struct LastOpenedTile: View {
                 if let picture {
                     Image(uiImage: picture).resizable().scaledToFill()
                 } else {
-                    Image(systemName: item.file.isNote ? "square.and.pencil" : "doc.richtext")
+                    Image(systemName: item.file.isNotebook ? "book.closed" : "doc.richtext")
                         .amgiFont(.displayHero)
                         .foregroundStyle(palette.accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -134,12 +135,11 @@ struct LastOpenedTile: View {
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .task(id: item.id) {
-            guard let page = item.page else { return }
-            picture = await PageRenderer(url: item.file.url).image(page: page, pixels: 480)
+            picture = await PageRenderer().lastPage(of: item.file, in: item.folder, pixels: 480)
         }
     }
 
     private var detail: String {
-        item.page.map { L("\(item.subject.name), page \($0 + 1)") } ?? item.subject.name
+        L("\(item.subject.name), page \(item.page + 1)")
     }
 }

@@ -18,7 +18,7 @@ package struct HomeView: View {
 
     @State private var model = HomeModel()
     @State private var lastOpened: [LastOpened] = []
-    @State private var opened: OpenedFile?
+    @State private var opened: DocumentModel?
     @State private var error: String?
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase

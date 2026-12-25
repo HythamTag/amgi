@@ -6,12 +6,12 @@
 import CoreGraphics
 import Foundation
 
-/// A page of its own for one formula of a document.
+/// A paper of its own for one formula of a document.
 struct Derivation: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
     var title: String
     /// Counted from zero.
-    let page: Int
+    var page: Int
     /// The formula, in the coordinates of `PaperLayout`.
     let rect: CGRect
     let created: Date
@@ -24,14 +24,20 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var space: [Int: CGFloat] = [:]
     var lastPage = 0
     var covers: [Cover] = []
+    var bookmarks: Set<Int> = []
+    /// The pages of a notebook. A PDF brings its own.
+    var notebook: Notebook?
 
     init(
-        derivations: [Derivation] = [], space: [Int: CGFloat] = [:], lastPage: Int = 0, covers: [Cover] = []
+        derivations: [Derivation] = [], space: [Int: CGFloat] = [:], lastPage: Int = 0, covers: [Cover] = [],
+        bookmarks: Set<Int> = [], notebook: Notebook? = nil
     ) {
         self.derivations = derivations
         self.space = space
         self.lastPage = lastPage
         self.covers = covers
+        self.bookmarks = bookmarks
+        self.notebook = notebook
     }
 
     /// Files of older versions lack the newer keys. They must stay readable:
@@ -42,6 +48,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
         space = try values.decodeIfPresent([Int: CGFloat].self, forKey: .space) ?? [:]
         lastPage = try values.decodeIfPresent(Int.self, forKey: .lastPage) ?? 0
         covers = try values.decodeIfPresent([Cover].self, forKey: .covers) ?? []
+        bookmarks = try values.decodeIfPresent(Set<Int>.self, forKey: .bookmarks) ?? []
+        notebook = try values.decodeIfPresent(Notebook.self, forKey: .notebook)
     }
 
     /// In reading order.
@@ -57,19 +65,23 @@ struct WritingIndex: Codable, Equatable, Sendable {
 }
 
 enum InkKey: Hashable, Sendable {
+    /// A page of a PDF. It never moves.
     case page(Int)
+    /// A page of a notebook. It can move.
+    case sheet(UUID)
     case derivation(UUID)
 
     var fileName: String {
         switch self {
         case .page(let index): "page-\(index + 1).ink"
+        case .sheet(let id): "sheet-\(id.uuidString).ink"
         case .derivation(let id): "derivation-\(id.uuidString).ink"
         }
     }
 }
 
 /// The folder with everything written on one document. The document itself is
-/// never touched.
+/// never touched. A notebook is such a folder without a document.
 struct WritingFolder: Sendable {
     let url: URL
 

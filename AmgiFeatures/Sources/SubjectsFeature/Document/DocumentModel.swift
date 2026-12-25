@@ -25,14 +25,14 @@ struct SearchHit: Identifiable, Equatable {
     let text: String
 }
 
-/// An open document: its pages, everything written on them and the
-/// derivations. The PDF is only ever read.
+/// An open document or notebook: its pages, everything written on them and the
+/// derivations. A PDF is only ever read.
 @Observable @MainActor
 final class DocumentModel: Identifiable {
     let file: SubjectFile
     let folder: WritingFolder
     let tools: WritingTools
-    @ObservationIgnored let renderer: PageRenderer
+    @ObservationIgnored let renderer = PageRenderer()
 
     private(set) var layout: PaperLayout
     private(set) var index: WritingIndex
@@ -52,7 +52,9 @@ final class DocumentModel: Identifiable {
     /// Where new cards go first.
     let deckID: DeckID?
 
+    /// `nil` for a notebook.
     @ObservationIgnored private let document: PDFDocument?
+    @ObservationIgnored private let slides: [CGSize]
     @ObservationIgnored private var ink: [InkKey: PKDrawing] = [:]
     @ObservationIgnored private var unsaved: Set<InkKey> = []
     @ObservationIgnored private var isIndexUnsaved = false
@@ -63,22 +65,35 @@ final class DocumentModel: Identifiable {
         self.deckID = deckID
         self.folder = folder
         self.tools = tools
-        renderer = PageRenderer(url: file.url)
-        let document = PDFDocument(url: file.url)
+        let document = file.isNotebook ? nil : PDFDocument(url: file.url)
         self.document = document
-        let index = folder.loadIndex()
+        var index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
+        folder.dropOldPages(of: &index)
         self.index = index
-        let slides = (0..<(document?.pageCount ?? 0)).map { number in
+        slides = (0..<(document?.pageCount ?? 0)).map { number in
             PaperLayout.slide(for: document?.page(at: number)?.shownSize ?? .zero)
         }
-        layout = PaperLayout(slides: slides, space: index.space)
-        if slides.indices.contains(index.lastPage) {
+        layout = Self.layout(of: index, slides: slides)
+        if layout.pages.indices.contains(index.lastPage) {
             currentPage = index.lastPage
             target = PageTarget(id: 0, page: index.lastPage)
         }
     }
 
+    private static func layout(of index: WritingIndex, slides: [CGSize]) -> PaperLayout {
+        PaperLayout(slides: index.notebook?.pages.map(\.size) ?? slides, space: index.space)
+    }
+
     var pageCount: Int { layout.pages.count }
+    var isNotebook: Bool { index.notebook != nil }
+    /// The text of a PDF. Handwriting has none.
+    var canSearch: Bool { document != nil }
+
+    func key(of page: Int) -> InkKey { index.key(of: page) }
+
+    func look(of page: Int) -> PageLook {
+        index.look(of: page, size: layout.slides[page], document: file.url, folder: folder.url)
+    }
 
     // MARK: Ink
 
@@ -147,6 +162,30 @@ final class DocumentModel: Identifiable {
         saveSoon()
     }
 
+    /// For changes to the pages themselves: their number, order, size or paper.
+    func changePages(_ change: (inout WritingIndex) -> Void) {
+        changeIndex(change)
+        layout = Self.layout(of: index, slides: slides)
+        liftedCovers.formIntersection(index.covers.map(\.id))
+        if let open = openDerivation {
+            openDerivation = index.derivations.first { $0.id == open.id }
+            updateTools()
+        }
+        // What was looped may be on another page now.
+        piece = nil
+        currentPage = min(max(index.lastPage, 0), max(pageCount - 1, 0))
+    }
+
+    /// Deletes pages for good. They are in the list of the deleted ones.
+    func dropDeletedPages(_ ids: Set<UUID>) {
+        save()
+        for id in ids {
+            ink[.sheet(id)] = nil
+            unsaved.remove(.sheet(id))
+        }
+        folder.dropPages(ids, of: &index)
+    }
+
     // MARK: Pages
 
     func pageBecameCurrent(_ page: Int) {
@@ -186,22 +225,36 @@ final class DocumentModel: Identifiable {
         addDerivation(page: piece.page, rect: piece.rect)
     }
 
-    /// The slide as it looks now, with the ink on it.
+    /// A piece of a page as it looks now, with the ink on it.
     func picture(page: Int, rect: CGRect) async -> UIImage? {
         guard layout.slides.indices.contains(page) else { return nil }
         let area = rect.insetBy(dx: -8, dy: -8).intersection(CGRect(origin: .zero, size: layout.slides[page]))
         guard !area.isNull, area.width >= 1, area.height >= 1 else { return nil }
-        guard let slide = await renderer.image(page: page, region: area, pixels: min(area.width * 2, 2000)) else { return nil }
-        let ink = drawing(for: .page(page))
-        guard ink.strokes.contains(where: { $0.renderBounds.intersects(area) }) else { return slide }
-        let frame = CGRect(origin: .zero, size: slide.size)
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = true
-        return UIGraphicsImageRenderer(size: slide.size, format: format).image { _ in
-            slide.draw(in: frame)
-            ink.picture(of: area, scale: slide.size.width / area.width).draw(in: frame)
-        }
+        return await renderer.image(of: look(of: page), region: area, pixels: min(area.width * 2, 2000), ink: inkData(of: page))
+    }
+
+    func thumbnail(of page: Int, pixels: CGFloat) async -> UIImage? {
+        guard layout.slides.indices.contains(page) else { return nil }
+        return await thumbnail(look(of: page), ink: inkData(of: page), pixels: pixels)
+    }
+
+    /// Of a page that is not in the notebook now.
+    func thumbnail(of page: NotebookPage, pixels: CGFloat) async -> UIImage? {
+        await thumbnail(page.look(in: folder.url), ink: data(for: .sheet(page.id)), pixels: pixels)
+    }
+
+    /// `pixels` wide, with the ink. Of a long page the beginning.
+    private func thumbnail(_ look: PageLook, ink: Data?, pixels: CGFloat) async -> UIImage? {
+        let region = CGRect(x: 0, y: 0, width: look.size.width, height: min(look.size.height, NotebookPage.sheetHeight))
+        return await renderer.image(of: look, region: region, pixels: pixels, ink: ink)
+    }
+
+    func inkData(of page: Int) -> Data? { data(for: key(of: page)) }
+
+    /// `nil` when nothing is written.
+    func data(for key: InkKey) -> Data? {
+        let drawing = drawing(for: key)
+        return drawing.strokes.isEmpty ? nil : drawing.dataRepresentation()
     }
 
     // MARK: Covers
@@ -226,31 +279,65 @@ final class DocumentModel: Identifiable {
 
     private static let spaceStep: CGFloat = 400
 
+    /// A page of paper becomes longer itself, a printed one gets paper below it.
+    private func isPaper(_ page: Int) -> Bool {
+        if case .paper = look(of: page).base { true } else { false }
+    }
+
     func addSpace(below page: Int) {
         guard layout.pages.indices.contains(page) else { return }
-        changeIndex { $0.space[page, default: 0] += Self.spaceStep }
-        layout = PaperLayout(slides: layout.slides, space: index.space)
+        let isPaper = isPaper(page)
+        changePages {
+            if isPaper {
+                $0.notebook?.pages[page].height += Self.spaceStep
+            } else {
+                $0.space[page, default: 0] += Self.spaceStep
+            }
+        }
+    }
+
+    /// Where the page would end without its empty extra paper.
+    private func shortest(_ page: Int) -> CGFloat {
+        let drawing = drawing(for: key(of: page))
+        let end = drawing.strokes.isEmpty ? 0 : drawing.bounds.maxY
+        return isPaper(page) ? max(NotebookPage.sheetHeight, (end + 60).rounded(.up)) : layout.slides[page].height
     }
 
     /// Only empty paper can go.
     func canRemoveSpace(below page: Int) -> Bool {
-        guard index.space[page] != nil, layout.slides.indices.contains(page) else { return false }
-        let drawing = drawing(for: .page(page))
+        guard layout.pages.indices.contains(page) else { return false }
+        if isPaper(page) { return layout.pages[page].height > shortest(page) + 1 }
+        guard index.space[page] != nil else { return false }
+        let drawing = drawing(for: key(of: page))
         return drawing.strokes.isEmpty || drawing.bounds.maxY <= layout.slides[page].height
     }
 
     func removeSpace(below page: Int) {
         guard canRemoveSpace(below: page) else { return }
-        changeIndex { $0.space[page] = nil }
-        layout = PaperLayout(slides: layout.slides, space: index.space)
+        let height = shortest(page), isPaper = isPaper(page)
+        changePages {
+            if isPaper {
+                $0.notebook?.pages[page].height = height
+            } else {
+                $0.space[page] = nil
+            }
+        }
     }
 
-    /// Extra paper grows before the writing reaches its end.
+    /// A page that is longer than a sheet, or has paper below it, grows before
+    /// the writing reaches its end. A notebook gets its next page instead.
     func writingEnded(on page: Int) {
-        guard index.space[page] != nil, layout.pages.indices.contains(page) else { return }
-        let drawing = drawing(for: .page(page))
-        guard !drawing.strokes.isEmpty, drawing.bounds.maxY > layout.pages[page].height - 140 else { return }
-        addSpace(below: page)
+        guard layout.pages.indices.contains(page) else { return }
+        let drawing = drawing(for: key(of: page)), height = layout.pages[page].height
+        guard !drawing.strokes.isEmpty else { return }
+        let isLong = isPaper(page) ? height > NotebookPage.sheetHeight : index.space[page] != nil
+        if isLong {
+            if drawing.bounds.maxY > height - 140 { addSpace(below: page) }
+        } else if let notebook = index.notebook, notebook.growsByItself, page == notebook.pages.count - 1,
+                  drawing.bounds.maxY > height * 0.6 {
+            let next = NotebookPage(paper: notebook.paper)
+            changePages { $0.insert([next], at: page + 1) }
+        }
     }
 
     // MARK: Derivations

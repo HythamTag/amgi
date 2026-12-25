@@ -7,7 +7,7 @@ import Foundation
 import PDFKit
 import Theme
 
-/// One subject: a folder that holds its PDFs and handwritten notes.
+/// One subject: a folder that holds its PDFs and notebooks.
 package struct Subject: Identifiable, Hashable, Sendable {
     let url: URL
 
@@ -15,7 +15,7 @@ package struct Subject: Identifiable, Hashable, Sendable {
     package var name: String { url.lastPathComponent }
 }
 
-/// A PDF or a handwritten note inside a subject.
+/// A PDF or a notebook inside a subject.
 struct SubjectFile: Identifiable, Hashable, Sendable {
     let url: URL
     /// The folder inside the subject; empty at its top level.
@@ -23,12 +23,12 @@ struct SubjectFile: Identifiable, Hashable, Sendable {
 
     var id: String { folder + "/" + url.lastPathComponent }
     var name: String { url.deletingPathExtension().lastPathComponent }
-    var isNote: Bool { url.pathExtension.lowercased() == SubjectFiles.noteExtension }
+    var isNotebook: Bool { SubjectFiles.notebookExtensions.contains(url.pathExtension.lowercased()) }
 }
 
 struct SubjectContents: Equatable, Sendable {
     var documents: [SubjectFile] = []
-    var notes: [SubjectFile] = []
+    var notebooks: [SubjectFile] = []
 
     /// The folders that hold documents, the top level first.
     var folders: [String] {
@@ -53,6 +53,7 @@ enum SubjectFileError: LocalizedError {
     case nameTaken(String)
     case unreadable(String)
     case locked(String)
+    case damaged(String)
     case noDocuments(String)
     case notAdded([String])
 
@@ -62,6 +63,7 @@ enum SubjectFileError: LocalizedError {
         case .nameTaken(let name): L("“\(name)” already exists.")
         case .unreadable(let name): L("“\(name)” can't be read as a PDF.")
         case .locked(let name): L("“\(name)” is protected with a password.")
+        case .damaged(let name): L("“\(name)” is damaged. The file stays as it is.")
         case .noDocuments(let name): L("There are no PDFs in “\(name)”.")
         case .notAdded(let names): L("These files couldn't be added: \(names.formatted())")
         }
@@ -72,8 +74,10 @@ enum SubjectFileError: LocalizedError {
 /// up in the Files app and people can put PDFs in it themselves.
 struct SubjectFiles: Sendable {
     static let writingFolder = "Amgi Writing"
-    static let notesFolder = "Notes"
-    static let noteExtension = "amginote"
+    static let notebooksFolder = "Notebooks"
+    /// A notebook is a folder. The Files app shows it as one file.
+    static let notebookExtension = "amginotebook"
+    static let notebookExtensions = [notebookExtension, OldNote.fileExtension]
     private static let settingsFile = "subject.json"
 
     let root: URL
@@ -127,7 +131,7 @@ struct SubjectFiles: Sendable {
         for file in files(in: subject.url) {
             switch file.url.pathExtension.lowercased() {
             case "pdf": contents.documents.append(file)
-            case Self.noteExtension: contents.notes.append(file)
+            case _ where file.isNotebook: contents.notebooks.append(file)
             default: break
             }
         }
@@ -173,21 +177,69 @@ struct SubjectFiles: Sendable {
         }
     }
 
+    /// Keeps the folder a file is in, and moves what was written on it along.
+    func rename(_ file: SubjectFile, to name: String, of subject: Subject) throws -> SubjectFile {
+        guard let name = Self.cleaned(name) else { throw SubjectFileError.emptyName }
+        guard name != file.name else { return file }
+        let folder = file.url.deletingLastPathComponent()
+        let renamed = SubjectFile(url: folder.appending(path: "\(name).\(file.url.pathExtension)"), folder: file.folder)
+        // On a disk that ignores case, "week 1" is there when "Week 1" is.
+        let isSame = name.localizedCaseInsensitiveCompare(file.name) == .orderedSame
+        guard isSame || !FileManager.default.fileExists(atPath: renamed.url.path) else { throw SubjectFileError.nameTaken(name) }
+        let old = writing(on: file, of: subject).url, new = writing(on: renamed, of: subject).url
+        let hasWriting = !file.isNotebook && FileManager.default.fileExists(atPath: old.path)
+        // Writing of a document that is gone must not end up on this one.
+        if hasWriting, !isSame, FileManager.default.fileExists(atPath: new.path) { throw SubjectFileError.nameTaken(name) }
+        try FileManager.default.moveItem(at: file.url, to: renamed.url)
+        guard hasWriting else { return renamed }
+        do {
+            try FileManager.default.moveItem(at: old, to: new)
+        } catch {
+            try? FileManager.default.moveItem(at: renamed.url, to: file.url)
+            throw error
+        }
+        return renamed
+    }
+
+    /// The folder with the ink. A notebook is that folder itself.
     func writing(on file: SubjectFile, of subject: Subject) -> WritingFolder {
+        if file.isNotebook { return WritingFolder(url: file.url) }
         var url = subject.url.appending(path: Self.writingFolder, directoryHint: .isDirectory)
         if !file.folder.isEmpty { url.append(path: file.folder, directoryHint: .isDirectory) }
         return WritingFolder(url: url.appending(path: file.url.lastPathComponent, directoryHint: .isDirectory))
     }
 
-    // MARK: Notes
+    // MARK: Notebooks
 
-    func createNote(_ name: String, in subject: Subject) throws -> SubjectFile {
+    func createNotebook(_ name: String, _ notebook: Notebook = .new(), in subject: Subject) throws -> SubjectFile {
         guard let name = Self.cleaned(name) else { throw SubjectFileError.emptyName }
-        let folder = subject.url.appending(path: Self.notesFolder, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let url = freeURL(name, Self.noteExtension, in: folder)
-        try Data().write(to: url, options: .withoutOverwriting)
-        return SubjectFile(url: url, folder: Self.notesFolder)
+        let folder = subject.url.appending(path: Self.notebooksFolder, directoryHint: .isDirectory)
+        let url = Self.freeURL(name, Self.notebookExtension, in: folder)
+        try WritingFolder(url: url).save(WritingIndex(notebook: notebook))
+        return SubjectFile(url: url, folder: Self.notebooksFolder)
+    }
+
+    /// Makes a notebook of a note of an older version. The old file goes only
+    /// when the notebook with the same ink is there.
+    func upgraded(_ file: SubjectFile) throws -> SubjectFile {
+        guard file.url.pathExtension.lowercased() == OldNote.fileExtension else { return file }
+        let note: OldNote
+        do {
+            note = try OldNote(data: try Data(contentsOf: file.url))
+        } catch {
+            throw SubjectFileError.damaged(file.name)
+        }
+        let folder = file.url.deletingLastPathComponent()
+        let url = Self.freeURL(file.name, Self.notebookExtension, in: folder)
+        let written = WritingFolder(url: url)
+        do {
+            try note.write(to: written)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw error
+        }
+        try FileManager.default.removeItem(at: file.url)
+        return SubjectFile(url: url, folder: file.folder)
     }
 
     // MARK: Helpers
@@ -219,8 +271,11 @@ struct SubjectFiles: Sendable {
         ) else { return [] }
         var files: [SubjectFile] = []
         while let url = walker.nextObject() as? URL {
+            let isNotebook = url.pathExtension.lowercased() == Self.notebookExtension
             if isFolder(url) {
-                if url.lastPathComponent == Self.writingFolder { walker.skipDescendants() }
+                if isNotebook || url.lastPathComponent == Self.writingFolder { walker.skipDescendants() }
+                if !isNotebook { continue }
+            } else if isNotebook {
                 continue
             }
             let parents = url.deletingLastPathComponent().pathComponents.suffix(walker.level - 1)
@@ -240,10 +295,10 @@ struct SubjectFiles: Sendable {
         guard !document.isLocked else { throw SubjectFileError.locked(name) }
         let present = folder.appending(path: "\(name).pdf")
         if FileManager.default.contentsEqual(atPath: source.path, andPath: present.path) { return }
-        try FileManager.default.copyItem(at: source, to: freeURL(name, "pdf", in: folder))
+        try FileManager.default.copyItem(at: source, to: Self.freeURL(name, "pdf", in: folder))
     }
 
-    private func freeURL(_ name: String, _ pathExtension: String, in folder: URL) -> URL {
+    static func freeURL(_ name: String, _ pathExtension: String, in folder: URL) -> URL {
         var url = folder.appending(path: "\(name).\(pathExtension)")
         var number = 2
         while FileManager.default.fileExists(atPath: url.path) {

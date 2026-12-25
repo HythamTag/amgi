@@ -9,12 +9,13 @@ import PencilKit
 import Theme
 import UIKit
 
-/// Makes a new PDF of a document with everything written on it. Runs away from
-/// the main thread, so it takes data only and no open drawings.
+/// Makes a new PDF of a document or notebook with everything written on it.
+/// Runs away from the main thread, so it takes data only and no open drawings.
 struct DocumentExport: Sendable {
     struct Page: Sendable {
-        /// `nil` for handwriting without a document below it.
-        var slide: Int?
+        /// `nil` for a derivation: it is on white paper.
+        var look: PageLook?
+        /// With the extra paper below.
         var size: CGSize
         var ink: Data?
         /// Marks of derivations, at the end of their formula.
@@ -24,38 +25,47 @@ struct DocumentExport: Sendable {
     }
 
     struct Formula: Sendable {
-        var page: Int
+        var look: PageLook
+        var ink: Data?
         var rect: CGRect
         var title: String
     }
 
-    var document: URL?
     var name: String
     var pages: [Page]
 
     /// A sheet of A4, 1000 wide.
-    static let sheet = CGSize(width: 1000, height: 1414)
+    static let sheet = CGSize(width: PaperLayout.pageWidth, height: NotebookPage.sheetHeight)
     /// One point on paper in the new PDF: slides keep a usual size.
     private static let scale: CGFloat = 0.72
     private static let margin: CGFloat = 60
 
+    func file() async throws -> URL {
+        try await Task.detached(priority: .userInitiated) { try write() }.value
+    }
+
     func write(to folder: URL = .temporaryDirectory) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: "\(name).pdf")
-        let source = document.flatMap { PDFDocument(url: $0) }
+        let artist = PageArtist()
         try UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: Self.sheet)).writePDF(to: url) { context in
             for page in pages {
                 // The pictures of a hundred pages at once would not fit into memory.
                 autoreleasepool {
-                    if let slide = page.slide {
-                        draw(page, on: source?.page(at: slide), in: context)
+                    if let look = page.look, !isTooLong(look) {
+                        draw(page, on: look, by: artist, in: context)
                     } else {
-                        drawSheets(page, source: source, in: context)
+                        drawSheets(page, by: artist, in: context)
                     }
                 }
             }
         }
         return url
+    }
+
+    /// A page of paper can be as long as someone writes. It is cut into sheets.
+    private func isTooLong(_ look: PageLook) -> Bool {
+        if case .paper = look.base { look.size.height > Self.sheet.height * 1.5 } else { false }
     }
 
     private func begin(_ size: CGSize, in context: UIGraphicsPDFRendererContext) -> CGContext {
@@ -65,47 +75,70 @@ struct DocumentExport: Sendable {
         return context.cgContext
     }
 
-    private func draw(_ page: Page, on slide: PDFPage?, in context: UIGraphicsPDFRendererContext) {
+    private func draw(_ page: Page, on look: PageLook, by artist: PageArtist, in context: UIGraphicsPDFRendererContext) {
         let paper = begin(page.size, in: context)
-        slide?.drawOnPaper(paper)
-        if let drawing = drawing(page.ink) { draw(drawing, from: CGRect(origin: .zero, size: page.size), at: .zero) }
+        artist.draw(look, in: paper)
+        if let drawing = drawing(page.ink) {
+            draw(drawing, from: CGRect(origin: .zero, size: page.size), at: .zero, isDark: look.tint.isDark)
+        }
         for mark in page.marks { draw(mark.number, at: mark.at) }
     }
 
     /// Handwriting on as many sheets as it needs, below its formula if it
     /// belongs to one.
-    private func drawSheets(_ page: Page, source: PDFDocument?, in context: UIGraphicsPDFRendererContext) {
+    private func drawSheets(_ page: Page, by artist: PageArtist, in context: UIGraphicsPDFRendererContext) {
         let paper = begin(Self.sheet, in: context)
-        var top = Self.margin
+        // Printed lines go on from sheet to sheet, so they need no margin.
+        let margin = page.look == nil ? Self.margin : 0
+        var top = margin
         // The paper beside a slide is narrower than a sheet: keep its left edge.
         var left: CGFloat = 0
         if let formula = page.formula {
-            top = draw(formula, of: source, on: paper)
+            top = draw(formula, by: artist, on: paper)
             left = Self.margin / 2
         }
 
-        guard let drawing = drawing(page.ink) else { return }
+        let drawing = drawing(page.ink)
+        let last = drawing?.bounds.maxY ?? 0
         var from: CGFloat = 0
-        while from < drawing.bounds.maxY {
+        var marks = page.marks
+        while true {
             // A line of writing is not cut in two where that can be avoided.
-            let end = breakPoint(in: drawing, from: from, to: from + Self.sheet.height - top - Self.margin)
-            draw(drawing, from: CGRect(x: 0, y: from, width: Self.sheet.width - left, height: end - from), at: CGPoint(x: left, y: top))
-            from = end
-            if from < drawing.bounds.maxY {
-                _ = begin(Self.sheet, in: context)
-                top = Self.margin
+            let limit = from + Self.sheet.height - top - margin
+            let end = drawing.map { breakPoint(in: $0, from: from, to: limit) } ?? limit
+            if let look = page.look { drawPaper(look, from: from, by: artist, on: paper) }
+            if let drawing {
+                draw(
+                    drawing, from: CGRect(x: 0, y: from, width: Self.sheet.width - left, height: end - from),
+                    at: CGPoint(x: left, y: top), isDark: page.look?.tint.isDark == true
+                )
             }
+            for mark in marks where mark.at.y < end { draw(mark.number, at: CGPoint(x: mark.at.x, y: mark.at.y - from + top)) }
+            marks.removeAll { $0.at.y < end }
+            guard end < last else { return }
+            from = end
+            _ = begin(Self.sheet, in: context)
+            top = margin
         }
     }
 
+    /// The part of a long paper that starts at the height `from`.
+    private func drawPaper(_ look: PageLook, from: CGFloat, by artist: PageArtist, on paper: CGContext) {
+        paper.saveGState()
+        paper.translateBy(x: 0, y: -from)
+        let sheet = CGRect(x: 0, y: from, width: Self.sheet.width, height: Self.sheet.height)
+        artist.draw(PageLook(base: look.base, size: CGSize(width: look.size.width, height: max(look.size.height, sheet.maxY))), in: paper, visible: sheet)
+        paper.restoreGState()
+    }
+
     /// Returns where the writing below it may start.
-    private func draw(_ formula: Formula, of source: PDFDocument?, on paper: CGContext) -> CGFloat {
+    private func draw(_ formula: Formula, by artist: PageArtist, on paper: CGContext) -> CGFloat {
         formula.title.draw(
             at: CGPoint(x: Self.margin, y: 36),
             withAttributes: [.font: UIFont.boldSystemFont(ofSize: 24), .foregroundColor: UIColor.black]
         )
         let top: CGFloat = 90
-        guard let slide = source?.page(at: formula.page), formula.rect.width > 0, formula.rect.height > 0 else { return top }
+        guard formula.rect.width > 0, formula.rect.height > 0 else { return top }
         // At most half of the sheet, also when a whole page was circled.
         let scale = min((Self.sheet.width - 2 * Self.margin) / formula.rect.width, Self.sheet.height / 2 / formula.rect.height, 1.3)
         let size = CGSize(width: formula.rect.width * scale, height: formula.rect.height * scale)
@@ -114,7 +147,10 @@ struct DocumentExport: Sendable {
         paper.translateBy(x: Self.margin, y: top)
         paper.scaleBy(x: scale, y: scale)
         paper.translateBy(x: -formula.rect.minX, y: -formula.rect.minY)
-        slide.drawOnPaper(paper)
+        artist.draw(formula.look, in: paper, visible: formula.rect)
+        if let drawing = drawing(formula.ink) {
+            draw(drawing, from: formula.rect, at: formula.rect.origin, isDark: formula.look.tint.isDark)
+        }
         paper.restoreGState()
         return top + size.height + 30
     }
@@ -138,14 +174,14 @@ struct DocumentExport: Sendable {
 
     /// Only the part with ink on it, to keep the file small, and never more
     /// than one sheet in one picture: a very long one can't be made.
-    private func draw(_ drawing: PKDrawing, from rect: CGRect, at origin: CGPoint) {
+    private func draw(_ drawing: PKDrawing, from rect: CGRect, at origin: CGPoint, isDark: Bool) {
         let part = rect.intersection(drawing.bounds.insetBy(dx: -8, dy: -8))
         guard !part.isNull, part.width > 0, part.height > 0 else { return }
         var strip = CGRect(x: part.minX, y: part.minY, width: part.width, height: 0)
         while part.maxY - strip.maxY > 0.5 {
             strip = CGRect(x: part.minX, y: strip.maxY, width: part.width, height: min(Self.sheet.height, part.maxY - strip.maxY))
             autoreleasepool {
-                drawing.picture(of: strip, scale: 3)
+                drawing.picture(of: strip, scale: 3, isDark: isDark)
                     .draw(in: strip.offsetBy(dx: origin.x - rect.minX, dy: origin.y - rect.minY))
             }
         }
@@ -163,14 +199,16 @@ struct DocumentExport: Sendable {
 }
 
 extension DocumentModel {
-    /// The slides with their writing; the derivations of a slide follow it.
-    func makeExport() -> DocumentExport {
+    /// The pages with their writing; the derivations of a page follow it.
+    /// Without `numbers` all of them.
+    func makeExport(of numbers: Set<Int>? = nil) -> DocumentExport {
         var pages: [DocumentExport.Page] = []
         let derivations = Dictionary(grouping: index.sortedDerivations, by: \.page)
-        for (number, paper) in layout.pages.enumerated() {
+        for (number, paper) in layout.pages.enumerated() where numbers?.contains(number) != false {
             let own = derivations[number] ?? []
+            let look = look(of: number), ink = inkData(of: number)
             pages.append(DocumentExport.Page(
-                slide: number, size: paper.size, ink: data(for: .page(number)),
+                look: look, size: paper.size, ink: ink,
                 marks: own.map {
                     (index.number(of: $0), CGPoint(x: min($0.rect.maxX + 20, paper.width - 15), y: max($0.rect.midY, 15)))
                 }
@@ -178,21 +216,15 @@ extension DocumentModel {
             for derivation in own {
                 let title = L("\(self.title(of: derivation)) \(index.number(of: derivation)), page \(number + 1)")
                 pages.append(DocumentExport.Page(
-                    slide: nil, size: DocumentExport.sheet, ink: data(for: .derivation(derivation.id)),
-                    formula: DocumentExport.Formula(page: number, rect: derivation.rect, title: title)
+                    look: nil, size: DocumentExport.sheet, ink: data(for: .derivation(derivation.id)),
+                    formula: DocumentExport.Formula(look: look, ink: ink, rect: derivation.rect, title: title)
                 ))
             }
         }
-        return DocumentExport(document: file.url, name: L("\(file.name) with notes"), pages: pages)
+        return DocumentExport(name: isNotebook ? file.name : L("\(file.name) with notes"), pages: pages)
     }
 
-    func export() async throws -> URL {
-        let job = makeExport()
-        return try await Task.detached(priority: .userInitiated) { try job.write() }.value
-    }
-
-    private func data(for key: InkKey) -> Data? {
-        let drawing = drawing(for: key)
-        return drawing.strokes.isEmpty ? nil : drawing.dataRepresentation()
+    func export(_ numbers: Set<Int>? = nil) async throws -> URL {
+        try await makeExport(of: numbers).file()
     }
 }

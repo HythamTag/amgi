@@ -7,7 +7,7 @@ import PencilKit
 import SwiftUI
 import UIKit
 
-/// The pages of a document, one below the other.
+/// The pages of a document or notebook, one below the other.
 struct DocumentPages: UIViewRepresentable {
     struct Content: Equatable {
         var layout: PaperLayout
@@ -107,9 +107,18 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         if content.openDerivation == nil { returnPalette() }
     }
 
-    /// New paper waits until the pencil is up.
+    /// New paper waits until the pencil is up. A page of a notebook that came
+    /// to another place gets a new view there.
     private func updateLayout() {
-        guard layout != content.layout, !isWriting else { return }
+        guard !isWriting else { return }
+        let moved = pages.filter { !content.layout.pages.indices.contains($0) || model.key(of: $0) != $1.key }
+        for (number, page) in moved {
+            page.stopLoading()
+            page.removeFromSuperview()
+            pages[number] = nil
+        }
+        for page in pages.values { page.show(model.look(of: page.number)) }
+        guard layout != content.layout || !moved.isEmpty else { return }
         let top = topOnPaper
         layout = content.layout
         if laidOutWidth > 0 { settle(at: top) }

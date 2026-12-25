@@ -142,18 +142,6 @@ struct SubjectsTests {
         #expect(place.files.contents(of: subject) == SubjectContents())
     }
 
-    @Test func notesAreSavedInTheirFile() throws {
-        let subject = try place.files.create("RL")
-        let file = try place.files.createNote("Week 1", in: subject)
-        #expect(try place.files.createNote("Week 1", in: subject).name == "Week 1 2")
-        let note = try NoteModel(file: file)
-        #expect(note.drawing.strokes.isEmpty)
-        note.record(ink())
-        note.save()
-        #expect(try NoteModel(file: file).drawing.strokes.count == 1)
-        #expect(place.files.contents(of: subject).notes.count == 2)
-    }
-
     // MARK: Layout
 
     @Test func everyPageIsEquallyWideAndExtraPaperMovesTheRest() {
@@ -282,20 +270,12 @@ struct SubjectsTests {
         #expect(pdf.page(at: 1)?.string?.contains("slide 2") == true)
         #expect(pdf.page(at: 4)?.string?.contains("slide 3") == true)
 
-        let before = PageRenderer(url: model.file.url), after = PageRenderer(url: try #require(pdf.documentURL))
-        let strip = CGRect(x: 200, y: 90, width: 200, height: 20)
-        let empty = try #require(await before.image(page: 1, region: strip, pixels: 200)?.pngData())
-        let written = try #require(await after.image(page: 1, region: strip, pixels: 200)?.pngData())
-        #expect(empty != written)
-    }
-
-    @Test func aLongNoteBecomesManySheets() async throws {
-        let note = try NoteModel(file: try place.files.createNote("Long", in: try place.files.create("RL")))
-        note.record(PKDrawing(strokes: stride(from: 100.0, to: 12_000, by: 400).flatMap { ink(atHeight: $0).strokes }))
-        let pdf = try #require(PDFDocument(url: try await note.export()))
-        #expect((9...11).contains(pdf.pageCount))
-        let sheet = try #require(pdf.page(at: 0)).bounds(for: .mediaBox)
-        #expect(sheet.height < 1100)
+        let size = model.layout.slides[1], strip = CGRect(x: 200, y: 90, width: 200, height: 20)
+        func picture(_ url: URL) async throws -> Data {
+            let look = PageLook(base: .pdf(url, page: 1), size: size)
+            return try #require(await PageRenderer().image(of: look, region: strip, pixels: 200)?.pngData())
+        }
+        #expect(try await picture(model.file.url) != picture(try #require(pdf.documentURL)))
     }
 
     @Test func aFormulaAsLargeAsAPageLeavesRoomForItsSteps() async throws {

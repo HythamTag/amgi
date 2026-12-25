@@ -4,7 +4,26 @@
 //
 
 import PDFKit
+import PencilKit
+import Theme
 import UIKit
+
+/// What a page looks like without the ink on it.
+struct PageLook: Hashable, Sendable {
+    enum Base: Hashable, Sendable {
+        /// Counted from zero.
+        case pdf(URL, page: Int)
+        case paper(Paper)
+    }
+
+    var base: Base
+    /// In the coordinates of `PaperLayout`.
+    var size: CGSize
+
+    var tint: PaperTint {
+        if case .paper(let paper) = base { paper.tint } else { .white }
+    }
+}
 
 extension PDFPage {
     /// The size a reader sees, with the page's rotation.
@@ -38,19 +57,36 @@ extension PDFPage {
     }
 }
 
-/// Draws pages away from the main thread, with its own copy of the document.
-actor PageRenderer {
-    private let document: PDFDocument?
+/// Draws pages from their top left corner, in the coordinates of
+/// `PaperLayout`. It keeps the documents open, so it belongs to one thread.
+final class PageArtist {
+    private var documents: [URL: PDFDocument] = [:]
 
-    init(url: URL) {
-        document = PDFDocument(url: url)
+    func document(at url: URL) -> PDFDocument? {
+        if let open = documents[url] { return open }
+        let document = PDFDocument(url: url)
+        documents[url] = document
+        return document
     }
 
-    /// A part of a page, `pixels` wide. The whole page without a `region`.
-    func image(page index: Int, region: CGRect? = nil, pixels: CGFloat) -> UIImage? {
-        guard !Task.isCancelled, let page = document?.page(at: index) else { return nil }
-        let region = region ?? CGRect(origin: .zero, size: PaperLayout.slide(for: page.shownSize))
-        guard region.width >= 1, region.height >= 1, pixels >= 1 else { return nil }
+    /// `visible` leaves out lines that nobody would see.
+    func draw(_ look: PageLook, in context: CGContext, visible: CGRect? = nil) {
+        switch look.base {
+        case .pdf(let url, let page): document(at: url)?.page(at: page)?.drawOnPaper(context)
+        case .paper(let paper):
+            PaperPrint(paper, size: look.size).draw(in: context, on: paper.tint, visible: visible ?? CGRect(origin: .zero, size: look.size))
+        }
+    }
+}
+
+/// Makes pictures of pages away from the main thread.
+actor PageRenderer {
+    private let artist = PageArtist()
+
+    /// A part of a page, `pixels` wide, with `ink` on it.
+    func image(of look: PageLook, region: CGRect, pixels: CGFloat, ink: Data? = nil) -> UIImage? {
+        guard !Task.isCancelled, region.width >= 1, region.height >= 1, pixels >= 1 else { return nil }
+        if case .pdf(let url, let page) = look.base, artist.document(at: url)?.page(at: page) == nil { return nil }
         let scale = pixels / region.width
         let size = CGSize(width: pixels.rounded(.up), height: (region.height * scale).rounded(.up))
         let format = UIGraphicsImageRendererFormat()
@@ -58,11 +94,64 @@ actor PageRenderer {
         format.opaque = true
         format.preferredRange = .standard
         return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor.white.setFill()
+            look.tint.color.setFill()
             context.fill(CGRect(origin: .zero, size: size))
             context.cgContext.scaleBy(x: scale, y: scale)
             context.cgContext.translateBy(x: -region.minX, y: -region.minY)
-            page.drawOnPaper(context.cgContext)
+            artist.draw(look, in: context.cgContext, visible: region)
+            guard let ink, let drawing = try? PKDrawing(data: ink) else { return }
+            let written = drawing.bounds.intersection(region)
+            guard !written.isNull, !written.isEmpty else { return }
+            drawing.picture(of: written, scale: scale, isDark: look.tint.isDark).draw(in: written)
         }
+    }
+
+    func firstPage(of document: URL, pixels: CGFloat) -> UIImage? {
+        guard let page = artist.document(at: document)?.page(at: 0) else { return nil }
+        let size = PaperLayout.slide(for: page.shownSize)
+        return image(
+            of: PageLook(base: .pdf(document, page: 0), size: size), region: CGRect(origin: .zero, size: size), pixels: pixels
+        )
+    }
+
+    /// The page that was open last, without opening the whole document.
+    func lastPage(of file: SubjectFile, in folder: WritingFolder, pixels: CGFloat) -> UIImage? {
+        let index = folder.loadIndex()
+        let page = index.lastPage
+        let size: CGSize
+        if let notebook = index.notebook {
+            guard notebook.pages.indices.contains(page) else { return nil }
+            size = notebook.pages[page].size
+        } else {
+            guard let slide = artist.document(at: file.url)?.page(at: page) else { return nil }
+            size = PaperLayout.slide(for: slide.shownSize)
+        }
+        let region = CGRect(x: 0, y: 0, width: size.width, height: min(size.height, NotebookPage.sheetHeight))
+        return image(
+            of: index.look(of: page, size: size, document: file.url, folder: folder.url), region: region, pixels: pixels,
+            ink: folder.ink(index.key(of: page))
+        )
+    }
+}
+
+extension WritingIndex {
+    func key(of page: Int) -> InkKey {
+        guard let notebook, notebook.pages.indices.contains(page) else { return .page(page) }
+        return .sheet(notebook.pages[page].id)
+    }
+
+    func look(of page: Int, size: CGSize, document: URL, folder: URL) -> PageLook {
+        guard let notebook, notebook.pages.indices.contains(page) else {
+            return PageLook(base: .pdf(document, page: page), size: size)
+        }
+        return notebook.pages[page].look(in: folder)
+    }
+}
+
+extension NotebookPage {
+    /// `folder` is the one of the notebook.
+    func look(in folder: URL) -> PageLook {
+        guard let print else { return PageLook(base: .paper(paper), size: size) }
+        return PageLook(base: .pdf(folder.appending(path: print.file), page: print.page), size: size)
     }
 }

@@ -157,7 +157,9 @@ struct DerivationPanel: View {
         test = .off
         formula = nil
         let area = derivation.rect.insetBy(dx: -8, dy: -8)
-        formula = await model.renderer.image(page: derivation.page, region: area, pixels: min(area.width * 3, 3000))
+        formula = await model.renderer.image(
+            of: model.look(of: derivation.page), region: area, pixels: min(area.width * 3, 3000), ink: model.inkData(of: derivation.page)
+        )
     }
 
     // MARK: Paper

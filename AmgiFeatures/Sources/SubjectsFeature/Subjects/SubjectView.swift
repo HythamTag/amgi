@@ -39,11 +39,12 @@ package struct SubjectView: View {
     @State private var contents = SubjectContents()
     @State private var deck: DeckTreeNode?
     @State private var hasLoadedDeck = false
-    @State private var opened: OpenedFile?
+    @State private var opened: DocumentModel?
     @State private var isAdding = false
-    @State private var isNamingNote = false
-    @State private var noteName = ""
+    @State private var makesNotebook = false
     @State private var picksDeck = false
+    @State private var renamed: SubjectFile?
+    @State private var newName = ""
     @State private var deleted: SubjectFile?
     @State private var error: String?
 
@@ -91,10 +92,19 @@ package struct SubjectView: View {
         .sheet(isPresented: $picksDeck) {
             DeckPickerSheet(title: L("Cards of This Folder")) { connect($0.id, name: $0.name) }
         }
-        .alert(L("New Note"), isPresented: $isNamingNote) {
-            TextField(L("Name"), text: $noteName)
+        .sheet(isPresented: $makesNotebook) {
+            NotebookSheet(purpose: .new(folder: subject.name)) { name, notebook in
+                perform { opened = try store.open(try files.createNotebook(name, notebook, in: subject), of: subject) }
+            }
+        }
+        .alert(
+            L("Rename “\(renamed?.name ?? "")”"),
+            isPresented: Binding(get: { renamed != nil }, set: { if !$0 { renamed = nil } }),
+            presenting: renamed
+        ) { file in
+            TextField(L("Name"), text: $newName)
             Button(L("Cancel"), role: .cancel) {}
-            Button(L("Create"), action: createNote)
+            Button(L("Rename")) { rename(file) }
         }
         .alert(
             L("Delete “\(deleted?.name ?? "")”?"),
@@ -123,7 +133,7 @@ package struct SubjectView: View {
             List {
                 examSection
                 documentSections
-                noteSection
+                notebookSection
             }
             .groupedPage()
             .navigationTitle(subject.name)
@@ -146,7 +156,7 @@ package struct SubjectView: View {
     private var addMenu: some View {
         Menu {
             Button(L("PDFs or a Folder…"), systemImage: "doc.badge.plus") { isAdding = true }
-            Button(L("New Note…"), systemImage: "square.and.pencil", action: startNote)
+            Button(L("New Notebook…"), systemImage: "book.closed") { makesNotebook = true }
         } label: {
             Label(L("Add"), systemImage: "plus")
         }
@@ -247,7 +257,7 @@ package struct SubjectView: View {
         if contents.documents.isEmpty {
             Section {
                 Button { isAdding = true } label: {
-                    row(L("Add PDFs or a Folder…"), detail: nil, symbol: "doc.badge.plus")
+                    row(L("Add PDFs or a Folder…"), detail: nil) { symbol("doc.badge.plus") }
                 }
             } header: {
                 Text("PDFs", bundle: .module)
@@ -259,7 +269,7 @@ package struct SubjectView: View {
         ForEach(contents.folders, id: \.self) { folder in
             Section {
                 ForEach(contents.documents.filter { $0.folder == folder }) { file in
-                    fileRow(file, symbol: "doc.richtext", detail: derivations(of: file))
+                    fileRow(file, detail: derivations(of: file)) { symbol("doc.richtext") }
                 }
             } header: {
                 Text(folder.isEmpty ? L("PDFs") : folder.replacingOccurrences(of: "/", with: " › "))
@@ -273,38 +283,50 @@ package struct SubjectView: View {
         return count == 0 ? nil : L("\(count) derivations")
     }
 
-    // MARK: Notes
+    // MARK: Notebooks
 
-    private var noteSection: some View {
+    private var notebookSection: some View {
         Section {
-            ForEach(contents.notes) { fileRow($0, symbol: "square.and.pencil", detail: nil) }
-            if contents.notes.isEmpty {
-                Button(action: startNote) { row(L("New Note…"), detail: nil, symbol: "plus") }
+            ForEach(contents.notebooks) { file in
+                let notebook = files.writing(on: file, of: subject).loadIndex().notebook
+                fileRow(file, detail: notebook.map { L("\($0.pages.count) pages") }) {
+                    NotebookCover(tint: notebook?.cover ?? .blue).frame(height: 34)
+                }
+            }
+            if contents.notebooks.isEmpty {
+                Button { makesNotebook = true } label: { row(L("New Notebook…"), detail: nil) { symbol("plus") } }
             }
         } header: {
-            Text("Notes", bundle: .module)
+            Text("Notebooks", bundle: .module)
         }
         .groupedRows()
     }
 
     // MARK: Rows
 
-    private func fileRow(_ file: SubjectFile, symbol: String, detail: String?) -> some View {
-        Button { show(file) } label: { row(file.name, detail: detail, symbol: symbol) }
+    private func fileRow(_ file: SubjectFile, detail: String?, @ViewBuilder picture: () -> some View) -> some View {
+        Button { show(file) } label: { row(file.name, detail: detail, picture: picture) }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button(L("Delete"), systemImage: "trash", role: .destructive) { deleted = file }
             }
             .contextMenu {
+                Button(L("Rename…"), systemImage: "pencil") {
+                    newName = file.name
+                    renamed = file
+                }
                 Button(L("Delete…"), systemImage: "trash", role: .destructive) { deleted = file }
             }
     }
 
-    private func row(_ title: String, detail: String?, symbol: String) -> some View {
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .foregroundStyle(palette.accent)
+            .accessibilityHidden(true)
+    }
+
+    private func row(_ title: String, detail: String?, @ViewBuilder picture: () -> some View) -> some View {
         HStack(spacing: AmgiSpacing.md) {
-            Image(systemName: symbol)
-                .foregroundStyle(palette.accent)
-                .frame(width: 30)
-                .accessibilityHidden(true)
+            picture().frame(width: 30)
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
                 Text(title)
                     .amgiFont(.body)
@@ -352,13 +374,11 @@ package struct SubjectView: View {
         }
     }
 
-    private func startNote() {
-        noteName = ""
-        isNamingNote = true
-    }
-
-    private func createNote() {
-        perform { opened = try store.open(try files.createNote(noteName, in: subject), of: subject) }
+    private func rename(_ file: SubjectFile) {
+        perform {
+            let new = try files.rename(file, to: newName, of: subject)
+            store.recent.renamed(file, to: new, in: subject)
+        }
     }
 
     private func delete(_ file: SubjectFile) {

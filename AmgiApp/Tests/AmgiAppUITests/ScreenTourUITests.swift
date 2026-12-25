@@ -234,6 +234,53 @@ final class ScreenTourUITests: XCTestCase {
         print(app.debugDescription)
     }
 
+    /// Makes a notebook, changes its paper and moves its pages.
+    func testNotebook() {
+        launch(.portrait, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Notebook…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("My Proofs")
+        shot("notebook-1-new", settle: 2)
+        name.typeText("\n")
+
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        write(on: pages, from: 0.15, to: 0.7)
+        shot("notebook-2-write", settle: 2)
+        tap(app.buttons["notebook.add"].firstMatch)
+        shot("notebook-3-add")
+        tap(app.buttons["notebook.newPage"].firstMatch)
+
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        shot("notebook-4-menu")
+        tap(app.buttons["notebook.paper"].firstMatch)
+        tap(app.buttons["paper.colour.FFF8E7"].firstMatch)
+        tap(app.buttons["paper.pattern.squares"].firstMatch)
+        shot("notebook-5-paper", settle: 2)
+        tap(app.segmentedControls.buttons["Templates"].firstMatch)
+        tap(app.buttons["paper.template.cornell"].firstMatch)
+        shot("notebook-6-templates", settle: 2)
+        tap(app.buttons["paper.template.add"].firstMatch)
+        shot("notebook-7-cornell", settle: 2)
+
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        tap(app.buttons["All Pages"].firstMatch)
+        shot("notebook-8-pages", settle: 2)
+        tap(app.buttons["pages.select"].firstMatch)
+        tap(app.buttons["pages.page.2"].firstMatch)
+        shot("notebook-9-select")
+        tap(app.buttons["Delete"].firstMatch)
+        shot("notebook-10-deleted")
+        tap(app.buttons["toast.undo"].firstMatch)
+        XCTAssertTrue(app.buttons["pages.page.3"].firstMatch.waitForExistence(timeout: 10))
+        tap(app.buttons["Close"].firstMatch)
+        tap(app.buttons["Close"].firstMatch)
+        shot("notebook-11-folder", settle: 2)
+    }
+
     private func loop(from start: CGVector, to end: CGVector, picture: String? = nil) {
         tap(app.buttons["subjects.loop"].firstMatch)
         if let picture { shot(picture) }

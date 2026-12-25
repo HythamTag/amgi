@@ -23,7 +23,8 @@ struct Piece: Identifiable, Hashable, Sendable {
 /// Hides a part of a slide while someone tests themselves.
 struct Cover: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
-    let page: Int
+    /// Counted from zero.
+    var page: Int
     let rect: CGRect
 }
 

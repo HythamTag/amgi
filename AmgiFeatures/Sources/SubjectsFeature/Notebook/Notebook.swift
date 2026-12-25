@@ -1,0 +1,175 @@
+//
+//  Notebook.swift
+//  SubjectsFeature
+//
+
+import CoreGraphics
+import Foundation
+import Theme
+
+/// Own pages, in their order. What is written on them lies beside, in one file
+/// for each page.
+struct Notebook: Equatable, Sendable {
+    var pages: [NotebookPage] = []
+    /// For the next new page.
+    var paper = Paper()
+    var coverName = FolderTint.blue.rawValue
+    /// A new page comes when the writing reaches the end of the last one.
+    var growsByItself = true
+    var deleted: [DeletedPage] = []
+
+    /// A colour of a newer version that this one does not know is blue.
+    var cover: FolderTint { FolderTint(rawValue: coverName) ?? .blue }
+
+    /// As in the shop: one empty page to start with.
+    static func new(paper: Paper = Paper(), cover: FolderTint = .blue, growsByItself: Bool = true) -> Notebook {
+        Notebook(pages: [NotebookPage(paper: paper)], paper: paper, coverName: cover.rawValue, growsByItself: growsByItself)
+    }
+}
+
+extension Notebook: Codable {
+    private enum CodingKeys: String, CodingKey { case pages, paper, coverName, growsByItself, deleted }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        pages = try values.decode([NotebookPage].self, forKey: .pages)
+        paper = try values.decodeIfPresent(Paper.self, forKey: .paper) ?? Paper()
+        coverName = try values.decodeIfPresent(String.self, forKey: .coverName) ?? FolderTint.blue.rawValue
+        growsByItself = try values.decodeIfPresent(Bool.self, forKey: .growsByItself) ?? true
+        deleted = try values.decodeIfPresent([DeletedPage].self, forKey: .deleted) ?? []
+    }
+}
+
+struct NotebookPage: Codable, Identifiable, Hashable, Sendable {
+    /// A page of a PDF in the folder of the notebook, instead of paper.
+    struct Print: Codable, Hashable, Sendable {
+        var file: String
+        /// Counted from zero.
+        var page: Int
+    }
+
+    /// A sheet of A4, 1000 wide.
+    static let sheetHeight: CGFloat = 1414
+
+    let id: UUID
+    var paper: Paper
+    var print: Print?
+    var height: CGFloat
+
+    init(id: UUID = UUID(), paper: Paper, print: Print? = nil, height: CGFloat = NotebookPage.sheetHeight) {
+        self.id = id
+        self.paper = paper
+        self.print = print
+        self.height = height
+    }
+
+    var size: CGSize { CGSize(width: PaperLayout.pageWidth, height: height) }
+}
+
+/// A page that was taken out, with everything that belongs to it.
+struct DeletedPage: Codable, Identifiable, Equatable, Sendable {
+    /// After that it is gone for good.
+    static let days = 30
+
+    var page: NotebookPage
+    var number: Int
+    var date: Date
+    var derivations: [Derivation]
+    var covers: [Cover]
+    var isBookmarked: Bool
+
+    var id: UUID { page.id }
+
+    func isOver(_ now: Date) -> Bool { now.timeIntervalSince(date) > Double(Self.days) * 86_400 }
+}
+
+// MARK: Changes to the pages
+
+/// Derivations, covers and bookmarks count pages. So a page never comes or
+/// goes without the numbers of the others.
+extension WritingIndex {
+    /// `new` gives each page its new number, or `nil` when it is gone.
+    private mutating func renumber(_ new: (Int) -> Int?) {
+        derivations = derivations.compactMap { old in
+            new(old.page).map { page in
+                var moved = old
+                moved.page = page
+                return moved
+            }
+        }
+        covers = covers.compactMap { old in
+            new(old.page).map { page in
+                var moved = old
+                moved.page = page
+                return moved
+            }
+        }
+        space = Dictionary(uniqueKeysWithValues: space.compactMap { page, height in new(page).map { ($0, height) } })
+        bookmarks = Set(bookmarks.compactMap(new))
+        lastPage = new(lastPage) ?? lastPage
+    }
+
+    mutating func insert(_ new: [NotebookPage], at number: Int) {
+        guard let count = notebook?.pages.count, !new.isEmpty else { return }
+        let place = min(max(number, 0), count)
+        notebook?.pages.insert(contentsOf: new, at: place)
+        renumber { $0 >= place ? $0 + new.count : $0 }
+    }
+
+    /// Puts pages, in their present order, before the page that now has the
+    /// number `target`. `target` can also be the end.
+    mutating func move(_ numbers: Set<Int>, before target: Int) {
+        guard let pages = notebook?.pages else { return }
+        let all = Array(pages.indices)
+        let moved = all.filter(numbers.contains)
+        let place = min(max(target, 0), all.count)
+        let order = all.filter { $0 < place && !numbers.contains($0) } + moved
+            + all.filter { $0 >= place && !numbers.contains($0) }
+        guard order != all else { return }
+        notebook?.pages = order.map { pages[$0] }
+        let newNumbers = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0) })
+        renumber { newNumbers[$0] }
+    }
+
+    /// A notebook always keeps one page: without the others, an empty one comes.
+    mutating func delete(_ numbers: Set<Int>, now: Date = .now) {
+        guard let pages = notebook?.pages else { return }
+        let gone = numbers.filter(pages.indices.contains)
+        guard !gone.isEmpty else { return }
+        for number in gone.sorted() {
+            notebook?.deleted.append(DeletedPage(
+                page: pages[number], number: number, date: now,
+                derivations: derivations.filter { $0.page == number }, covers: covers.filter { $0.page == number },
+                isBookmarked: bookmarks.contains(number)
+            ))
+        }
+        let left = pages.indices.filter { !gone.contains($0) }
+        let empty = NotebookPage(paper: notebook?.paper ?? Paper())
+        notebook?.pages = left.isEmpty ? [empty] : left.map { pages[$0] }
+        let newNumbers = Dictionary(uniqueKeysWithValues: left.enumerated().map { ($1, $0) })
+        let nearest = left.filter { $0 < lastPage }.count
+        renumber { newNumbers[$0] }
+        lastPage = min(nearest, max(left.count - 1, 0))
+    }
+
+    /// Back to where they were, as far as that place still exists.
+    mutating func restore(_ ids: Set<UUID>) {
+        guard let deleted = notebook?.deleted.filter({ ids.contains($0.id) }) else { return }
+        notebook?.deleted.removeAll { ids.contains($0.id) }
+        for old in deleted.sorted(by: { $0.number < $1.number }) {
+            let number = min(old.number, notebook?.pages.count ?? 0)
+            insert([old.page], at: number)
+            derivations += old.derivations.map { derivation in
+                var back = derivation
+                back.page = number
+                return back
+            }
+            covers += old.covers.map { cover in
+                var back = cover
+                back.page = number
+                return back
+            }
+            if old.isBookmarked { bookmarks.insert(number) }
+        }
+    }
+}

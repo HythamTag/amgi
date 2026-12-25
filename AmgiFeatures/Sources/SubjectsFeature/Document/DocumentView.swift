@@ -10,11 +10,17 @@ import Theme
 import UI
 import UIKit
 
-/// A PDF to read and write on, with the derivation of a formula beside it.
+/// A PDF or a notebook to read and write on, with the derivation of a formula
+/// beside it.
 struct DocumentView: View {
     private struct Shared: Identifiable {
         let id = UUID()
         let item: Any
+    }
+
+    /// The panel keeps the page it was opened for.
+    private struct PaperPage: Identifiable {
+        let id: Int
     }
 
     let model: DocumentModel
@@ -28,8 +34,12 @@ struct DocumentView: View {
     @State private var cardMaker: CardMakerModel?
     @State private var message: String?
     @State private var messageID = 0
+    @State private var deletedPages: Set<UUID> = []
+    @State private var paperPage: PaperPage?
+    @State private var changesCover = false
+    @State private var pageSource: PageSource?
+    @State private var error: String?
     @State private var isExporting = false
-    @State private var exportError: String?
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -56,14 +66,32 @@ struct DocumentView: View {
                 show(message: L("Card added to \(name)"))
             }
         }
+        .sheet(isPresented: $changesCover) {
+            NotebookSheet(purpose: .cover(name: model.file.name), notebook: model.index.notebook ?? .new()) { _, new in
+                model.changeNotebook {
+                    $0.coverName = new.coverName
+                    $0.growsByItself = new.growsByItself
+                }
+            }
+        }
+        .pageImporter($pageSource) { picked in
+            do {
+                try model.addPages(from: picked, after: model.currentPage)
+            } catch {
+                self.error = error.localizedDescription
+            }
+        } onError: {
+            error = $0.localizedDescription
+        }
+        .subjectError($error)
         .overlay(alignment: .bottom) {
-            FeedbackToast(feedback: message) { message = nil }
+            FeedbackToast(feedback: message, onUndo: deletedPages.isEmpty ? nil : { undoDelete() }, onDismiss: { message = nil })
                 .padding(.bottom, AmgiSpacing.xxl)
         }
         .animation(AmgiMotion.momentum, value: message)
         .task(id: messageID) {
             guard message != nil else { return }
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(deletedPages.isEmpty ? 3 : 6))
             if !Task.isCancelled { message = nil }
         }
         .alert(L("Couldn't save your writing"), isPresented: Binding(
@@ -73,13 +101,6 @@ struct DocumentView: View {
             Button(L("Cancel"), role: .cancel) {}
         } message: {
             Text(model.saveError ?? "")
-        }
-        .alert(L("Couldn't make the PDF"), isPresented: Binding(
-            get: { exportError != nil }, set: { if !$0 { exportError = nil } }
-        )) {
-            Button(L("OK"), role: .cancel) {}
-        } message: {
-            Text(exportError ?? "")
         }
     }
 
@@ -205,7 +226,16 @@ struct DocumentView: View {
             }
             Button(L("Loop"), systemImage: "lasso") { model.isLooping.toggle() }
                 .accessibilityIdentifier("subjects.loop")
+            if model.isNotebook, sizeClass != .compact {
+                Menu { newPageItems } label: { Label(L("Add"), systemImage: "plus") }
+                    .accessibilityIdentifier("notebook.add")
+            }
             menu
+                .popover(item: $paperPage) { page in
+                    PaperPanel(model: model, page: page.id) { error = $0.localizedDescription }
+                        .presentationDetents([.medium, .large])
+                        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                }
         }
     }
 
@@ -220,14 +250,26 @@ struct DocumentView: View {
 
     private var menu: some View {
         Menu {
-            if sizeClass == .compact { modePicker }
+            if sizeClass == .compact {
+                modePicker
+                if model.isNotebook { Section { newPageItems } }
+            }
             Section {
-                Button(L("Pages and Search"), systemImage: "square.grid.2x2") { show(.pages) }
+                let isBookmarked = model.index.bookmarks.contains(model.currentPage)
+                Button(
+                    isBookmarked ? L("Remove Bookmark") : L("Bookmark This Page"),
+                    systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
+                ) { model.toggleBookmark(model.currentPage) }
+                Button(model.canSearch ? L("Pages and Search") : L("All Pages"), systemImage: "square.grid.2x2") { show(.pages) }
                     .keyboardShortcut("f", modifiers: .command)
                 Button(L("Derivations"), systemImage: "function") { show(.derivations) }
             }
             Section {
-                Button(L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") {
+                if model.isNotebook {
+                    Button(L("Paper…"), systemImage: "squareshape.split.3x3") { paperPage = PaperPage(id: model.currentPage) }
+                        .accessibilityIdentifier("notebook.paper")
+                }
+                Button(model.isNotebook ? L("Make This Page Longer") : L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") {
                     model.addSpace(below: model.currentPage)
                 }
                 if model.canRemoveSpace(below: model.currentPage) {
@@ -241,13 +283,45 @@ struct DocumentView: View {
                 }
             }
             Section {
-                Button(L("Share as New PDF…"), systemImage: "square.and.arrow.up") { Task { await export() } }
-                    .disabled(isExporting)
+                Button(model.isNotebook ? L("Save as a PDF…") : L("Share as New PDF…"), systemImage: "square.and.arrow.up") {
+                    Task { await export() }
+                }
+                .disabled(isExporting)
+                if model.isNotebook {
+                    Button(L("Cover and Colour…"), systemImage: "book.closed") { changesCover = true }
+                }
+            }
+            if model.isNotebook {
+                Section {
+                    Button(L("Delete This Page"), systemImage: "trash", role: .destructive, action: deletePage)
+                }
             }
         } label: {
             Label(L("More"), systemImage: "ellipsis")
         }
         .accessibilityIdentifier("subjects.document.menu")
+    }
+
+    @ViewBuilder
+    private var newPageItems: some View {
+        Section {
+            Button(L("New Page"), systemImage: "plus") { model.addPage(after: model.currentPage) }
+                .accessibilityIdentifier("notebook.newPage")
+            Button(L("Copy of This Page"), systemImage: "plus.square.on.square") { model.copyPages([model.currentPage]) }
+        }
+        Section(L("Page From")) { PageSourceButtons { pageSource = $0 } }
+    }
+
+    private func deletePage() {
+        deletedPages = model.deletePages([model.currentPage])
+        message = L("\(deletedPages.count) pages deleted")
+        messageID += 1
+    }
+
+    private func undoDelete() {
+        model.restorePages(deletedPages)
+        deletedPages = []
+        message = nil
     }
 
     // MARK: Pieces
@@ -293,6 +367,7 @@ struct DocumentView: View {
     }
 
     private func show(message text: String) {
+        deletedPages = []
         message = text
         messageID += 1
     }
@@ -309,7 +384,7 @@ struct DocumentView: View {
         do {
             shared = Shared(item: try await model.export())
         } catch {
-            exportError = error.localizedDescription
+            self.error = error.localizedDescription
         }
     }
 }

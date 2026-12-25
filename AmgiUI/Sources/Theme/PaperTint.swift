@@ -1,0 +1,86 @@
+//
+//  PaperTint.swift
+//  Theme
+//
+
+public import Foundation
+
+/// The colour of a sheet of paper. Like real paper it stays the same in every
+/// theme; what is printed on it follows from it.
+public struct PaperTint: Hashable, Sendable, Codable {
+    /// `RRGGBB`
+    public let hex: String
+
+    /// What can't be read as a colour is white.
+    public init(hex: String) {
+        let digits = hex.trimmingCharacters(in: CharacterSet(charactersIn: "# ")).uppercased()
+        self.hex = digits.count == 6 && UInt32(digits, radix: 16) != nil ? digits : "FFFFFF"
+    }
+
+    public static let white = PaperTint(hex: "FFFFFF")
+    public static let cream = PaperTint(hex: "FFF8E7")
+    public static let grey = PaperTint(hex: "ECEEF2")
+    public static let blue = PaperTint(hex: "E8F0FE")
+    public static let green = PaperTint(hex: "E6F4E8")
+    public static let pink = PaperTint(hex: "FDEBEF")
+    public static let black = PaperTint(hex: "1C1C1E")
+
+    public static let presets: [PaperTint] = [.white, .cream, .grey, .blue, .green, .pink, .black]
+
+    /// Ink is drawn light on dark paper.
+    public var isDark: Bool {
+        let value = UInt32(hex, radix: 16) ?? 0xFFFFFF
+        let red = Double(value >> 16 & 0xFF), green = Double(value >> 8 & 0xFF), blue = Double(value & 0xFF)
+        return (0.299 * red + 0.587 * green + 0.114 * blue) / 255 < 0.45
+    }
+
+    public init(from decoder: any Decoder) throws {
+        self.init(hex: try decoder.singleValueContainer().decode(String.self))
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(hex)
+    }
+}
+
+/// What is printed on paper, from hardly to clearly visible.
+public enum PaperInk: CaseIterable, Hashable, Sendable {
+    /// Between two lines.
+    case fine
+    /// The lines to write on.
+    case line
+    /// The frame of a template.
+    case strong
+    /// The line beside the text.
+    case margin
+    /// Words of a template.
+    case word
+    case wrong, right
+}
+
+#if canImport(UIKit)
+public import UIKit
+
+extension PaperTint {
+    public init(_ color: UIColor) {
+        self.init(hex: color.amgiHexString())
+    }
+
+    public var color: UIColor { UIColor(amgiHex: hex) ?? .white }
+
+    public func color(of ink: PaperInk) -> UIColor {
+        let base = isDark ? "FFFFFF" : "1F3A6E"
+        let hex = switch ink {
+        case .fine: base + (isDark ? "18" : "1F")
+        case .line: base + (isDark ? "33" : "3D")
+        case .strong: isDark ? "8FB4FFB3" : "2F6FE08C"
+        case .margin: isDark ? "FF8A80B3" : "E0484899"
+        case .word: base + (isDark ? "B3" : "A6")
+        case .wrong: isDark ? "FF8A80" : "C93C37"
+        case .right: isDark ? "6FCF8A" : "2C8443"
+        }
+        return UIColor(amgiHex: hex) ?? .gray
+    }
+}
+#endif

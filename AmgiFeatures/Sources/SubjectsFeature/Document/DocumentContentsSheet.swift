@@ -8,9 +8,9 @@ import Theme
 import UI
 import UIKit
 
-/// All pages, all derivations, and a search through the text.
+/// All pages, the bookmarks, all derivations, and a search through the text.
 struct DocumentContentsSheet: View {
-    enum Tab: Hashable { case pages, derivations }
+    enum Tab: Hashable { case pages, bookmarks, derivations }
 
     let model: DocumentModel
     @State var tab: Tab
@@ -26,16 +26,18 @@ struct DocumentContentsSheet: View {
             Group {
                 if !searchText.isEmpty {
                     results
-                } else if tab == .pages {
-                    pages
                 } else {
-                    derivations
+                    switch tab {
+                    case .pages: PagesGrid(model: model) { open($0) }
+                    case .bookmarks: PagesGrid(model: model, onlyBookmarks: true) { open($0) }
+                    case .derivations: derivations
+                    }
                 }
             }
             .background(palette.background)
             .navigationTitle(model.file.name)
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: L("Search in document"))
+            .modifier(TextSearch(text: $searchText, isOn: model.canSearch))
             .task(id: searchText) {
                 // Wait for a pause in the typing.
                 try? await Task.sleep(for: .milliseconds(250))
@@ -50,6 +52,7 @@ struct DocumentContentsSheet: View {
                 ToolbarItem(placement: .principal) {
                     Picker(L("Show"), selection: $tab) {
                         Text("Pages", bundle: .module).tag(Tab.pages)
+                        Text("Bookmarks", bundle: .module).tag(Tab.bookmarks)
                         Text("Derivations", bundle: .module).tag(Tab.derivations)
                     }
                     .pickerStyle(.segmented)
@@ -59,27 +62,9 @@ struct DocumentContentsSheet: View {
         }
     }
 
-    // MARK: Pages
-
-    private var pages: some View {
-        ScrollViewReader { reader in
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: AmgiSpacing.lg)], spacing: AmgiSpacing.lg) {
-                    ForEach(0..<model.pageCount, id: \.self) { page in
-                        Button {
-                            model.show(page: page)
-                            dismiss()
-                        } label: {
-                            PageThumbnail(model: model, page: page, isCurrent: page == model.currentPage)
-                        }
-                        .buttonStyle(.plain)
-                        .id(page)
-                    }
-                }
-                .padding(AmgiSpacing.lg)
-            }
-            .onAppear { reader.scrollTo(model.currentPage, anchor: .center) }
-        }
+    private func open(_ page: Int) {
+        model.show(page: page)
+        dismiss()
     }
 
     // MARK: Derivations
@@ -144,60 +129,19 @@ struct DocumentContentsSheet: View {
     }
 }
 
-private struct PageThumbnail: View {
-    let model: DocumentModel
-    let page: Int
-    let isCurrent: Bool
+/// Only a PDF has text to search in.
+private struct TextSearch: ViewModifier {
+    @Binding var text: String
+    let isOn: Bool
 
-    @Environment(\.palette) private var palette
-    @State private var picture: UIImage?
-
-    private var ratio: CGFloat {
-        let slide = model.layout.slides[page]
-        return slide.width / max(slide.height, 1)
-    }
-
-    private var derivations: Int { model.index.derivations.filter { $0.page == page }.count }
-
-    private var label: String {
-        let name = L("Page \(page + 1)")
-        return derivations == 0 ? name : name + ", " + L("\(derivations) derivations")
-    }
-
-    var body: some View {
-        VStack(spacing: AmgiSpacing.sm) {
-            Group {
-                if let picture {
-                    Image(uiImage: picture).resizable()
-                } else {
-                    Rectangle().fill(palette.surface)
-                }
-            }
-            .aspectRatio(ratio, contentMode: .fit)
-            .clipShape(.rect(cornerRadius: AmgiRadius.small))
-            .overlay {
-                RoundedRectangle(cornerRadius: AmgiRadius.small)
-                    .strokeBorder(isCurrent ? palette.accent : palette.border, lineWidth: isCurrent ? 3 : 1)
-            }
-            HStack(spacing: AmgiSpacing.xs) {
-                Text(verbatim: "\(page + 1)")
-                    .amgiFont(.caption, .monospacedDigits)
-                if derivations > 0 {
-                    Label {
-                        Text(verbatim: "\(derivations)")
-                    } icon: {
-                        Image(systemName: "function")
-                    }
-                    .amgiFont(.caption, .monospacedDigits)
-                }
-            }
-            .foregroundStyle(palette.textSecondary)
+    func body(content: Content) -> some View {
+        if isOn {
+            content.searchable(
+                text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: L("Search in document")
+            )
+        } else {
+            content
         }
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
-        .task(id: page) { picture = await model.renderer.image(page: page, pixels: 440) }
     }
 }
 
@@ -230,9 +174,7 @@ private struct DerivationRow: View {
         }
         .padding(.vertical, AmgiSpacing.xs)
         .task(id: derivation.id) {
-            formula = await model.renderer.image(
-                page: derivation.page, region: derivation.rect, pixels: min(derivation.rect.width * 2, 1400)
-            )
+            formula = await model.picture(page: derivation.page, rect: derivation.rect)
         }
     }
 }

@@ -96,8 +96,8 @@ struct HomeTests {
             $0.deckID = 7
             $0.colorName = "teal"
         }
-        let note = try store.files.createNote("Week 1", in: folder)
-        _ = try store.open(note, of: folder)
+        let notebook = try store.files.createNotebook("Week 1", in: folder)
+        _ = try store.open(notebook, of: folder)
         #expect(LastOpened.load(from: store).map(\.file.name) == ["Week 1"])
 
         store.startRenaming(folder)
