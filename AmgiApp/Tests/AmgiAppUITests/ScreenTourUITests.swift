@@ -18,7 +18,8 @@ final class ScreenTourUITests: TourCase {
         for place in ["Cards", "All Cards", "Plan", "Stats", "Settings", "Reinforcement Learning", "Search"] {
             open(place)
             shot("menu-2-\(place.lowercased())", settle: 2)
-            XCTAssertFalse(app.tabBars.buttons["Home"].firstMatch.isHittable, "The bar on top shows on \(place)")
+            let onTop = app.tabBars.buttons["Home"].firstMatch
+            XCTAssertFalse(onTop.exists && onTop.isHittable, "The bar on top shows on \(place)")
             XCTAssertEqual(app.buttons.matching(identifier: "menu.show").count, 0, "A second menu button on \(place)")
         }
         tap(app.buttons["menu.hide"].firstMatch)
