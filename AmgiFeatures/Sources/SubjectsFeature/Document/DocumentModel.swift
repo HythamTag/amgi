@@ -64,6 +64,7 @@ final class DocumentModel: Identifiable {
     /// button takes back.
     @ObservationIgnored var middle: (() -> PageSpot?)?
     @ObservationIgnored var history: ((InkKey) -> UndoManager?)?
+    @ObservationIgnored var zoomBoard: ((BoardZoom) -> Void)?
     @ObservationIgnored var undoTyping: ((_ isRedo: Bool) -> Void)?
 
     /// `nil` for a notebook.
@@ -99,7 +100,8 @@ final class DocumentModel: Identifiable {
     }
 
     private static func layout(of index: WritingIndex, slides: [CGSize]) -> PaperLayout {
-        PaperLayout(slides: index.notebook?.pages.map(\.size) ?? slides, space: index.space)
+        if let notebook = index.notebook, notebook.isBoard { return PaperLayout(board: notebook.pages[0].size) }
+        return PaperLayout(slides: index.notebook?.pages.map(\.size) ?? slides, space: index.space)
     }
 
     var pageCount: Int { layout.pages.count }
@@ -357,6 +359,7 @@ final class DocumentModel: Identifiable {
     /// A page that is longer than a sheet, or has paper below it, grows before
     /// the writing reaches its end. A notebook gets its next page instead.
     func contentChanged(on page: Int) {
+        if isBoard { return growBoard() }
         guard layout.pages.indices.contains(page) else { return }
         let end = lastContent(on: page), height = layout.pages[page].height
         guard end > 0 else { return }

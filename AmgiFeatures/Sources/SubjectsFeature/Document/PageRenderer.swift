@@ -78,7 +78,8 @@ final class PageArtist {
         switch look.base {
         case .pdf(let url, let page): document(at: url)?.page(at: page)?.drawOnPaper(context)
         case .paper(let paper):
-            PaperPrint(paper, size: look.size).draw(in: context, on: paper.tint, visible: visible ?? CGRect(origin: .zero, size: look.size))
+            PaperPrint(paper, size: look.size, part: visible)
+                .draw(in: context, on: paper.tint, visible: visible ?? CGRect(origin: .zero, size: look.size))
         }
         for item in look.items where visible?.intersects(item.shownRect) != false {
             ItemArtist(item: item, folder: look.folder, paper: look.tint).draw(in: context)
@@ -113,6 +114,14 @@ actor PageRenderer {
         }
     }
 
+    /// All the ink of a page, without paper.
+    func ink(_ key: InkKey, in folder: WritingFolder, isDark: Bool) -> (picture: UIImage, rect: CGRect)? {
+        guard let data = folder.ink(key), let drawing = try? PKDrawing(data: data), !drawing.strokes.isEmpty else { return nil }
+        let rect = drawing.bounds.insetBy(dx: -8, dy: -8)
+        guard rect.width >= 1, rect.height >= 1 else { return nil }
+        return (drawing.picture(of: rect, scale: min(2000 / max(rect.width, rect.height), 1), isDark: isDark), rect)
+    }
+
     func firstPage(of document: URL, pixels: CGFloat) -> UIImage? {
         guard let page = artist.document(at: document)?.page(at: 0) else { return nil }
         let size = PaperLayout.slide(for: page.shownSize)
@@ -133,10 +142,15 @@ actor PageRenderer {
             guard let slide = artist.document(at: file.url)?.page(at: page) else { return nil }
             size = PaperLayout.slide(for: slide.shownSize)
         }
-        let region = CGRect(x: 0, y: 0, width: size.width, height: min(size.height, NotebookPage.sheetHeight))
+        let ink = folder.ink(index.key(of: page))
+        var region = CGRect(x: 0, y: 0, width: size.width, height: min(size.height, NotebookPage.sheetHeight))
+        if index.notebook?.isBoard == true {
+            let middle = CGRect(x: size.width / 2, y: size.height / 2, width: 0, height: 0)
+            region = index.contentRect(of: page, ink: ink.flatMap { try? PKDrawing(data: $0) }) ?? middle
+            region = region.insetBy(dx: min(-40, (region.width - 1000) / 2), dy: min(-40, (region.height - 500) / 2))
+        }
         return image(
-            of: index.fullLook(of: page, size: size, document: file.url, folder: folder.url), region: region, pixels: pixels,
-            ink: folder.ink(index.key(of: page))
+            of: index.fullLook(of: page, size: size, document: file.url, folder: folder.url), region: region, pixels: pixels, ink: ink
         )
     }
 }

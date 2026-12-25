@@ -34,9 +34,13 @@ struct PaperPrint: Equatable, Sendable {
 
     private let size: CGSize
     private let step: CGFloat
+    /// A board has far more lines than a picture of a part of it.
+    private let part: CGRect
 
-    init(_ paper: Paper, size: CGSize) {
+    /// `part` leaves out lines and dots beside it.
+    init(_ paper: Paper, size: CGSize, part: CGRect? = nil) {
         self.size = size
+        self.part = (part ?? .infinite).intersection(CGRect(origin: .zero, size: size))
         step = max(CGFloat(paper.distance), 1) * Self.millimetre
         addPattern(paper.pattern)
         if let template = paper.template { add(template) }
@@ -61,25 +65,29 @@ struct PaperPrint: Equatable, Sendable {
             addRows(step, .line)
             addColumns(step, .line)
         case .dots:
-            for y in Self.places(step, below: size.height) {
-                dots += Self.places(step, below: size.width).map { CGPoint(x: $0, y: y) }
-            }
+            let columns = columns(step)
+            for y in rows(step) { dots += columns.map { CGPoint(x: $0, y: y) } }
         }
     }
 
-    /// Multiples of `step` between the two edges.
-    private static func places(_ step: CGFloat, below end: CGFloat) -> [CGFloat] {
+    /// Multiples of `step` between the two edges and near the part.
+    private static func places(_ step: CGFloat, below end: CGFloat, from low: CGFloat, to high: CGFloat) -> [CGFloat] {
         guard step > 0, end > step else { return [] }
+        let first = max(Int((low / step).rounded(.down)), 1), last = min(Int((high / step).rounded(.up)), Int((end / step).rounded(.up)))
+        guard first <= last else { return [] }
         // The last one would lie on the edge itself.
-        return (1...max(Int((end / step).rounded(.up)) - 1, 1)).map { CGFloat($0) * step }.filter { $0 < end - 0.5 }
+        return (first...last).map { CGFloat($0) * step }.filter { $0 < end - 0.5 }
     }
 
+    private func rows(_ step: CGFloat) -> [CGFloat] { Self.places(step, below: size.height, from: part.minY, to: part.maxY) }
+    private func columns(_ step: CGFloat) -> [CGFloat] { Self.places(step, below: size.width, from: part.minX, to: part.maxX) }
+
     private mutating func addRows(_ step: CGFloat, _ ink: PaperInk) {
-        for y in Self.places(step, below: size.height) { addRow(y, ink) }
+        for y in rows(step) { addRow(y, ink) }
     }
 
     private mutating func addColumns(_ step: CGFloat, _ ink: PaperInk) {
-        for x in Self.places(step, below: size.width) { addColumn(x, ink) }
+        for x in columns(step) { addColumn(x, ink) }
     }
 
     private mutating func addRow(_ y: CGFloat, _ ink: PaperInk, from left: CGFloat = 0, to right: CGFloat? = nil) {

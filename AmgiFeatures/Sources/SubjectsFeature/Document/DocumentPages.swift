@@ -21,6 +21,14 @@ struct DocumentPages: UIViewRepresentable {
         var target: PageTarget?
         var allowsFinger: Bool
         var accent: Color
+
+        /// Where a board is scrolled to comes from the screen itself. If it
+        /// counted as a change, the board would jump back to typed words.
+        fileprivate var withoutPlace: Content {
+            var new = self
+            new.index.boardView = nil
+            return new
+        }
     }
 
     let model: DocumentModel
@@ -58,13 +66,20 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     private var isSettling = false
 
     /// Points on screen for one point on paper, without a pinch in progress.
-    private var scale: CGFloat { max(bounds.width, 1) / layout.size.width * zoom }
+    private var scale: CGFloat { max(bounds.width, 1) / PaperLayout.screenWidth * zoom }
+
+    /// A page is never narrower than the screen, and a board never smaller.
+    private var minimumZoom: CGFloat {
+        guard layout.isBoard, bounds.width > 0 else { return 1 }
+        let whole = max(bounds.width / layout.size.width, bounds.height / layout.size.height)
+        return max(whole * PaperLayout.screenWidth / bounds.width, BoardView.smallest)
+    }
 
     private var isWriting: Bool { pages.values.contains { $0.isWriting } }
 
     init(model: DocumentModel, content: DocumentPages.Content) {
         self.model = model
-        self.content = content
+        self.content = content.withoutPlace
         layout = content.layout
         super.init(frame: .zero)
         clipsToBounds = true
@@ -81,6 +96,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         addSubview(formulaPicker)
         model.middle = { [weak self] in self?.middle }
         model.history = { [weak self] in self?.history(of: $0) }
+        model.zoomBoard = { [weak self] in self?.zoomBoard($0) }
         apply(content)
     }
 
@@ -93,6 +109,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     // MARK: Changes from the model
 
     func show(_ new: DocumentPages.Content) {
+        let new = new.withoutPlace
         guard new != content else { return }
         content = new
         apply(new)
@@ -136,6 +153,10 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     /// up.
     private func makeRoomForTyping() {
         let isTyping = content.typing != nil
+        if layout.isBoard, laidOutWidth > 0, zoom < 0.7, let item = model.item(content.typing?.item) {
+            show(BoardView(center: CGPoint(x: item.rect.midX, y: item.rect.midY), zoom: 1))
+            noteBoardView()
+        }
         let room = isTyping ? max(bounds.height * 0.6, WritingTools.paletteHeight) : WritingTools.paletteHeight
         if scrollView.contentInset.bottom != room { scrollView.contentInset.bottom = room }
         guard let page = pages.values.first(where: { $0.typingFrame != nil }), let frame = page.typingFrame else { return }
@@ -185,6 +206,13 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         guard let target = content.target, target != shownTarget, laidOutWidth > 0,
               layout.pages.indices.contains(target.page) else { return }
         shownTarget = target
+        if layout.isBoard {
+            guard let rect = target.rect else { return }
+            show(BoardView.around(rect, screen: bounds.size, zoom: max(zoom, 0.7)))
+            noteBoardView()
+            for page in pages.values { showMarks(on: page) }
+            return
+        }
         let page = layout.pages[target.page]
         var top = page.minY - PaperLayout.gap
         var left: CGFloat = 0
@@ -214,12 +242,12 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let top = topOnPaper
+        let top = topOnPaper, board = shownBoard ?? model.boardView
         scrollView.frame = bounds
         formulaPicker.frame = bounds
         guard bounds.width > 0 else { return }
         if bounds.width != laidOutWidth {
-            settle(at: laidOutWidth > 0 ? top : .zero)
+            if layout.isBoard { show(board) } else { settle(at: laidOutWidth > 0 ? top : .zero) }
             laidOutWidth = bounds.width
             goToTarget()
             returnPalette()
@@ -231,8 +259,43 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     /// What is at the top left corner of the screen.
     private var topOnPaper: CGPoint {
         guard laidOutWidth > 0 else { return .zero }
-        let scale = laidOutWidth / layout.size.width * zoom
+        let scale = laidOutWidth / PaperLayout.screenWidth * zoom
         return CGPoint(x: scrollView.contentOffset.x / scale, y: scrollView.contentOffset.y / scale)
+    }
+
+    // MARK: Boards
+
+    private var shownBoard: BoardView? {
+        guard layout.isBoard, laidOutWidth > 0 else { return nil }
+        let scale = laidOutWidth / PaperLayout.screenWidth * zoom
+        return BoardView(center: CGPoint(x: scrollView.bounds.midX / scale, y: scrollView.bounds.midY / scale), zoom: zoom)
+    }
+
+    private func show(_ view: BoardView) {
+        zoom = min(max(view.zoom, minimumZoom), BoardView.largest)
+        settle(at: CGPoint(x: view.center.x - bounds.width / 2 / scale, y: view.center.y - bounds.height / 2 / scale))
+    }
+
+    /// It opens at the same place the next time.
+    private func noteBoardView() {
+        guard scrollView.zoomScale == 1, let view = shownBoard else { return }
+        // Not while SwiftUI is still updating this view.
+        Task { [model] in model.boardShows(view) }
+    }
+
+    private func zoomBoard(_ wish: BoardZoom) {
+        guard layout.isBoard, laidOutWidth > 0, scrollView.zoomScale == 1 else { return }
+        switch wish {
+        case .to(let new):
+            scrollView.setZoomScale(min(max(new, minimumZoom), BoardView.largest) / zoom, animated: true)
+        case .all:
+            guard let content = model.contentRect else { return }
+            let view = BoardView.around(content, screen: bounds.size, zoom: 1)
+            let size = CGSize(width: bounds.width * zoom / view.zoom, height: bounds.height * zoom / view.zoom)
+            scrollView.zoom(to: CGRect(
+                x: view.center.x * scale - size.width / 2, y: view.center.y * scale - size.height / 2, width: size.width, height: size.height
+            ), animated: true)
+        }
     }
 
     /// Lays all pages out at the present scale, with `top` in the corner.
@@ -245,7 +308,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         scrollView.contentSize = paper.frame.size
         for page in pages.values { place(page) }
         scrollView.contentOffset = allowed(CGPoint(x: top.x * scale, y: top.y * scale))
-        scrollView.minimumZoomScale = 1 / zoom
+        scrollView.minimumZoomScale = minimumZoom / zoom
         scrollView.maximumZoomScale = Self.maximumZoom / zoom
         isSettling = false
         updatePages()
@@ -296,9 +359,13 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     /// The canvases stay where they are during a pinch.
     private func showInk() {
         let pinch = scrollView.zoomScale
-        for page in pages.values where pinch == 1 || !page.showsInk {
-            let corner = CGPoint(x: scrollView.contentOffset.x / pinch, y: scrollView.contentOffset.y / pinch)
-            page.showInk(visible: CGRect(origin: corner, size: bounds.size).offsetBy(dx: -page.frame.minX, dy: -page.frame.minY))
+        let corner = CGPoint(x: scrollView.contentOffset.x / pinch, y: scrollView.contentOffset.y / pinch)
+        for page in pages.values {
+            let visible = CGRect(origin: corner, size: bounds.size).offsetBy(dx: -page.frame.minX, dy: -page.frame.minY)
+            if pinch == 1 || !page.showsInk { page.showInk(visible: visible) }
+            guard layout.isBoard else { continue }
+            let seen = CGSize(width: bounds.width / pinch, height: bounds.height / pinch)
+            page.showBoard(visible: CGRect(origin: visible.origin, size: seen), pinch: pinch)
         }
     }
 
@@ -347,13 +414,21 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         guard pinch != 1 else { return }
         let now = scale * pinch
         let top = CGPoint(x: scrollView.contentOffset.x / now, y: scrollView.contentOffset.y / now)
-        zoom = min(max(zoom * pinch, 1), Self.maximumZoom)
+        zoom = min(max(zoom * pinch, minimumZoom), Self.maximumZoom)
         settle(at: top)
+        noteBoardView()
     }
 
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { loadDetails() }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { settled() }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate { loadDetails() }
+        if !decelerate { settled() }
+    }
+
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { settled() }
+
+    private func settled() {
+        loadDetails()
+        noteBoardView()
     }
 }

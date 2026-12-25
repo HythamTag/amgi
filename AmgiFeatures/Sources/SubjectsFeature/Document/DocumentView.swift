@@ -160,7 +160,11 @@ struct DocumentView: View {
                         item: Binding(get: { model.piece }, set: { model.piece = $0 }),
                         attachmentAnchor: .rect(.rect(loopFrame))
                     ) { piece in
-                        PieceMenu { choose($0, for: piece) }
+                        PieceMenu(isOnBoard: model.isBoard) { choose($0, for: piece) }
+                    }
+                    // On an iPhone the pens lie along the lower edge.
+                    .overlay(alignment: isWide || model.mode != .write ? .bottomTrailing : .topTrailing) {
+                        if model.isBoard, !model.isLooping { BoardZoomBar(model: model) }
                     }
                     .overlay(alignment: .top) { if model.isLooping { loopHint } }
                     .overlay(alignment: .top) { if model.mode == .test, !model.isLooping { testHint } }
@@ -227,13 +231,13 @@ struct DocumentView: View {
                         .amgiFont(.bodyEmphasis)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
-                    Text("Page \(model.currentPage + 1) of \(model.pageCount)", bundle: .module)
+                    Text(model.isBoard ? L("Board") : L("Page \(model.currentPage + 1) of \(model.pageCount)"))
                         .amgiFont(.micro, .monospacedDigits)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityHint(L("Shows all pages"))
+            .accessibilityHint(model.isBoard ? L("Shows what is on this board") : L("Shows all pages"))
         }
         if sizeClass != .compact {
             ToolbarItem(placement: .principal) {
@@ -264,7 +268,7 @@ struct DocumentView: View {
         }
     }
 
-    private var canAdd: Bool { model.mode == .write || model.isNotebook }
+    private var canAdd: Bool { model.mode == .write || (model.isNotebook && !model.isBoard) }
 
     private var modePicker: some View {
         Picker(L("Mode"), selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
@@ -282,28 +286,20 @@ struct DocumentView: View {
                 if canAdd { Menu(L("Add"), systemImage: "plus") { newItems } }
             }
             Section {
-                let isBookmarked = model.index.bookmarks.contains(model.currentPage)
-                Button(
-                    isBookmarked ? L("Remove Bookmark") : L("Bookmark This Page"),
-                    systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
-                ) { model.toggleBookmark(model.currentPage) }
-                Button(model.canSearch ? L("Pages and Search") : L("All Pages"), systemImage: "square.grid.2x2") { show(.pages) }
-                    .keyboardShortcut("f", modifiers: .command)
-                Button(L("Derivations"), systemImage: "function") { show(.derivations) }
+                if model.isBoard {
+                    Button(L("Find and Go To…"), systemImage: "magnifyingglass") { show(.pages) }
+                        .keyboardShortcut("f", modifiers: .command)
+                        .accessibilityIdentifier("board.contents")
+                } else {
+                    pageItems
+                }
             }
             Section {
                 if model.isNotebook {
                     Button(L("Paper…"), systemImage: "squareshape.split.3x3") { paperPage = PaperPage(id: model.currentPage) }
                         .accessibilityIdentifier("notebook.paper")
                 }
-                Button(model.isNotebook ? L("Make This Page Longer") : L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") {
-                    model.addSpace(below: model.currentPage)
-                }
-                if model.canRemoveSpace(below: model.currentPage) {
-                    Button(L("Remove Empty Space"), systemImage: "rectangle.compress.vertical") {
-                        model.removeSpace(below: model.currentPage)
-                    }
-                }
+                if !model.isBoard { spaceItems }
                 Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() }
                 Toggle(isOn: Binding(get: { model.tools.allowsFinger }, set: { model.tools.setAllowsFinger($0) })) {
                     Label(L("Draw with Finger"), systemImage: "hand.draw")
@@ -315,10 +311,12 @@ struct DocumentView: View {
                 }
                 .disabled(isExporting)
                 if model.isNotebook {
-                    Button(L("Cover and Colour…"), systemImage: "book.closed") { changesCover = true }
+                    Button(model.isBoard ? L("Colour of the Board…") : L("Cover and Colour…"), systemImage: model.isBoard ? "paintpalette" : "book.closed") {
+                        changesCover = true
+                    }
                 }
             }
-            if model.isNotebook {
+            if model.isNotebook, !model.isBoard {
                 Section {
                     Button(L("Delete This Page"), systemImage: "trash", role: .destructive, action: deletePage)
                 }
@@ -330,9 +328,33 @@ struct DocumentView: View {
     }
 
     @ViewBuilder
+    private var pageItems: some View {
+        let isBookmarked = model.index.bookmarks.contains(model.currentPage)
+        Button(
+            isBookmarked ? L("Remove Bookmark") : L("Bookmark This Page"),
+            systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
+        ) { model.toggleBookmark(model.currentPage) }
+        Button(model.canSearch ? L("Pages and Search") : L("All Pages"), systemImage: "square.grid.2x2") { show(.pages) }
+            .keyboardShortcut("f", modifiers: .command)
+        Button(L("Derivations"), systemImage: "function") { show(.derivations) }
+    }
+
+    @ViewBuilder
+    private var spaceItems: some View {
+        Button(model.isNotebook ? L("Make This Page Longer") : L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") {
+            model.addSpace(below: model.currentPage)
+        }
+        if model.canRemoveSpace(below: model.currentPage) {
+            Button(L("Remove Empty Space"), systemImage: "rectangle.compress.vertical") {
+                model.removeSpace(below: model.currentPage)
+            }
+        }
+    }
+
+    @ViewBuilder
     private var newItems: some View {
         if model.mode == .write {
-            Section(L("On This Page")) {
+            Section(model.isBoard ? L("On This Board") : L("On This Page")) {
                 Button(L("Text"), systemImage: "character.textbox") { model.addText() }
                     .accessibilityIdentifier("subjects.add.text")
                 Button(L("Sticky Note"), systemImage: "note.text") { model.addNote() }
@@ -348,7 +370,7 @@ struct DocumentView: View {
                 .accessibilityIdentifier("subjects.add.paste")
             }
         }
-        if model.isNotebook { newPageItems }
+        if model.isNotebook, !model.isBoard { newPageItems }
     }
 
     @ViewBuilder
@@ -424,7 +446,7 @@ struct DocumentView: View {
                     shared = Shared(item: picture)
                 } else {
                     ItemClipboard.copy(picture, from: model.source(of: piece))
-                    show(message: L("Copied. Put it on any page with + and Paste."))
+                    show(message: L("Copied. Put it on any page or board with + and Paste."))
                 }
             }
         }

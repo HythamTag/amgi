@@ -29,6 +29,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var items: [PageItem] = []
     /// The pages of a notebook. A PDF brings its own.
     var notebook: Notebook?
+    /// What was on screen last on a board.
+    var boardView: BoardView?
 
     init(
         derivations: [Derivation] = [], space: [Int: CGFloat] = [:], lastPage: Int = 0, covers: [Cover] = [],
@@ -54,6 +56,7 @@ struct WritingIndex: Codable, Equatable, Sendable {
         bookmarks = try values.decodeIfPresent(Set<Int>.self, forKey: .bookmarks) ?? []
         items = try values.decodeIfPresent(Readable<PageItem>.self, forKey: .items)?.elements ?? []
         notebook = try values.decodeIfPresent(Notebook.self, forKey: .notebook)
+        boardView = try? values.decode(BoardView.self, forKey: .boardView)
     }
 
     /// The PDFs, formulas and pictures that its pages show, also the deleted

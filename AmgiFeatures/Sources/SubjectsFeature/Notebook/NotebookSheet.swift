@@ -44,7 +44,29 @@ struct NotebookCover: View {
     }
 }
 
-/// Makes a notebook, or changes the cover of one.
+/// A board in a folder: wide, without a back.
+struct BoardCover: View {
+    let tint: FolderTint
+
+    @Environment(\.palette) private var palette
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        tint.color(in: scheme)
+            .overlay {
+                Image(systemName: "scribble.variable")
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(palette.textPrimary)
+                    .padding(AmgiSpacing.xs)
+            }
+            .aspectRatio(4 / 3, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: AmgiSpacing.xs))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Makes a notebook or a board, or changes the cover of one.
 struct NotebookSheet: View {
     enum Purpose {
         /// `folder` is where it will be.
@@ -63,15 +85,18 @@ struct NotebookSheet: View {
     @FocusState private var isNaming: Bool
 
     /// The paper of the last notebook is the first choice for the next one.
-    @AppStorage("subjects.newPaper") private var lastPaper: Data?
+    @AppStorage private var lastPaper: Data?
 
     /// The four that most notebooks have. The others are one tap away.
-    private static let usual: [PaperPattern] = [.empty, .lines, .squares, .dots]
+    private var usual: [PaperPattern] { isBoard ? PaperPattern.forBoards : [.empty, .lines, .squares, .dots] }
+    private let isBoard: Bool
 
     init(purpose: Purpose, notebook: Notebook = .new(), onDone: @escaping (_ name: String, Notebook) -> Void) {
         self.purpose = purpose
         self.onDone = onDone
+        isBoard = notebook.isBoard
         _notebook = State(initialValue: notebook)
+        _lastPaper = AppStorage(notebook.isBoard ? "subjects.newBoardPaper" : "subjects.newPaper")
     }
 
     private var isNew: Bool { if case .new = purpose { true } else { false } }
@@ -86,9 +111,15 @@ struct NotebookSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    NotebookCover(tint: notebook.cover, name: shownName)
-                        .frame(maxWidth: .infinity, maxHeight: 190)
-                        .listRowBackground(palette.background)
+                    Group {
+                        if isBoard {
+                            BoardCover(tint: notebook.cover).frame(maxHeight: 110)
+                        } else {
+                            NotebookCover(tint: notebook.cover, name: shownName).frame(maxHeight: 190)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(palette.background)
                     if isNew {
                         TextField(L("Name"), text: $name)
                             .focused($isNaming)
@@ -105,37 +136,47 @@ struct NotebookSheet: View {
                     Section {
                         papers
                         DisclosureGroup(L("Colour, Distance and More"), isExpanded: $showsAllPapers) {
-                            PaperPicker(paper: $notebook.paper).padding(.vertical, AmgiSpacing.sm)
+                            PaperPicker(paper: $notebook.paper, patterns: isBoard ? usual : PaperPattern.allCases)
+                                .padding(.vertical, AmgiSpacing.sm)
                         }
                     } header: {
                         Text("Paper", bundle: .module)
                     } footer: {
-                        Text("You can change the paper of every page later.", bundle: .module)
+                        Text(isBoard
+                            ? L("A board has no pages. It is one large free paper for ideas, drawings and pieces of slides.")
+                            : L("You can change the paper of every page later."))
                     }
                     .groupedRows()
                 }
-                Section {
-                    Toggle(L("New pages come by themselves"), isOn: $notebook.growsByItself)
-                } footer: {
-                    Text("When you reach the end of the last page, the next one is already there.", bundle: .module)
+                if !isBoard {
+                    Section {
+                        Toggle(L("New pages come by themselves"), isOn: $notebook.growsByItself)
+                    } footer: {
+                        Text("When you reach the end of the last page, the next one is already there.", bundle: .module)
+                    }
+                    .groupedRows()
                 }
-                .groupedRows()
             }
             .groupedPage()
-            .navigationTitle(isNew ? L("New Notebook") : L("Cover and Colour"))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isNew ? L("Make Notebook") : L("Save"), action: save)
+                    Button(isNew ? (isBoard ? L("Make Board") : L("Make Notebook")) : L("Save"), action: save)
                         .disabled(!canSave)
                         .accessibilityIdentifier("notebook.save")
                 }
             }
         }
         .onAppear(perform: start)
+    }
+
+    private var title: String {
+        guard isNew else { return isBoard ? L("Colour of the Board") : L("Cover and Colour") }
+        return isBoard ? L("New Board") : L("New Notebook")
     }
 
     private func start() {
@@ -146,7 +187,7 @@ struct NotebookSheet: View {
 
     private var papers: some View {
         HStack(alignment: .top, spacing: AmgiSpacing.md) {
-            ForEach(Self.usual) { pattern in
+            ForEach(usual) { pattern in
                 PaperTile(title: pattern.label, isChosen: notebook.paper.pattern == pattern, height: 84) {
                     notebook.paper.choose(pattern)
                 } picture: {
@@ -176,7 +217,7 @@ struct NotebookSheet: View {
         guard canSave else { return }
         if isNew {
             lastPaper = try? JSONEncoder().encode(notebook.paper)
-            notebook.pages = [NotebookPage(paper: notebook.paper)]
+            notebook.pages = [isBoard ? .board(paper: notebook.paper) : NotebookPage(paper: notebook.paper)]
         }
         dismiss()
         onDone(name, notebook)

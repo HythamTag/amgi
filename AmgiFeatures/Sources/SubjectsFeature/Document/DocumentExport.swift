@@ -17,6 +17,8 @@ struct DocumentExport: Sendable {
         var look: PageLook?
         /// With the extra paper below.
         var size: CGSize
+        /// Of a board only the part with something on it.
+        var region: CGRect?
         var ink: Data?
         /// Marks of derivations, at the end of their formula.
         var marks: [(number: Int, at: CGPoint)] = []
@@ -52,7 +54,7 @@ struct DocumentExport: Sendable {
             for page in pages {
                 // The pictures of a hundred pages at once would not fit into memory.
                 autoreleasepool {
-                    if let look = page.look, !isTooLong(look) {
+                    if let look = page.look, page.region != nil || !isTooLong(look) {
                         draw(page, on: look, by: artist, in: context)
                     } else {
                         drawSheets(page, by: artist, in: context)
@@ -69,18 +71,20 @@ struct DocumentExport: Sendable {
     }
 
     private func begin(_ size: CGSize, in context: UIGraphicsPDFRendererContext) -> CGContext {
-        let size = CGSize(width: size.width * Self.scale, height: size.height * Self.scale)
+        // Longer than 200 inches a page of a PDF can't be.
+        let scale = min(Self.scale, 14_000 / max(size.width, size.height, 1))
+        let size = CGSize(width: size.width * scale, height: size.height * scale)
         context.beginPage(withBounds: CGRect(origin: .zero, size: size), pageInfo: [:])
-        context.cgContext.scaleBy(x: Self.scale, y: Self.scale)
+        context.cgContext.scaleBy(x: scale, y: scale)
         return context.cgContext
     }
 
     private func draw(_ page: Page, on look: PageLook, by artist: PageArtist, in context: UIGraphicsPDFRendererContext) {
-        let paper = begin(page.size, in: context)
-        artist.draw(look, in: paper)
-        if let drawing = drawing(page.ink) {
-            draw(drawing, from: CGRect(origin: .zero, size: page.size), at: .zero, isDark: look.tint.isDark)
-        }
+        let region = page.region ?? CGRect(origin: .zero, size: page.size)
+        let paper = begin(region.size, in: context)
+        paper.translateBy(x: -region.minX, y: -region.minY)
+        artist.draw(look, in: paper, visible: page.region)
+        if let drawing = drawing(page.ink) { draw(drawing, from: region, at: region.origin, isDark: look.tint.isDark) }
         for mark in page.marks { draw(mark.number, at: mark.at) }
     }
 
@@ -176,12 +180,14 @@ struct DocumentExport: Sendable {
     private func draw(_ drawing: PKDrawing, from rect: CGRect, at origin: CGPoint, isDark: Bool) {
         let part = rect.intersection(drawing.bounds.insetBy(dx: -8, dy: -8))
         guard !part.isNull, part.width > 0, part.height > 0 else { return }
-        var strip = CGRect(x: part.minX, y: part.minY, width: part.width, height: 0)
-        while part.maxY - strip.maxY > 0.5 {
-            strip = CGRect(x: part.minX, y: strip.maxY, width: part.width, height: min(Self.sheet.height, part.maxY - strip.maxY))
-            autoreleasepool {
-                drawing.picture(of: strip, scale: 3, isDark: isDark)
-                    .draw(in: strip.offsetBy(dx: origin.x - rect.minX, dy: origin.y - rect.minY))
+        let most = Self.sheet.height
+        for y in stride(from: part.minY, to: part.maxY - 0.5, by: most) {
+            for x in stride(from: part.minX, to: part.maxX - 0.5, by: most) {
+                let piece = CGRect(x: x, y: y, width: min(most, part.maxX - x), height: min(most, part.maxY - y))
+                autoreleasepool {
+                    drawing.picture(of: piece, scale: 3, isDark: isDark)
+                        .draw(in: piece.offsetBy(dx: origin.x - rect.minX, dy: origin.y - rect.minY))
+                }
             }
         }
     }
@@ -207,7 +213,7 @@ extension DocumentModel {
             let own = derivations[number] ?? []
             let look = fullLook(of: number), ink = inkData(of: number)
             pages.append(DocumentExport.Page(
-                look: look, size: paper.size, ink: ink,
+                look: look, size: paper.size, region: isBoard ? boardExport : nil, ink: ink,
                 marks: own.map {
                     (index.number(of: $0), CGPoint(x: min($0.rect.maxX + 20, paper.width - 15), y: max($0.rect.midY, 15)))
                 }
@@ -221,6 +227,15 @@ extension DocumentModel {
             }
         }
         return DocumentExport(name: isNotebook ? file.name : L("\(file.name) with notes"), pages: pages)
+    }
+
+    /// Everything on a board with a little paper around it.
+    private var boardExport: CGRect {
+        guard let content = contentRect else {
+            let sheet = DocumentExport.sheet
+            return CGRect(x: (layout.size.width - sheet.width) / 2, y: (layout.size.height - sheet.height) / 2, width: sheet.width, height: sheet.height)
+        }
+        return content.insetBy(dx: -60, dy: -60).intersection(CGRect(origin: .zero, size: layout.size))
     }
 
     func export(_ numbers: Set<Int>? = nil) async throws -> URL {

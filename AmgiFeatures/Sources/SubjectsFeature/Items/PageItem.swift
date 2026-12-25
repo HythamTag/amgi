@@ -150,7 +150,9 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
     /// and never wider than most of the page.
     static func rect(for size: CGSize, around center: CGPoint, on page: CGSize, widest: CGFloat = 0.6) -> CGRect {
         guard size.width > 0, size.height > 0 else { return CGRect(origin: center, size: .zero) }
-        let factor = min(1, page.width * widest / size.width, page.height * 0.8 / size.height)
+        // A board is large, but a picture on it should not be.
+        let sheet = CGSize(width: min(page.width, PaperLayout.pageWidth), height: min(page.height, NotebookPage.sheetHeight))
+        let factor = min(1, sheet.width * widest / size.width, sheet.height * 0.8 / size.height)
         let shown = CGSize(width: size.width * factor, height: size.height * factor)
         return inside(
             CGRect(x: center.x - shown.width / 2, y: center.y - shown.height / 2, width: shown.width, height: shown.height),

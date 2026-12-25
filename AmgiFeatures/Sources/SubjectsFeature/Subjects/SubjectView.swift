@@ -41,7 +41,7 @@ package struct SubjectView: View {
     @State private var hasLoadedDeck = false
     @State private var opened: DocumentModel?
     @State private var isAdding = false
-    @State private var makesNotebook = false
+    @State private var newNotebook: NewNotebook?
     @State private var picksDeck = false
     @State private var renamed: SubjectFile?
     @State private var newName = ""
@@ -56,6 +56,11 @@ package struct SubjectView: View {
 
     private var files: SubjectFiles { store.files }
     private var settings: SubjectSettings { store.settings(of: subject) }
+
+    private enum NewNotebook: Identifiable {
+        case pages, board
+        var id: Self { self }
+    }
 
     /// The deck changes with the settings and with every sync.
     private struct DeckKey: Equatable {
@@ -92,8 +97,8 @@ package struct SubjectView: View {
         .sheet(isPresented: $picksDeck) {
             DeckPickerSheet(title: L("Cards of This Folder")) { connect($0.id, name: $0.name) }
         }
-        .sheet(isPresented: $makesNotebook) {
-            NotebookSheet(purpose: .new(folder: subject.name)) { name, notebook in
+        .sheet(item: $newNotebook) { kind in
+            NotebookSheet(purpose: .new(folder: subject.name), notebook: kind == .board ? .board() : .new()) { name, notebook in
                 perform { opened = try store.open(try files.createNotebook(name, notebook, in: subject), of: subject) }
             }
         }
@@ -156,7 +161,8 @@ package struct SubjectView: View {
     private var addMenu: some View {
         Menu {
             Button(L("PDFs or a Folder…"), systemImage: "doc.badge.plus") { isAdding = true }
-            Button(L("New Notebook…"), systemImage: "book.closed") { makesNotebook = true }
+            Button(L("New Notebook…"), systemImage: "book.closed") { newNotebook = .pages }
+            Button(L("New Board…"), systemImage: "scribble.variable") { newNotebook = .board }
         } label: {
             Label(L("Add"), systemImage: "plus")
         }
@@ -289,15 +295,20 @@ package struct SubjectView: View {
         Section {
             ForEach(contents.notebooks) { file in
                 let notebook = files.writing(on: file, of: subject).loadIndex().notebook
-                fileRow(file, detail: notebook.map { L("\($0.pages.count) pages") }) {
-                    NotebookCover(tint: notebook?.cover ?? .blue).frame(height: 34)
+                if file.isBoard {
+                    fileRow(file, detail: L("Board")) { BoardCover(tint: notebook?.cover ?? .blue) }
+                } else {
+                    fileRow(file, detail: notebook.map { L("\($0.pages.count) pages") }) {
+                        NotebookCover(tint: notebook?.cover ?? .blue).frame(height: 34)
+                    }
                 }
             }
             if contents.notebooks.isEmpty {
-                Button { makesNotebook = true } label: { row(L("New Notebook…"), detail: nil) { symbol("plus") } }
+                Button { newNotebook = .pages } label: { row(L("New Notebook…"), detail: nil) { symbol("plus") } }
+                Button { newNotebook = .board } label: { row(L("New Board…"), detail: nil) { symbol("plus") } }
             }
         } header: {
-            Text("Notebooks", bundle: .module)
+            Text("Notebooks and Boards", bundle: .module)
         }
         .groupedRows()
     }

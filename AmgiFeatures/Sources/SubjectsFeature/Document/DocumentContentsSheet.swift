@@ -28,6 +28,10 @@ struct DocumentContentsSheet: View {
                     results
                 } else {
                     switch tab {
+                    case .pages where model.isBoard: BoardContents(model: model) { item in
+                        model.show(page: item.page, rect: item.rect)
+                        dismiss()
+                    }
                     case .pages: PagesGrid(model: model) { open($0) }
                     case .bookmarks: PagesGrid(model: model, onlyBookmarks: true) { open($0) }
                     case .derivations: derivations
@@ -49,7 +53,7 @@ struct DocumentContentsSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("Close")) { dismiss() }
                 }
-                ToolbarItem(placement: .principal) {
+                if !model.isBoard { ToolbarItem(placement: .principal) {
                     Picker(L("Show"), selection: $tab) {
                         Text("Pages", bundle: .module).tag(Tab.pages)
                         Text("Bookmarks", bundle: .module).tag(Tab.bookmarks)
@@ -57,7 +61,7 @@ struct DocumentContentsSheet: View {
                     }
                     .pickerStyle(.segmented)
                     .fixedSize()
-                }
+                } }
             }
         }
     }

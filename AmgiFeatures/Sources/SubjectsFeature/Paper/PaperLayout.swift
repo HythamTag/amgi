@@ -12,12 +12,23 @@ import CoreGraphics
 struct PaperLayout: Equatable, Sendable {
     static let pageWidth: CGFloat = 1000
     static let gap: CGFloat = 16
+    /// What a screen shows from edge to edge without a zoom.
+    static let screenWidth = pageWidth + 2 * gap
 
     /// The printed part of each page.
     let slides: [CGSize]
     /// Each page with its extra paper.
     let pages: [CGRect]
     let size: CGSize
+    /// Only one page, and it goes to the edges of the screen.
+    let isBoard: Bool
+
+    init(board: CGSize) {
+        slides = [board]
+        pages = [CGRect(origin: .zero, size: board)]
+        size = board
+        isBoard = true
+    }
 
     init(slides: [CGSize], space: [Int: CGFloat] = [:]) {
         self.slides = slides
@@ -27,7 +38,8 @@ struct PaperLayout: Equatable, Sendable {
             top = page.maxY + Self.gap
             return page
         }
-        size = CGSize(width: Self.pageWidth + 2 * Self.gap, height: top)
+        size = CGSize(width: Self.screenWidth, height: top)
+        isBoard = false
     }
 
     /// Size on paper of a page with this size in the PDF.

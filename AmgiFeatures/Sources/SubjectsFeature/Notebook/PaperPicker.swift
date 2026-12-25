@@ -67,13 +67,14 @@ struct PaperTile<Picture: View>: View {
 /// Pattern, colour and distance of the lines.
 struct PaperPicker: View {
     @Binding var paper: Paper
+    var patterns = PaperPattern.allCases
 
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.lg) {
             LazyVGrid(columns: Array(repeating: GridItem(spacing: AmgiSpacing.md, alignment: .top), count: 3), spacing: AmgiSpacing.md) {
-                ForEach(PaperPattern.allCases) { pattern in
+                ForEach(patterns) { pattern in
                     PaperTile(title: pattern.label, isChosen: paper.pattern == pattern, height: 68) {
                         paper.choose(pattern)
                     } picture: {

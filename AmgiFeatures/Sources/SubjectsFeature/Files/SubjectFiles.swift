@@ -23,7 +23,9 @@ struct SubjectFile: Identifiable, Hashable, Sendable {
 
     var id: String { folder + "/" + url.lastPathComponent }
     var name: String { url.deletingPathExtension().lastPathComponent }
+    /// Own paper: the pages of a notebook, or a board.
     var isNotebook: Bool { SubjectFiles.notebookExtensions.contains(url.pathExtension.lowercased()) }
+    var isBoard: Bool { url.pathExtension.lowercased() == SubjectFiles.boardExtension }
 }
 
 struct SubjectContents: Equatable, Sendable {
@@ -81,7 +83,10 @@ struct SubjectFiles: Sendable {
     static let notebooksFolder = "Notebooks"
     /// A notebook is a folder. The Files app shows it as one file.
     static let notebookExtension = "amginotebook"
-    static let notebookExtensions = [notebookExtension, OldNote.fileExtension]
+    static let boardExtension = "amgiboard"
+    static let notebookExtensions = [notebookExtension, boardExtension, OldNote.fileExtension]
+    /// Each of them is a folder that looks like one file.
+    private static let packages = [notebookExtension, boardExtension]
     private static let settingsFile = "subject.json"
 
     let root: URL
@@ -218,7 +223,7 @@ struct SubjectFiles: Sendable {
     func createNotebook(_ name: String, _ notebook: Notebook = .new(), in subject: Subject) throws -> SubjectFile {
         guard let name = Self.cleaned(name) else { throw SubjectFileError.emptyName }
         let folder = subject.url.appending(path: Self.notebooksFolder, directoryHint: .isDirectory)
-        let url = Self.freeURL(name, Self.notebookExtension, in: folder)
+        let url = Self.freeURL(name, notebook.isBoard ? Self.boardExtension : Self.notebookExtension, in: folder)
         try WritingFolder(url: url).save(WritingIndex(notebook: notebook))
         return SubjectFile(url: url, folder: Self.notebooksFolder)
     }
@@ -275,11 +280,11 @@ struct SubjectFiles: Sendable {
         ) else { return [] }
         var files: [SubjectFile] = []
         while let url = walker.nextObject() as? URL {
-            let isNotebook = url.pathExtension.lowercased() == Self.notebookExtension
+            let isPackage = Self.packages.contains(url.pathExtension.lowercased())
             if isFolder(url) {
-                if isNotebook || url.lastPathComponent == Self.writingFolder { walker.skipDescendants() }
-                if !isNotebook { continue }
-            } else if isNotebook {
+                if isPackage || url.lastPathComponent == Self.writingFolder { walker.skipDescendants() }
+                if !isPackage { continue }
+            } else if isPackage {
                 continue
             }
             let parents = url.deletingLastPathComponent().pathComponents.suffix(walker.level - 1)

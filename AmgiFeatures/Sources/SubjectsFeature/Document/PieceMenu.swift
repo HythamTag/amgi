@@ -36,13 +36,15 @@ struct PieceMenu: View {
         var identifier: String { "subjects.piece.\(self)" }
     }
 
+    /// Beside something on a board is paper enough.
+    var isOnBoard = false
     let onChoose: (Choice) -> Void
 
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(Choice.allCases) { choice in
+            ForEach(Choice.allCases.filter { $0 != .write || !isOnBoard }) { choice in
                 if choice == .copy { Divider() }
                 Button { onChoose(choice) } label: {
                     HStack(spacing: AmgiSpacing.md) {

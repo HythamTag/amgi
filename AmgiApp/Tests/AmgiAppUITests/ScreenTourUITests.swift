@@ -325,6 +325,41 @@ final class ScreenTourUITests: XCTestCase {
         shot("items-6-menu", settle: 2)
     }
 
+    func testBoard() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Board…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("Ideas for the exam")
+        shot("board-1-new", settle: 2)
+        name.typeText("\n")
+        let board = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(board.waitForExistence(timeout: 15))
+        write(on: board, from: 0.1, to: 0.4)
+        tap(app.buttons["notebook.add"].firstMatch)
+        shot("board-2-add")
+        tap(app.buttons["subjects.add.note"].firstMatch)
+        let text = app.textViews["subjects.item.text"].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 10))
+        text.typeText("ask: why is the variance so high?")
+        tap(app.buttons["subjects.item.done"].firstMatch)
+        shot("board-3-note", settle: 2)
+        tap(app.buttons["Smaller"].firstMatch)
+        shot("board-4-smaller", settle: 2)
+        tap(app.buttons["board.zoom"].firstMatch)
+        tap(app.buttons["board.zoom.all"].firstMatch)
+        shot("board-5-everything", settle: 2)
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        shot("board-6-menu")
+        tap(app.buttons["board.contents"].firstMatch)
+        shot("board-7-find", settle: 2)
+        tap(app.buttons["Close"].firstMatch)
+        tap(app.buttons["Close"].firstMatch)
+        shot("board-8-folder", settle: 2)
+    }
+
     private func loop(from start: CGVector, to end: CGVector, picture: String? = nil) {
         tap(app.buttons["subjects.loop"].firstMatch)
         if let picture { shot(picture) }

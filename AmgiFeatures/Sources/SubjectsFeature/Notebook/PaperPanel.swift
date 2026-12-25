@@ -20,7 +20,7 @@ struct PaperPanel: View {
     @Environment(\.palette) private var palette
     @State private var tab = Tab.paper
     @State private var paper: Paper
-    @State private var scope = PaperScope.page
+    @State private var scope: PaperScope
     /// All papers as they were. Another scope starts from here.
     @State private var before: Notebook
 
@@ -30,6 +30,8 @@ struct PaperPanel: View {
         self.onError = onError
         let notebook = model.index.notebook ?? Notebook()
         _before = State(initialValue: notebook)
+        // A board has only one page.
+        _scope = State(initialValue: notebook.isBoard ? .notebook : .page)
         _paper = State(initialValue: notebook.pages.indices.contains(page) ? notebook.pages[page].paper : notebook.paper)
     }
 
@@ -51,11 +53,13 @@ struct PaperPanel: View {
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("paper.done")
             }
-            Picker(L("Show"), selection: $tab) {
-                Text("Paper", bundle: .module).tag(Tab.paper)
-                Text("Templates", bundle: .module).tag(Tab.templates)
+            if !model.isBoard {
+                Picker(L("Show"), selection: $tab) {
+                    Text("Paper", bundle: .module).tag(Tab.paper)
+                    Text("Templates", bundle: .module).tag(Tab.templates)
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
             switch tab {
             case .paper: choices
             case .templates: TemplatePicker(model: model, page: page, paper: paper, onDone: { dismiss() }, onError: onError)
@@ -72,23 +76,29 @@ struct PaperPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: AmgiSpacing.lg) {
                 if isPrinted, scope == .page { printedNote }
-                PaperPicker(paper: $paper)
+                PaperPicker(paper: $paper, patterns: model.isBoard ? PaperPattern.forBoards : PaperPattern.allCases)
                     .disabled(isPrinted && scope == .page)
-                Divider()
-                VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
-                    Text("Use It For", bundle: .module)
-                        .amgiFont(.captionBold)
-                        .foregroundStyle(palette.textSecondary)
-                        .accessibilityAddTraits(.isHeader)
-                    Picker(L("Use It For"), selection: $scope) {
-                        ForEach(PaperScope.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("paper.scope")
+                if !model.isBoard {
+                    Divider()
+                    scopes
                 }
             }
         }
         .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var scopes: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
+            Text("Use It For", bundle: .module)
+                .amgiFont(.captionBold)
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            Picker(L("Use It For"), selection: $scope) {
+                ForEach(PaperScope.allCases) { Text($0.label).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("paper.scope")
+        }
     }
 
     /// A picture hides the paper below it.

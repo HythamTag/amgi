@@ -30,7 +30,7 @@ extension DocumentModel {
     }
 
     func addPages(_ new: [NotebookPage], after page: Int) {
-        guard isNotebook, !new.isEmpty else { return }
+        guard isNotebook, !isBoard, !new.isEmpty else { return }
         changePages { $0.insert(new, at: page + 1) }
         show(page: min(page + 1, pageCount - 1))
     }
@@ -100,6 +100,7 @@ extension DocumentModel {
     /// Ink stays, only what is below it changes. The page stays long enough
     /// for everything that is written on it.
     func setPrint(_ new: NotebookPage, on page: Int) {
+        guard !isBoard else { return }
         let last = lastContent(on: page)
         let end = last > 0 ? (last + 60).rounded(.up) : 0
         changePages {

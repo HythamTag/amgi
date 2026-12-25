@@ -14,6 +14,7 @@ extension WritingFolder {
     /// the oldest first.
     func loadNotebook() -> WritingIndex {
         var index = loadIndex()
+        let isBoard = url.pathExtension.lowercased() == SubjectFiles.boardExtension
         guard index.notebook?.pages.isEmpty != false else { return index }
         let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.creationDateKey])) ?? []
         let pages = files
@@ -22,11 +23,11 @@ extension WritingFolder {
                       let id = UUID(uuidString: String(file.deletingPathExtension().lastPathComponent.dropFirst(6)))
                 else { return nil }
                 let date = try? file.resourceValues(forKeys: [.creationDateKey]).creationDate
-                return (NotebookPage(id: id, paper: Paper()), date ?? .distantPast)
+                return (isBoard ? .board(id: id, paper: .board) : NotebookPage(id: id, paper: Paper()), date ?? .distantPast)
             }
             .sorted { $0.date < $1.date }
             .map(\.page)
-        index.notebook = pages.isEmpty ? .new() : Notebook(pages: pages)
+        index.notebook = pages.isEmpty ? (isBoard ? .board() : .new()) : Notebook(pages: pages)
         return index
     }
 

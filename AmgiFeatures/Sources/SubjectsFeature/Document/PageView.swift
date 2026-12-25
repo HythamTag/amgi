@@ -25,6 +25,14 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// The visible part of the slide, when the zoom asks for more than the
     /// picture of the whole slide has.
     private let detailView = UIImageView()
+    /// The pattern of a board, instead of a picture of the slide.
+    private let boardPaper: BoardPaperView?
+    /// All the ink of a board in low quality, for a pinch: the canvas covers
+    /// little more than the screen.
+    private let farInk = UIImageView()
+    private var farRect = CGRect.zero
+    private var farTask: Task<Void, Never>?
+    private var boardVisible: CGRect?
     private let edge = UIView()
     private let outline = UIView()
     private var marks: [MarkButton] = []
@@ -49,13 +57,15 @@ final class PageView: UIView, PKCanvasViewDelegate {
         self.model = model
         key = model.key(of: number)
         look = model.look(of: number)
+        boardPaper = model.isBoard ? BoardPaperView() : nil
         super.init(frame: .zero)
         clipsToBounds = true
+        farInk.isHidden = true
         edge.backgroundColor = .separator
         outline.isHidden = true
         outline.layer.borderWidth = 2
         outline.layer.cornerRadius = 6
-        for view in [slideView, detailView, edge, outline] {
+        for view in [slideView, detailView, boardPaper, farInk, edge, outline].compactMap(\.self) {
             view.isUserInteractionEnabled = false
             addSubview(view)
         }
@@ -72,6 +82,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
         tap.delegate = self
         addGestureRecognizer(tap)
+        loadFarInk()
     }
 
     /// Another paper below the same ink.
@@ -81,12 +92,14 @@ final class PageView: UIView, PKCanvasViewDelegate {
         colourPaper()
         dropDetail()
         if scale > 0 { loadSlide() }
+        loadFarInk()
     }
 
     private func colourPaper() {
         backgroundColor = look.tint.color
         canvas.isOnDarkPaper = look.tint.isDark
         layoutItems()
+        if let boardVisible { showBoard(visible: boardVisible, pinch: 1) }
         if model.tools.isActive(canvas) { model.tools.activate(canvas) }
     }
 
@@ -115,6 +128,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         layoutMarks()
         layoutCovers()
         layoutItems()
+        farInk.frame = onScreen(farRect)
         loadSlide()
     }
 
@@ -123,6 +137,38 @@ final class PageView: UIView, PKCanvasViewDelegate {
         guard !isWriting else { return }
         canvas.cover(visible: visible)
         showsInk = true
+    }
+
+    // MARK: Boards
+
+    /// `visible` as in `showInk`, also during a pinch: then `pinch` is not 1.
+    func showBoard(visible: CGRect, pinch: CGFloat) {
+        guard let boardPaper, case .paper(let paper) = look.base, scale > 0 else { return }
+        boardVisible = visible
+        boardPaper.show(paper, scale: scale, pinch: pinch, visible: visible)
+        for (id, view) in items { view.isHidden = id == typedItem || isFar(view) }
+        farInk.isHidden = pinch > 0.95
+    }
+
+    /// What is far out of sight is not drawn.
+    private func isFar(_ view: UIView) -> Bool {
+        guard let boardVisible else { return false }
+        return !boardVisible.insetBy(dx: -boardVisible.width / 2, dy: -boardVisible.height / 2).intersects(view.frame)
+    }
+
+    /// From the disk, a moment after the writing was saved there.
+    private func loadFarInk(after seconds: Double = 0) {
+        guard boardPaper != nil else { return }
+        farTask?.cancel()
+        farTask = Task { [weak self, renderer = model.renderer, folder = model.folder, key] in
+            if seconds > 0 { try? await Task.sleep(for: .seconds(seconds)) }
+            guard !Task.isCancelled else { return }
+            let far = await renderer.ink(key, in: folder, isDark: self?.look.tint.isDark == true)
+            guard !Task.isCancelled, let self else { return }
+            farInk.image = far?.picture
+            farRect = far?.rect ?? .zero
+            farInk.frame = onScreen(farRect)
+        }
     }
 
     /// The scale of the screen is known only now.
@@ -145,7 +191,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     private func loadSlide() {
         let pixels = slidePixels
-        guard pixels > 0, shown?.look != look || abs(pixels - (shown?.pixels ?? 0)) > 1 else { return }
+        guard boardPaper == nil, pixels > 0, shown?.look != look || abs(pixels - (shown?.pixels ?? 0)) > 1 else { return }
         shown = (look, pixels)
         slideTask?.cancel()
         slideTask = Task { [weak self, renderer = model.renderer, look] in
@@ -157,7 +203,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     /// `visible` in the coordinates of this page on screen.
     func loadDetail(visible: CGRect) {
-        guard wantedPixels > slidePixels * 1.05, scale > 0 else { return dropDetail() }
+        guard boardPaper == nil, wantedPixels > slidePixels * 1.05, scale > 0 else { return dropDetail() }
         let part = visible.intersection(slideView.frame)
         guard !part.isNull, part.width > 1, part.height > 1 else { return dropDetail() }
         let region = CGRect(x: part.minX / scale, y: part.minY / scale, width: part.width / scale, height: part.height / scale)
@@ -174,6 +220,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// The page left the screen for good; a new one is made when it is back.
     func stopLoading() {
         slideTask?.cancel()
+        farTask?.cancel()
         dropDetail()
     }
 
@@ -264,7 +311,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             // In the order of the list, below the ink.
             insertSubview(view, belowSubview: canvas)
             if itemFrame?.item.id != item.id || !isDragging { view.show(item, on: look.tint, scale: scale) }
-            view.isHidden = item.id == typing?.item
+            view.isHidden = item.id == typing?.item || isFar(view)
         }
         frameItem(list.first { $0.id == chosen }, accent: accent)
         typeIn(list.first { $0.id == typing?.item }, accent: accent)
@@ -273,7 +320,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private func layoutItems() {
         for view in items.values { view.show(view.item, on: look.tint, scale: scale) }
         if let itemFrame { itemFrame.show(itemFrame.item, page: pageSize, scale: scale) }
-        if let textView, let item = items.values.first(where: \.isHidden)?.item {
+        if let textView, let item = typedItem.flatMap({ items[$0] })?.item {
             textView.show(scale: scale)
             textView.frame = onScreen(item.rect)
         }
@@ -416,6 +463,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard !isLoading else { return }
         model.record(canvasView.drawing, for: key)
+        loadFarInk(after: 2.5)
     }
 }
 

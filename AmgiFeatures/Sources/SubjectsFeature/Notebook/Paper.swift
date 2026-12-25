@@ -17,6 +17,13 @@ struct Paper: Hashable, Sendable {
 
     static let distances = 3.0...20.0
 
+    /// What a new board has.
+    static var board: Paper {
+        var paper = Paper()
+        paper.choose(.dots)
+        return paper
+    }
+
     /// Also sets the distance that fits, unless someone chose one.
     mutating func choose(_ new: PaperPattern) {
         if distance == pattern.usualDistance { distance = new.usualDistance }
@@ -57,6 +64,9 @@ extension Paper: Codable {
 
 enum PaperPattern: String, CaseIterable, Identifiable, Codable, Sendable {
     case empty, lines, margin, squares, smallSquares, dots
+
+    /// A board has no left edge for a margin.
+    static let forBoards: [PaperPattern] = [.empty, .dots, .squares, .lines]
 
     var id: String { rawValue }
 

@@ -21,6 +21,13 @@ struct Notebook: Equatable, Sendable {
     /// A colour of a newer version that this one does not know is blue.
     var cover: FolderTint { FolderTint(rawValue: coverName) ?? .blue }
 
+    /// One free page without an end, instead of sheets.
+    var isBoard: Bool { pages.first?.width != nil }
+
+    static func board(paper: Paper = .board, cover: FolderTint = .blue) -> Notebook {
+        Notebook(pages: [.board(paper: paper)], paper: paper, coverName: cover.rawValue, growsByItself: false)
+    }
+
     /// As in the shop: one empty page to start with.
     static func new(paper: Paper = Paper(), cover: FolderTint = .blue, growsByItself: Bool = true) -> Notebook {
         Notebook(pages: [NotebookPage(paper: paper)], paper: paper, coverName: cover.rawValue, growsByItself: growsByItself)
@@ -54,7 +61,19 @@ struct NotebookPage: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
     var paper: Paper
     var print: Print?
+    /// Only a board has one. A sheet is always as wide as `PaperLayout` says.
+    var width: CGFloat?
     var height: CGFloat
+
+    /// Six screens to every side from the middle, where it starts. To the
+    /// right and down it grows.
+    static let boardSide: CGFloat = 12_000
+
+    static func board(id: UUID = UUID(), paper: Paper) -> NotebookPage {
+        var page = NotebookPage(id: id, paper: paper, height: boardSide)
+        page.width = boardSide
+        return page
+    }
 
     init(id: UUID = UUID(), paper: Paper, print: Print? = nil, height: CGFloat = NotebookPage.sheetHeight) {
         self.id = id
@@ -63,7 +82,7 @@ struct NotebookPage: Codable, Identifiable, Hashable, Sendable {
         self.height = height
     }
 
-    var size: CGSize { CGSize(width: PaperLayout.pageWidth, height: height) }
+    var size: CGSize { CGSize(width: width ?? PaperLayout.pageWidth, height: height) }
 }
 
 /// A page that was taken out, with everything that belongs to it.
