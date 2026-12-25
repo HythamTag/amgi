@@ -3,11 +3,13 @@
 //  SubjectsFeature
 //
 
+import AnkiKit
 import Foundation
 import Observation
 import PDFKit
 import PencilKit
 import Theme
+import UIKit
 
 /// A place to scroll to. A new `id` asks again for the same place.
 struct PageTarget: Equatable {
@@ -39,8 +41,16 @@ final class DocumentModel: Identifiable {
     private(set) var currentPage = 0
     /// Derivations with something on their paper, as far as they were opened.
     private(set) var writtenDerivations: Set<UUID> = []
-    var isPickingFormula = false
+    /// The next stroke is a loop around a piece of a slide.
+    var isLooping = false
+    /// What was looped last, until its menu is closed.
+    var piece: Piece?
+    private(set) var mode = DocumentMode.write
+    /// Covers that were lifted in this test.
+    private(set) var liftedCovers: Set<UUID> = []
     var saveError: String?
+    /// Where new cards go first.
+    let deckID: DeckID?
 
     @ObservationIgnored private let document: PDFDocument?
     @ObservationIgnored private var ink: [InkKey: PKDrawing] = [:]
@@ -48,8 +58,9 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored private var isIndexUnsaved = false
     @ObservationIgnored private var saving: Task<Void, Never>?
 
-    init(file: SubjectFile, folder: WritingFolder, tools: WritingTools = WritingTools()) {
+    init(file: SubjectFile, folder: WritingFolder, tools: WritingTools = WritingTools(), deckID: DeckID? = nil) {
         self.file = file
+        self.deckID = deckID
         self.folder = folder
         self.tools = tools
         renderer = PageRenderer(url: file.url)
@@ -148,6 +159,69 @@ final class DocumentModel: Identifiable {
         target = PageTarget(id: (target?.id ?? 0) + 1, page: page, rect: rect)
     }
 
+    // MARK: Read, write, test
+
+    func setMode(_ new: DocumentMode) {
+        guard new != mode else { return }
+        mode = new
+        isLooping = false
+        // Every test starts with everything hidden.
+        liftedCovers = []
+        updateTools()
+    }
+
+    private func updateTools() {
+        tools.setInUse(mode == .write || openDerivation != nil)
+    }
+
+    // MARK: Pieces
+
+    func looped(page: Int, rect: CGRect) {
+        isLooping = false
+        piece = Piece(page: page, rect: rect)
+    }
+
+    func writeBeside(_ piece: Piece) {
+        self.piece = nil
+        addDerivation(page: piece.page, rect: piece.rect)
+    }
+
+    /// The slide as it looks now, with the ink on it.
+    func picture(page: Int, rect: CGRect) async -> UIImage? {
+        guard layout.slides.indices.contains(page) else { return nil }
+        let area = rect.insetBy(dx: -8, dy: -8).intersection(CGRect(origin: .zero, size: layout.slides[page]))
+        guard !area.isNull, area.width >= 1, area.height >= 1 else { return nil }
+        guard let slide = await renderer.image(page: page, region: area, pixels: min(area.width * 2, 2000)) else { return nil }
+        let ink = drawing(for: .page(page))
+        guard ink.strokes.contains(where: { $0.renderBounds.intersects(area) }) else { return slide }
+        let frame = CGRect(origin: .zero, size: slide.size)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: slide.size, format: format).image { _ in
+            slide.draw(in: frame)
+            ink.picture(of: area, scale: slide.size.width / area.width).draw(in: frame)
+        }
+    }
+
+    // MARK: Covers
+
+    func cover(_ piece: Piece) {
+        self.piece = nil
+        changeIndex { $0.covers.append(Cover(id: UUID(), page: piece.page, rect: piece.rect)) }
+    }
+
+    func toggle(_ cover: Cover) {
+        if liftedCovers.remove(cover.id) == nil { liftedCovers.insert(cover.id) }
+    }
+
+    func hideAllAgain() { liftedCovers = [] }
+
+    func delete(_ cover: Cover) {
+        liftedCovers.remove(cover.id)
+        changeIndex { $0.covers.removeAll { $0.id == cover.id } }
+    }
+
     // MARK: Extra paper
 
     private static let spaceStep: CGFloat = 400
@@ -182,21 +256,23 @@ final class DocumentModel: Identifiable {
     // MARK: Derivations
 
     func addDerivation(page: Int, rect: CGRect) {
-        isPickingFormula = false
+        isLooping = false
         let derivation = Derivation(id: UUID(), title: "", page: page, rect: rect, created: .now)
         changeIndex { $0.derivations.append(derivation) }
         open(derivation)
     }
 
     func open(_ derivation: Derivation) {
-        isPickingFormula = false
+        isLooping = false
         openDerivation = derivation
+        updateTools()
         noteWhetherWritten(.derivation(derivation.id))
         show(page: derivation.page, rect: derivation.rect)
     }
 
     func closeDerivation() {
         openDerivation = nil
+        updateTools()
         save()
     }
 
@@ -207,7 +283,10 @@ final class DocumentModel: Identifiable {
     }
 
     func delete(_ derivation: Derivation) {
-        if openDerivation?.id == derivation.id { openDerivation = nil }
+        if openDerivation?.id == derivation.id {
+            openDerivation = nil
+            updateTools()
+        }
         changeIndex { $0.derivations.removeAll { $0.id == derivation.id } }
         record(PKDrawing(), for: .derivation(derivation.id))
         save()

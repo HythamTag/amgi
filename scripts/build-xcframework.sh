@@ -59,10 +59,15 @@ cargo build --locked \
     --target aarch64-apple-ios \
     --release
 
-echo "==> Building for iOS simulator (aarch64-apple-ios-sim)..."
+# The simulator of an Intel Mac runs Intel code. Set both to x86_64-apple-ios
+# and ios-x86_64-simulator there; the slice for real devices stays the same.
+SIM_TRIPLE="${SIM_TRIPLE:-aarch64-apple-ios-sim}"
+SIM_SLICE="${SIM_SLICE:-ios-arm64-simulator}"
+
+echo "==> Building for iOS simulator ($SIM_TRIPLE)..."
 cargo build --locked \
     --manifest-path "$BRIDGE_DIR/Cargo.toml" \
-    --target aarch64-apple-ios-sim \
+    --target "$SIM_TRIPLE" \
     --release
 
 echo "==> Building for watchOS simulator (aarch64-apple-watchos-sim, build-std)..."
@@ -121,7 +126,7 @@ PLIST
 echo "==> Staging frameworks..."
 rm -rf "$STAGE_DIR"
 make_framework aarch64-apple-ios            ios-device  iPhoneOS        "$IPHONEOS_DEPLOYMENT_TARGET"
-make_framework aarch64-apple-ios-sim        ios-sim     iPhoneSimulator "$IPHONEOS_DEPLOYMENT_TARGET"
+make_framework "$SIM_TRIPLE"                ios-sim     iPhoneSimulator "$IPHONEOS_DEPLOYMENT_TARGET"
 make_framework aarch64-apple-watchos-sim    watchos-sim WatchSimulator  "$WATCHOS_DEPLOYMENT_TARGET"
 
 echo "==> Packaging XCFramework..."
@@ -153,7 +158,7 @@ restore_binary() {
 }
 
 restore_binary aarch64-apple-ios         ios-arm64
-restore_binary aarch64-apple-ios-sim     ios-arm64-simulator
+restore_binary "$SIM_TRIPLE"             "$SIM_SLICE"
 restore_binary aarch64-apple-watchos-sim watchos-arm64-simulator
 
 echo "==> Done! XCFramework at: $OUTPUT_DIR"

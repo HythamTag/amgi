@@ -1761,34 +1761,6 @@
         }
       }
     },
-    "Dismisses this message" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このメッセージを閉じます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 메시지를 닫습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭此消息"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉此訊息"
-          }
-        }
-      }
-    },
     "Display Order" : {
       "localizations" : {
         "ja" : {

@@ -91,7 +91,7 @@ struct DocumentContentsSheet: View {
             ContentUnavailableView {
                 Label(L("No Derivations"), systemImage: "function")
             } description: {
-                Text("Tap “Add Derivation” and circle a formula on a page.", bundle: .module)
+                Text("Draw a loop around a formula and choose “Write Beside It”.", bundle: .module)
             }
         } else {
             List {

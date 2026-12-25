@@ -243,7 +243,9 @@ struct SubjectView: View {
         perform {
             opened = file.url.pathExtension.lowercased() == SubjectFiles.noteExtension
                 ? .note(try NoteModel(file: file))
-                : .document(DocumentModel(file: file, folder: files.writing(on: file, of: subject)))
+                : .document(DocumentModel(
+                    file: file, folder: files.writing(on: file, of: subject), deckID: settings.deckID.map { DeckID($0) }
+                ))
         }
     }
 

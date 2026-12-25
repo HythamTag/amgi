@@ -5,6 +5,9 @@ import PencilKit
 import SwiftUI
 import Testing
 import UIKit
+import AnkiClients
+import AnkiKit
+import Dependencies
 @testable import SubjectsFeature
 
 @MainActor
@@ -308,13 +311,18 @@ struct SubjectsTests {
 
     @Test func pagesLoadAsNeededAndACircleMakesADerivation() async throws {
         let (model, _, _) = try open(pages: 40)
-        func content(picking: Bool = false) -> DocumentPages.Content {
+        func content(looping: Bool = false) -> DocumentPages.Content {
             DocumentPages.Content(
-                layout: model.layout, index: model.index, openDerivation: model.openDerivation?.id, isPicking: picking,
-                target: model.target, allowsFinger: false, accent: Color(uiColor: .systemBlue)
+                layout: model.layout, index: model.index, openDerivation: model.openDerivation?.id, isLooping: looping,
+                mode: model.mode, liftedCovers: model.liftedCovers, target: model.target, allowsFinger: false, accent: Color(uiColor: .systemBlue)
             )
         }
         let view = DocumentPagesView(model: model, content: content())
+        var loopFrame = CGRect.null
+        view.onLoop = { page, rect, frame in
+            loopFrame = frame
+            model.looped(page: page, rect: rect)
+        }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: 1032, height: 800)
@@ -360,13 +368,159 @@ struct SubjectsTests {
 
         let picker = try #require(view.subviews.compactMap { $0 as? FormulaPickerView }.first)
         #expect(picker.isHidden)
-        view.show(content(picking: true))
+        view.show(content(looping: true))
         #expect(!picker.isHidden)
         picker.onPick?(CGRect(x: 232, y: 332, width: 400, height: 100))
+        // The menu points at the loop as it was drawn.
+        #expect(abs(loopFrame.minX - 232) < 1 && abs(loopFrame.width - 400) < 1)
+        let piece = try #require(model.piece)
+        #expect(!model.isLooping)
+        #expect(model.openDerivation == nil)
+        model.writeBeside(piece)
+        #expect(model.piece == nil)
         let derivation = try #require(model.openDerivation)
         #expect(derivation.page == 30)
         #expect(abs(derivation.rect.width - 200) < 1)
         view.show(content())
         #expect(view.pages[30]?.subviews.contains { $0 is MarkButton } == true)
+
+        // Covers hide only in a test, and a tap lifts them.
+        model.cover(Piece(page: 30, rect: CGRect(x: 100, y: 100, width: 200, height: 60)))
+        view.show(content())
+        let shown = try #require(view.pages[30])
+        let cover = try #require(shown.subviews.compactMap { $0 as? CoverButton }.first)
+        #expect(cover.backgroundColor == .clear)
+        #expect(!cover.isUserInteractionEnabled && shown.canvas.isUserInteractionEnabled)
+        model.setMode(.test)
+        view.show(content())
+        #expect(cover.backgroundColor != .clear)
+        #expect(cover.isUserInteractionEnabled && !shown.canvas.isUserInteractionEnabled)
+        #expect(view.scrollView.panGestureRecognizer.allowedTouchTypes.contains(NSNumber(value: UITouch.TouchType.pencil.rawValue)))
+        cover.sendActions(for: .touchUpInside)
+        view.show(content())
+        #expect(cover.backgroundColor == .clear)
+    }
+
+    // MARK: Covers
+
+    @Test func everyTestStartsWithEverythingHidden() throws {
+        let (model, _, _) = try open()
+        model.cover(Piece(page: 1, rect: CGRect(x: 1, y: 2, width: 30, height: 40)))
+        let cover = try #require(model.index.covers.first)
+        model.setMode(.test)
+        model.toggle(cover)
+        #expect(model.liftedCovers == [cover.id])
+        model.toggle(cover)
+        #expect(model.liftedCovers.isEmpty)
+        model.toggle(cover)
+        model.setMode(.write)
+        model.setMode(.test)
+        #expect(model.liftedCovers.isEmpty)
+
+        model.save()
+        let again = DocumentModel(file: model.file, folder: model.folder, tools: try tools())
+        #expect(again.index.covers == [cover])
+        again.delete(cover)
+        again.save()
+        #expect(model.folder.loadIndex().covers.isEmpty)
+    }
+
+    /// Without this, an update of the app would lose all derivations.
+    @Test func anIndexOfAnOlderVersionStaysReadable() throws {
+        let folder = WritingFolder(url: place.url.appending(path: "Old", directoryHint: .isDirectory))
+        try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
+        let old = """
+        {"derivations":[{"id":"A4D7E190-F1B7-4422-AA88-F46CAE193FAC","created":0,"title":"Log trick","page":2,\
+        "rect":[[1,2],[30,40]]}],"space":{"3":400},"lastPage":7}
+        """
+        try Data(old.utf8).write(to: folder.url.appending(path: "index.json"))
+        let index = folder.loadIndex()
+        #expect(index.derivations.map(\.title) == ["Log trick"])
+        #expect(index.space == [3: 400])
+        #expect(index.lastPage == 7)
+        #expect(index.covers.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path) == ["index.json"])
+    }
+
+    // MARK: Cards
+
+    private final class Collection: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _media: [String: Data] = [:]
+        private var _notes: [(fields: [String], deck: DeckID)] = []
+        var media: [String: Data] { lock.withLock { _media } }
+        var notes: [(fields: [String], deck: DeckID)] { lock.withLock { _notes } }
+        func save(_ data: Data, _ name: String) { lock.withLock { _media[name] = data } }
+        func delete(_ name: String) { lock.withLock { _media[name] = nil } }
+        func add(_ fields: [String], _ deck: DeckID) { lock.withLock { _notes.append((fields, deck)) } }
+    }
+
+    private struct NoRoom: Error {}
+
+    private func maker(_ collection: Collection, fails: Bool = false, answer: PKDrawing) -> CardMakerModel {
+        withDependencies {
+            $0.deckClient.fetchAll = {
+                [DeckInfo(id: DeckID(1), name: "Default"), DeckInfo(id: DeckID(7), name: "RL::Lectures")]
+            }
+            $0.mediaClient.save = { data, name in collection.save(data, name) }
+            $0.mediaClient.delete = { collection.delete($0) }
+            $0.cardWriter.add = { fields, deck in
+                if fails { throw NoRoom() }
+                collection.add(fields, deck)
+            }
+        } operation: {
+            CardMakerModel(deckID: DeckID(7), answer: answer) {
+                UIGraphicsImageRenderer(size: CGSize(width: 20, height: 10)).image { $0.fill(CGRect(x: 0, y: 0, width: 20, height: 10)) }
+            }
+        }
+    }
+
+    @Test func aPieceBecomesACardInTheDeckOfItsSubject() async throws {
+        let collection = Collection()
+        let model = maker(collection, answer: ink())
+        #expect(!model.canSave)
+        await model.load()
+        #expect(model.deck?.id == DeckID(7))
+        model.questionText = "Why is this < 1?"
+        #expect(await model.save())
+        let note = try #require(collection.notes.first)
+        #expect(note.deck == DeckID(7))
+        #expect(collection.media.count == 2)
+        #expect(note.fields[0].hasSuffix("<br>Why is this &lt; 1?"))
+        for (name, data) in collection.media {
+            #expect(note.fields.contains { $0.contains("<img src=\"\(name)\">") })
+            #expect(UIImage(data: data) != nil)
+        }
+    }
+
+    @Test func aCardThatFailsLeavesNoPicturesBehind() async throws {
+        let collection = Collection()
+        let model = maker(collection, fails: true, answer: ink())
+        await model.load()
+        #expect(await model.save() == false)
+        #expect(collection.media.isEmpty)
+        #expect(model.error != nil)
+        #expect(model.canSave)
+    }
+
+    /// "Cloze" has two fields too, but makes no card without a gap.
+    @Test func aCardUsesTheBasicNoteType() {
+        #expect(CardText.rank(name: "Basic", fieldCount: 2) == 0)
+        #expect(CardText.rank(name: "Basic (and reversed card)", fieldCount: 2) == 1)
+        #expect(CardText.rank(name: "Vocabulary", fieldCount: 2) == 2)
+        #expect(CardText.rank(name: "Cloze", fieldCount: 2) == nil)
+        #expect(CardText.rank(name: "Exam", fieldCount: 5) == nil)
+        #expect(CardText.html("a < b\n\\(x\\)") == "a &lt; b<br>\\(x\\)")
+    }
+
+    @Test func aCardNeedsAnAnswer() async throws {
+        let model = maker(Collection(), answer: PKDrawing())
+        await model.load()
+        #expect(!model.canSave)
+        model.answerKind = .typed
+        model.answerText = "  "
+        #expect(!model.canSave)
+        model.answerText = "Because"
+        #expect(model.canSave)
     }
 }

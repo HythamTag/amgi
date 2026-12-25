@@ -26,6 +26,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private let edge = UIView()
     private let outline = UIView()
     private var marks: [MarkButton] = []
+    private var covers: [CoverButton] = []
     private var slide = CGSize.zero
     private var scale: CGFloat = 0
     private var isLoading = true
@@ -79,6 +80,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         canvas.setPaper(size: CGSize(width: frame.width / scale, height: frame.height / scale), scale: scale)
         layoutMarks()
+        layoutCovers()
         loadSlide()
     }
 
@@ -183,6 +185,33 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     @objc private func openMark(_ button: MarkButton) {
         if let derivation = button.derivation { onOpen?(derivation) }
+    }
+
+    // MARK: Covers
+
+    /// In a test they hide what is below them. Otherwise they are only an
+    /// outline, so that nothing gets lost under them while writing.
+    func show(covers list: [Cover], lifted: Set<UUID>, isTest: Bool, accent: UIColor) {
+        while covers.count > list.count { covers.removeLast().removeFromSuperview() }
+        while covers.count < list.count {
+            let button = CoverButton(model: model)
+            // The marks stay on top.
+            insertSubview(button, aboveSubview: canvas)
+            covers.append(button)
+        }
+        for (button, cover) in zip(covers, list) {
+            button.show(cover, isLifted: lifted.contains(cover.id), isTest: isTest, accent: accent)
+        }
+        layoutCovers()
+    }
+
+    private func layoutCovers() {
+        for button in covers {
+            guard let rect = button.cover?.rect else { continue }
+            button.frame = CGRect(
+                x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale
+            )
+        }
     }
 
     /// Frames a formula or a search result.

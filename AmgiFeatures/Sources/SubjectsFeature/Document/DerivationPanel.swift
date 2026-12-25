@@ -21,6 +21,7 @@ struct DerivationPanel: View {
 
     let model: DocumentModel
     let derivation: Derivation
+    let onMakeCard: () -> Void
 
     @Environment(\.palette) private var palette
     @State private var formula: UIImage?
@@ -70,6 +71,8 @@ struct DerivationPanel: View {
             Spacer(minLength: AmgiSpacing.sm)
             testButton
             Menu {
+                Button(L("Make a Card"), systemImage: "rectangle.stack.badge.plus", action: onMakeCard)
+                    .disabled(!model.writtenDerivations.contains(derivation.id))
                 Button(L("Rename…"), systemImage: "pencil") {
                     newTitle = derivation.title
                     isRenaming = true

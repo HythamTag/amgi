@@ -1,0 +1,121 @@
+//
+//  CardMakerSheet.swift
+//  SubjectsFeature
+//
+
+import AnkiKit
+import AppShared
+import PencilKit
+import SwiftUI
+import Theme
+import UI
+
+/// The question on top, the answer below it, and the deck.
+struct CardMakerSheet: View {
+    @Bindable var model: CardMakerModel
+    let tools: WritingTools
+    let onAdded: (DeckInfo) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
+    @State private var picksDeck = false
+    @State private var confirmsDiscard = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                questionSection
+                answerSection
+                deckSection
+            }
+            .groupedPage()
+            .navigationTitle(L("New Card"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Cancel")) {
+                        if model.hasAnswer { confirmsDiscard = true } else { dismiss() }
+                    }
+                    .confirmationDialog(L("Discard this card?"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                        Button(L("Discard"), role: .destructive) { dismiss() }
+                        Button(L("Keep Editing"), role: .cancel) {}
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Add")) { Task { await add() } }
+                        .disabled(!model.canSave)
+                        .accessibilityIdentifier("subjects.card.add")
+                }
+            }
+        }
+        // A stroke of the pen near the edge must not throw the answer away.
+        .interactiveDismissDisabled(model.hasAnswer || model.isSaving)
+        .task { await model.load() }
+        .sheet(isPresented: $picksDeck) {
+            DeckPickerSheet(title: L("Add Card To")) { model.deck = $0 }
+        }
+        .subjectError($model.error)
+    }
+
+    private var questionSection: some View {
+        Section {
+            Group {
+                if let picture = model.picture {
+                    Image(uiImage: picture)
+                        .resizable()
+                        .scaledToFit()
+                        .accessibilityLabel(L("The piece you looped"))
+                } else {
+                    ProgressView()
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 240)
+            TextField(L("Add words to the question"), text: $model.questionText, axis: .vertical)
+        } header: {
+            Text("Question", bundle: .module)
+        }
+        .groupedRows()
+    }
+
+    private var answerSection: some View {
+        Section {
+            Picker(L("Answer"), selection: $model.answerKind) {
+                Text("Write", bundle: .module).tag(CardMakerModel.AnswerKind.written)
+                Text("Type", bundle: .module).tag(CardMakerModel.AnswerKind.typed)
+            }
+            .pickerStyle(.segmented)
+            switch model.answerKind {
+            case .written:
+                PaperCanvas(drawing: model.answerInk, tools: tools, width: DerivationPanel.paperWidth) { model.answerInk = $0 }
+                    .frame(height: 320)
+                    .clipShape(.rect(cornerRadius: AmgiRadius.small))
+            case .typed:
+                TextField(L("Type the answer"), text: $model.answerText, axis: .vertical)
+                    .lineLimit(5...)
+                    .accessibilityIdentifier("subjects.card.answer")
+            }
+        } header: {
+            Text("Answer", bundle: .module)
+        }
+        .groupedRows()
+    }
+
+    private var deckSection: some View {
+        Section {
+            Button { picksDeck = true } label: {
+                LabeledContent(L("Deck")) {
+                    Text(model.deck?.name.replacingOccurrences(of: "::", with: " › ") ?? L("Choose…"))
+                }
+                .foregroundStyle(palette.textPrimary)
+            }
+            .accessibilityIdentifier("subjects.card.deck")
+        }
+        .groupedRows()
+    }
+
+    private func add() async {
+        guard await model.save(), let deck = model.deck else { return }
+        onAdded(deck)
+        dismiss()
+    }
+}

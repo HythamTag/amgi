@@ -76,7 +76,7 @@ final class ScreenTourUITests: XCTestCase {
         write(on: pages, from: 0.62, to: 0.82)
         shot("subjects-3-slides", settle: 2)
 
-        tap(app.buttons["subjects.derivation.add"].firstMatch)
+        tap(app.buttons["subjects.loop"].firstMatch)
         shot("subjects-4-circle")
         let picker = app.otherElements["subjects.formulaPicker"].firstMatch
         if picker.waitForExistence(timeout: 5) {
@@ -85,6 +85,8 @@ final class ScreenTourUITests: XCTestCase {
         } else {
             XCTFail("No formula picker")
         }
+        shot("subjects-4b-loop-menu")
+        tap(app.buttons["subjects.piece.write"].firstMatch)
         let paper = app.scrollViews["subjects.paper"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 10))
         write(on: paper, from: 0.1, to: 0.7)

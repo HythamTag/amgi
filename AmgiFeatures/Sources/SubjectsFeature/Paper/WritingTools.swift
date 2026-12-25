@@ -27,6 +27,10 @@ final class WritingTools {
     /// write, and the line under the pen would wait for that.
     @ObservationIgnored var isWriting = false
 
+    /// Off while someone only reads: then there is no palette.
+    @ObservationIgnored private var isInUse = true
+    private var paletteIsVisible: Bool { showsPalette && isInUse }
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private lazy var picker: PKToolPicker = makePicker()
     @ObservationIgnored private let canvases = NSHashTable<PaperCanvasView>.weakObjects()
@@ -56,13 +60,13 @@ final class WritingTools {
         canvas.drawingPolicy = allowsFinger ? .anyInput : .pencilOnly
         canvas.tool = picker.selectedTool
         picker.addObserver(canvas)
-        picker.setVisible(showsPalette, forFirstResponder: canvas)
+        picker.setVisible(paletteIsVisible, forFirstResponder: canvas)
     }
 
     /// The palette follows the paper that is written on.
     func activate(_ canvas: PaperCanvasView) {
         active = canvas
-        if showsPalette, !canvas.isFirstResponder, canvas.window != nil { canvas.becomeFirstResponder() }
+        if paletteIsVisible, !canvas.isFirstResponder, canvas.window != nil { canvas.becomeFirstResponder() }
     }
 
     func isActive(_ canvas: PaperCanvasView) -> Bool { active === canvas }
@@ -70,8 +74,18 @@ final class WritingTools {
     func togglePalette() {
         showsPalette.toggle()
         defaults.set(showsPalette, forKey: Keys.showsPalette)
-        for canvas in canvases.allObjects { picker.setVisible(showsPalette, forFirstResponder: canvas) }
-        if showsPalette {
+        updatePalette()
+    }
+
+    func setInUse(_ newValue: Bool) {
+        guard newValue != isInUse else { return }
+        isInUse = newValue
+        updatePalette()
+    }
+
+    private func updatePalette() {
+        for canvas in canvases.allObjects { picker.setVisible(paletteIsVisible, forFirstResponder: canvas) }
+        if paletteIsVisible {
             active?.becomeFirstResponder()
         } else {
             active?.resignFirstResponder()

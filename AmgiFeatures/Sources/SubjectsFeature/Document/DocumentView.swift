@@ -3,16 +3,18 @@
 //  SubjectsFeature
 //
 
+import AnkiKit
 import AppShared
 import SwiftUI
 import Theme
 import UI
+import UIKit
 
 /// A PDF to read and write on, with the derivation of a formula beside it.
 struct DocumentView: View {
-    private struct Exported: Identifiable {
-        let url: URL
-        var id: URL { url }
+    private struct Shared: Identifiable {
+        let id = UUID()
+        let item: Any
     }
 
     let model: DocumentModel
@@ -20,12 +22,18 @@ struct DocumentView: View {
 
     @State private var contents: DocumentContentsSheet.Tab?
     @State private var showsContents = false
-    @State private var exported: Exported?
+    @State private var shared: Shared?
+    /// The loop in the coordinates of the page view: its menu points there.
+    @State private var loopFrame = CGRect.zero
+    @State private var cardMaker: CardMakerModel?
+    @State private var message: String?
+    @State private var messageID = 0
     @State private var isExporting = false
     @State private var exportError: String?
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         NavigationStack {
@@ -41,7 +49,23 @@ struct DocumentView: View {
         .sheet(isPresented: $showsContents) {
             DocumentContentsSheet(model: model, tab: contents ?? .pages)
         }
-        .sheet(item: $exported) { ShareSheet(items: [$0.url]) }
+        .sheet(item: $shared) { ShareSheet(items: [$0.item]) }
+        .sheet(item: $cardMaker) { maker in
+            CardMakerSheet(model: maker, tools: model.tools) { deck in
+                let name = deck.name.components(separatedBy: "::").last ?? deck.name
+                show(message: L("Card added to \(name)"))
+            }
+        }
+        .overlay(alignment: .bottom) {
+            FeedbackToast(feedback: message) { message = nil }
+                .padding(.bottom, AmgiSpacing.xxl)
+        }
+        .animation(AmgiMotion.momentum, value: message)
+        .task(id: messageID) {
+            guard message != nil else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { message = nil }
+        }
         .alert(L("Couldn't save your writing"), isPresented: Binding(
             get: { model.saveError != nil }, set: { if !$0 { model.saveError = nil } }
         )) {
@@ -76,15 +100,27 @@ struct DocumentView: View {
                         layout: model.layout,
                         index: model.index,
                         openDerivation: model.openDerivation?.id,
-                        isPicking: model.isPickingFormula,
+                        isLooping: model.isLooping,
+                        mode: model.mode,
+                        liftedCovers: model.liftedCovers,
                         target: model.target,
                         allowsFinger: model.tools.allowsFinger,
                         accent: palette.accent
-                    ))
-                    .overlay(alignment: .top) { if model.isPickingFormula { pickerHint } }
+                    ), onLoop: { page, rect, frame in
+                        loopFrame = frame
+                        model.looped(page: page, rect: rect)
+                    })
+                    .popover(
+                        item: Binding(get: { model.piece }, set: { model.piece = $0 }),
+                        attachmentAnchor: .rect(.rect(loopFrame))
+                    ) { piece in
+                        PieceMenu { choose($0, for: piece) }
+                    }
+                    .overlay(alignment: .top) { if model.isLooping { loopHint } }
+                    .overlay(alignment: .top) { if model.mode == .test, !model.isLooping { testHint } }
                     if let derivation = model.openDerivation {
                         Divider()
-                        DerivationPanel(model: model, derivation: derivation)
+                        DerivationPanel(model: model, derivation: derivation) { makeCard(from: derivation) }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
@@ -93,12 +129,32 @@ struct DocumentView: View {
         }
     }
 
-    private var pickerHint: some View {
+    private var loopHint: some View {
+        hint(L("Draw a loop around a piece")) {
+            Button(L("Cancel")) { model.isLooping = false }
+        }
+    }
+
+    /// Without covers there is nothing to test, so it says how to make one.
+    @ViewBuilder
+    private var testHint: some View {
+        if model.index.covers.isEmpty {
+            hint(L("Nothing is covered yet")) {
+                Button(L("Cover a Piece")) { model.isLooping = true }
+            }
+        } else if !model.liftedCovers.isEmpty {
+            hint(L("\(model.liftedCovers.count) of \(model.index.covers.count) shown")) {
+                Button(L("Hide All Again")) { model.hideAllAgain() }
+            }
+        }
+    }
+
+    private func hint(_ text: String, @ViewBuilder button: () -> some View) -> some View {
         HStack(spacing: AmgiSpacing.md) {
-            Text("Circle the formula", bundle: .module)
+            Text(text)
                 .amgiFont(.bodyEmphasis)
                 .foregroundStyle(palette.textPrimary)
-            Button(L("Cancel")) { model.isPickingFormula = false }
+            button()
                 .amgiFont(.body)
                 .frame(minHeight: 44)
         }
@@ -118,9 +174,9 @@ struct DocumentView: View {
             }
             .labelStyle(.iconOnly)
         }
-        ToolbarItem(placement: .principal) {
+        ToolbarItem(placement: sizeClass == .compact ? .principal : .topBarLeading) {
             Button { show(.pages) } label: {
-                VStack(spacing: 0) {
+                VStack(alignment: sizeClass == .compact ? .center : .leading, spacing: 0) {
                     Text(model.file.name)
                         .amgiFont(.bodyEmphasis)
                         .foregroundStyle(palette.textPrimary)
@@ -133,19 +189,38 @@ struct DocumentView: View {
             .buttonStyle(.plain)
             .accessibilityHint(L("Shows all pages"))
         }
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.tools.undo() }
-            Button(L("Pens"), systemImage: model.tools.showsPalette ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle") {
-                model.tools.togglePalette()
+        if sizeClass != .compact {
+            ToolbarItem(placement: .principal) {
+                modePicker
+                    .pickerStyle(.segmented)
+                    .fixedSize()
             }
-            Button(L("Add Derivation"), systemImage: "function") { model.isPickingFormula.toggle() }
-                .accessibilityIdentifier("subjects.derivation.add")
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if model.mode == .write {
+                Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.tools.undo() }
+                Button(L("Pens"), systemImage: model.tools.showsPalette ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle") {
+                    model.tools.togglePalette()
+                }
+            }
+            Button(L("Loop"), systemImage: "lasso") { model.isLooping.toggle() }
+                .accessibilityIdentifier("subjects.loop")
             menu
         }
     }
 
+    private var modePicker: some View {
+        Picker(L("Mode"), selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
+            Text("Read", bundle: .module).tag(DocumentMode.read)
+            Text("Write", bundle: .module).tag(DocumentMode.write)
+            Text("Test", bundle: .module).tag(DocumentMode.test)
+        }
+        .accessibilityIdentifier("subjects.mode")
+    }
+
     private var menu: some View {
         Menu {
+            if sizeClass == .compact { modePicker }
             Section {
                 Button(L("Pages and Search"), systemImage: "square.grid.2x2") { show(.pages) }
                     .keyboardShortcut("f", modifiers: .command)
@@ -175,6 +250,53 @@ struct DocumentView: View {
         .accessibilityIdentifier("subjects.document.menu")
     }
 
+    // MARK: Pieces
+
+    private func choose(_ choice: PieceMenu.Choice, for piece: Piece) {
+        switch choice {
+        case .card:
+            model.piece = nil
+            present(CardMakerModel(deckID: model.deckID) { [model] in
+                await model.picture(page: piece.page, rect: piece.rect)
+            })
+        case .write: model.writeBeside(piece)
+        case .cover:
+            model.cover(piece)
+            show(message: L("Covered in Test"))
+        case .copy, .share:
+            model.piece = nil
+            Task {
+                guard let picture = await model.picture(page: piece.page, rect: piece.rect) else { return }
+                if choice == .share {
+                    shared = Shared(item: picture)
+                } else {
+                    UIPasteboard.general.image = picture
+                    show(message: L("Copied"))
+                }
+            }
+        }
+    }
+
+    /// The formula is the question and what was written beside it the answer.
+    private func makeCard(from derivation: Derivation) {
+        present(CardMakerModel(deckID: model.deckID, answer: model.drawing(for: .derivation(derivation.id))) { [model] in
+            await model.picture(page: derivation.page, rect: derivation.rect)
+        })
+    }
+
+    /// A sheet can only come once the menu at the loop is gone.
+    private func present(_ maker: CardMakerModel) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            cardMaker = maker
+        }
+    }
+
+    private func show(message text: String) {
+        message = text
+        messageID += 1
+    }
+
     private func show(_ tab: DocumentContentsSheet.Tab) {
         contents = tab
         showsContents = true
@@ -185,7 +307,7 @@ struct DocumentView: View {
         defer { isExporting = false }
         model.save()
         do {
-            exported = Exported(url: try await model.export())
+            shared = Shared(item: try await model.export())
         } catch {
             exportError = error.localizedDescription
         }

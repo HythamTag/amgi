@@ -236,10 +236,17 @@ let project = AmgiModule.project(
             "SubjectsFeature",
             package: "AmgiFeatures",
             dependencies: [
+                .target(name: "AppCore"),
                 .target(name: "AppShared"),
+                .target(name: "DecksFeature"),
                 .project(target: "AnkiKit", path: .relativeToRoot(".")),
+                .project(target: "AnkiBackend", path: .relativeToRoot(".")),
+                .project(target: "AnkiClients", path: .relativeToRoot(".")),
+                .project(target: "AnkiServices", path: .relativeToRoot(".")),
                 .project(target: "Theme", path: .relativeToRoot("AmgiUI")),
                 .project(target: "UI", path: .relativeToRoot("AmgiUI")),
+                .external(name: "Dependencies"),
+                .external(name: "DependenciesMacros"),
                 .external(name: "Sharing"),
             ],
             resources: [

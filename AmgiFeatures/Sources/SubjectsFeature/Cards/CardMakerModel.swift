@@ -1,0 +1,118 @@
+//
+//  CardMakerModel.swift
+//  SubjectsFeature
+//
+
+import AnkiClients
+import AnkiKit
+import AppShared
+import Dependencies
+import Foundation
+import Observation
+import PencilKit
+import Theme
+import UIKit
+
+/// A new card from a piece of a slide: the piece is the question, the answer
+/// is written or typed.
+@Observable @MainActor
+final class CardMakerModel: Identifiable {
+    enum AnswerKind: Hashable { case written, typed }
+
+    /// The piece as a picture; it is there a moment after the sheet.
+    private(set) var picture: UIImage?
+    var questionText = ""
+    var answerKind = AnswerKind.written
+    var answerText = ""
+    var answerInk: PKDrawing
+    private(set) var decks: [DeckInfo] = []
+    var deck: DeckInfo?
+    private(set) var isSaving = false
+    private(set) var hasLoaded = false
+    var error: String?
+
+    @ObservationIgnored private let loadPicture: @MainActor () async -> UIImage?
+    @ObservationIgnored private let preferredDeck: DeckID?
+    @ObservationIgnored @Dependency(\.deckClient) private var deckClient
+    @ObservationIgnored @Dependency(\.mediaClient) private var mediaClient
+    @ObservationIgnored @Dependency(\.cardWriter) private var cardWriter
+    @ObservationIgnored @Dependency(\.collectionStore) private var store
+
+    /// - Parameter answer: ink that is there already, such as a derivation.
+    init(deckID: DeckID?, answer: PKDrawing = PKDrawing(), picture: @escaping @MainActor () async -> UIImage?) {
+        preferredDeck = deckID
+        answerInk = answer
+        loadPicture = picture
+    }
+
+    var hasAnswer: Bool {
+        switch answerKind {
+        case .written: !answerInk.strokes.isEmpty
+        case .typed: !answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
+    /// A card without an answer is allowed on no other screen either: there
+    /// would be nothing to compare with.
+    var canSave: Bool { hasLoaded && !isSaving && deck != nil && picture != nil && hasAnswer }
+
+    func load() async {
+        guard !hasLoaded else { return }
+        async let image = loadPicture()
+        decks = ((try? await deckClient.fetchAll()) ?? []).filter { !$0.isFiltered }
+        // Never a silent guess: without the deck of the subject, people choose.
+        deck = decks.first { $0.id == preferredDeck } ?? (decks.count == 1 ? decks.first : nil)
+        picture = await image
+        hasLoaded = true
+        if picture == nil { error = L("The picture of this piece couldn't be made. Loop it once more.") }
+    }
+
+    /// Whether the card is in the collection now.
+    func save() async -> Bool {
+        guard canSave, let deck else { return false }
+        isSaving = true
+        defer { isSaving = false }
+        var written: [String] = []
+        do {
+            let question = CardSide(text: questionText, picture: picture?.pngData())
+            let answer = switch answerKind {
+            case .written: CardSide(picture: answerInk.pictureOnPaper()?.pngData())
+            case .typed: CardSide(text: answerText)
+            }
+            var fields: [String] = []
+            for side in [question, answer] {
+                var name: String?
+                if let picture = side.picture {
+                    let new = CardText.newPictureName()
+                    try await mediaClient.save(picture, new)
+                    written.append(new)
+                    name = new
+                }
+                fields.append(CardText.field(text: side.text, pictureName: name))
+            }
+            try await cardWriter.add(fields, deck.id)
+            store.apply(CollectionChanges(card: true, note: true, studyQueues: true))
+            return true
+        } catch {
+            // These names are new, so only pictures of this card can go.
+            for name in written { try? await mediaClient.delete(name) }
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+}
+
+extension PKDrawing {
+    /// Ink on white. On a dark card, ink without paper could not be read.
+    func pictureOnPaper() -> UIImage? {
+        guard let ink = picture() else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = ink.scale
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: ink.size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: ink.size))
+            ink.draw(at: .zero)
+        }
+    }
+}

@@ -148,6 +148,11 @@ jobs:
         mac: [macos-26, macos-15, macos-26-intel]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
+    env:
+      # The simulator of an Intel Mac needs an engine of its own.
+      SIM_TRIPLE: ${{ endsWith(matrix.mac, 'intel') && 'x86_64-apple-ios' || 'aarch64-apple-ios-sim' }}
+      SIM_SLICE: ${{ endsWith(matrix.mac, 'intel') && 'ios-x86_64-simulator' || 'ios-arm64-simulator' }}
+      ENGINE_KIND: ${{ endsWith(matrix.mac, 'intel') && '-x86_64' || '' }}
     steps:
       - name: Select Xcode 26.3
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
@@ -165,7 +170,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: AnkiRustLib.xcframework
-          key: engine-${{ hashFiles('anki-bridge-rs/**', 'scripts/build-xcframework.sh', 'scripts/patches/**', '.gitmodules', 'anki-upstream/Cargo.lock') }}
+          key: engine-${{ hashFiles('anki-bridge-rs/**', 'scripts/build-xcframework.sh', 'scripts/patches/**', '.gitmodules', 'anki-upstream/Cargo.lock') }}${{ env.ENGINE_KIND }}
 
       # Only the engine needs it. Homebrew has none for an Intel Mac.
       - name: Install the protobuf compiler

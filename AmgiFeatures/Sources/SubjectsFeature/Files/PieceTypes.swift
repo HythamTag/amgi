@@ -1,0 +1,35 @@
+//
+//  PieceTypes.swift
+//  SubjectsFeature
+//
+
+import Foundation
+
+/// A part of a slide that someone drew a loop around.
+struct Piece: Identifiable, Hashable, Sendable {
+    let id: UUID
+    /// Counted from zero.
+    let page: Int
+    /// In the coordinates of `PaperLayout`.
+    let rect: CGRect
+
+    init(id: UUID = UUID(), page: Int, rect: CGRect) {
+        self.id = id
+        self.page = page
+        self.rect = rect
+    }
+}
+
+/// Hides a part of a slide while someone tests themselves.
+struct Cover: Codable, Identifiable, Hashable, Sendable {
+    let id: UUID
+    let page: Int
+    let rect: CGRect
+}
+
+/// What a touch on a page does.
+enum DocumentMode: String, CaseIterable, Identifiable, Sendable {
+    case read, write, test
+
+    var id: String { rawValue }
+}

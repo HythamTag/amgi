@@ -23,6 +23,26 @@ struct WritingIndex: Codable, Equatable, Sendable {
     /// Extra paper below a page, by page.
     var space: [Int: CGFloat] = [:]
     var lastPage = 0
+    var covers: [Cover] = []
+
+    init(
+        derivations: [Derivation] = [], space: [Int: CGFloat] = [:], lastPage: Int = 0, covers: [Cover] = []
+    ) {
+        self.derivations = derivations
+        self.space = space
+        self.lastPage = lastPage
+        self.covers = covers
+    }
+
+    /// Files of older versions lack the newer keys. They must stay readable:
+    /// a file that can't be read is set aside, and its derivations with it.
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        derivations = try values.decodeIfPresent([Derivation].self, forKey: .derivations) ?? []
+        space = try values.decodeIfPresent([Int: CGFloat].self, forKey: .space) ?? [:]
+        lastPage = try values.decodeIfPresent(Int.self, forKey: .lastPage) ?? 0
+        covers = try values.decodeIfPresent([Cover].self, forKey: .covers) ?? []
+    }
 
     /// In reading order.
     var sortedDerivations: [Derivation] {

@@ -13,7 +13,9 @@ struct DocumentPages: UIViewRepresentable {
         var layout: PaperLayout
         var index: WritingIndex
         var openDerivation: UUID?
-        var isPicking: Bool
+        var isLooping: Bool
+        var mode: DocumentMode
+        var liftedCovers: Set<UUID>
         var target: PageTarget?
         var allowsFinger: Bool
         var accent: Color
@@ -21,12 +23,17 @@ struct DocumentPages: UIViewRepresentable {
 
     let model: DocumentModel
     let content: Content
+    /// The piece and the frame of its loop in this view.
+    let onLoop: (_ page: Int, _ rect: CGRect, _ frame: CGRect) -> Void
 
     func makeUIView(context: Context) -> DocumentPagesView {
-        DocumentPagesView(model: model, content: content)
+        let view = DocumentPagesView(model: model, content: content)
+        view.onLoop = onLoop
+        return view
     }
 
     func updateUIView(_ view: DocumentPagesView, context: Context) {
+        view.onLoop = onLoop
         view.show(content)
     }
 }
@@ -35,6 +42,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     static let maximumZoom: CGFloat = 5
 
     let scrollView = UIScrollView()
+    var onLoop: ((_ page: Int, _ rect: CGRect, _ frame: CGRect) -> Void)?
     private let model: DocumentModel
     private let paper = UIView()
     private let formulaPicker = FormulaPickerView()
@@ -63,10 +71,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         scrollView.contentInset.bottom = WritingTools.paletteHeight
         scrollView.alwaysBounceVertical = true
         scrollView.accessibilityIdentifier = "subjects.document"
-        // The pencil writes; it never scrolls or zooms.
-        let hands = [UITouch.TouchType.direct, .indirect, .indirectPointer].map { NSNumber(value: $0.rawValue) }
-        scrollView.panGestureRecognizer.allowedTouchTypes = hands
-        scrollView.pinchGestureRecognizer?.allowedTouchTypes = hands
+        scrollView.pinchGestureRecognizer?.allowedTouchTypes = Self.hands
         scrollView.addSubview(paper)
         addSubview(scrollView)
         formulaPicker.isHidden = true
@@ -78,6 +83,9 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    private static let hands = [UITouch.TouchType.direct, .indirect, .indirectPointer].map { NSNumber(value: $0.rawValue) }
+    private static let handsAndPencil = hands + [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+
     // MARK: Changes from the model
 
     func show(_ new: DocumentPages.Content) {
@@ -87,8 +95,11 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     }
 
     private func apply(_ content: DocumentPages.Content) {
-        scrollView.panGestureRecognizer.minimumNumberOfTouches = content.allowsFinger ? 2 : 1
-        formulaPicker.isHidden = !content.isPicking
+        // While someone writes, the pencil never scrolls. Otherwise it may.
+        let isWritable = content.mode == .write
+        scrollView.panGestureRecognizer.allowedTouchTypes = isWritable ? Self.hands : Self.handsAndPencil
+        scrollView.panGestureRecognizer.minimumNumberOfTouches = isWritable && content.allowsFinger ? 2 : 1
+        formulaPicker.isHidden = !content.isLooping
         tintColor = UIColor(content.accent)
         updateLayout()
         for page in pages.values { showMarks(on: page) }
@@ -110,6 +121,11 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             .enumerated()
             .map { (derivation: $1, number: $0 + 1) }
         page.show(marks: marks, open: content.openDerivation, accent: tintColor)
+        page.show(
+            covers: content.index.covers.filter { $0.page == page.number },
+            lifted: content.liftedCovers, isTest: content.mode == .test, accent: tintColor
+        )
+        page.canvas.isUserInteractionEnabled = content.mode == .write
         page.highlight(shownTarget?.page == page.number ? shownTarget?.rect : nil)
     }
 
@@ -261,7 +277,12 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         if onPaper.width < 30 { onPaper = onPaper.insetBy(dx: -120, dy: 0) }
         if onPaper.height < 16 { onPaper = onPaper.insetBy(dx: 0, dy: -35) }
         guard let part = layout.slidePart(in: onPaper) else { return }
-        model.addDerivation(page: part.page, rect: part.rect)
+        let corner = layout.pages[part.page].origin
+        let frame = CGRect(
+            x: (corner.x + part.rect.minX) * scale - offset.x, y: (corner.y + part.rect.minY) * scale - offset.y,
+            width: part.rect.width * scale, height: part.rect.height * scale
+        )
+        onLoop?(part.page, part.rect, frame.intersection(bounds))
     }
 
     // MARK: UIScrollViewDelegate

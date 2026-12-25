@@ -84,6 +84,7 @@ The following list omits the `Feature` suffix:
 - `Reader → Browse`
 - `Settings → Browse, Review, Sync, Templates`
 - `Intents → Sync`
+- `Subjects → Decks`
 - `Root → Decks, Reader, Review, Settings, Stats, Subjects, Sync`
 
 `RootFeature` supplies reader views through `AppShared` environment keys.
