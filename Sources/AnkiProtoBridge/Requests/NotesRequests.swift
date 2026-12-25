@@ -213,3 +213,23 @@ extension Request where Response == [NoteID] {
         )
     }
 }
+
+// MARK: - searchCards
+
+extension Request where Response == [CardID] {
+    /// The cards that match a search, in no particular order.
+    public static func searchCardIds(query: String) -> Self {
+        Self(
+            serviceId: ServiceID.search,
+            methodId: SearchMethod.searchCards,
+            encode: {
+                var proto = Anki_Search_SearchRequest()
+                proto.search = query
+                return try proto.serializedData()
+            },
+            decode: { bytes in
+                try Anki_Search_SearchResponse(serializedBytes: bytes).ids.map { CardID($0) }
+            }
+        )
+    }
+}

@@ -6,7 +6,7 @@
 import AnkiClients
 package import AnkiKit
 import AppShared
-import DecksFeature
+package import DecksFeature
 import Dependencies
 package import SwiftUI
 import Theme
@@ -15,12 +15,21 @@ import UniformTypeIdentifiers
 
 /// One folder: its files, and its cards.
 package struct SubjectView: View {
-    private enum Part: Hashable { case files, cards }
+    private enum Part: Hashable {
+        case files
+        case deck(DeckPart)
+
+        var title: String {
+            switch self {
+            case .files: L("Files")
+            case .deck(let part): part.title
+            }
+        }
+    }
 
     private let subject: Subject
     private let store: FolderStore
-    private let onStudy: (DeckID) -> Void
-    private let onShowCards: (DeckInfo) -> Void
+    private let actions: LibraryActions
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -38,14 +47,10 @@ package struct SubjectView: View {
     @State private var deleted: SubjectFile?
     @State private var error: String?
 
-    package init(
-        subject: Subject, store: FolderStore,
-        onStudy: @escaping (DeckID) -> Void, onShowCards: @escaping (DeckInfo) -> Void
-    ) {
+    package init(subject: Subject, store: FolderStore, actions: LibraryActions) {
         self.subject = subject
         self.store = store
-        self.onStudy = onStudy
-        self.onShowCards = onShowCards
+        self.actions = actions
     }
 
     private var files: SubjectFiles { store.files }
@@ -59,12 +64,12 @@ package struct SubjectView: View {
 
     package var body: some View {
         page
-        .safeAreaInset(edge: .top, spacing: 0) { partPicker }
-        .background(palette.background)
+        .partPicker($part, options: parts, title: \.title)
+        .deckPages(actions)
         .toolbar {
             if let deck, deck.counts.total > 0 {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { onStudy(deck.id) } label: {
+                    Button { actions.study(deck.id) } label: {
                         Label(L("Study \(deck.counts.total)"), systemImage: "play.fill")
                             .labelStyle(.titleAndIcon)
                     }
@@ -106,17 +111,9 @@ package struct SubjectView: View {
 
     // MARK: Parts
 
-    private var partPicker: some View {
-        Picker(L("Show"), selection: $part) {
-            Text("Files", bundle: .module).tag(Part.files)
-            Text("Cards", bundle: .module).tag(Part.cards)
-        }
-        .pickerStyle(.segmented)
-        .frame(maxWidth: 360)
-        .padding(.vertical, AmgiSpacing.sm)
-        .frame(maxWidth: .infinity)
-        .background(palette.background)
-        .accessibilityIdentifier("subjects.part")
+    /// Times and progress belong to a deck.
+    private var parts: [Part] {
+        [.files] + (deck == nil ? [.cards] : DeckPart.allCases).map(Part.deck)
     }
 
     @ViewBuilder
@@ -134,9 +131,9 @@ package struct SubjectView: View {
                 ToolbarItem(placement: .topBarTrailing) { addMenu }
                 ToolbarItem(placement: .topBarTrailing) { moreMenu }
             }
-        case .cards:
+        case .deck(let part):
             if let deck {
-                DeckPage(deck: deck.asDeckInfo, title: subject.name, onStudy: onStudy, onShowCards: onShowCards)
+                DeckPartView(deck: deck.asDeckInfo, title: subject.name, part: part)
                     .id(deck.id)
             } else {
                 noCards.navigationTitle(subject.name)
@@ -214,6 +211,7 @@ package struct SubjectView: View {
     private func loadDeck() async {
         do {
             deck = HomeNumbers.deck(of: settings, in: try await collection.tree())
+            if deck == nil, part != .files { part = .deck(.cards) }
             hasLoadedDeck = true
         } catch is CancellationError {
             return

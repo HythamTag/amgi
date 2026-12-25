@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import DecksFeature
 import SwiftUI
 import Theme
 import UIKit
@@ -13,7 +14,7 @@ struct FolderTile: View {
     let settings: SubjectSettings
     let due: Int
     let hasDeck: Bool
-    let progress: FolderProgress?
+    let progress: CardProgress?
 
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
@@ -37,7 +38,7 @@ struct FolderTile: View {
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }
-            if let progress, progress.total > 0 { ProgressBar(progress: progress) }
+            if let progress, progress.total > 0 { CardProgressBar(progress: progress).frame(maxWidth: 140) }
             Text(cards)
                 .amgiFont(.caption)
                 .foregroundStyle(palette.textSecondary)
@@ -66,33 +67,6 @@ enum ExamText {
         case 1: L("Exam tomorrow")
         case let days: L("Exam in \(days) days")
         }
-    }
-}
-
-/// Green is known, orange is being learned, the rest is new.
-struct ProgressBar: View {
-    let progress: FolderProgress
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        GeometryReader { space in
-            HStack(spacing: 0) {
-                palette.positive.frame(width: width(progress.known, in: space.size.width))
-                palette.warning.frame(width: width(progress.learning, in: space.size.width))
-                Spacer(minLength: 0)
-            }
-        }
-        .frame(height: 6)
-        .background(palette.border)
-        .clipShape(.capsule)
-        .frame(maxWidth: 140)
-        .accessibilityElement()
-        .accessibilityLabel(L("\(progress.known) known, \(progress.learning) learning, \(progress.total) in all"))
-    }
-
-    private func width(_ part: Int, in whole: CGFloat) -> CGFloat {
-        whole * CGFloat(part) / CGFloat(max(progress.total, 1))
     }
 }
 

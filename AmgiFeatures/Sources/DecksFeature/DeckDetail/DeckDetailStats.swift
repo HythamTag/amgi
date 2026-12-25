@@ -9,54 +9,14 @@ import Foundation
 import Theme
 import AnkiKit
 
-/// A deck's last 30 days. `nil` where there were no reviews to measure.
-struct DeckInsights: Equatable {
-    let retention30dPercent: Int?
-    let avgCardsPerDay: Int?
-    let matureCards: Int
-
-    static let empty = DeckInsights(retention30dPercent: nil, avgCardsPerDay: nil, matureCards: 0)
-}
-
 enum DeckDetailStats {
-    struct Snapshot: Equatable {
-        let insights: DeckInsights
-        let subtitle: String
-    }
-
-    static func project(graphs: GraphsSnapshot, isEmpty: Bool) -> Snapshot {
-        Snapshot(
-            insights: buildInsights(graphs: graphs),
-            subtitle: buildSubtitle(graphs: graphs, isEmpty: isEmpty)
-        )
-    }
-
-    // MARK: - Insights
-
-    static func buildInsights(graphs: GraphsSnapshot) -> DeckInsights {
+    /// How many of 100 repeats were right in the last 30 days. `nil` when
+    /// there were none.
+    static func rightPercent(_ graphs: GraphsSnapshot) -> Int? {
         let month = graphs.trueRetention.month
         let passed = month.youngPassed + month.maturePassed
-        let failed = month.youngFailed + month.matureFailed
-        let total = passed + failed
-        let retention: Int? = total > 0 ? Int((Double(passed) / Double(total) * 100).rounded()) : nil
-
-        // Avg cards/day over the last 30 days (offsets -29 ... 0).
-        var totalReviews = 0
-        for offset in -29 ... 0 {
-            guard let day = graphs.reviews.count[offset] else { continue }
-            totalReviews += day.learn + day.relearn + day.young + day.mature + day.filtered
-        }
-        let avg: Int? = totalReviews > 0 ? Int((Double(totalReviews) / 30.0).rounded()) : nil
-
-        let excl = graphs.cardCounts.excludingInactive
-        let incl = graphs.cardCounts.includingInactive
-        let mature = excl.mature > 0 ? excl.mature : incl.mature
-
-        return DeckInsights(
-            retention30dPercent: retention,
-            avgCardsPerDay: avg,
-            matureCards: mature
-        )
+        let total = passed + month.youngFailed + month.matureFailed
+        return total > 0 ? Int((Double(passed) / Double(total) * 100).rounded()) : nil
     }
 
     // MARK: - Subtitle

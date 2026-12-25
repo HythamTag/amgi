@@ -138,7 +138,7 @@ struct DeckDetailView: View {
                 }
             }
         } footer: {
-            if let subtitle = model.statsSnapshot?.subtitle, !model.isEmpty { Text(subtitle) }
+            if let subtitle = model.subtitle, !model.isEmpty { Text(subtitle) }
         }
     }
 
@@ -182,15 +182,6 @@ struct DeckDetailView: View {
                     Text("Show Cards", bundle: .module)
                 }
             }
-            if let insights = model.statsSnapshot?.insights {
-                LabeledContent(L("Mature Cards")) { Text(insights.matureCards, format: .number) }
-                LabeledContent(L("Correct Answers, Last 30 Days")) {
-                    Text(insights.retention30dPercent.map { "\($0) %" } ?? "–")
-                }
-                LabeledContent(L("Reviews per Day")) {
-                    Text(insights.avgCardsPerDay.map { "\($0)" } ?? "–")
-                }
-            }
         }
     }
 
@@ -208,9 +199,6 @@ struct DeckDetailView: View {
             Menu {
                 if !deck.isFiltered {
                     Section {
-                        Button(L("Deck Options…"), systemImage: "slider.horizontal.3") {
-                            destination = .sheet(.showDeckOptions)
-                        }
                         Button(L("Create Subdeck…"), systemImage: "folder.badge.plus") {
                             newSubdeckName = ""
                             destination = .sheet(.createSubdeck)
@@ -239,13 +227,6 @@ private extension DeckDetailView {
         switch sheet {
         case .addNote:
             AddNoteView(preselectedDeckId: deck.id) {}
-        case .showDeckOptions:
-            NavigationStack {
-                DeckConfigView(deckId: deck.id, deckName: deck.name) {
-                    destination = nil
-                    store.apply(CollectionChanges(deck: true, studyQueues: true))
-                }
-            }
         case .exportFile(let url):
             ShareSheet(items: [url]) {
                 destination = nil

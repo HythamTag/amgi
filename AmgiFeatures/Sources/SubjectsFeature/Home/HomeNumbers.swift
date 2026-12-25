@@ -4,6 +4,7 @@
 //
 
 import AnkiKit
+import AppCore
 import Foundation
 
 /// What Home and the folders count. No views and no database, so that every
@@ -87,7 +88,7 @@ enum HomeNumbers {
 
     /// Whole days as people count them: tomorrow is 1, however late it is.
     static func days(until exam: Date, from now: Date = .now, calendar: Calendar = .current) -> Int {
-        calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: exam)).day ?? 0
+        calendar.days(from: now, to: exam)
     }
 
     /// The nearest exam first, then folders without one; past exams last.
@@ -98,24 +99,5 @@ enum HomeNumbers {
             return left < 0 ? (2, -left) : (0, left)
         }
         return rank(a) < rank(b)
-    }
-}
-
-/// How far the cards of a folder are.
-struct FolderProgress: Equatable, Sendable {
-    var known = 0
-    var learning = 0
-    var total = 0
-
-    init(known: Int = 0, learning: Int = 0, total: Int = 0) {
-        self.known = known
-        self.learning = learning
-        self.total = total
-    }
-
-    init(_ counts: CardCountsSeries.Counts) {
-        known = counts.mature
-        learning = counts.young + counts.learn + counts.relearn
-        total = counts.total
     }
 }

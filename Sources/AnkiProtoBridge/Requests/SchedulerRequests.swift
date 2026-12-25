@@ -151,7 +151,13 @@ extension Request where Response == Void {
 
     /// Resets the given cards to "new" state. `log: true` records the
     /// operation in the undo stack.
-    public static func scheduleCardsAsNew(cardIds: [CardID], log: Bool) -> Self {
+    /// - Parameters:
+    ///   - restorePosition: back to the place among the new cards that a card
+    ///     had before it was first shown, instead of to the end.
+    ///   - resetCounts: also sets the numbers of answers and misses to zero.
+    public static func scheduleCardsAsNew(
+        cardIds: [CardID], log: Bool, restorePosition: Bool = false, resetCounts: Bool = false
+    ) -> Self {
         Self(
             serviceId: ServiceID.scheduler,
             methodId: SchedulerMethod.scheduleCardsAsNew,
@@ -159,6 +165,8 @@ extension Request where Response == Void {
                 var proto = Anki_Scheduler_ScheduleCardsAsNewRequest()
                 proto.cardIds = cardIds.map(\.rawValue)
                 proto.log = log
+                proto.restorePosition = restorePosition
+                proto.resetCounts = resetCounts
                 return try proto.serializedData()
             },
             decode: { _ in () }

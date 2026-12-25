@@ -32,13 +32,12 @@ package struct LibraryView: View {
         onSwitchProfile: @escaping (AmgiAccount) async -> Void,
         onSync: @escaping () -> Void,
         onImport: @escaping () -> Void,
-        onStudy: @escaping (DeckID) -> Void,
-        onShowCards: @escaping (DeckInfo) -> Void
+        actions: LibraryActions
     ) {
         self.onSwitchProfile = onSwitchProfile
         self.onSync = onSync
         self.onImport = onImport
-        actions = LibraryActions(study: onStudy, showCards: onShowCards)
+        self.actions = actions
     }
 
     package var body: some View {
@@ -46,7 +45,7 @@ package struct LibraryView: View {
             sidebar
         } detail: {
             NavigationStack {
-                detail.navigationDestination(for: DeckInfo.self) { DeckDetailView(deck: $0) }
+                detail.deckPages(actions)
             }
                 // A new selection starts at its own page, not inside the
                 // subdeck that was open before.
@@ -155,22 +154,12 @@ package struct LibraryView: View {
     @ViewBuilder
     private var detail: some View {
         if let deck = selection.flatMap(model.deck) {
-            DeckDetailView(deck: deck.asDeckInfo)
+            DeckPage(deck: deck.asDeckInfo)
                 .id(deck.fullName)
         } else if model.phase == .loaded, !model.decks.isEmpty {
             ContentUnavailableView(L("Choose a Deck"), systemImage: "rectangle.stack")
         }
     }
-}
-
-/// What a deck row or page can ask the app to do.
-struct LibraryActions {
-    var study: (DeckID) -> Void = { _ in }
-    var showCards: (DeckInfo) -> Void = { _ in }
-}
-
-extension EnvironmentValues {
-    @Entry var libraryActions = LibraryActions()
 }
 
 // MARK: - Rows

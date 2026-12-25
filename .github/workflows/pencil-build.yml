@@ -133,19 +133,12 @@ jobs:
           git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "$BRANCH"
 
   # GitHub often has no free Apple silicon Mac and gives up after 15 minutes.
-  # An Intel Mac builds the same app; only the simulator tests need the other one.
-  app-intel:
-    if: "!contains(github.event.head_commit.message, '[tests only]')"
-    runs-on: macos-26-intel
-    timeout-minutes: 90
-    steps: *app-steps
-
-  # On every kind of Mac at once: one of them is usually free.
+  # One Mac only: GitHub pauses forks that use too many.
   screens:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-26, macos-15, macos-26-intel]
+        mac: [macos-26]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     env:

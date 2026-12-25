@@ -52,10 +52,7 @@ final class LibraryModel {
     // MARK: - Decks
 
     func deck(_ id: DeckID) -> DeckTreeNode? {
-        for deck in decks {
-            if let hit = deck.find(id) { return hit }
-        }
-        return nil
+        decks.find(id)
     }
 
     func matches(_ text: String) -> [DeckTreeNode] {

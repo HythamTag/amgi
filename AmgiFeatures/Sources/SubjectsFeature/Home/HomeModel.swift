@@ -6,6 +6,7 @@
 import AnkiClients
 import AnkiKit
 import AppShared
+import DecksFeature
 import Dependencies
 import Foundation
 import Observation
@@ -19,7 +20,7 @@ final class HomeModel {
     private(set) var dueByFolder: [Subject.ID: Int] = [:]
     private(set) var hasDeck: Set<Subject.ID> = []
     private(set) var minutes: Int?
-    private(set) var progress: [Subject.ID: FolderProgress] = [:]
+    private(set) var progress: [Subject.ID: CardProgress] = [:]
 
     @ObservationIgnored @Dependency(\.statsClient) private var statsClient
     @ObservationIgnored @Dependency(\.collectionStore) private var store
@@ -57,7 +58,7 @@ final class HomeModel {
         for (folder, deck) in decks {
             guard let graphs = try? await statsClient.fetchGraphs(DeckSearch.term(deck.fullName), 1),
                   !Task.isCancelled else { continue }
-            progress[folder.id] = FolderProgress(graphs.cardCounts.includingInactive)
+            progress[folder.id] = CardProgress(graphs.cardCounts.includingInactive)
         }
     }
 }

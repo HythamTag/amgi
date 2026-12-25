@@ -22,7 +22,6 @@ enum DeckDetailDestination {
 @CasePathable
 enum DeckDetailSheet: Identifiable {
     case addNote
-    case showDeckOptions
     case exportFile(URL)
     case createSubdeck
     case customStudy
@@ -30,7 +29,6 @@ enum DeckDetailSheet: Identifiable {
     var id: String {
         switch self {
         case .addNote: "addNote"
-        case .showDeckOptions: "showDeckOptions"
         case .exportFile(let url): "exportFile-\(url.absoluteString)"
         case .createSubdeck: "createSubdeck"
         case .customStudy: "customStudy"

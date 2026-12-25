@@ -21,7 +21,6 @@ final class ScreenTourUITests: XCTestCase {
         open("Decks")
         tap(app.staticTexts["Machine Learning"].firstMatch)
         sheet("a-custom-study", menu: "More", item: "Custom Study…")
-        sheet("b-deck-options", menu: "More", item: "Deck Options…")
         sheet("c-add-note", menu: "Add Note…", item: nil)
 
         open("All Cards")
@@ -39,14 +38,59 @@ final class ScreenTourUITests: XCTestCase {
         }
     }
 
+    /// The three ways to plan a deck, and the changes to all its cards.
+    func testTiming() {
+        launch(.landscapeLeft, .light)
+        open("Decks")
+        tap(app.staticTexts["Machine Learning"].firstMatch)
+        tap(app.segmentedControls.buttons["Timing"].firstMatch)
+        shot("timing-1-automatic", settle: 2)
+        tap(app.buttons["timing.way.exam"].firstMatch)
+        shot("timing-2-exam")
+        tap(app.buttons["timing.way.own"].firstMatch)
+        shot("timing-3-own")
+        tap(app.buttons["timing.add"].firstMatch)
+        shot("timing-4-own-changed")
+
+        // What is not saved is still there after a look at another part.
+        tap(app.segmentedControls.buttons["Progress"].firstMatch)
+        shot("timing-5-progress", settle: 2)
+        tap(app.segmentedControls.buttons["Timing"].firstMatch)
+        let save = app.buttons["timing.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        tap(save)
+        XCTAssertTrue(save.waitForNonExistence(timeout: 10))
+        shot("timing-6-saved")
+
+        tap(app.segmentedControls.buttons["Progress"].firstMatch)
+        tap(app.buttons["progress.reset"].firstMatch)
+        shot("timing-7-reset", settle: 2)
+        let reset = app.buttons["progress.reset.confirm"].firstMatch
+        for _ in 0..<4 where !(reset.exists && reset.isHittable) { app.swipeUp() }
+        tap(reset)
+        let undo = app.buttons["toast.undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 10))
+        shot("timing-8-undo")
+        tap(undo)
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 10))
+    }
+
+    /// The button is at the end of the page.
+    private func openAllOptions() {
+        let all = app.buttons["timing.allOptions"].firstMatch
+        XCTAssertTrue(app.buttons["timing.way.own"].firstMatch.waitForExistence(timeout: 10))
+        for _ in 0..<6 where !(all.exists && all.isHittable) { app.swipeUp() }
+        tap(all)
+    }
+
     /// What is changed on an inner page of the options is still there after
     /// going back and in again.
     func testDeckOptionsKeepChanges() {
         launch(.portrait, .light)
         open("Decks")
         tap(app.staticTexts["Machine Learning"].firstMatch)
-        tap(app.buttons["More"].firstMatch)
-        tap(app.buttons["Deck Options…"].firstMatch)
+        tap(app.segmentedControls.buttons["Timing"].firstMatch)
+        openAllOptions()
         let page = app.buttons["Bury siblings"].firstMatch
         XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 10))
         for _ in 0..<8 where !(page.exists && page.isHittable) { app.swipeUp() }

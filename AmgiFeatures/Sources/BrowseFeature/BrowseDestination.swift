@@ -111,7 +111,7 @@ struct BrowsePresentations: ViewModifier {
                 isPresented: Binding($destination.forget),
                 presenting: destination?.forget
             ) { ids in
-                Button(L("Forget"), role: .destructive) { run(.cards(.forget), on: ids) }
+                Button(L("Forget"), role: .destructive) { run(.cards(.forget()), on: ids) }
                 Button(L("Cancel"), role: .cancel) {}
             } message: { _ in
                 Text("They become new cards again and lose their schedule.", bundle: .module)

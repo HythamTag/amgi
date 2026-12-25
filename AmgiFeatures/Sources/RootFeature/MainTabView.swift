@@ -10,6 +10,7 @@ import AppShared
 import AnkiKit
 import BrowseFeature
 import DecksFeature
+import Dependencies
 import ReaderFeature
 import SettingsFeature
 import StatsFeature
@@ -33,6 +34,8 @@ struct MainTabView: View {
 
     @Environment(\.startSync) private var startSync
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @Dependency(\.collectionStore) private var collection
 
     private enum Place: Hashable {
         case home, decks, cards, read, stats, settings
@@ -43,8 +46,9 @@ struct MainTabView: View {
     /// A deck whose cards another screen asked to show.
     @State private var browseRequest: DeckInfo?
     @State private var folders = FolderStore()
-    /// On iPhone folders open on top of Home.
-    @State private var homePath: [Subject] = []
+    /// On iPhone folders open on top of Home, and decks on top of those.
+    @State private var homePath = NavigationPath()
+    @State private var lastHomeFolder: Subject?
 
     var body: some View {
         TabView(selection: $selection) {
@@ -54,8 +58,7 @@ struct MainTabView: View {
                     onSwitchProfile: { await switchProfile(to: $0) },
                     onSync: { startSync() },
                     onImport: onImport,
-                    onStudy: onStudy,
-                    onShowCards: showCards
+                    actions: deckActions
                 )
             }
             Tab(L("All Cards"), systemImage: "rectangle.and.text.magnifyingglass", value: Place.cards) {
@@ -82,15 +85,19 @@ struct MainTabView: View {
         .defaultAdaptableTabBarPlacement(.sidebar)
         .folderQuestions(folders) { folder, old in
             // A new folder opens; a renamed one stays open.
-            if old == nil || selection == .folder(old ?? "") || homePath.contains(where: { $0.id == old }) { open(folder) }
+            if old == nil || selection == .folder(old ?? "") || homeFolder?.id == old { open(folder) }
         }
         .onAppear { folders.load() }
+        .task(id: ExamPlansKey(generation: collection.generation, exams: folders.examPlansKey, isActive: scenePhase == .active)) {
+            guard scenePhase == .active else { return }
+            await ExamPlans().refresh(exam: { folders.ownExam(of: $0) })
+        }
         .onChange(of: folders.subjects) { _, now in leaveMissingFolders(now) }
         .onChange(of: sizeClass) { _, new in
             // The sidebar with the folders is gone, but not the open folder.
             if new == .compact, case .folder(let id) = selection {
                 selection = .home
-                homePath = folders.subjects.filter { $0.id == id }
+                if let folder = folders.subjects.first(where: { $0.id == id }) { showOnHome(folder) }
             }
         }
         .background {
@@ -127,17 +134,39 @@ struct MainTabView: View {
     }
 
     private func folderPage(_ subject: Subject) -> some View {
-        SubjectView(subject: subject, store: folders, onStudy: onStudy, onShowCards: showCards)
+        SubjectView(subject: subject, store: folders, actions: deckActions)
             .id(subject.id)
+    }
+
+    private var deckActions: LibraryActions {
+        LibraryActions(
+            study: onStudy, showCards: showCards,
+            exam: { folders.exam(of: $0) }, setExam: { folders.setExam($1, of: $0) }
+        )
+    }
+
+    /// The exam plans need a look after a sync, on a new day, and when an exam
+    /// moves.
+    private struct ExamPlansKey: Equatable {
+        let generation: Int
+        let exams: [Subject.ID: Date]
+        let isActive: Bool
     }
 
     private func open(_ subject: Subject) {
         if sizeClass == .compact {
             selection = .home
-            homePath = [subject]
+            showOnHome(subject)
         } else {
             selection = .folder(subject.id)
         }
+    }
+
+    private var homeFolder: Subject? { homePath.isEmpty ? nil : lastHomeFolder }
+
+    private func showOnHome(_ folder: Subject) {
+        lastHomeFolder = folder
+        homePath = NavigationPath([folder])
     }
 
     private func showCards(_ deck: DeckInfo) {
@@ -147,7 +176,7 @@ struct MainTabView: View {
 
     /// A folder can go here, in the Files app or by a new name.
     private func leaveMissingFolders(_ now: [Subject]) {
-        homePath.removeAll { !now.contains($0) }
+        if let homeFolder, !now.contains(homeFolder) { homePath = NavigationPath() }
         if case .folder(let id) = selection, !now.contains(where: { $0.id == id }) { selection = .home }
     }
 }

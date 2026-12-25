@@ -3,7 +3,8 @@
 //  SubjectsFeature
 //
 
-import Foundation
+package import AnkiKit
+package import Foundation
 package import Observation
 import Theme
 
@@ -60,6 +61,46 @@ package final class FolderStore {
             self.error = error.localizedDescription
         }
     }
+
+    // MARK: Decks of folders
+
+    /// The exam of the folder whose deck this is, or that holds it.
+    package func exam(of deck: DeckInfo) -> Date? { folder(of: deck)?.settings.examDate }
+
+    /// The same, but not for a deck inside the deck of the folder: that one can
+    /// have an exam of its own.
+    package func ownExam(of deck: DeckInfo) -> Date? {
+        folder(of: deck).flatMap { $0.isWhole ? $0.settings.examDate : nil }
+    }
+
+    /// Only the whole deck of a folder moves the exam of the folder.
+    package func setExam(_ date: Date, of deck: DeckInfo) {
+        guard let folder = folder(of: deck), folder.isWhole, folder.settings.examDate != date else { return }
+        change(folder.subject) { $0.examDate = date }
+    }
+
+    private struct DeckFolder {
+        let subject: Subject
+        let settings: SubjectSettings
+        /// The deck is all of the folder's cards, not a part of them.
+        let isWhole: Bool
+
+        /// The nearest folder wins, when one deck is inside another one.
+        var nearness: Int { isWhole ? .max : settings.deckName?.count ?? 0 }
+    }
+
+    private func folder(of deck: DeckInfo) -> DeckFolder? {
+        subjects.compactMap { subject -> DeckFolder? in
+            let settings = settings(of: subject)
+            let isWhole = settings.deckID == deck.id.rawValue || settings.deckName == deck.name
+            let isInside = settings.deckName.map { deck.name.hasPrefix($0 + "::") } ?? false
+            return isWhole || isInside ? DeckFolder(subject: subject, settings: settings, isWhole: isWhole) : nil
+        }
+        .max { $0.nearness < $1.nearness }
+    }
+
+    /// Changes when a folder gets another deck or exam.
+    package var examPlansKey: [Subject.ID: Date] { settings.compactMapValues { $0.deckID == nil ? nil : $0.examDate } }
 
     // MARK: Questions
 

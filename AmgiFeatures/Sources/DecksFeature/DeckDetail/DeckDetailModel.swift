@@ -31,7 +31,8 @@ final class DeckDetailModel {
 
     var counts: DeckCounts = .zero
     var childDecks: [DeckTreeNode] = []
-    var statsSnapshot: DeckDetailStats.Snapshot?
+    /// When it was studied last.
+    private(set) var subtitle: String?
 
     private(set) var cardTotal: Int?
     private(set) var buriedCount = 0
@@ -97,12 +98,9 @@ final class DeckDetailModel {
             if let graphs {
                 self.cardTotal = graphs.cardCounts.includingInactive.total
                 self.buriedCount = graphs.cardCounts.excludingInactive.buried
-                self.statsSnapshot = DeckDetailStats.project(graphs: graphs, isEmpty: self.isEmpty)
+                self.subtitle = DeckDetailStats.buildSubtitle(graphs: graphs, isEmpty: self.isEmpty)
             } else {
-                self.statsSnapshot = DeckDetailStats.Snapshot(
-                    insights: .empty,
-                    subtitle: ""
-                )
+                self.subtitle = nil
             }
         }
     }

@@ -65,12 +65,18 @@ extension CardClient: DependencyKey {
                 }
                 return ids
             },
+            search: { query in
+                try await backend.invoke(.searchCardIds(query: query))
+            },
             change: { change, cardIds in
                 switch change {
                 case .suspend: try await backend.invoke(.suspendCards(cardIds: cardIds))
                 case .unsuspend: try await backend.invoke(.restoreCards(cardIds: cardIds))
                 case .bury: try await backend.invoke(.buryCards(cardIds: cardIds))
-                case .forget: try await backend.invoke(.scheduleCardsAsNew(cardIds: cardIds, log: true))
+                case .forget(let keepOrder, let forgetMisses):
+                    try await backend.invoke(.scheduleCardsAsNew(
+                        cardIds: cardIds, log: true, restorePosition: keepOrder, resetCounts: forgetMisses
+                    ))
                 case .setDueDate(let days): try await backend.invoke(.setDueDate(cardIds: cardIds, days: days))
                 case .flag(let value): try await backend.invoke(.setFlag(cardIds: cardIds, flag: value))
                 case .move(let deckId): try await backend.invoke(.setDeck(cardIds: cardIds, deckId: deckId))

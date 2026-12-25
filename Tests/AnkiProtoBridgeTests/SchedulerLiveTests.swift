@@ -51,6 +51,58 @@ import AnkiKit
         }
     }
 
+    /// "Reset" on the Progress page: the cards are new again, in their old
+    /// order, and the misses are gone.
+    @Test func scheduleCardsAsNew_keepsTheOrderAndForgetsTheMisses() throws {
+        try withScratchCollection("sched-reset") { backend, _ in
+            let first = try addCard(backend)
+            let position = try backend.invoke(.getCard(id: first)).due
+            try backend.invoke(.setDueDate(cardIds: [first], days: "5"))
+            _ = try addCard(backend)
+            let started = try backend.invoke(.searchCardIds(query: "deck:\"Default\" -is:new"))
+            #expect(started == [first])
+
+            try backend.invoke(.scheduleCardsAsNew(cardIds: started, log: true, restorePosition: true, resetCounts: true))
+
+            let card = try backend.invoke(.getCard(id: first))
+            #expect(card.type == 0)
+            #expect(card.due == position)
+            #expect(card.reps == 0 && card.lapses == 0)
+            #expect(try backend.invoke(.searchCardIds(query: "-is:new")).isEmpty)
+            #expect(try backend.invoke(.searchCardIds(query: "deck:*")).count == 2)
+        }
+    }
+
+    /// "My own times" writes the first time twice. A first right answer takes
+    /// the second step of the engine, so without that it would skip the first
+    /// time.
+    @Test func aFirstRightAnswerTakesTheSecondStep() throws {
+        try withScratchCollection("sched-own-times") { backend, _ in
+            let card = try addCard(backend)
+            let context = try backend.invoke(.deckConfigsForUpdate(deckId: DeckID(1)))
+            var config = try #require(context.allConfig.first?.config)
+            config.config.learnSteps = [10, 10, 1440, 4320]
+            config.config.other = Data(#"{"amgiTiming":{"kind":"own"}}"#.utf8)
+            try backend.invoke(.updateDeckConfigs(UpdateDeckConfigsRequest(targetDeckID: DeckID(1), configs: [config])))
+            let saved = try backend.invoke(.deckConfig(for: config.id))
+            #expect(saved.config.learnSteps == [10, 10, 1440, 4320])
+            #expect(String(decoding: saved.config.other, as: UTF8.self).contains("amgiTiming"))
+
+            func answer() throws {
+                let queued: QueuedCardsResult = try backend.invoke(.getQueuedCards(fetchLimit: 1))
+                let entry = try #require(queued.cards.first)
+                try #require(entry.card.id == card)
+                try backend.invoke(.answerReviewCard(cardId: card, rating: .good, timeSpentMs: 1000, states: entry.states))
+            }
+            try answer()
+            // CardQueue: 1 = learning today, 3 = learning on a later day.
+            #expect(try backend.invoke(.getCard(id: card)).queue == 1, "10 minutes, not a day")
+            try answer()
+            let later = try backend.invoke(.getCard(id: card))
+            #expect(later.queue == 3, "then 1 day")
+        }
+    }
+
     @Test func answerReviewCard_usesTheStatesFromGetQueuedCards() throws {
         try withScratchCollection("sched-answer-review") { backend, _ in
             _ = try addCard(backend)
