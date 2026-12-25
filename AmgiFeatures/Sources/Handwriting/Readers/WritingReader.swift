@@ -4,7 +4,7 @@
 //
 
 package import CoreGraphics
-import Foundation
+package import Foundation
 import Theme
 import UIKit
 
