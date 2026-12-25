@@ -40,14 +40,23 @@ final class PenText {
     /// Long enough to find the next word, short enough not to wait for it.
     private static let pause = Duration.milliseconds(900)
 
-    /// - Parameter ink: what is there already, such as a long derivation. It
-    ///   stays as it is until someone wants it as type.
-    init(ink: PKDrawing = PKDrawing(), defaults: UserDefaults = .standard) {
+    @ObservationIgnored private let known: [ReadLine]
+
+    /// - Parameters:
+    ///   - ink: what is there already, such as a long derivation. It stays as
+    ///     it is until someone wants it as type.
+    ///   - reading: what was read in it before.
+    init(ink: PKDrawing = PKDrawing(), reading: SavedReading? = nil, defaults: UserDefaults = .standard) {
         self.ink = ink
         self.defaults = defaults
         wasEmpty = ink.strokes.isEmpty
-        isTyped = wasEmpty && (defaults.object(forKey: Self.key) as? Bool ?? true)
+        known = reading?.lines(in: InkStroke.strokes(of: ink.strokes)) ?? []
+        isTyped = wasEmpty ? defaults.object(forKey: Self.key) as? Bool ?? true : reading?.isShown == true
+        read(after: .zero)
     }
+
+    /// For the next time.
+    var reading: SavedReading { SavedReading(lines: maker?.finished ?? known, isShown: isTyped) }
 
     func setTyped(_ isOn: Bool) {
         isTyped = isOn
@@ -76,7 +85,7 @@ final class PenText {
             // Someone is changing a sign of the lines before.
             while !Task.isCancelled, self?.last?.touched != nil { try? await Task.sleep(for: .milliseconds(300)) }
             guard !Task.isCancelled, let self else { return }
-            let new = TypeMakerModel(strokes: ink.strokes, page: 0, isDark: false, known: last?.finished ?? [])
+            let new = TypeMakerModel(strokes: ink.strokes, page: 0, isDark: false, known: last?.finished ?? known)
             next = new
             await new.read()
         }

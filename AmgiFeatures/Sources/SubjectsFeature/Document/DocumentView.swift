@@ -917,7 +917,8 @@ struct DocumentView: View {
 
     /// The formula is the question and what was written beside it the answer.
     private func makeCard(from derivation: Derivation) {
-        present(CardMakerModel(deckID: model.deckID, answer: model.drawing(for: .derivation(derivation.id))) { [model] in
+        let ink = model.drawing(for: .derivation(derivation.id)), reading = model.folder.reading(of: derivation.id)
+        present(CardMakerModel(deckID: model.deckID, answer: ink, reading: reading) { [model] in
             await model.picture(page: derivation.page, rect: derivation.rect)
         }, for: derivation.page, rect: derivation.rect)
     }

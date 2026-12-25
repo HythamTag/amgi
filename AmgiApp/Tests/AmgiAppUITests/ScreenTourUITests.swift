@@ -5,13 +5,7 @@ import XCTest
 /// design change can be compared with the version before it. Run it on a
 /// simulator that holds `Tests/Fixtures/demo.anki2`.
 @MainActor
-final class ScreenTourUITests: XCTestCase {
-    private var app: XCUIApplication!
-
-    override func setUp() async throws {
-        continueAfterFailure = true
-    }
-
+final class ScreenTourUITests: TourCase {
     func testLandscape() { tour("landscape", orientation: .landscapeLeft) }
     func testPortrait() { tour("portrait", orientation: .portrait) }
     func testDark() { tour("dark", orientation: .landscapeLeft, appearance: .dark) }
@@ -196,6 +190,10 @@ final class ScreenTourUITests: XCTestCase {
         XCTAssertTrue(paper.waitForExistence(timeout: 10))
         write(on: paper, from: 0.1, to: 0.7)
         shot("subjects-5-derivation", settle: 2)
+        tap(app.buttons["Derivation Options"].firstMatch)
+        tap(app.buttons["subjects.derivation.typed"].firstMatch)
+        shot("subjects-5b-derivation-typed", settle: 8)
+        tap(app.buttons["subjects.derivation.ink"].firstMatch)
         tap(app.buttons["subjects.derivation.test"].firstMatch)
         write(on: app.scrollViews["subjects.paper"].firstMatch, from: 0.1, to: 0.5)
         shot("subjects-6-test")
@@ -1235,52 +1233,5 @@ final class ScreenTourUITests: XCTestCase {
         if settings.waitForExistence(timeout: 5) { tap(settings) } else { open("Settings") }
         shot("\(name)-8-settings", settle: 1)
         print(app.debugDescription)
-    }
-
-    private func launch(
-        _ orientation: UIDeviceOrientation, _ appearance: XCUIDevice.Appearance, extra: [String] = []
-    ) {
-        XCUIDevice.shared.orientation = orientation
-        XCUIDevice.shared.appearance = appearance
-        app = XCUIApplication()
-        app.launchArguments = [
-            "-onboardingCompleted", "<true/>", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-        ] + extra
-        app.launch()
-        XCTAssertTrue(app.buttons["home.new"].firstMatch.waitForExistence(timeout: 30))
-    }
-
-    /// The places are in the sidebar, or in the bar when that is closed.
-    private func open(_ place: String) {
-        let inBar = app.tabBars.buttons[place].firstMatch
-        let inSidebar = app.cells.containing(.staticText, identifier: place).firstMatch
-        if inBar.exists, inBar.isHittable {
-            inBar.tap()
-        } else if inSidebar.waitForExistence(timeout: 5), inSidebar.isHittable {
-            inSidebar.tap()
-        } else {
-            tap(app.buttons[place].firstMatch)
-        }
-    }
-
-    private func tap(_ element: XCUIElement) {
-        guard element.waitForExistence(timeout: 10), element.isHittable else {
-            XCTFail("Cannot tap \(element)")
-            return
-        }
-        element.tap()
-    }
-
-    /// The button of the sheet on top, when the page below has the same one.
-    private func tapLast(_ label: String) {
-        tap(app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last ?? app.buttons[label].firstMatch)
-    }
-
-    private func shot(_ name: String, settle: TimeInterval = 1) {
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: settle))
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

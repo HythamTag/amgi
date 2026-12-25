@@ -177,10 +177,12 @@ struct WritingFolder: Sendable {
         let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         guard !files.contains(where: { $0.pathExtension.hasPrefix("damaged") }) else { return }
         let beside = index.derivations + (index.notebook?.deleted ?? []).flatMap(\.derivations)
-        let used = index.usedFiles.union(history?.usedFiles ?? []).union(beside.map { InkKey.derivation($0.id).fileName })
+        var used = index.usedFiles.union(history?.usedFiles ?? []).union(beside.map { InkKey.derivation($0.id).fileName })
+        // What was read in a derivation goes together with it.
+        used.formUnion(used.filter { $0.hasPrefix("derivation-") }.map { "typed-" + $0.dropFirst("derivation-".count).dropLast(".ink".count) + ".json" })
         for file in files {
             let name = file.lastPathComponent
-            guard (["formula-", "picture-", "writing-"] + (index.map == nil ? [] : ["derivation-"])).contains(where: name.hasPrefix), !used.contains(name),
+            guard (["formula-", "picture-", "writing-", "typed-"] + (index.map == nil ? [] : ["derivation-"])).contains(where: name.hasPrefix), !used.contains(name),
                   let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
                   now.timeIntervalSince(date) > Double(DeletedPage.days) * 86_400 else { continue }
             try? FileManager.default.removeItem(at: file)

@@ -26,9 +26,11 @@ final class TypeMakerModel: Identifiable {
     /// The sign or line that is being changed.
     var touched: TouchedSign?
     var error: String?
+    /// How often someone changed something.
+    private(set) var changes = 0
 
     /// Lines that someone changed. A later answer leaves them alone.
-    @ObservationIgnored private var own: Set<Int> = []
+    @ObservationIgnored private var own: Set<Int> = [] { didSet { changes += 1 } }
     @ObservationIgnored private let ink: [InkStroke]
     @ObservationIgnored private let known: [ReadLine]
     @ObservationIgnored private let isDark: Bool

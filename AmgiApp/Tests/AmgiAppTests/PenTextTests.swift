@@ -54,6 +54,30 @@ struct PenTextTests {
         #expect(empty.known(from: [empty]).id == empty.id)
     }
 
+    @Test func aDerivationRemembersItsType() throws {
+        let folder = WritingFolder(url: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        defer { try? FileManager.default.removeItem(at: folder.url) }
+        let id = UUID(), written = InkStroke.strokes(of: ink().strokes)
+        let other = try #require(InkStroke(points: [CGPoint(x: 0, y: 200), CGPoint(x: 50, y: 230)]))
+        let rows = [
+            ReadLine(strokes: written, kind: .formula, signs: [ReadSign("v", sureness: 0.4, others: ["u"])]),
+            ReadLine(strokes: [other], words: "so"),
+        ]
+        try folder.save(ink().dataRepresentation(), for: .derivation(id))
+        folder.save(SavedReading(lines: rows, isShown: true), of: id)
+        let saved = try #require(folder.reading(of: id))
+        #expect(saved.isShown)
+        // The second row was rubbed out, and the ink went through a file.
+        let data = try #require(folder.ink(.derivation(id)))
+        let again = InkStroke.strokes(of: try PKDrawing(data: data).strokes)
+        let found = saved.lines(in: again)
+        #expect(found.count == 1)
+        #expect(found.first?.strokes == again)
+        #expect(found.first?.signs == rows[0].signs)
+        folder.save(nil, of: id)
+        #expect(folder.reading(of: id) == nil)
+    }
+
     @Test func theSwitchIsRemembered() throws {
         let defaults = try defaults()
         PenText(defaults: defaults).setTyped(false)

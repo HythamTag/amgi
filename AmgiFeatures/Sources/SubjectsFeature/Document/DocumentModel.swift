@@ -533,6 +533,7 @@ final class DocumentModel: Identifiable {
         }
         if isInBox(derivation) { return map?.takeOffDerivation(derivation.id) ?? () }
         changeIndex { $0.derivations.removeAll { $0.id == derivation.id } }
+        folder.save(nil, of: derivation.id)
         record(PKDrawing(), for: .derivation(derivation.id))
         save()
     }

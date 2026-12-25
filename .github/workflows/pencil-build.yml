@@ -328,10 +328,39 @@ jobs:
           wait "$FILM" 2>/dev/null || true
           exit "$RESULT"
 
+      # A few screens on an iPhone, which is also a narrow window of an iPad.
+      - name: Take pictures on an iPhone
+        id: phone
+        if: always() && steps.build.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          exec > >(tee phone.log) 2>&1
+          xcrun simctl shutdown "$DEVICE" || true
+          PHONE=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          phones = [d for group in json.load(sys.stdin)['devices'].values() for d in group if d['name'].startswith('iPhone') and 'Pro' in d['name'] and 'Max' not in d['name']]
+          print(phones[-1]['udid'])")
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name 'AmgiApp.app' | head -1)
+          ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" "$APP"
+          DATA=$(xcrun simctl get_app_container "$PHONE" "$ID" data)
+          PROFILE="$DATA/Library/Application Support/AnkiCollection/default"
+          mkdir -p "$PROFILE" "$DATA/Documents/Subjects/Reinforcement Learning/Lectures"
+          cp AmgiApp/Tests/Fixtures/demo.anki2 "$PROFILE/collection.anki2"
+          cp "AmgiApp/Tests/Fixtures/Policy Gradients."* "$DATA/Documents/Subjects/Reinforcement Learning/Lectures/"
+          xcodebuild test-without-building \
+            -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Debug \
+            -destination "id=$PHONE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/phone.xcresult" -parallel-testing-enabled NO \
+            -only-testing:AmgiAppUITests/PhoneTourUITests
+
       - name: Collect the pictures
         if: always()
         run: |
-          for part in unit tour; do
+          for part in unit tour phone; do
             mkdir -p "shots/$part"
             if [ -d "$RUNNER_TEMP/$part.xcresult" ]; then
               xcrun xcresulttool export attachments --path "$RUNNER_TEMP/$part.xcresult" --output-path "shots/$part" || true
@@ -351,11 +380,11 @@ jobs:
           OUT="$RUNNER_TEMP/out"
           mkdir -p "$OUT"
           cp -R shots "$OUT/" 2>/dev/null || true
-          for log in build.log test.log tour.log; do
+          for log in build.log test.log tour.log phone.log; do
             if [ -f "$log" ]; then gzip -c "$log" > "$OUT/$log.gz"; fi
           done
           READERS=$(python3 scripts/readers/prepare.py --check > /dev/null 2>&1 && echo there || echo missing)
-          echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }} tests ${{ steps.test.outcome }} pictures ${{ steps.tour.outcome }} readers $READERS" > "$OUT/status.txt"
+          echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }} tests ${{ steps.test.outcome }} pictures ${{ steps.tour.outcome }} phone ${{ steps.phone.outcome }} readers $READERS" > "$OUT/status.txt"
           cd "$OUT"
           BRANCH=build-shots-${{ matrix.mac }}
           if [ "$GITHUB_REF_NAME" = feature/pencil-next ]; then BRANCH=$BRANCH-next; fi

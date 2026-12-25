@@ -56,10 +56,12 @@ final class CardMakerModel: Identifiable {
     @ObservationIgnored @Dependency(\.cardWriter) private var cardWriter
     @ObservationIgnored @Dependency(\.collectionStore) private var store
 
-    /// - Parameter answer: ink that is there already, such as a derivation.
-    init(deckID: DeckID?, answer: PKDrawing = PKDrawing(), picture: @escaping @MainActor () async -> UIImage?) {
+    /// - Parameters:
+    ///   - answer: ink that is there already, such as a derivation.
+    ///   - reading: what was read in it, when it is shown as type.
+    init(deckID: DeckID?, answer: PKDrawing = PKDrawing(), reading: SavedReading? = nil, picture: @escaping @MainActor () async -> UIImage?) {
         preferredDeck = deckID
-        answerPen = PenText(ink: answer)
+        answerPen = PenText(ink: answer, reading: reading)
         loadPicture = picture
     }
 

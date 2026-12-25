@@ -37,6 +37,8 @@ package struct HomeView: View {
     @State private var isAlmostFull = false
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     package init(
         store: FolderStore, onStudy: @escaping (DeckID) -> Void,
@@ -268,20 +270,13 @@ package struct HomeView: View {
                         .accessibilityIdentifier("home.howto")
                 }
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: AmgiSpacing.lg, alignment: .top)], spacing: AmgiSpacing.lg) {
+                HomeGrid(isList: isNarrow, width: 170) {
                     ForEach(store.active) { subject in
-                        Button { onOpenFolder(subject) } label: {
-                            FolderTile(
-                                subject: subject, settings: store.settings(of: subject),
-                                due: model.dueByFolder[subject.id] ?? 0,
-                                hasDeck: model.hasDeck.contains(subject.id), progress: model.progress[subject.id]
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu { FolderMenuItems(store: store, subject: subject) }
+                        folder(subject)
+                        if isNarrow, subject.id != store.active.last?.id || store.unsortedCount > 0 { HomeRowDivider() }
                     }
                     if store.unsortedCount > 0 {
-                        Button(action: onUnsorted) { UnsortedTile(count: store.unsortedCount) }
+                        Button(action: onUnsorted) { UnsortedTile(count: store.unsortedCount, isRow: isNarrow) }
                             .buttonStyle(.plain)
                     }
                 }
@@ -289,12 +284,27 @@ package struct HomeView: View {
         }
     }
 
+    /// Rows instead of tiles: on an iPhone, in a narrow window, and with
+    /// very large letters.
+    private var isNarrow: Bool { sizeClass == .compact || typeSize.isAccessibilitySize }
+
+    private func folder(_ subject: Subject) -> some View {
+        Button { onOpenFolder(subject) } label: {
+            FolderTile(
+                subject: subject, settings: store.settings(of: subject), due: model.dueByFolder[subject.id] ?? 0,
+                hasDeck: model.hasDeck.contains(subject.id), progress: model.progress[subject.id], isRow: isNarrow
+            )
+        }
+        .buttonStyle(.plain)
+        .contextMenu { FolderMenuItems(store: store, subject: subject) }
+    }
+
     // MARK: Last opened
 
     private var recentFiles: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
             header(L("Last Opened"))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: AmgiSpacing.lg, alignment: .top)], spacing: AmgiSpacing.lg) {
+            HomeGrid(isList: isNarrow, width: 200) {
                 ForEach(lastOpened) { item in
                     Button {
                         do {
@@ -303,9 +313,10 @@ package struct HomeView: View {
                             self.error = error.localizedDescription
                         }
                     } label: {
-                        LastOpenedTile(item: item)
+                        LastOpenedTile(item: item, isRow: isNarrow)
                     }
                     .buttonStyle(.plain)
+                    if isNarrow, item.id != lastOpened.last?.id { HomeRowDivider() }
                 }
             }
         }

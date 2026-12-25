@@ -32,6 +32,13 @@ struct DerivationPanel: View {
     @State private var isRenaming = false
     @State private var newTitle = ""
     @State private var confirmsDelete = false
+    /// The same as type. `nil` while the paper shows the ink.
+    @State private var typed: Typed?
+
+    private struct Typed {
+        let derivation: UUID
+        let pen: PenText
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,7 +48,11 @@ struct DerivationPanel: View {
             paper
         }
         .background(palette.surface)
-        .task(id: derivation.id) { await loadFormula() }
+        .task(id: derivation.id) {
+            typed = nil
+            if let reading = model.folder.reading(of: derivation.id), reading.isShown { showType(reading) }
+            await loadFormula()
+        }
         .alert(L("Rename Derivation"), isPresented: $isRenaming) {
             TextField(L("Derivation"), text: $newTitle)
             Button(L("Cancel"), role: .cancel) {}
@@ -79,6 +90,11 @@ struct DerivationPanel: View {
             Spacer(minLength: AmgiSpacing.sm)
             testButton
             Menu {
+                Button(typed == nil ? L("Show as Type") : L("Back to My Writing"), systemImage: typed == nil ? "textformat" : "pencil.line") {
+                    if typed == nil { showType(model.folder.reading(of: derivation.id)) } else { leaveType() }
+                }
+                .disabled(!model.writtenDerivations.contains(derivation.id))
+                .accessibilityIdentifier("subjects.derivation.typed")
                 Button(L("Make a Card"), systemImage: "rectangle.stack.badge.plus", action: onMakeCard)
                     .disabled(!model.writtenDerivations.contains(derivation.id))
                 if let onPutOnMap {
@@ -183,14 +199,50 @@ struct DerivationPanel: View {
 
     private var key: InkKey { .derivation(derivation.id) }
 
+    private var inkPaper: some View {
+        PaperCanvas(drawing: model.drawing(for: key), tools: model.tools, width: Self.paperWidth) { [model, key] in
+            model.record($0, for: key)
+        }
+        .id(derivation.id)
+    }
+
+    // MARK: Type
+
+    private func showType(_ old: SavedReading?) {
+        model.save()
+        var reading = old ?? SavedReading(lines: [], isShown: true)
+        reading.isShown = true
+        typed = Typed(derivation: derivation.id, pen: PenText(ink: model.drawing(for: key), reading: reading))
+    }
+
+    private func leaveType() {
+        guard let typed else { return }
+        var reading = typed.pen.reading
+        reading.isShown = false
+        model.folder.save(reading, of: typed.derivation)
+        self.typed = nil
+    }
+
+    private func typePaper(_ pen: PenText) -> some View {
+        PenTextResult(pen: pen, fills: true)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottomTrailing) {
+                Button(L("Back to My Writing"), systemImage: "pencil.line", action: leaveType)
+                    .buttonStyle(.bordered)
+                    .padding(AmgiSpacing.lg)
+                    .accessibilityIdentifier("subjects.derivation.ink")
+            }
+            .onChange(of: pen.isReading) { _, isReading in
+                if !isReading { model.folder.save(pen.reading, of: derivation.id) }
+            }
+            .onChange(of: pen.maker?.changes) { model.folder.save(pen.reading, of: derivation.id) }
+    }
+
     @ViewBuilder
     private var paper: some View {
         switch test {
         case .off:
-            PaperCanvas(drawing: model.drawing(for: key), tools: model.tools, width: Self.paperWidth) { [model, key] in
-                model.record($0, for: key)
-            }
-            .id(derivation.id)
+            if let typed, typed.derivation == derivation.id { typePaper(typed.pen) } else { inkPaper }
         case .writing:
             PaperCanvas(drawing: PKDrawing(), tools: model.tools, width: Self.paperWidth) { attempt = $0 }
                 .id("test")

@@ -15,12 +15,30 @@ struct FolderTile: View {
     let due: Int
     let hasDeck: Bool
     let progress: CardProgress?
+    var isRow = false
 
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .largeTitle) private var symbolSize = 62.0
 
     var body: some View {
+        Group {
+            if isRow {
+                HomeRow(title: subject.name, detail: [exam, cards].compactMap(\.self).joined(separator: ", ")) {
+                    Image(systemName: "folder.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(settings.tint.color(in: scheme))
+                }
+            } else {
+                tile
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.folder.\(subject.name)")
+    }
+
+    private var tile: some View {
         VStack(spacing: AmgiSpacing.sm) {
             Image(systemName: "folder.fill")
                 .resizable()
@@ -46,8 +64,6 @@ struct FolderTile: View {
         .padding(AmgiSpacing.md)
         .frame(maxWidth: .infinity)
         .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("home.folder.\(subject.name)")
     }
 
     private var exam: String? { settings.examDate.flatMap { ExamText.short($0) } }
@@ -61,11 +77,29 @@ struct FolderTile: View {
 /// The quick notes, beside the folders they can go to.
 struct UnsortedTile: View {
     let count: Int
+    var isRow = false
 
     @Environment(\.palette) private var palette
     @ScaledMetric(relativeTo: .largeTitle) private var symbolSize = 62.0
 
     var body: some View {
+        Group {
+            if isRow {
+                HomeRow(title: L("Not Sorted"), detail: L("\(count) notes wait")) {
+                    Image(systemName: "tray.full.fill")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(palette.textSecondary)
+                }
+            } else {
+                tile
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.unsorted")
+    }
+
+    private var tile: some View {
         VStack(spacing: AmgiSpacing.sm) {
             Image(systemName: "tray.full.fill")
                 .resizable()
@@ -83,8 +117,6 @@ struct UnsortedTile: View {
         .padding(AmgiSpacing.md)
         .frame(maxWidth: .infinity)
         .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("home.unsorted")
     }
 }
 
@@ -137,11 +169,36 @@ struct LastOpened: Identifiable {
 
 struct LastOpenedTile: View {
     let item: LastOpened
+    var isRow = false
 
     @Environment(\.palette) private var palette
     @State private var picture: UIImage?
 
     var body: some View {
+        Group {
+            if isRow {
+                HomeRow(title: item.file.name, detail: detail) {
+                    if let picture {
+                        Image(uiImage: picture)
+                            .resizable()
+                            .scaledToFit()
+                            .clipShape(.rect(cornerRadius: AmgiSpacing.xs))
+                            .overlay { RoundedRectangle(cornerRadius: AmgiSpacing.xs).strokeBorder(palette.border) }
+                    } else {
+                        Image(systemName: item.file.symbol).foregroundStyle(palette.accent)
+                    }
+                }
+            } else {
+                tile
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .task(id: item.id) {
+            picture = await PageRenderer().lastPage(of: item.file, in: item.folder, pixels: 480)
+        }
+    }
+
+    private var tile: some View {
         VStack(alignment: .leading, spacing: 0) {
             Group {
                 if let picture {
@@ -173,10 +230,6 @@ struct LastOpenedTile: View {
         .background(palette.surfaceElevated)
         .clipShape(.rect(cornerRadius: AmgiRadius.inset))
         .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-        .task(id: item.id) {
-            picture = await PageRenderer().lastPage(of: item.file, in: item.folder, pixels: 480)
-        }
     }
 
     private var detail: String {
