@@ -94,6 +94,12 @@ enum HomeNumbers {
         return Double(milliseconds) / Double(answers) / 1000
     }
 
+    /// The days before today without any answer. At most 30: earlier ones are
+    /// not in the numbers.
+    static func daysAway(_ reviews: ReviewCountsAndTimes) -> Int {
+        (1...29).prefix { (reviews.count[-$0].map(total) ?? 0) == 0 }.count
+    }
+
     private static func total(_ day: ReviewCountsAndTimes.Reviews) -> Int {
         day.learn + day.relearn + day.young + day.mature + day.filtered
     }

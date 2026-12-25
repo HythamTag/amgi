@@ -60,6 +60,9 @@ package struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: AmgiSpacing.xl) {
                 today
+                if let away = model.away {
+                    WelcomeBack(away: away, free: store.plan.days.freeOffsets(), exam: nextExam, store: store)
+                }
                 TodayTasks(store: store, onOpen: open, onPlan: onPlan)
                 folders
                 if !lastOpened.isEmpty { recentFiles }
@@ -121,6 +124,9 @@ package struct HomeView: View {
             self.error = error.localizedDescription
         }
     }
+
+    /// Counted from today.
+    private var nextExam: Int? { store.examDays.map { StudyDay.today().days(to: $0) }.filter { $0 > 0 }.min() }
 
     private func reload() {
         store.load()

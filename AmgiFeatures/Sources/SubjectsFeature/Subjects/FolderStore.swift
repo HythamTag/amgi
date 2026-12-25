@@ -32,10 +32,13 @@ package final class FolderStore {
     /// What someone wants to do on which day.
     package let plan: PlanStore
 
-    /// What just happened. An item can come back.
+    /// What just happened, and perhaps a way back.
     struct Note: Equatable {
+        let id = UUID()
         let text: String
-        var item: TrashItem?
+        var undo: (@MainActor () -> Void)?
+
+        static func == (a: Note, b: Note) -> Bool { a.id == b.id }
     }
 
     var note: Note?
@@ -242,7 +245,7 @@ package final class FolderStore {
         do {
             let item = try work()
             plan.change { $0.remove(tasks) }
-            note = Note(text: L("“\(item.name)” is in the Trash"), item: item)
+            note = Note(text: L("“\(item.name)” is in the Trash")) { [weak self] in self?.putBack(item) }
             moves += 1
             return true
         } catch {

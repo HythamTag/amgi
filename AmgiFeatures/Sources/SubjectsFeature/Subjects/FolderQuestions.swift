@@ -49,7 +49,9 @@ private struct FolderQuestions: ViewModifier {
             .subjectError($store.error)
             .overlay(alignment: .bottom) {
                 FeedbackToast(
-                    feedback: store.note?.text, onUndo: store.note?.item.map { item in { store.putBack(item) } }, onDismiss: { store.note = nil }
+                    feedback: store.note?.text,
+                    onUndo: store.note?.undo.map { undo in { store.note = nil; undo() } },
+                    onDismiss: { store.note = nil }
                 )
                 .animation(AmgiMotion.standard, value: store.note)
             }

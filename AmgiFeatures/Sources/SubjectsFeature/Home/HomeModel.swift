@@ -21,9 +21,21 @@ final class HomeModel {
     private(set) var hasDeck: Set<Subject.ID> = []
     private(set) var minutes: Int?
     private(set) var progress: [Subject.ID: CardProgress] = [:]
+    /// `nil` when nothing special waits.
+    private(set) var away: WelcomeBack.Away?
 
     @ObservationIgnored @Dependency(\.statsClient) private var statsClient
     @ObservationIgnored @Dependency(\.collectionStore) private var store
+
+    /// Fewer cards than that are no wall.
+    private static let manyCards = 30
+
+    private func lookAtWaiting(_ days: Int) async {
+        guard days >= 2, cards >= Self.manyCards else { return away = nil }
+        let waiting = (try? await CatchUp().cards().count) ?? 0
+        guard !Task.isCancelled else { return }
+        away = waiting >= Self.manyCards ? .init(days: days, cards: waiting) : nil
+    }
 
     var generation: Int { store.generation }
     var cards: Int { due.reduce(0) { $0 + $1.cards } }
@@ -54,6 +66,7 @@ final class HomeModel {
 
         if let graphs = try? await statsClient.fetchGraphs("", 30), !Task.isCancelled {
             minutes = HomeNumbers.minutes(for: cards, reviews: graphs.reviews)
+            await lookAtWaiting(HomeNumbers.daysAway(graphs.reviews))
         }
         for (folder, deck) in decks {
             guard let graphs = try? await statsClient.fetchGraphs(DeckSearch.term(deck.fullName), 1),

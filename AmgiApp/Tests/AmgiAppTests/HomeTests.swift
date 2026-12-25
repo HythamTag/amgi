@@ -118,6 +118,15 @@ struct HomeTests {
         #expect(store.recent.entries.isEmpty)
     }
 
+    @Test func theDaysAwayAreThoseWithoutAnswers() {
+        func reviews(_ days: [Int]) -> ReviewCountsAndTimes {
+            ReviewCountsAndTimes(count: Dictionary(uniqueKeysWithValues: days.map { ($0, .init(young: 3)) }), time: [:])
+        }
+        #expect(HomeNumbers.daysAway(reviews([0, -1, -2])) == 0)
+        #expect(HomeNumbers.daysAway(reviews([0, -5, -6])) == 4)
+        #expect(HomeNumbers.daysAway(reviews([])) == 29)
+    }
+
     // MARK: Trash
 
     @Test func theTrashGivesEverythingBack() throws {
@@ -138,9 +147,9 @@ struct HomeTests {
         #expect(store.delete(file, of: folder))
         #expect(store.trashCount == 1 && store.files.contents(of: folder).documents.isEmpty)
         #expect(store.plan.plan.tasks.map(\.words) == ["Ask"])
-        let item = try #require(store.note?.item)
-        store.putBack(item)
-        #expect(store.trash.isEmpty && store.note?.item == nil)
+        let undo = try #require(store.note?.undo)
+        undo()
+        #expect(store.trash.isEmpty && store.note?.undo == nil)
         #expect(store.files.writing(on: file, of: folder).ink(.page(0)) == Data("ink".utf8))
         #expect(store.plan.plan.tasks.count == 2)
 

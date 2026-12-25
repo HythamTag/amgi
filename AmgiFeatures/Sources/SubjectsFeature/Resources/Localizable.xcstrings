@@ -572,6 +572,28 @@
           }
         }
       }
+    },
+    "%lld cards wait from then." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card waits from then."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards wait from then."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
