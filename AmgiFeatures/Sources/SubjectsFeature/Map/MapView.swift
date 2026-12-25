@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import PencilKit
 import Theme
 import UIKit
 
@@ -20,6 +21,8 @@ struct MapShown: Equatable {
     var isTest: Bool
     /// Only to look at, such as beside a card.
     var isFixed: Bool
+    /// What someone wrote in them is being read.
+    var reading: Set<UUID>
 }
 
 extension MapModel {
@@ -29,7 +32,7 @@ extension MapModel {
             plan: plan, boxes: artist.boxes, lines: map.look.showsLines ? map.lines.map { test?.shown($0) ?? $0 } : [],
             hidden: Dictionary(uniqueKeysWithValues: map.boxes.filter(\.isFolded).map { ($0.id, map.hidden(below: $0.id)) }),
             chosen: chosen, naming: style == .map ? naming : nil, bright: bright, connecting: connecting, isTest: test != nil,
-            isFixed: isFixed || style != .map
+            isFixed: isFixed || style != .map, reading: pen.reading
         )
     }
 }
@@ -47,6 +50,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
     private var frames: [UUID: CAShapeLayer] = [:]
     private var curves: [UUID: (line: CAShapeLayer, arrows: CAShapeLayer, words: UIButton)] = [:]
     private var folds: [UUID: MapRoundButton] = [:]
+    private var waiting: [UUID: UIActivityIndicatorView] = [:]
     private let rules = CAShapeLayer()
     private let lines = UIView()
     private let addChild = MapRoundButton()
@@ -55,6 +59,11 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
     private var field: MapNameField?
     private var fieldBox: UUID?
     private var drag: Drag?
+    private let pencil = UIPanGestureRecognizer()
+    private let firstLine = MapPencilStart()
+    /// The pen of the page, and its first line while someone arranges.
+    var tool: (() -> any PKTool)?
+    var onLine: ((PKStroke?) -> Void)?
     /// Scrolls by this much and returns how far it went.
     var scroll: ((CGPoint) -> CGPoint)?
 
@@ -103,6 +112,11 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
         press.minimumPressDuration = 0.25
         press.delegate = self
         addGestureRecognizer(press)
+        pencil.addTarget(self, action: #selector(drew))
+        pencil.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        pencil.maximumNumberOfTouches = 1
+        pencil.delegate = self
+        addGestureRecognizer(pencil)
     }
 
     @available(*, unavailable)
@@ -155,6 +169,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
         }
         showLines(new, isSoft: isSoft)
         showFolds(new)
+        showWaiting(new)
         showHandles(new)
         showField(new)
         hideFar()
@@ -165,6 +180,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
         if let bounds = superview?.bounds { frame = bounds }
         lines.frame = bounds
         self.scale = scale
+        map.pen.scale = scale
         if let shown { show(shown) }
     }
 
@@ -359,6 +375,27 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
         }
     }
 
+    /// In the bar with the name, until the writing is type.
+    private func showWaiting(_ new: MapShown) {
+        for (id, view) in waiting where !new.reading.contains(id) || new.plan.rects[id] == nil {
+            view.removeFromSuperview()
+            waiting[id] = nil
+        }
+        for id in new.reading {
+            guard let rect = new.plan.rects[id], let drawing = new.boxes[id] else { continue }
+            let view = waiting[id] ?? UIActivityIndicatorView(style: .medium)
+            if waiting[id] == nil {
+                view.color = PaperTint.white.color(of: PaperInk.word)
+                view.accessibilityLabel = L("Reading…")
+                addSubview(view)
+                view.startAnimating()
+                waiting[id] = view
+            }
+            let area = onScreen(rect)
+            view.center = CGPoint(x: area.maxX - 20, y: area.minY + min(drawing.name * scale, 44) / 2)
+        }
+    }
+
     /// "+" at the only chosen box: one for a box below it, one for a box
     /// beside it.
     private func showHandles(_ new: MapShown) {
@@ -426,7 +463,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
         }
         let area = onScreen(rect)
         field?.font = MapBoxDrawing.font(drawing.look).withSize(MapBoxDrawing.font(drawing.look).pointSize * scale)
-        field?.frame = CGRect(x: area.minX, y: area.minY, width: max(area.width, 330 * scale), height: drawing.size.head * scale)
+        field?.frame = CGRect(x: area.minX, y: area.minY, width: max(area.width, 330 * scale), height: drawing.name * scale)
         field?.layer.cornerRadius = MapBoxDrawing.corner * scale
         field?.layer.borderWidth = 2.5
         field?.layer.borderColor = tintColor.cgColor
@@ -459,20 +496,32 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
         }
         becomeFirstResponder()
         // On a small map the arrow is too small to touch, so it is only a part
-        // of the box there.
+        // of the box there. The same for everything else in a box.
         if let id, let rect = shown.plan.rects[id], let opener = shown.boxes[id]?.openerRect, opener.width * scale > 30, !map.isChoosing,
            shown.connecting == nil, opener.contains(CGPoint(x: point.x - rect.minX, y: point.y - rect.minY)) {
-            map.open(id)
+            map.toggleContent(id)
             return
         }
-        // The same for the map in it.
+        if let id, let rect = shown.plan.rects[id], let page = shown.boxes[id]?.page, !map.isChoosing, shown.connecting == nil, scale > 0.6,
+           page.insetBy(dx: -10, dy: -8).contains(CGPoint(x: point.x - rect.minX, y: point.y - rect.minY)), let slide = map.map[id]?.slide {
+            model.wish = .source(slide)
+            return
+        }
         if let id, let rect = shown.plan.rects[id], let inside = shown.boxes[id]?.inside, inside.height * scale > 50, !map.isChoosing,
            shown.connecting == nil, inside.contains(CGPoint(x: point.x - rect.minX, y: point.y - rect.minY)) {
             map.enter(id)
             return
         }
+        if let id, let rect = shown.plan.rects[id], !map.isChoosing, shown.connecting == nil, scale > 0.6,
+           let derivation = shown.boxes[id]?.derivation(at: CGPoint(x: point.x - rect.minX, y: point.y - rect.minY)) {
+            map.openDerivation(derivation, on: model)
+            return
+        }
         map.tapped(id)
     }
+
+    /// `place` on the screen.
+    func box(at place: CGPoint) -> UUID? { scale > 0 && shown?.isFixed == false ? shown?.plan.box(at: onPaper(place)) : nil }
 
     private func start(_ gesture: UIGestureRecognizer) -> UUID? {
         shown?.plan.box(at: onPaper(gesture.location(in: self)))
@@ -483,6 +532,12 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
         guard gesture.view === self else { return true }
         guard gesture is UIPanGestureRecognizer || gesture is UILongPressGestureRecognizer else { return true }
         guard scale > 0, let shown, !shown.isTest, shown.naming == nil, shown.connecting == nil, drag == nil else { return false }
+        if gesture === pencil {
+            // A chosen box follows the pencil, everything else is paper.
+            let moved = pencil.translation(in: self), now = pencil.location(in: self)
+            let id = shown.plan.box(at: onPaper(CGPoint(x: now.x - moved.x, y: now.y - moved.y)))
+            return map.pen.draws && id.map(shown.chosen.contains) != true
+        }
         guard let pan = gesture as? UIPanGestureRecognizer else { return start(gesture).map(canDrag) == true }
         let moved = pan.translation(in: self), now = pan.location(in: self)
         // Where the finger came down, not where the drag was noticed.
@@ -496,6 +551,22 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
     /// Scrolling waits until it is clear that nothing is dragged.
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         gesture is UIPanGestureRecognizer && other is UIPanGestureRecognizer
+    }
+
+    // MARK: Drawing
+
+    @objc private func drew(_ gesture: UIPanGestureRecognizer) {
+        let place = gesture.location(in: self)
+        switch gesture.state {
+        case .began:
+            let moved = gesture.translation(in: self)
+            map.tapped(nil)
+            if let tool = tool?() { firstLine.begin(at: CGPoint(x: place.x - moved.x, y: place.y - moved.y), tool: tool, scale: scale, in: self) }
+            firstLine.move(to: place)
+        case .changed: firstLine.move(to: place)
+        case .ended: onLine?(firstLine.end(scale: scale))
+        default: firstLine.cancel()
+        }
     }
 
     // MARK: Dragging

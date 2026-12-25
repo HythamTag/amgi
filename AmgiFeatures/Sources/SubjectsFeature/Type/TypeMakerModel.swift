@@ -147,18 +147,13 @@ final class TypeMakerModel: Identifiable {
         isMaking = true
         defer { isMaking = false }
         var text = TypedText(font: letters, size: size), last: CGRect?
-        for line in lines where !line.isEmpty {
+        let read = lines.filter { !$0.isEmpty }
+        for line in WrittenText.lines(of: read, isWord: KnownWords.check()) {
+            let rect = line.lines.flatMap { read[$0].strokes }.bounds
             // Space that someone left between two lines stays there.
-            if let last, line.rect.minY - last.maxY > CGFloat(size) * 1.6 { text.lines.append(TypedText.Line()) }
-            last = line.rect
-            switch line.kind {
-            case .words: text.lines.append(TypedText.Line(parts: [.init(text: line.words)]))
-            case .formula:
-                let tex = line.signs.tex
-                guard let picture = await pictures.picture(of: tex) else { throw TypeMakerError.formula(tex) }
-                let file = try folder.addItemFile(picture.data, kind: "formula", type: "pdf")
-                text.lines.append(TypedText.Line(parts: [.init(.init(tex: tex, file: file, size: picture.size, depth: picture.depth))]))
-            }
+            if let last, rect.minY - last.maxY > CGFloat(size) * 1.6 { text.lines.append(TypedText.Line()) }
+            last = rect
+            text.lines.append(try await TypedText.Line(line, pictures: pictures, folder: folder))
         }
         return text
     }
@@ -226,5 +221,30 @@ extension PKDrawing {
             guard !inside.isNull else { return false }
             return inside.width * inside.height >= area.width * area.height * 0.6
         }
+    }
+}
+
+extension TypedText.Line {
+    /// With a picture of every formula in it.
+    @MainActor
+    init(_ line: WrittenLine, pictures: FormulaPage, folder: WritingFolder) async throws {
+        self.init(style: line.start == .bullet ? .bullet : line.start == .number ? .number : .text)
+        for piece in line.pieces {
+            // Between a word and a formula there is always a space.
+            if !parts.isEmpty { parts.append(.init(text: " ")) }
+            switch piece {
+            case .words(let words): parts.append(.init(text: words))
+            case .formula(let tex): parts.append(.init(try await TypedText.Formula(tex, pictures: pictures, folder: folder)))
+            }
+        }
+        join()
+    }
+}
+
+extension TypedText.Formula {
+    @MainActor
+    init(_ tex: String, pictures: FormulaPage, folder: WritingFolder) async throws {
+        guard let picture = await pictures.picture(of: tex) else { throw TypeMakerError.formula(tex) }
+        self.init(tex: tex, file: try folder.addItemFile(picture.data, kind: "formula", type: "pdf"), size: picture.size, depth: picture.depth)
     }
 }

@@ -4,6 +4,7 @@
 //
 
 import PDFKit
+import PencilKit
 import SwiftUI
 import Theme
 import UI
@@ -33,6 +34,9 @@ struct PutOnMapSheet: View {
     @State private var newName = ""
     @State private var parent: UUID?
     @State private var error: String?
+    /// The steps that were written beside this piece.
+    @State private var derivation: Derivation?
+    @State private var takesDerivation = true
     @AppStorage("subjects.lastMap") private var lastMap = ""
 
     private var map: SubjectMaps.Closed? { all.first { $0.id == chosen } }
@@ -53,6 +57,16 @@ struct PutOnMapSheet: View {
                     .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 200)
                     TextField(L("Name, such as “Baseline”"), text: $name)
                         .accessibilityIdentifier("map.put.name")
+                    if let derivation {
+                        Toggle(isOn: $takesDerivation) {
+                            Label(L("With “\(model.title(of: derivation))”"), systemImage: "scroll")
+                        }
+                        .accessibilityIdentifier("map.put.derivation")
+                    }
+                } footer: {
+                    if derivation != nil {
+                        Text("The box gets one line for it. A tap there opens the slide with the derivation beside it.", bundle: .module)
+                    }
                 }
                 .groupedRows()
                 Section {
@@ -119,6 +133,7 @@ struct PutOnMapSheet: View {
         all = maps.all()
         name = model.words(in: piece) ?? ""
         newName = model.file.name
+        derivation = model.writtenDerivation(at: piece)
         let document = model.identity
         chosen = (all.first { $0.map.about?.document == document } ?? all.first { $0.file.url.path == lastMap } ?? all.first)?.id
         parent = map?.map.parent(for: source)
@@ -136,6 +151,11 @@ struct PutOnMapSheet: View {
                 parts: [MapPart(.picture(file: picture, source: source), size: made.size)]
             )
             box.slide = source
+            if let derivation, takesDerivation {
+                var place = source
+                place.derivation = derivation.id
+                box.parts.append(MapPart(.derivation(id: UUID(), title: derivation.title, source: place)))
+            }
             let parent = parent
             try model.change(file, of: maps) { $0.add(box, under: parent ?? $0.middle.id) }
             lastMap = file.url.path
@@ -156,6 +176,10 @@ extension DocumentModel {
         } else {
             try maps.change(file, change)
         }
+    }
+
+    func writtenDerivation(at piece: Piece) -> Derivation? {
+        index.sortedDerivations.first { $0.page == piece.page && $0.rect.intersects(piece.rect) && !drawing(for: .derivation($0.id)).strokes.isEmpty }
     }
 
     /// The printed words of a piece, when they are short enough for a name.

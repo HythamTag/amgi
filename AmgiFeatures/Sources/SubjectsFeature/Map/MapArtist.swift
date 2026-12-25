@@ -17,10 +17,11 @@ struct MapArtist {
     private let inside: [UUID: MapInside]
 
     /// - Parameter known: how well someone knows the cards of each box.
-    /// - Parameter covers: in a test, what stands on the closed boxes.
+    /// - Parameter covers: in a test, what stands on the covered boxes.
+    /// - Parameter isTest: everything is in sight, or below its cover.
     init(
         _ map: MindMap, known: [UUID: MapCards] = [:], inside: [UUID: MapInside] = [:], covers: [UUID: String] = [:],
-        old: [UUID: MapBoxDrawing] = [:]
+        isTest: Bool = false, old: [UUID: MapBoxDrawing] = [:]
     ) {
         self.map = map
         self.known = known
@@ -35,16 +36,22 @@ struct MapArtist {
             // In reading order the parent has its colour already.
             let own = box.colourName.flatMap(FolderTint.init(rawValue:)) ?? box.parent.flatMap { tints[$0] } ?? .blue
             tints[box.id] = own
-            var look = MapBoxLook(title: box.title, parts: map.look.onlyTitles ? [] : box.parts, tint: own, isMiddle: box.parent == nil)
+            let shows = isTest || !map.isClosed(box)
+            var look = MapBoxLook(title: box.title, parts: shows ? box.parts : [], tint: own, isMiddle: box.parent == nil)
+            if !isTest, box.parent != nil, !box.parts.isEmpty || map.holdsMap(box) { look.isOpen = shows }
             if map.look.colours == .known, box.parent != nil { look.tint = (known[box.id]?.known ?? .new).tint }
             if map.look.showsNumbers {
                 look.numbers = .init(
-                    page: box.slide.map { $0.page + 1 }, cards: known[box.id]?.count ?? box.cards.count, lines: links[box.id] ?? 0,
+                    // In the map of a folder a box is a whole lecture.
+                    page: map.isOfFolder ? nil : box.slide.map { $0.page + 1 },
+                    cards: known[box.id]?.count ?? box.cards.count, lines: links[box.id] ?? 0,
                     known: known[box.id]?.known
                 )
             }
             look.cover = look.parts.isEmpty ? nil : covers[box.id]
-            if !map.look.onlyTitles { look.inside = Self.inside(box, on: map, inside[box.id]) }
+            if shows { look.inside = Self.inside(box, on: map, inside[box.id]) }
+            // Everything that is hidden needs no room.
+            if !map.isTidy, shows || (box.parts.isEmpty && !map.holdsMap(box)) { look.room = box.room }
             let before = old[box.id]
             boxes[box.id] = before?.look == look ? before : MapBoxDrawing(look)
         }

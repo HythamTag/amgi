@@ -188,7 +188,9 @@ struct MapLookPanel: View {
                     .foregroundStyle(palette.textPrimary)
                 Toggle(L("Lines between boxes"), isOn: look(\.showsLines))
                 Toggle(L("Page and card numbers"), isOn: look(\.showsNumbers))
-                Toggle(L("Only the names"), isOn: look(\.onlyTitles))
+                Toggle(L("Only the names"), isOn: Binding(
+                    get: { map.map.look.onlyTitles }, set: { new in map.change { $0.setOnlyTitles(new) } }
+                ))
                 Divider()
                 caption(L("Colour shows"))
                 Picker(L("Colour shows"), selection: Binding(

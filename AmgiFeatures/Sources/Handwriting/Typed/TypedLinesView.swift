@@ -83,10 +83,11 @@ package struct TypedLinesView: UIViewRepresentable {
         Page.Content(
             lines: lines.enumerated().map { number, line in
                 switch line.kind {
-                case .words: ["words": .text(line.words)]
+                case .words: ["words": .text(line.words), "beside": line.isBeside ? .number(1) : .none]
                 case .formula: [
                     "tex": .text(line.signs.tex), "marked": .text(TypedLinesPage.marked(line.signs)),
                     "unsure": .numbers(look.marksUnsure ? line.signs.indices.filter { line.signs[$0].isUnsure } : []),
+                    "beside": line.isBeside ? .number(1) : .none,
                     "open": open?.line == number ? open?.sign.map { .number($0) } ?? .none : .none,
                 ]
                 }

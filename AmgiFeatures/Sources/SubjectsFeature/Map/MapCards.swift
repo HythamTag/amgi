@@ -8,6 +8,7 @@ import AnkiKit
 import AppShared
 import Dependencies
 import Foundation
+import PencilKit
 import Theme
 import UIKit
 
@@ -81,7 +82,7 @@ extension MapBox {
             switch part.content {
             case .words(let text): text.lines
             case .formula(let tex, let file): [.init(parts: [.init(.init(tex: tex, file: file, size: part.size, depth: 0))])]
-            case .picture, .writing: []
+            case .picture, .writing, .derivation: []
             }
         })
     }
@@ -93,6 +94,8 @@ extension MapBox {
             switch part.content {
             case .picture(let file, _): ItemPictures.shared.picture(at: folder.appending(path: file))
             case .writing(let file): WritingPictures.shared.picture(at: folder.appending(path: file), pixels: 2)
+            case .derivation(let id, _, let source):
+                source == nil ? WritingFolder(url: folder).ink(.derivation(id)).flatMap { try? PKDrawing(data: $0) }?.picture() : nil
             case .words, .formula: nil
             }
         }

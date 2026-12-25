@@ -35,6 +35,8 @@ struct MapChrome: ViewModifier {
     @State private var folder: [FolderLecture] = []
     @State private var showsMissing = false
     @State private var error: String?
+    @AppStorage(MapPenModel.Keys.knows) private var knowsPen = false
+    @AppStorage(MapPenModel.Keys.draws) private var drawsBoxes = true
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -77,7 +79,18 @@ struct MapChrome: ViewModifier {
 
     @ViewBuilder
     private func hint(_ map: MapModel) -> some View {
-        if map.connecting != nil {
+        if model.mode == .write {
+            if !knowsPen, drawsBoxes, !model.isLooping, model.large == nil, model.found == nil {
+                DocumentHint(L("Draw a box and write in it. A line out of a box makes the next one.")) {
+                    Button(L("Got It")) { knowsPen = true }
+                }
+                .accessibilityIdentifier("map.pen.hint")
+            }
+        } else if !knowsPen, drawsBoxes, model.mode == .read, !model.tools.allowsFinger, map.map.boxes.count == 1, map.naming == nil {
+            DocumentHint(L("Draw a box with the pencil and write in it")) {
+                Button(L("Got It")) { knowsPen = true }
+            }
+        } else if map.connecting != nil {
             DocumentHint(L("Tap the box to connect it with")) {
                 Button(L("Cancel")) { map.connecting = nil }
             }
@@ -93,7 +106,7 @@ struct MapChrome: ViewModifier {
             FeedbackToast(feedback: map.note, onUndo: { map.undo() }, onDismiss: { map.note = nil })
                 .padding(.bottom, AmgiSpacing.md)
             if sizeClass == .compact { missingButton(map).padding(.bottom, AmgiSpacing.sm) }
-            if model.mode != .write, !model.isLooping, map.naming == nil {
+            if model.mode != .write, !model.isLooping, map.naming == nil, model.openDerivation == nil {
                 MapBar(model: model, map: map, onStudy: onStudy.map { start in { ids in model.study(map.cards(below: ids), start) } }, onPaper: onPaper,
                        onTomorrow: model.cards == nil ? nil : onTomorrow)
             }
@@ -105,7 +118,7 @@ struct MapChrome: ViewModifier {
     @ViewBuilder
     private func missingButton(_ map: MapModel) -> some View {
         let count = missing(on: map).values.reduce(map.map.missing(folder).count) { $0 + $1.count }
-        if count > 0, model.mode == .read, !model.isLooping, map.chosen.isEmpty, map.naming == nil, map.question == nil {
+        if count > 0, model.mode == .read, !model.isLooping, model.openDerivation == nil, map.chosen.isEmpty, map.naming == nil, map.question == nil {
             Button { showsMissing = true } label: {
                 HStack(spacing: AmgiSpacing.sm) {
                     Image(systemName: "tray.and.arrow.down").foregroundStyle(palette.accent)
@@ -186,6 +199,7 @@ struct MapChrome: ViewModifier {
         case .line(let id): map.line = id
         case .enter(let id): map.enter(id)
         case .fill(let id): map.fills = id
+        case .derivation(let id): map.openDerivation(id, on: model)
         }
     }
 }

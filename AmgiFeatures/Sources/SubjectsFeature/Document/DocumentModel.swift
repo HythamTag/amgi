@@ -18,15 +18,6 @@ struct PageTarget: Equatable {
     var rect: CGRect?
 }
 
-struct SearchHit: Identifiable, Equatable {
-    let id: Int
-    let page: Int
-    let rect: CGRect?
-    let text: String
-    /// On a map. It can be folded away, so it has no place of its own.
-    var box: UUID?
-}
-
 /// An open document or notebook: its pages, everything written on them and the
 /// derivations. A PDF is only ever read.
 @Observable @MainActor
@@ -64,6 +55,10 @@ final class DocumentModel: Identifiable {
     var cards: DocumentCards?
     /// What someone looked for, until they close it.
     var found: FoundWords?
+    /// What is written by hand, once someone looked for something.
+    @ObservationIgnored var inkWords: [SearchDocument.Own] = []
+    /// The lecture video that someone wants to see at once.
+    @ObservationIgnored var startsVideo: VideoStart?
     /// The maps of its folder.
     @ObservationIgnored var maps: SubjectMaps?
     /// Opens the document that a piece is from.
@@ -102,6 +97,14 @@ final class DocumentModel: Identifiable {
     private(set) var isLocked = false
     /// Of printed pages, on the screen only.
     var colour = SlideColour.shownNow
+    /// Paper in front of the pages, to try something out.
+    var draft: DraftPaper?
+    /// A piece of the page to write on in large.
+    var large: LargeWriting?
+    /// How long someone works on it.
+    var clock: ExamClock?
+    /// The panel for large writing shows the same ink as the page.
+    @ObservationIgnored var inkChanged: ((InkKey, PKDrawing) -> Void)?
     /// One more every time that everything was replaced on disk.
     private(set) var round = 0
 
@@ -158,6 +161,7 @@ final class DocumentModel: Identifiable {
         chosenItem = nil
         typing = nil
         found = nil
+        large = nil
         index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
         layout = Self.layout(of: index, slides: slides)
         round += 1
@@ -195,8 +199,6 @@ final class DocumentModel: Identifiable {
 
     var pageCount: Int { layout.pages.count }
     var isNotebook: Bool { index.notebook != nil }
-    /// The text of a PDF and typed words. Handwriting has none.
-    var canSearch: Bool { document != nil || map != nil || index.items.contains { $0.text != nil } }
 
     func key(of page: Int) -> InkKey { index.key(of: page) }
 
@@ -237,6 +239,7 @@ final class DocumentModel: Identifiable {
         unsaved.insert(key)
         noteWhetherWritten(key)
         saveSoon()
+        if large != nil { inkChanged?(key, drawing) }
     }
 
     private func noteWhetherWritten(_ key: InkKey) {
@@ -289,13 +292,14 @@ final class DocumentModel: Identifiable {
         layout = Self.layout(of: index, slides: slides)
         liftedCovers.formIntersection(index.covers.map(\.id))
         if let open = openDerivation {
-            openDerivation = index.derivations.first { $0.id == open.id }
+            openDerivation = index.derivations.first { $0.id == open.id } ?? map?.shownDerivation(open.id)
             updateTools()
         }
         // What was looped may be on another page now.
         piece = nil
         if item(chosenItem) == nil { chosenItem = nil }
         if item(typing?.item) == nil { typing = nil }
+        if let spot = large?.spot, !layout.pages.indices.contains(spot.page) { large = nil }
         currentPage = min(max(index.lastPage, 0), max(pageCount - 1, 0))
     }
 
@@ -325,8 +329,10 @@ final class DocumentModel: Identifiable {
 
     func setMode(_ new: DocumentMode) {
         guard new != mode else { return }
+        if mode == .write { map?.pen.finish() }
         mode = new
         isLooping = false
+        large = nil
         endTyping()
         chosenItem = nil
         // Every test starts with everything hidden.
@@ -487,6 +493,7 @@ final class DocumentModel: Identifiable {
 
     func open(_ derivation: Derivation) {
         isLooping = false
+        large = nil
         openDerivation = derivation
         updateTools()
         noteWhetherWritten(.derivation(derivation.id))
@@ -494,12 +501,22 @@ final class DocumentModel: Identifiable {
     }
 
     func closeDerivation() {
+        if let open = openDerivation, isInBox(open) {
+            map?.setLength(ofDerivation: open.id, drawing(for: .derivation(open.id)).bounds.size)
+        }
         openDerivation = nil
         updateTools()
         save()
     }
 
+    /// It belongs to a box of the map and not to a place on the paper.
+    func isInBox(_ derivation: Derivation) -> Bool { index.map?.derivation(derivation.id) != nil }
+
     func rename(_ derivation: Derivation, to title: String) {
+        if isInBox(derivation) {
+            map?.renameDerivation(derivation.id, to: title.trimmingCharacters(in: .whitespacesAndNewlines))
+            return
+        }
         guard let place = index.derivations.firstIndex(where: { $0.id == derivation.id }) else { return }
         changeIndex { $0.derivations[place].title = title.trimmingCharacters(in: .whitespacesAndNewlines) }
         if openDerivation?.id == derivation.id { openDerivation = index.derivations[place] }
@@ -510,6 +527,7 @@ final class DocumentModel: Identifiable {
             openDerivation = nil
             updateTools()
         }
+        if isInBox(derivation) { return map?.takeOffDerivation(derivation.id) ?? () }
         changeIndex { $0.derivations.removeAll { $0.id == derivation.id } }
         record(PKDrawing(), for: .derivation(derivation.id))
         save()
@@ -517,34 +535,5 @@ final class DocumentModel: Identifiable {
 
     func title(of derivation: Derivation) -> String {
         derivation.title.isEmpty ? L("Derivation") : derivation.title
-    }
-
-    // MARK: Search
-
-    func find(_ text: String) -> [SearchHit] {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count > 1 else { return [] }
-        let typed = index.items.sorted { ($0.page, $0.rect.minY) < ($1.page, $1.rect.minY) }.filter {
-            $0.text?.plain.range(of: text, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-        }
-        let boxes = index.map?.find(text) ?? []
-        let own = boxes.enumerated().map { number, box in
-            SearchHit(id: number, page: 0, rect: nil, text: box.title.isEmpty ? L("No Name") : box.title, box: box.id)
-        } + typed.enumerated().map { number, item in
-            let words = (item.text?.plain ?? "").replacingOccurrences(of: "\n", with: " ")
-            return SearchHit(id: boxes.count + number, page: item.page, rect: item.rect, text: words)
-        }
-        guard let document else { return own }
-        return own + document.findString(text, withOptions: [.caseInsensitive, .diacriticInsensitive])
-            .prefix(200)
-            .enumerated()
-            .compactMap { number, selection -> SearchHit? in
-                guard let page = selection.pages.first else { return nil }
-                let rect = page.paperRect(selection.bounds(for: page))
-                let line = selection.copy() as? PDFSelection
-                line?.extendForLineBoundaries()
-                let shown = (line?.string ?? selection.string ?? text).replacingOccurrences(of: "\n", with: " ")
-                return SearchHit(id: own.count + number, page: document.index(for: page), rect: rect, text: shown)
-            }
     }
 }

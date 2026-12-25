@@ -8,50 +8,6 @@ package import Foundation
 import Theme
 import UIKit
 
-/// One line of writing and what was read in it.
-package struct ReadLine: Identifiable, Equatable, Sendable {
-    package let id: UUID
-    package let strokes: [InkStroke]
-    /// Around the strokes, on the page.
-    package let rect: CGRect
-    package var kind: LineKind
-    /// The line as words. Formulas can stand in them, between two "$".
-    package var words: String
-    /// The line as a formula.
-    package var signs: [ReadSign]
-    /// The signs before someone changed them.
-    package var read: [ReadSign] = []
-
-    package init(strokes: [InkStroke], kind: LineKind = .words, words: String = "", signs: [ReadSign] = []) {
-        id = UUID()
-        self.strokes = strokes
-        rect = strokes.bounds
-        self.kind = kind
-        self.words = words
-        self.signs = signs
-        read = signs
-    }
-
-    package var isEmpty: Bool { kind == .words ? words.allSatisfy(\.isWhitespace) : signs.isEmpty }
-}
-
-/// Everything that was read in one go.
-package struct Reading: Equatable, Sendable {
-    package enum Source: Equatable, Sendable {
-        case online(seconds: Double)
-        case onDevice(FormulaModel)
-        /// Only words, or nothing at all.
-        case words
-    }
-
-    package var lines: [ReadLine]
-    package var source: Source
-    /// Why the online reader was not used although it should have been.
-    package var problem: String?
-    /// The online reader is still at work.
-    package var isWaiting = false
-}
-
 /// Turns writing into lines of words and formulas with the readers that
 /// someone chose.
 package struct WritingReader: Sendable {
@@ -66,13 +22,30 @@ package struct WritingReader: Sendable {
     /// First what this device reads, a moment later the better answer of the
     /// online reader.
     package func read(_ strokes: [InkStroke], onChange: (Reading) async -> Void) async throws {
+        try await readFormulas(in: words(in: strokes), onChange: onChange)
+    }
+
+    /// The best that all readers find. A formula that nobody could read is
+    /// empty.
+    package func read(_ strokes: [InkStroke]) async -> [ReadLine] {
+        var lines = await words(in: strokes)
+        try? await readFormulas(in: lines) { lines = $0.lines }
+        return lines
+    }
+
+    /// The rows with their words. The formulas between them are empty.
+    private func words(in strokes: [InkStroke]) async -> [ReadLine] {
         var lines: [ReadLine] = []
         for strokes in InkLines.split(strokes) {
             let words = (try? await WordReader.read(strokes, languages: settings.languages.codes)) ?? WordReader.Found()
-            let kind = await LineKind.guess(words.text, languages: settings.languages.codes)
-            lines.append(ReadLine(strokes: strokes, kind: kind, words: kind == .words ? words.text : ""))
+            let parts = await RowPart.split(words, strokes: strokes, languages: settings.languages.codes)
+            lines += parts.enumerated().map { number, part in
+                ReadLine(
+                    strokes: part.strokes.map { strokes[$0] }, kind: part.kind, words: part.kind == .words ? part.words : "", isBeside: number > 0
+                )
+            }
         }
-        try await readFormulas(in: lines, onChange: onChange)
+        return lines
     }
 
     /// Lines that someone calls a formula or words after all.
@@ -168,14 +141,24 @@ package struct WritingReader: Sendable {
     }
 }
 
-extension LineKind {
-    /// Asks the dictionaries of the system.
+extension RowPart {
     @MainActor
-    static func guess(_ text: String, languages: [String]) -> LineKind {
+    static func split(_ found: WordReader.Found, strokes: [InkStroke], languages: [String]) -> [RowPart] {
+        // Without the place of every word there is only the whole row.
+        let words = found.words.count == found.text.split(whereSeparator: \.isWhitespace).count
+            ? found.words : [Word(text: found.text, rect: strokes.bounds)]
+        return split(words, strokes: strokes.map(\.bounds), isWord: KnownWords.check(languages))
+    }
+}
+
+/// Asks the dictionaries of the system.
+package enum KnownWords {
+    @MainActor
+    package static func check(_ languages: [String] = ReaderSettings.current.languages.codes) -> (String) -> Bool {
         let checker = UITextChecker()
         let known = UITextChecker.availableLanguages
         let codes = languages.compactMap { code in known.first { $0.replacing("_", with: "-") == code } ?? known.first { $0.prefix(2) == code.prefix(2) } }
-        return guess(text) { word in
+        return { word in
             codes.isEmpty ? word.count > 3 : codes.contains { code in
                 let range = NSRange(location: 0, length: word.utf16.count)
                 return checker.rangeOfMisspelledWord(in: word, range: range, startingAt: 0, wrap: false, language: code).location == NSNotFound

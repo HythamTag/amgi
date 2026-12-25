@@ -16,7 +16,7 @@ package struct CardRows: View {
     }
 
     private let ids: [NoteID]
-    private let removeTitle: String
+    private let removeTitle: String?
     private let onRemove: (NoteID) -> Void
     @Binding private var opened: NoteID?
     @State private var model = BrowseModel()
@@ -25,8 +25,9 @@ package struct CardRows: View {
 
     /// - Parameters:
     ///   - opened: the card a tap asks to see. Show it with `CardPage`.
-    ///   - removeTitle: what `onRemove` does. The card itself stays.
-    package init(ids: [NoteID], opened: Binding<NoteID?>, removeTitle: String, onRemove: @escaping (NoteID) -> Void) {
+    ///   - removeTitle: what `onRemove` does. The card itself stays. `nil` where
+    ///     nothing can be removed.
+    package init(ids: [NoteID], opened: Binding<NoteID?>, removeTitle: String? = nil, onRemove: @escaping (NoteID) -> Void = { _ in }) {
         self.ids = ids
         self.removeTitle = removeTitle
         self.onRemove = onRemove
@@ -46,17 +47,18 @@ package struct CardRows: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button(removeTitle, systemImage: "minus.circle") { onRemove(id) }
-            }
-            .contextMenu {
-                Button(removeTitle, systemImage: "minus.circle") { onRemove(id) }
-            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) { removeButton(id) }
+            .contextMenu { removeButton(id) }
             // A list hands the modifiers of all rows to each one, so the first
             // one loads for the others.
             .task(id: Key(ids: ids, generation: model.generation)) {
                 if id == ids.first { await model.show(ids) }
             }
         }
+    }
+
+    @ViewBuilder
+    private func removeButton(_ id: NoteID) -> some View {
+        if let removeTitle { Button(removeTitle, systemImage: "minus.circle") { onRemove(id) } }
     }
 }

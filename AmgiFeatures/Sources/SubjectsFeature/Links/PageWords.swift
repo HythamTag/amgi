@@ -100,7 +100,7 @@ struct PageWords: Sendable {
     }
 
     /// Cards have `\theta` where slides have θ.
-    private static let greek: [Character: String] = [
+    static let greek: [Character: String] = [
         "α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ε": "epsilon", "ϵ": "epsilon", "θ": "theta", "λ": "lambda",
         "μ": "mu", "π": "pi", "ρ": "rho", "σ": "sigma", "τ": "tau", "φ": "phi", "ϕ": "phi", "ψ": "psi", "ω": "omega", "∇": "nabla",
         "∑": "sum", "∫": "int",

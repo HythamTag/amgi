@@ -22,6 +22,8 @@ struct DocumentPages: UIViewRepresentable {
         /// Printed words, while their menu is open.
         var selected: Piece?
         var map: MapShown?
+        var large: LargeSpot?
+        var paperIsOnTop = false
         var allowsFinger: Bool
         /// Of printed pages.
         var colour = PrintColour.white
@@ -63,6 +65,8 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     private let model: DocumentModel
     private let paper = UIView()
     private let formulaPicker = FormulaPickerView()
+    private let largeFrame = LargeFrameView()
+    private var shownSpot: LargeSpot?
     private var content: DocumentPages.Content
     /// What the pages on screen show. Behind `content` while someone writes.
     private var layout: PaperLayout
@@ -101,6 +105,9 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         scrollView.accessibilityIdentifier = "subjects.document"
         scrollView.pinchGestureRecognizer?.allowedTouchTypes = Self.hands
         scrollView.addSubview(paper)
+        largeFrame.isHidden = true
+        largeFrame.onMove = { [weak self] in self?.moveLarge(to: $0) }
+        paper.addSubview(largeFrame)
         addSubview(scrollView)
         formulaPicker.isHidden = true
         formulaPicker.onPick = { [weak self] in self?.picked($0) }
@@ -130,7 +137,8 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     private func apply(_ content: DocumentPages.Content) {
         // While someone writes, the pencil never scrolls. Otherwise it may.
         let isWritable = content.mode == .write
-        scrollView.panGestureRecognizer.allowedTouchTypes = isWritable ? Self.hands : Self.handsAndPencil
+        let isForHands = isWritable || (content.map != nil && content.mode == .read && model.map?.pen.draws == true)
+        scrollView.panGestureRecognizer.allowedTouchTypes = isForHands ? Self.hands : Self.handsAndPencil
         scrollView.panGestureRecognizer.minimumNumberOfTouches = isWritable && content.allowsFinger ? 2 : 1
         formulaPicker.isHidden = !content.isLooping
         tintColor = UIColor(content.accent)
@@ -139,7 +147,35 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         goToTarget()
         showChosenBox()
         makeRoomForTyping()
-        if content.openDerivation == nil, content.typing == nil { returnPalette() }
+        showLarge()
+        if content.openDerivation == nil, content.typing == nil, !content.paperIsOnTop { returnPalette() }
+    }
+
+    // MARK: Large writing
+
+    /// The frame around what is in the panel, never out of sight.
+    private func showLarge() {
+        defer { shownSpot = content.large }
+        largeFrame.isHidden = content.large == nil
+        guard let spot = content.large, laidOutWidth > 0, layout.pages.indices.contains(spot.page) else { return }
+        let corner = layout.pages[spot.page].origin
+        largeFrame.frame = CGRect(
+            x: (corner.x + spot.rect.minX) * scale, y: (corner.y + spot.rect.minY) * scale,
+            width: spot.rect.width * scale, height: spot.rect.height * scale
+        )
+        paper.bringSubviewToFront(largeFrame)
+        guard shownSpot != spot, !largeFrame.isMoving, scrollView.zoomScale == 1 else { return }
+        let seen = CGRect(origin: scrollView.contentOffset, size: bounds.size).insetBy(dx: 24, dy: 24), frame = largeFrame.frame
+        let aside = frame.minX < seen.minX ? frame.minX - seen.minX : max(frame.maxX - seen.maxX, 0)
+        let down = frame.minY < seen.minY ? frame.minY - seen.minY : max(frame.maxY - seen.maxY, 0)
+        guard aside != 0 || down != 0 else { return }
+        scrollView.setContentOffset(allowed(CGPoint(x: scrollView.contentOffset.x + aside, y: scrollView.contentOffset.y + down)), animated: true)
+    }
+
+    private func moveLarge(to corner: CGPoint) {
+        guard let spot = content.large, layout.pages.indices.contains(spot.page) else { return }
+        let page = layout.pages[spot.page].origin
+        model.large?.move(to: CGPoint(x: corner.x / scale - page.x, y: corner.y / scale - page.y))
     }
 
     // MARK: Items
@@ -270,7 +306,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
 
     /// Another sheet of paper had the palette and is gone.
     private func returnPalette() {
-        guard window != nil, let page = pages[model.currentPage] else { return }
+        guard window != nil, !content.paperIsOnTop, let page = pages[model.currentPage] else { return }
         if !pages.values.contains(where: { model.tools.isActive($0.canvas) }) { model.tools.activate(page.canvas) }
     }
 
@@ -354,6 +390,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         isSettling = false
         updatePages()
         loadDetails()
+        showLarge()
     }
 
     private func allowed(_ offset: CGPoint) -> CGPoint {

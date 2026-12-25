@@ -77,6 +77,8 @@ struct MapBox: Codable, Identifiable, Hashable, Sendable {
     var colourName: String?
     /// Everything below it is out of sight.
     var isFolded = false
+    /// Whether only its name is in sight. `nil` as in the rest of the map.
+    var isClosed: Bool?
     /// A frame around it and everything below it.
     var isFramed = false
     /// Of everything below it, when that is not as in the rest of the map.
@@ -84,6 +86,14 @@ struct MapBox: Codable, Identifiable, Hashable, Sendable {
     /// Its centre, seen from the centre of the middle box. Only when the map
     /// does not tidy up by itself.
     var place: CGPoint?
+    /// As large as someone drew it, or larger when more is in it.
+    var room: CGSize?
+    /// Someone drew it, and no line leads to it yet.
+    var isLoose: Bool?
+    /// Its name as it was written by hand.
+    var written: String?
+    /// Someone took its writing back, so it does not turn into type by itself.
+    var staysWritten: Bool?
     /// The slide it is about.
     var slide: PageItem.Source?
     /// The notes of its cards in Anki.
@@ -110,7 +120,8 @@ struct MapBox: Codable, Identifiable, Hashable, Sendable {
 
     /// What it shows from the folder of the map.
     var files: [String] {
-        parts.flatMap(\.files) + (tucked?.ink.map { [$0] } ?? []) + (tucked?.items.flatMap(\.files) ?? [])
+        let ink = [written, tucked?.ink].compactMap(\.self), items = tucked?.items ?? []
+        return parts.flatMap(\.files) + ink + items.flatMap(\.files)
     }
 }
 
@@ -123,23 +134,33 @@ struct MapPart: Codable, Identifiable, Hashable, Sendable {
         case picture(file: String, source: PageItem.Source?)
         /// My handwriting: `file` holds its lines.
         case writing(file: String)
+        /// Too long for a box: `InkKey.derivation` holds its lines, or the
+        /// document of `source`.
+        case derivation(id: UUID, title: String, source: PageItem.Source?)
     }
 
     let id: UUID
     var content: Content
-    /// As large as it is by itself. Words have none.
+    /// As large as it is by itself. Words have none, and a derivation is only
+    /// as long as it was last.
     var size: CGSize
+    /// The handwriting that it was made from.
+    var written: String?
 
-    init(id: UUID = UUID(), _ content: Content, size: CGSize = .zero) {
+    init(id: UUID = UUID(), _ content: Content, size: CGSize = .zero, written: String? = nil) {
         self.id = id
         self.content = content
         self.size = size
+        self.written = written
     }
 
-    var files: [String] {
+    var files: [String] { shownFiles + [written].compactMap(\.self) }
+
+    private var shownFiles: [String] {
         switch content {
         case .words(let text): text.formulas.map(\.file)
         case .formula(_, let file), .picture(let file, _), .writing(let file): [file]
+        case .derivation(let id, _, let source): source == nil ? [InkKey.derivation(id).fileName] : []
         }
     }
 
@@ -150,6 +171,7 @@ struct MapPart: Codable, Identifiable, Hashable, Sendable {
         case .formula(let tex, _): tex
         case .picture(_, let source): source.map(\.name) ?? ""
         case .writing: ""
+        case .derivation(_, let title, _): title.isEmpty ? L("Derivation") : title
         }
     }
 }
@@ -228,7 +250,7 @@ extension MindMap: Codable {
 
 extension MapBox {
     private enum CodingKeys: String, CodingKey {
-        case id, parent, title, parts, colourName, isFolded, isFramed, shape, place, slide, cards, inside, tucked
+        case id, parent, title, parts, colourName, isFolded, isClosed, isFramed, shape, place, room, isLoose, written, staysWritten, slide, cards, inside, tucked
     }
 
     init(from decoder: any Decoder) throws {
@@ -239,9 +261,14 @@ extension MapBox {
         parts = (try? values.decode(Readable<MapPart>.self, forKey: .parts).elements) ?? []
         colourName = try? values.decode(String.self, forKey: .colourName)
         isFolded = (try? values.decode(Bool.self, forKey: .isFolded)) ?? false
+        isClosed = try? values.decode(Bool.self, forKey: .isClosed)
         isFramed = (try? values.decode(Bool.self, forKey: .isFramed)) ?? false
         shape = try? values.decode(MapShape.self, forKey: .shape)
         place = try? values.decode(CGPoint.self, forKey: .place)
+        room = try? values.decode(CGSize.self, forKey: .room)
+        isLoose = try? values.decode(Bool.self, forKey: .isLoose)
+        written = try? values.decode(String.self, forKey: .written)
+        staysWritten = try? values.decode(Bool.self, forKey: .staysWritten)
         slide = try? values.decode(PageItem.Source.self, forKey: .slide)
         cards = (try? values.decode([Int64].self, forKey: .cards)) ?? []
         inside = try? values.decode(PageItem.Source.self, forKey: .inside)

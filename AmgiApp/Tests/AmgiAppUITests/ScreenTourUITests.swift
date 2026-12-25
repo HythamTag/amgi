@@ -862,6 +862,163 @@ final class ScreenTourUITests: XCTestCase {
         shot("older-8-closed", settle: 2)
     }
 
+    /// What a box can hold, with a derivation that is longer than any box.
+    func testMapBox() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Map…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("Monte Carlo\n")
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        tap(app.buttons["map.new"].firstMatch)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        app.typeText("Incremental Sample Mean\n")
+        tap(app.buttons["map.open"].firstMatch)
+        tap(app.buttons["map.box.text"].firstMatch)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        app.typeText("Update the previous mean without storing all past returns.")
+        shot("box-1-sheet", settle: 1)
+        tap(app.buttons["map.box.formula"].firstMatch)
+        shot("box-2-formula", settle: 2)
+        let tex = app.textFields["formula.tex"].firstMatch
+        XCTAssertTrue(tex.waitForExistence(timeout: 10))
+        tex.tap()
+        tex.typeText("V_n = V_{n-1} + \\frac{1}{n}(G_n - V_{n-1})")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 3))
+        tap(app.buttons["formula.save"].firstMatch)
+        shot("box-3-filled", settle: 2)
+        tap(app.buttons["map.box.derivation"].firstMatch)
+        let paper = app.scrollViews["subjects.paper"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 10))
+        write(on: paper, from: 0.1, to: 0.7)
+        shot("box-4-derivation", settle: 2)
+        tap(app.buttons["subjects.derivation.close"].firstMatch)
+        shot("box-5-map", settle: 2)
+        tap(app.buttons["map.more"].firstMatch)
+        shot("box-6-more", settle: 1)
+        tap(app.buttons["Show Only Its Name"].firstMatch)
+        shot("box-7-name", settle: 2)
+    }
+
+    /// Boxes with nothing but the pen: four lines are a box, letters are
+    /// written in it, and a line out of it makes the next one.
+    func testMapPen() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Map…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("Bellman\n")
+        let paper = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 15))
+        tap(app.buttons["map.draw"].firstMatch)
+        shot("pen-1-hint", settle: 2)
+        if app.buttons["Got It"].firstMatch.exists { app.buttons["Got It"].firstMatch.tap() }
+        func line(_ from: (Double, Double), _ to: (Double, Double)) {
+            let start = paper.coordinate(withNormalizedOffset: CGVector(dx: from.0, dy: from.1))
+            start.press(forDuration: 0, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: to.0, dy: to.1)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        let boxes = app.descendants(matching: .any).matching(identifier: "map.box")
+        let before = boxes.count
+        line((0.62, 0.2), (0.93, 0.2))
+        line((0.93, 0.2), (0.93, 0.48))
+        line((0.93, 0.48), (0.62, 0.48))
+        line((0.62, 0.48), (0.62, 0.2))
+        shot("pen-2-box", settle: 1)
+        XCTAssertGreaterThan(boxes.count, before)
+        // "HILL" in the bar of the box.
+        for (from, to) in [
+            ((0.64, 0.22), (0.64, 0.27)), ((0.66, 0.22), (0.66, 0.27)), ((0.64, 0.245), (0.66, 0.245)), ((0.68, 0.22), (0.68, 0.27)),
+            ((0.70, 0.22), (0.70, 0.27)), ((0.70, 0.27), (0.72, 0.27)), ((0.74, 0.22), (0.74, 0.27)), ((0.74, 0.27), (0.76, 0.27)),
+        ] { line(from, to) }
+        shot("pen-3-writing", settle: 0.5)
+        shot("pen-4-type", settle: 9)
+        line((0.78, 0.48), (0.78, 0.68))
+        shot("pen-5-branch", settle: 2)
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        shot("pen-6-menu", settle: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
+        tap(app.segmentedControls["subjects.mode"].firstMatch.buttons.firstMatch)
+        shot("pen-7-arrange", settle: 2)
+        tap(app.buttons["map.tidy"].firstMatch)
+        shot("pen-8-tidy", settle: 2)
+    }
+
+    /// One search for slides, cards, own writing and what was said.
+    func testSearch() {
+        launch(.landscapeLeft, .light)
+        open("Search")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        shot("search-1-start", settle: 1)
+        field.tap()
+        field.typeText("gradient")
+        XCTAssertTrue(app.buttons["search.part.everything"].firstMatch.waitForExistence(timeout: 30))
+        shot("search-2-everything", settle: 6)
+        app.swipeUp()
+        shot("search-3-more", settle: 2)
+        app.swipeDown()
+        let slides = app.buttons["search.part.slides"].firstMatch
+        XCTAssertTrue(slides.waitForExistence(timeout: 10))
+        tap(slides)
+        shot("search-4-slides", settle: 3)
+        tap(app.buttons["search.place"].firstMatch)
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["found.next"].firstMatch.waitForExistence(timeout: 10))
+        shot("search-5-slide", settle: 2)
+        tap(app.buttons["found.close"].firstMatch)
+        tap(app.buttons["Close"].firstMatch)
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "gradeint")
+        XCTAssertTrue(app.buttons["search.suggestion"].firstMatch.waitForExistence(timeout: 15))
+        shot("search-6-did-you-mean", settle: 1)
+        tap(app.buttons["search.suggestion"].firstMatch)
+        XCTAssertTrue(app.buttons["search.part.slides"].firstMatch.waitForExistence(timeout: 15))
+    }
+
+    /// Draft paper, the clock, and a piece of the page in large.
+    func testWhileIWrite() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        tap(app.segmentedControls.buttons["Write"].firstMatch)
+        whileWriting(nil)
+        shot("while-1-menu", settle: 1)
+        tap(app.buttons["subjects.draft"].firstMatch)
+        let paper = app.scrollViews["subjects.paper"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 5))
+        write(on: paper, from: 0.1, to: 0.6)
+        whileWriting("subjects.clock")
+        shot("while-2-draft", settle: 3)
+        tap(app.buttons["draft.keep"].firstMatch)
+        shot("while-3-kept", settle: 1)
+        whileWriting("subjects.large")
+        let large = app.scrollViews["large.paper"].firstMatch
+        XCTAssertTrue(large.waitForExistence(timeout: 5))
+        shot("while-4-large", settle: 3)
+        write(on: large, from: 0.1, to: 0.5)
+        shot("while-5-large-written", settle: 3)
+        // A line that ends on the right leads on.
+        write(on: large, from: 0.6, to: 0.9)
+        shot("while-6-large-moved", settle: 3)
+        tap(app.buttons["large.line"].firstMatch)
+        shot("while-7-large-next-line", settle: 2)
+        tap(app.buttons["large.done"].firstMatch)
+        shot("while-8-done", settle: 2)
+    }
+
+    private func whileWriting(_ item: String?) {
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        tap(app.buttons["subjects.whileWriting"].firstMatch)
+        if let item { tap(app.buttons[item].firstMatch) }
+    }
+
     private func lookBack() {
         tap(app.buttons["subjects.document.menu"].firstMatch)
         tap(app.buttons["subjects.older"].firstMatch)

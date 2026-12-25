@@ -85,10 +85,25 @@ extension MindMap {
         setBoxes(all)
     }
 
+    /// The order stays as someone sees it now.
     mutating func tidyUp() {
         isTidy = true
+        func along(_ box: MapBox) -> CGFloat? {
+            guard let parent = box.parent else { return nil }
+            let look = shape(below: parent)
+            return look == .down || look == .timeLine ? box.place?.x : box.place?.y
+        }
         var all = boxes
-        for number in all.indices { all[number].place = nil }
+        if all.dropFirst().allSatisfy({ $0.place != nil }) {
+            let places: [CGFloat] = all.map { along($0) ?? -.infinity }
+            let order = all.indices.sorted { places[$0] == places[$1] ? $0 < $1 : places[$0] < places[$1] }
+            all = order.map { all[$0] }
+        }
+        for number in all.indices {
+            all[number].place = nil
+            all[number].room = nil
+            all[number].isLoose = nil
+        }
         setBoxes(all)
     }
 

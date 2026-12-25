@@ -404,7 +404,7 @@ extension MapPlan {
         folds = [:]
         frames = [:]
         branches = shown.compactMap { box in
-            guard let parent = box.parent, let from = placed[parent], let to = placed[box.id] else { return nil }
+            guard box.isLoose != true, let parent = box.parent, let from = placed[parent], let to = placed[box.id] else { return nil }
             return Branch(parent: parent, child: box.id, points: Self.way(from: from, maker.head(of: parent), to: to, maker.head(of: box.id)))
         }
         for box in shown where maker.families[box.id] != nil {

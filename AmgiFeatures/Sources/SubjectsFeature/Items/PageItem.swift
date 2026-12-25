@@ -32,6 +32,8 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         var document: UUID?
         /// On a map: the box, wherever it lies now.
         var box: UUID?
+        /// Its paper beside the page is open then.
+        var derivation: UUID?
     }
 
     /// The handwriting that became these words. One tap brings it back.

@@ -58,7 +58,10 @@ struct SubjectMaps: Sendable {
 
     func copyFiles(_ names: Set<String>, from folder: WritingFolder, to file: SubjectFile) throws {
         let target = self.folder(of: file).url
-        for name in names { try FileManager.default.copyItem(at: folder.url.appending(path: name), to: target.appending(path: name)) }
+        // A derivation without a line has no file.
+        for name in names where !name.hasPrefix("derivation-") || FileManager.default.fileExists(atPath: folder.url.appending(path: name).path) {
+            try FileManager.default.copyItem(at: folder.url.appending(path: name), to: target.appending(path: name))
+        }
     }
 
     /// The PDFs of the folder, for a map with all of them.

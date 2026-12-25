@@ -5,6 +5,7 @@
 
 import AnkiKit
 import AppShared
+import PencilKit
 import SwiftUI
 import Theme
 import UI
@@ -64,6 +65,8 @@ struct DocumentView: View {
     @State private var formula: FormulaSheet.Request?
     @State private var typeMaker: TypeMakerModel?
     @AppStorage(LiveType.key) private var turnsIntoType = false
+    @AppStorage(MapPenModel.Keys.draws) private var drawsBoxes = true
+    @AppStorage(MapPenModel.Keys.types) private var turnsBoxesIntoType = true
     @State private var error: String?
     @State private var isExporting = false
     /// How it was written on before.
@@ -93,6 +96,8 @@ struct DocumentView: View {
             closeVideo()
         }
         .task {
+            if model.startsVideo != nil, video == nil { video = LectureVideoModel(document: model) }
+            model.map?.pen.opened()
             guard model.asksForMap else { return }
             model.asksForMap = false
             makesMap = true
@@ -135,6 +140,9 @@ struct DocumentView: View {
         .sheet(item: $formula) { FormulaSheet(request: $0) }
         .background {
             if let live = model.liveType { FormulaWebView(page: live.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true) }
+            if let pen = model.map?.pen, model.mode == .write || pen.isAwake {
+                FormulaWebView(page: pen.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
+            }
         }
         .onChange(of: turnsIntoType, initial: true) { model.setLiveType(turnsIntoType) }
         .sheet(item: $typeMaker) { maker in
@@ -215,6 +223,28 @@ struct DocumentView: View {
 
     /// Beside a video there is no room for a third column.
     private func paper(isWide: Bool) -> some View {
+        VStack(spacing: 0) {
+            pageArea(isWide: isWide)
+            if let large = model.large {
+                LargeWritingPanel(model: model, large: large)
+                    .padding(.bottom, model.tools.showsPalette ? WritingTools.paletteHeight : AmgiSpacing.xl)
+            }
+        }
+        .overlay {
+            if let draft = model.draft, sizeClass != .compact {
+                GeometryReader { space in
+                    DraftPanel(model: model, draft: draft, screen: space.size) { keep(draft) }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                }
+                .padding(.bottom, model.tools.showsPalette ? WritingTools.paletteHeight - AmgiSpacing.lg : 0)
+            }
+        }
+        .sheet(isPresented: Binding(get: { model.draft != nil && sizeClass == .compact }, set: { if !$0, model.draft != nil { model.toggleDraft() } })) {
+            if let draft = model.draft { DraftCover(model: model, draft: draft) { keep(draft) } }
+        }
+    }
+
+    private func pageArea(isWide: Bool) -> some View {
         let layout = isWide && video == nil
             ? AnyLayout(HStackLayout(spacing: 0))
             : AnyLayout(VStackLayout(spacing: 0))
@@ -247,8 +277,12 @@ struct DocumentView: View {
             ))
             // On an iPhone the pens or the bar of a map lie along the
             // lower edge.
-            .overlay(alignment: isWide || (model.mode != .write && (model.map == nil || sizeClass != .compact)) ? .bottomTrailing : .topTrailing) {
+            .overlay(alignment: isWide || (model.mode != .write && model.openDerivation == nil && (model.map == nil || sizeClass != .compact)) ? .bottomTrailing : .topTrailing) {
                 if model.isBoard, !model.isLooping { BoardZoomBar(model: model) }
+            }
+            .overlay(alignment: .bottomLeading) {
+                StudyClock(clock: $model.clock)
+                    .padding(.bottom, model.large == nil && model.mode == .write && model.tools.showsPalette ? WritingTools.paletteHeight - AmgiSpacing.lg : 0)
             }
             .overlay(alignment: .top) { if model.isLooping { loopHint } }
             .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil, model.found == nil { testHint } }
@@ -257,7 +291,10 @@ struct DocumentView: View {
             }
             if let derivation = model.openDerivation {
                 Divider()
-                DerivationPanel(model: model, derivation: derivation) { makeCard(from: derivation) }
+                DerivationPanel(
+                    model: model, derivation: derivation, onMakeCard: { makeCard(from: derivation) },
+                    onPutOnMap: model.maps == nil || model.map != nil ? nil : { mapPiece = Piece(id: UUID(), page: derivation.page, rect: derivation.rect) }
+                )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -435,6 +472,7 @@ struct DocumentView: View {
     /// may still be typing.
     private func finish() {
         model.map?.endNaming()
+        model.draft?.save()
         model.save()
     }
 
@@ -501,12 +539,8 @@ struct DocumentView: View {
                 }
                 if model.document != nil { SlideColourMenu() }
                 if !model.isBoard { spaceItems }
-                Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() }
-                Toggle(isOn: Binding(get: { model.tools.allowsFinger }, set: { model.tools.setAllowsFinger($0) })) {
-                    Label(L("Draw with Finger"), systemImage: "hand.draw")
-                }
-                Toggle(isOn: $turnsIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
-                    .accessibilityIdentifier("subjects.liveType")
+                Menu(L("While I Write"), systemImage: "pencil.and.outline") { writingItems }
+                    .accessibilityIdentifier("subjects.whileWriting")
             }
             Section {
                 if let map = model.map {
@@ -540,6 +574,52 @@ struct DocumentView: View {
             Label(L("More"), systemImage: "ellipsis")
         }
         .accessibilityIdentifier("subjects.document.menu")
+    }
+
+    @ViewBuilder
+    private var writingItems: some View {
+        Section {
+            Toggle(isOn: Binding(get: { model.draft != nil }, set: { _ in model.toggleDraft() })) {
+                Label(L("Draft Paper"), systemImage: "note")
+            }
+            .accessibilityIdentifier("subjects.draft")
+            Toggle(isOn: Binding(get: { model.large != nil }, set: { _ in model.toggleLarge() })) {
+                Label(L("Write in Large"), systemImage: "plus.magnifyingglass")
+            }
+            .accessibilityIdentifier("subjects.large")
+            Toggle(isOn: Binding(get: { model.clock != nil }, set: { startClock($0) })) { Label(L("Clock"), systemImage: "stopwatch") }
+                .accessibilityIdentifier("subjects.clock")
+        }
+        Section {
+            Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() }
+            if model.map == nil {
+                Toggle(isOn: $turnsIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
+                    .accessibilityIdentifier("subjects.liveType")
+            } else {
+                Toggle(isOn: $drawsBoxes) { Label(L("Draw Boxes and Lines"), systemImage: "rectangle.connected.to.line.below") }
+                    .accessibilityIdentifier("map.pen.draws")
+                Toggle(isOn: $turnsBoxesIntoType) { Label(L("Turn Boxes Into Type"), systemImage: "textformat") }
+                    .accessibilityIdentifier("map.pen.types")
+            }
+            Toggle(isOn: Binding(get: { model.tools.allowsFinger }, set: { model.tools.setAllowsFinger($0) })) {
+                Label(L("Draw with Finger"), systemImage: "hand.draw")
+            }
+        }
+    }
+
+    private func startClock(_ isOn: Bool) {
+        var new = ExamClock(limit: nil)
+        new.start()
+        model.clock = isOn ? new : nil
+    }
+
+    private func keep(_ draft: DraftPaper) {
+        perform {
+            let name = try model.keep(draft)
+            draft.replace(with: PKDrawing())
+            model.toggleDraft()
+            show(message: name.map { L("Kept in this folder as “\($0)”") } ?? L("It is a page of this notebook now"))
+        }
     }
 
     /// From the slides to their map, and from the map to its slides.
@@ -579,7 +659,7 @@ struct DocumentView: View {
             isBookmarked ? L("Remove Bookmark") : L("Bookmark This Page"),
             systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
         ) { model.toggleBookmark(model.currentPage) }
-        Button(model.canSearch ? L("Pages and Search") : L("All Pages"), systemImage: "square.grid.2x2") { show(.pages) }
+        Button(L("Pages and Search"), systemImage: "square.grid.2x2") { show(.pages) }
             .keyboardShortcut("f", modifiers: .command)
         Button(L("Highlights and Derivations"), systemImage: "highlighter") { show(.marks) }
             .accessibilityIdentifier("subjects.marks")

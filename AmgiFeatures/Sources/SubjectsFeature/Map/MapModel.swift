@@ -66,6 +66,9 @@ final class MapModel {
     /// In a test: what is still covered.
     private(set) var test: MapTest?
 
+    /// Boxes and lines that someone draws.
+    @ObservationIgnored private(set) lazy var pen = MapPenModel(map: self, model: model)
+
     @ObservationIgnored private var beforeNaming: State?
     @ObservationIgnored private unowned let model: DocumentModel
 
@@ -108,14 +111,29 @@ final class MapModel {
         allowUndo(to: before)
     }
 
+    /// Something that was written becomes a part of the map.
+    /// - Parameter isStep: `false` for what follows from the step before.
+    func change(ink: (([PKStroke]) -> [PKStroke])?, isStep: Bool = true, _ change: (inout MindMap) -> Void) {
+        endNaming()
+        guard let before = state, apply(ink: ink, change), isStep else { return }
+        allowUndo(to: before)
+    }
+
+    /// What was written on the paper of the map.
+    var ink: [PKStroke] { model.drawing(for: key).strokes }
+
     /// Returns whether there was something to change.
     @discardableResult
-    private func apply(isForced: Bool = false, _ change: (inout MindMap) -> Void) -> Bool {
+    private func apply(
+        isForced: Bool = false, ink: (([PKStroke]) -> [PKStroke])? = nil, _ change: (inout MindMap) -> Void
+    ) -> Bool {
         guard let old = state else { return false }
         var new = old
         change(&new.map)
-        guard isForced || new.map != old.map else { return false }
+        if let ink { new.ink = PKDrawing(strokes: ink(old.ink.strokes)) }
+        guard isForced || new.map != old.map || ink != nil else { return false }
         var plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan
+        if keepCorners(of: &new.map, plan) { plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan }
         // There is always empty paper around the map.
         let shift = new.page.grow(around: plan.bounds)
         if shift != .zero {
@@ -125,6 +143,20 @@ final class MapModel {
         follow(from: self.plan, to: plan, shift, &new)
         set(new)
         return true
+    }
+
+    /// By hand a box that gets larger grows to the right and down.
+    private func keepCorners(of new: inout MindMap, _ plan: MapPlan) -> Bool {
+        guard !new.isTidy, !map.isTidy else { return false }
+        var hasMoved = false
+        for (id, rect) in plan.rects {
+            guard let before = self.plan.rects[id], before.size != rect.size, let place = new[id]?.place, place == map[id]?.place else { continue }
+            new.change(id) {
+                $0.place = place.moved(CGSize(width: (rect.width - before.width) / 2, height: (rect.height - before.height) / 2))
+            }
+            hasMoved = true
+        }
+        return hasMoved
     }
 
     private func set(_ new: State) {
@@ -152,7 +184,7 @@ final class MapModel {
     }
 
     private func draw(_ map: MindMap) {
-        artist = MapArtist(map, known: known, inside: inside, covers: test?.covers(on: map) ?? [:], old: artist.boxes)
+        artist = MapArtist(map, known: known, inside: inside, covers: test?.covers(on: map) ?? [:], isTest: test != nil, old: artist.boxes)
     }
 
     private func allowUndo(to old: State) {
@@ -491,6 +523,14 @@ final class MapModel {
         change { $0.setFolded(!isFolded, [id]) }
     }
 
+    /// Only its name, or everything in it.
+    func toggleContent(_ id: UUID) {
+        endNaming()
+        guard let box = map[id] else { return }
+        let isClosed = map.isClosed(box)
+        change { $0.change(id) { $0.isClosed = !isClosed } }
+    }
+
     func setFocus(_ id: UUID?) {
         focus = id
         guard let id else { return }
@@ -534,6 +574,11 @@ final class MapModel {
         draw(map)
     }
 
+    /// How long a derivation is now. That is no step for “Undo”.
+    func setLength(ofDerivation id: UUID, _ size: CGSize) {
+        apply { $0.changeDerivation(id) { $0.size = size } }
+    }
+
     // MARK: Maps in boxes
 
     /// Everything keeps its place: the room for them is there already.
@@ -569,6 +614,7 @@ final class MapModel {
         // What is written beside folded boxes comes back to this paper.
         let branch = map.branch(of: id)
         let file = try maps.create(name(for: id)) { $0 = map.own(id, center: $0.center).untucked }
+        model.save()
         try maps.copyFiles(Set(branch.dropFirst().flatMap { $0.parts.flatMap(\.files) }), from: model.folder, to: file)
         let source = try maps.lastingSource(of: file)
         let before = state

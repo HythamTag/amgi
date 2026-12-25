@@ -1,0 +1,230 @@
+//
+//  MapPen.swift
+//  SubjectsFeature
+//
+
+import CoreGraphics
+import Foundation
+
+/// What the pen means on a map: a rough rectangle is a box, and a line that
+/// begins at a box leads to another one. Everything else is writing.
+struct MapPen {
+    enum Meaning: Equatable {
+        case writing
+        /// Drawn with the last `lines` lines of the pen.
+        case box(CGRect, lines: Int)
+        case line(from: UUID, to: UUID)
+        /// It ends on empty paper: a new box goes there.
+        case branch(from: UUID, end: CGPoint)
+    }
+
+    /// A rectangle can be drawn with one line for each side.
+    static let mostLines = 4
+
+    let boxes: [UUID: CGRect]
+    /// Points on the screen for one on the paper. A hand is as steady on a
+    /// small map as on a large one.
+    let scale: CGFloat
+    /// Nothing is in them yet, so a box drawn over them takes their place.
+    var empty: Set<UUID> = []
+
+    /// - Parameter lines: the last ones of the pen, the newest at the end, with
+    ///   points close to each other.
+    func meaning(of lines: [[CGPoint]]) -> Meaning {
+        guard scale > 0, let newest = lines.last, newest.count > 1 else { return .writing }
+        for count in 1...max(min(lines.count, Self.mostLines), 1) {
+            if let rect = box(Array(lines.suffix(count))) { return isFree(rect) ? .box(rect, lines: count) : .writing }
+        }
+        return connection(newest)
+    }
+
+    // MARK: Boxes
+
+    private func box(_ lines: [[CGPoint]]) -> CGRect? {
+        let points = lines.flatMap(\.self), rect = Self.around(points)
+        guard rect.width * scale >= 70, rect.height * scale >= 34 else { return nil }
+        return isRectangle(points, rect) || (lines.count == 1 && isLoop(points, rect)) ? rect : nil
+    }
+
+    /// All of it is close to the four sides, and no side has a large hole.
+    private func isRectangle(_ points: [CGPoint], _ rect: CGRect) -> Bool {
+        let near = min(max(min(rect.width, rect.height) * 0.18, 7 / scale), 36 / scale), parts = 10
+        var close = 0, sides = Array(repeating: Set<Int>(), count: 4)
+        for point in points {
+            let across = min(Int((point.x - rect.minX) / rect.width * CGFloat(parts)), parts - 1)
+            let down = min(Int((point.y - rect.minY) / rect.height * CGFloat(parts)), parts - 1)
+            var isClose = false
+            for (side, (distance, part)) in [
+                (point.y - rect.minY, across), (rect.maxY - point.y, across), (point.x - rect.minX, down), (rect.maxX - point.x, down),
+            ].enumerated() where distance <= near {
+                sides[side].insert(part)
+                isClose = true
+            }
+            if isClose { close += 1 }
+        }
+        return close * 100 >= points.count * 86 && sides.allSatisfy { $0.count >= 7 } && sides.reduce(0) { $0 + $1.count } >= 34
+    }
+
+    /// One round line that comes back to where it began.
+    private func isLoop(_ points: [CGPoint], _ rect: CGRect) -> Bool {
+        guard let first = points.first, let last = points.last, Self.distance(first, last) <= max(rect.width, rect.height) * 0.3 else { return false }
+        var area: CGFloat = 0, before = last
+        for point in points {
+            area += before.x * point.y - point.x * before.y
+            before = point
+        }
+        area = abs(area) / 2
+        let length = Self.length(points), round = 2 * (rect.width + rect.height)
+        return area >= rect.width * rect.height * 0.62 && length >= round * 0.7 && length <= round * 1.4
+    }
+
+    /// In a box a rectangle is a part of the writing, such as around a result.
+    private func isFree(_ rect: CGRect) -> Bool {
+        boxes.filter { !empty.contains($0.key) }.values.allSatisfy { box in
+            let common = box.intersection(rect)
+            guard !common.isNull else { return true }
+            return common.width * common.height < min(box.width * box.height, rect.width * rect.height) * 0.3
+        }
+    }
+
+    /// The empty box that this rectangle was drawn over.
+    func replaced(by rect: CGRect) -> UUID? {
+        empty.filter { boxes[$0]?.intersects(rect) == true }.max { Self.common(boxes[$0], rect) < Self.common(boxes[$1], rect) }
+    }
+
+    private static func common(_ box: CGRect?, _ rect: CGRect) -> CGFloat {
+        guard let common = box?.intersection(rect), !common.isNull else { return 0 }
+        return common.width * common.height
+    }
+
+    // MARK: Lines
+
+    private func connection(_ points: [CGPoint]) -> Meaning {
+        guard let start = points.first else { return .writing }
+        // Behind its tip an arrow goes back a little.
+        let tip = points.indices.max { Self.distance(start, points[$0]) < Self.distance(start, points[$1]) } ?? 0
+        let end = points[tip], away = Self.distance(start, end), way = Self.length(Array(points[...tip])), head = Self.length(Array(points[tip...]))
+        guard away * scale >= 40, way <= away * 1.35, head <= max(away * 0.6, 80 / scale) else { return .writing }
+        guard let from = nearest(to: start, within: 12 / scale), Self.depth(of: start, in: from.rect) <= 40 / scale else { return .writing }
+        if let to = nearest(to: end, within: 24 / scale), to.id != from.id { return .line(from: from.id, to: to.id) }
+        guard away * scale >= 64, Self.distance(from.rect, end) * scale >= 48 else { return .writing }
+        return .branch(from: from.id, end: end)
+    }
+
+    /// The small lines at the end of an arrow say nothing more.
+    func isHead(_ points: [CGPoint], ofLineTo end: CGPoint) -> Bool {
+        let rect = Self.around(points)
+        return max(rect.width, rect.height) * scale <= 48 && Self.distance(rect, end) * scale <= 24
+    }
+
+    private func nearest(to point: CGPoint, within reach: CGFloat) -> (id: UUID, rect: CGRect)? {
+        let all = boxes.map { (id: $0.key, rect: $0.value, distance: Self.distance($0.value, point)) }.filter { $0.distance <= reach }
+        // Of two on each other, the smaller one is on top.
+        return all.min { ($0.distance, $0.rect.width * $0.rect.height) < ($1.distance, $1.rect.width * $1.rect.height) }.map { ($0.id, $0.rect) }
+    }
+
+    // MARK: A new box at the end of a line
+
+    /// The line arrives at the bar with its name, and no other box is below it.
+    func place(from: UUID, end: CGPoint) -> CGRect {
+        let size = CGSize(width: min(max(240 / scale, Self.least.width), 600), height: min(max(96 / scale, 72), 260))
+        let old = boxes[from] ?? CGRect(origin: end, size: .zero)
+        let x = end.x < old.minX ? end.x - old.minX : max(end.x - old.maxX, 0), y = end.y < old.minY ? end.y - old.minY : max(end.y - old.maxY, 0)
+        var rect = CGRect(origin: end, size: size)
+        if abs(x) >= abs(y) {
+            rect.origin = CGPoint(x: x < 0 ? end.x - size.width : end.x, y: end.y - min(size.height / 2, 24))
+        } else {
+            rect.origin = CGPoint(x: end.x - size.width / 2, y: y < 0 ? end.y - size.height : end.y)
+        }
+        while let other = boxes.values.filter({ $0.insetBy(dx: -8, dy: -8).intersects(rect) }).map(\.maxY).max() { rect.origin.y = other + 26 }
+        return rect
+    }
+
+    /// No box is smaller.
+    static let least = CGSize(width: 150, height: 44)
+
+    // MARK: Measuring
+
+    static func around(_ points: [CGPoint]) -> CGRect {
+        guard let first = points.first else { return .null }
+        var low = first, high = first
+        for point in points {
+            low = CGPoint(x: min(low.x, point.x), y: min(low.y, point.y))
+            high = CGPoint(x: max(high.x, point.x), y: max(high.y, point.y))
+        }
+        return CGRect(x: low.x, y: low.y, width: high.x - low.x, height: high.y - low.y)
+    }
+
+    private static func length(_ points: [CGPoint]) -> CGFloat { zip(points, points.dropFirst()).reduce(0) { $0 + distance($1.0, $1.1) } }
+
+    private static func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+
+    static func distance(_ rect: CGRect, _ point: CGPoint) -> CGFloat {
+        hypot(max(rect.minX - point.x, point.x - rect.maxX, 0), max(rect.minY - point.y, point.y - rect.maxY, 0))
+    }
+
+    /// How far inside.
+    private static func depth(of point: CGPoint, in rect: CGRect) -> CGFloat {
+        max(min(point.x - rect.minX, rect.maxX - point.x, point.y - rect.minY, rect.maxY - point.y), 0)
+    }
+}
+
+// MARK: On the map
+
+extension MindMap {
+    /// A box where someone drew it. Without a line it is loose.
+    @discardableResult
+    mutating func draw(_ rect: CGRect, under parent: UUID? = nil) -> UUID {
+        let id = add(MapBox(title: ""), under: parent ?? middle.id)
+        put(id, in: rect)
+        if parent == nil { change(id) { $0.isLoose = true } }
+        return id
+    }
+
+    mutating func put(_ id: UUID, in rect: CGRect) {
+        let size = CGSize(width: max(rect.width, MapPen.least.width), height: max(rect.height, MapPen.least.height))
+        let place = CGPoint(x: rect.minX + size.width / 2 - center.x, y: rect.minY + size.height / 2 - center.y)
+        change(id) {
+            $0.room = size
+            $0.place = place
+        }
+    }
+
+    /// The first line to a loose box is its branch. Later ones only say that
+    /// two boxes belong together.
+    mutating func link(_ from: UUID, _ to: UUID) {
+        guard self[from]?.parent != to, self[to]?.parent != from || self[to]?.isLoose == true else {
+            // It was loose below the middle, and now there is a line.
+            if self[from]?.isLoose == true { change(from) { $0.isLoose = nil } }
+            return
+        }
+        if self[to]?.isLoose == true, canMove([to], under: from) {
+            attach(to, under: from)
+        } else if self[from]?.isLoose == true, canMove([from], under: to) {
+            attach(from, under: to)
+        } else {
+            connect(from, to)
+        }
+    }
+
+    /// Below another box, but still where it is.
+    private mutating func attach(_ id: UUID, under parent: UUID) {
+        let place = self[id]?.place
+        move([id], under: parent)
+        change(id) {
+            $0.place = place
+            $0.isLoose = nil
+        }
+    }
+
+    /// More room to the right and below. The corner stays where it is.
+    mutating func makeRoom(for rect: CGRect, in id: UUID, _ old: CGRect) {
+        let size = CGSize(width: max(rect.maxX, old.maxX) - old.minX, height: max(rect.maxY, old.maxY) - old.minY)
+        guard size != old.size else { return }
+        change(id) {
+            $0.room = size
+            $0.place?.x += (size.width - old.width) / 2
+            $0.place?.y += (size.height - old.height) / 2
+        }
+    }
+}

@@ -83,6 +83,18 @@ extension MindMap {
 // MARK: Changing
 
 extension MindMap {
+    /// Only its name is in sight.
+    func isClosed(_ box: MapBox) -> Bool { box.isClosed ?? look.onlyTitles }
+
+    mutating func setOnlyTitles(_ isOn: Bool) {
+        look.onlyTitles = isOn
+        setBoxes(boxes.map { box in
+            var box = box
+            box.isClosed = nil
+            return box
+        })
+    }
+
     mutating func change(_ id: UUID, _ change: (inout MapBox) -> Void) {
         var all = boxes
         guard let number = all.firstIndex(where: { $0.id == id }) else { return }
@@ -148,6 +160,7 @@ extension MindMap {
                 moved[number].place = nil
             }
             moved[number].parent = parent
+            moved[number].isLoose = nil
         }
         if let number = all.firstIndex(where: { $0.id == parent }), old != [parent] { all[number].isFolded = false }
         let place = before.flatMap { before in all.firstIndex { $0.id == before && $0.parent == parent } }
@@ -233,14 +246,4 @@ extension MindMap {
 
     /// Opens what is above a box, so that it is in sight.
     mutating func reveal(_ id: UUID) { setFolded(false, Set(parents(of: id).map(\.id))) }
-
-    // MARK: Finding
-
-    /// Boxes with these words, in reading order.
-    func find(_ text: String) -> [MapBox] {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return [] }
-        func has(_ words: String) -> Bool { words.range(of: text, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
-        return rows(all: true).map(\.box).filter { has($0.title) || $0.parts.contains { has($0.words) } }
-    }
 }

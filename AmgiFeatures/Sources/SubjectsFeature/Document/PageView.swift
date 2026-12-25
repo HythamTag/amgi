@@ -89,6 +89,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
         if let mapView {
             insertSubview(mapView, belowSubview: farInk)
             mapView.scroll = { [weak self] in self?.onScroll?($0) ?? .zero }
+            mapView.tool = { [canvas] in canvas.tool }
+            mapView.onLine = { [weak self] in self?.goOnWriting(after: $0) }
         }
         canvas.isScrollEnabled = false
         canvas.accessibilityIdentifier = "subjects.page.\(number + 1)"
@@ -461,6 +463,12 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         model.endTyping()
         let item = item(at: gesture.location(in: self))
+        // A finger never writes here, so it means the box.
+        if item == nil, model.chosenItem == nil, model.map?.pen.isResting == true, let box = mapView?.box(at: gesture.location(in: self)) {
+            model.setMode(.read)
+            model.map?.tapped(box)
+            return
+        }
         model.chosenItem = item?.id
         guard item != nil else {
             if let highlight = highlight(at: gesture.location(in: self)) { onPiece?(model.piece(of: highlight)) }
@@ -548,6 +556,17 @@ final class PageView: UIView, PKCanvasViewDelegate {
         ).insetBy(dx: -5, dy: -5)
     }
 
+    /// A pencil drew on a map that someone arranges: from here on it writes.
+    private func goOnWriting(after line: PKStroke?) {
+        model.setMode(.write)
+        guard let line else { return }
+        canvas.drawing = PKDrawing(strokes: canvas.drawing.strokes + [line])
+        let time = line.path.creationDate
+        canvas.undoManager?.registerUndo(withTarget: canvas) { canvas in
+            MainActor.assumeIsolated { canvas.drawing = PKDrawing(strokes: canvas.drawing.strokes.filter { $0.path.creationDate != time }) }
+        }
+    }
+
     // MARK: PKCanvasViewDelegate
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
@@ -562,13 +581,15 @@ final class PageView: UIView, PKCanvasViewDelegate {
         isWriting = false
         model.tools.isWriting = false
         model.contentChanged(on: number)
-        model.liveType?.wrote(on: number)
+        // On a map its boxes turn into type instead.
+        if model.map == nil { model.liveType?.wrote(on: number) }
         onWritingEnd?()
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard !isLoading else { return }
         model.record(canvasView.drawing, for: key)
+        model.map?.pen.inkChanged()
         loadFarInk(after: 2.5)
     }
 }
@@ -586,7 +607,8 @@ extension PageView: UIGestureRecognizerDelegate {
             return model.mode == .read || (touch.type != .pencil && !model.tools.allowsFinger && !(canvas.tool is PKLassoTool))
         }
         return switch model.mode {
-        case .write: item != nil || model.chosenItem != nil || model.typing != nil || highlight(at: place) != nil
+        case .write:
+            item != nil || model.chosenItem != nil || model.typing != nil || highlight(at: place) != nil || mapView?.box(at: place) != nil
         case .read: item?.source != nil || highlight(at: place) != nil
         case .test: false
         }

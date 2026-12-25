@@ -52,13 +52,16 @@ struct DocumentContentsSheet: View {
             .background(palette.background)
             .navigationTitle(model.file.name)
             .navigationBarTitleDisplayMode(.inline)
-            .modifier(TextSearch(text: $searchText, isOn: model.canSearch))
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: L("Search in document"))
             .task(id: searchText) {
                 // Wait for a pause in the typing.
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled else { return }
-                hits = model.find(searchText)
-                foundText = searchText
+                look()
+            }
+            .task {
+                await model.readInk()
+                if !searchText.isEmpty { look() }
             }
             .onAppear { searchText = model.found?.words ?? "" }
             .toolbar {
@@ -84,6 +87,11 @@ struct DocumentContentsSheet: View {
     }
 
     // MARK: Search
+
+    private func look() {
+        hits = model.find(searchText)
+        foundText = searchText
+    }
 
     @ViewBuilder
     private var results: some View {
@@ -117,22 +125,6 @@ struct DocumentContentsSheet: View {
                 .groupedRows()
             }
             .groupedPage()
-        }
-    }
-}
-
-/// Only a PDF has text to search in.
-private struct TextSearch: ViewModifier {
-    @Binding var text: String
-    let isOn: Bool
-
-    func body(content: Content) -> some View {
-        if isOn {
-            content.searchable(
-                text: $text, placement: .navigationBarDrawer(displayMode: .always), prompt: L("Search in document")
-            )
-        } else {
-            content
         }
     }
 }

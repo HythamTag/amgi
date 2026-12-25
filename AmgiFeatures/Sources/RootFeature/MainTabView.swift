@@ -38,7 +38,7 @@ struct MainTabView: View {
     @Dependency(\.collectionStore) private var collection
 
     private enum Place: Hashable {
-        case home, plan, decks, cards, read, stats, settings
+        case search, home, plan, decks, cards, read, stats, settings
         case folder(Subject.ID)
         /// Quick notes without a folder.
         case unsorted, putAway, trash
@@ -59,6 +59,12 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: $selection) {
+            // On iPhone it is a button on Home.
+            if sizeClass != .compact {
+                Tab(L("Search"), systemImage: "magnifyingglass", value: Place.search) {
+                    NavigationStack { extraPage(.search) }
+                }
+            }
             Tab(L("Home"), systemImage: "house", value: Place.home) { home }
             Tab(L("Plan"), systemImage: "calendar", value: Place.plan) {
                 NavigationStack { PlanView(store: folders, onStudy: onStudy) }
@@ -140,6 +146,10 @@ struct MainTabView: View {
                 .keyboardShortcut(",", modifiers: .command)
                 .opacity(0)
                 .accessibilityHidden(true)
+            Button(L("Search")) { openExtra(.search) }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .opacity(0)
+                .accessibilityHidden(true)
         }
     }
 
@@ -154,6 +164,7 @@ struct MainTabView: View {
                 },
                 onPutAway: { openExtra(.putAway) },
                 onSettings: sizeClass == .compact ? { openSettings() } : nil,
+                onSearch: sizeClass == .compact ? { openExtra(.search) } : nil,
                 onTrash: sizeClass == .compact ? { openExtra(.trash) } : nil
             )
             .navigationDestination(for: Subject.self) { folderPage($0) }
@@ -163,10 +174,11 @@ struct MainTabView: View {
 
     /// On iPhone they open on top of Home, as the folders do.
     private enum Extra: Hashable, CaseIterable {
-        case unsorted, putAway, trash
+        case search, unsorted, putAway, trash
 
         var place: Place {
             switch self {
+            case .search: .search
             case .unsorted: .unsorted
             case .putAway: .putAway
             case .trash: .trash
@@ -177,6 +189,7 @@ struct MainTabView: View {
     @ViewBuilder
     private func extraPage(_ extra: Extra) -> some View {
         switch extra {
+        case .search: SearchView(store: folders, onStudy: onStudy)
         case .unsorted: UnsortedView(store: folders, onStudy: onStudy)
         case .putAway: PutAwayView(store: folders)
         case .trash: TrashView(store: folders)
@@ -185,6 +198,7 @@ struct MainTabView: View {
 
     private func openExtra(_ extra: Extra) {
         guard sizeClass == .compact else { return selection = extra.place }
+        selection = .home
         lastHomeFolder = nil
         homePath = NavigationPath([extra])
     }

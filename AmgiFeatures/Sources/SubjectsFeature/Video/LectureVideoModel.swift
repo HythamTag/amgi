@@ -64,6 +64,14 @@ final class LectureVideoModel: Identifiable {
         if let own = document.subjectFolder { places.insert(LectureVideos.Place(url: own, isSubject: true), at: 0) }
         found = await Self.find(document.file.name, document.subject, places, notes.picked)
         if let video, found.videos.contains(video) { return }
+        if let start = document.startsVideo {
+            document.startsVideo = nil
+            if let wanted = found.videos.first(where: { $0.name == start.name }) {
+                await open(wanted, at: start.time)
+                if let page = shownPage { document.show(page: page) }
+                return
+            }
+        }
         if let next = found.videos.first(where: { $0.name == notes.last }) ?? found.videos.first { await open(next) }
     }
 

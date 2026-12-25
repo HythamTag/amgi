@@ -57,7 +57,9 @@ enum WritingChange: Hashable, Sendable {
         switch key {
         case .page(let number): number
         case .sheet(let id): old.notebook?.pages.firstIndex { $0.id == id }
-        case .derivation(let id): (old.derivations.first { $0.id == id } ?? new.derivations.first { $0.id == id })?.page
+        case .derivation(let id):
+            (old.derivations.first { $0.id == id } ?? new.derivations.first { $0.id == id })?.page
+                ?? (old.map?.derivation(id) == nil && new.map?.derivation(id) == nil ? nil : 0)
         }
     }
 

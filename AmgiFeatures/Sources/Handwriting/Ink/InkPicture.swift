@@ -35,14 +35,30 @@ package struct InkPicture: Equatable, Sendable {
     /// A line of words with white paper around it. The letters are about
     /// `letter` pixels tall.
     package static func strip(_ strokes: [InkStroke], letter: CGFloat = 48, widest: CGFloat = 3000) -> InkPicture {
-        let area = strokes.bounds
-        let scale = min(letter / InkLines.letterHeight(of: strokes.map(\.bounds)), widest / max(area.width, 1), widest / max(area.height, 1))
-        let margin = letter * 0.8
+        let area = strokes.bounds, scale = scale(of: strokes, letter: letter, widest: widest), margin = letter * margin
         var picture = InkPicture(
             width: max(Int(area.width * scale + 2 * margin), 1), height: max(Int(area.height * scale + 2 * margin), 1), filled: 1
         )
         picture.draw(strokes, line: max(letter / 12, 2), scale: scale, move: CGPoint(x: margin - area.minX * scale, y: margin - area.minY * scale))
         return picture
+    }
+
+    /// The white paper around it, by the size of a letter.
+    private static let margin: CGFloat = 0.8
+
+    private static func scale(of strokes: [InkStroke], letter: CGFloat, widest: CGFloat) -> CGFloat {
+        let area = strokes.bounds
+        return min(letter / InkLines.letterHeight(of: strokes.map(\.bounds)), widest / max(area.width, 1), widest / max(area.height, 1))
+    }
+
+    /// Where a part of the picture of `strip` is on the paper.
+    /// - Parameter part: from 0 to 1, from the upper left corner.
+    func place(of part: CGRect, for strokes: [InkStroke], letter: CGFloat = 48, widest: CGFloat = 3000) -> CGRect {
+        let area = strokes.bounds, scale = Self.scale(of: strokes, letter: letter, widest: widest), margin = letter * Self.margin
+        return CGRect(
+            x: (part.minX * CGFloat(width) - margin) / scale + area.minX, y: (part.minY * CGFloat(height) - margin) / scale + area.minY,
+            width: part.width * CGFloat(width) / scale, height: part.height * CGFloat(height) / scale
+        )
     }
 
     private init(width: Int, height: Int, filled: Float) {

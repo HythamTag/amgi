@@ -54,7 +54,8 @@ enum TypedLinesPage {
         \(Letters.fontFaces)
         html, body { margin: 0; background: transparent; -webkit-user-select: none; user-select: none; }
         body { font-size: 24px; padding: 12px 14px; color: var(--ink); }
-        .line { min-height: 44px; display: flex; align-items: center; margin: 2px 0; padding: 0 6px; overflow-x: auto; }
+        .row { display: flex; flex-wrap: wrap; align-items: center; }
+        .line { min-height: 44px; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; margin: 2px 0; padding: 0 6px; overflow-x: auto; }
         .line > * { flex: none; }
         .words { white-space: pre-wrap; flex: 0 1 auto; padding: 6px 2px; }
         .empty { opacity: 0.6; }
@@ -83,6 +84,7 @@ enum TypedLinesPage {
             document.body.style.fontSize = look.size;
             await MathJax.startup.promise;
             const all = document.createElement('div'), problems = [];
+            let row = null;
             for (const [number, line] of lines.entries()) {
                 const box = document.createElement('div');
                 box.className = 'line';
@@ -107,7 +109,12 @@ enum TypedLinesPage {
                         box.append(raw);
                     }
                 }
-                all.append(box);
+                if (!row || !line.beside) {
+                    row = document.createElement('div');
+                    row.className = 'row';
+                    all.append(row);
+                }
+                row.append(box);
             }
             if (mine !== last) return null;
             document.body.replaceChildren(all);

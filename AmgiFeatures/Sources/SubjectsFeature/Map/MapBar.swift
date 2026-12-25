@@ -56,11 +56,17 @@ struct MapBar: View {
         MapBarButton(title: L("Undo"), symbol: "arrow.uturn.backward") { map.undo() }
         MapBarButton(title: L("Redo"), symbol: "arrow.uturn.forward") { map.redo() }
         Divider().frame(height: 32)
+        MapBarButton(title: L("Draw"), symbol: "pencil.tip") { model.setMode(.write) }
+            .accessibilityIdentifier("map.draw")
         MapBarButton(title: L("New Box"), symbol: "plus") { map.addChild() }
             .accessibilityIdentifier("map.new")
         MapBarButton(title: L("Select"), symbol: "lasso") { model.isLooping = true }
             .accessibilityIdentifier("map.select")
         shapeButton
+        if !map.map.isTidy {
+            MapBarButton(title: L("Tidy Up"), symbol: "wand.and.stars") { map.change { $0.tidyUp() } }
+                .accessibilityIdentifier("map.tidy")
+        }
         MapBarButton(title: L("What I See"), symbol: "eye") { panel = .look }
             .popover(isPresented: shows(.look)) {
                 MapLookPanel(map: map) {
@@ -89,13 +95,28 @@ struct MapBar: View {
         shapeButton
         Menu {
             Button(L("Rename"), systemImage: "pencil") { map.rename(box.id) }
+            if map.pen.hasWriting(in: box.id) {
+                Button(L("Turn the Writing in It Into Type"), systemImage: "textformat") { map.pen.turnIntoType(box.id) }
+                    .accessibilityIdentifier("map.type")
+            }
             if !map.map.children(of: box.id).isEmpty, !isMiddle {
                 Button(box.isFolded ? L("Unfold") : L("Fold"), systemImage: box.isFolded ? "chevron.down" : "chevron.up") { map.toggleFold(box.id) }
                 Button(L("Show Only This Branch"), systemImage: "scope") { map.setFocus(box.id) }
             }
+            if !isMiddle, !box.parts.isEmpty || map.map.holdsMap(box) {
+                Button(
+                    map.map.isClosed(box) ? L("Show Its Content") : L("Show Only Its Name"),
+                    systemImage: map.map.isClosed(box) ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
+                ) { map.toggleContent(box.id) }
+            }
             Button(box.isFramed ? L("No Frame") : L("Frame Around It"), systemImage: "rectangle.dashed") { map.toggleFrame([box.id]) }
             if let onStudy, !map.cards(below: [box.id]).isEmpty {
                 Button(L("Study Its Cards"), systemImage: "play") { onStudy([box.id]) }
+            }
+            if let derivation = box.parts.lazy.compactMap(\.derivation).first {
+                Button(L("Open the Derivation"), systemImage: "scroll") { map.openDerivation(derivation.id, on: model) }
+            } else {
+                Button(L("Add a Derivation"), systemImage: "scroll") { map.addDerivation(to: box.id, on: model) }
             }
             if !isMiddle, box.inside == nil, model.maps != nil {
                 Button(L("Put a Map Inside…"), systemImage: NotebookKind.map.symbol) { map.fills = box.id }

@@ -22,6 +22,7 @@ package struct HomeView: View {
     private let onStorage: () -> Void
     /// Where Settings and the Trash have no place of their own.
     private let onSettings: (() -> Void)?
+    private let onSearch: (() -> Void)?
     private let onTrash: (() -> Void)?
     private let onPutAway: () -> Void
 
@@ -41,7 +42,7 @@ package struct HomeView: View {
         onOpenFolder: @escaping (Subject) -> Void, onImportDeck: @escaping () -> Void,
         onPlan: @escaping () -> Void, onUnsorted: @escaping () -> Void,
         onStorage: @escaping () -> Void, onPutAway: @escaping () -> Void,
-        onSettings: (() -> Void)? = nil, onTrash: (() -> Void)? = nil
+        onSettings: (() -> Void)? = nil, onSearch: (() -> Void)? = nil, onTrash: (() -> Void)? = nil
     ) {
         self.store = store
         self.onStudy = onStudy
@@ -52,6 +53,7 @@ package struct HomeView: View {
         self.onStorage = onStorage
         self.onPutAway = onPutAway
         self.onSettings = onSettings
+        self.onSearch = onSearch
         self.onTrash = onTrash
     }
 
@@ -104,6 +106,12 @@ package struct HomeView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(L("Settings"), systemImage: "gearshape", action: onSettings)
                         .accessibilityIdentifier("home.settings")
+                }
+            }
+            if let onSearch {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L("Search"), systemImage: "magnifyingglass", action: onSearch)
+                        .accessibilityIdentifier("home.search")
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {

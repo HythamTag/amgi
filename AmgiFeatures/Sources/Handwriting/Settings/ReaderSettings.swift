@@ -37,7 +37,7 @@ package struct ReaderSettings: Equatable, Sendable {
         }
 
         /// The first one counts most.
-        var codes: [String] {
+        package var codes: [String] {
             switch self {
             case .english: ["en-US"]
             case .german: ["de-DE"]

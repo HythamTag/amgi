@@ -23,6 +23,8 @@ enum MapBoxWish: Equatable {
     case enter(UUID)
     /// Puts a map in it.
     case fill(UUID)
+    /// The paper beside the map.
+    case derivation(UUID)
 }
 
 /// Everything in one box. It changes the map once, when the sheet closes.
@@ -30,6 +32,12 @@ struct MapBoxSheet: View {
     private struct Writing: Identifiable {
         let id: UUID
         var ink: PKDrawing
+    }
+
+    private struct Maker: Identifiable {
+        /// Of the part.
+        let id: UUID
+        let model: TypeMakerModel
     }
 
     let model: DocumentModel
@@ -42,6 +50,8 @@ struct MapBoxSheet: View {
     @State private var cursor: [UUID: TypedText.Place] = [:]
     @State private var formula: FormulaSheet.Request?
     @State private var writing: Writing?
+    /// The handwriting of a part on its way into type.
+    @State private var maker: Maker?
     @State private var pictureSource: PageSource?
     @State private var openedCard: NoteID?
     @State private var error: String?
@@ -92,6 +102,9 @@ struct MapBoxSheet: View {
         .sheet(item: $writing) { writing in
             MapWritingSheet(ink: writing.ink, tools: model.tools) { put($0, in: writing.id) }
         }
+        .sheet(item: $maker) { maker in
+            TypeSheet(model: maker.model, folder: model.folder) { text, keeps in perform { try put(text, in: maker.id, keeps: keeps) } }
+        }
         .pageImporter($pictureSource, isPicture: true) { picked in
             perform { for one in picked { try add(picture: one) } }
         } onError: {
@@ -109,6 +122,11 @@ struct MapBoxSheet: View {
                     .focused($isNaming)
                     .submitLabel(.done)
                     .accessibilityIdentifier("map.box.name")
+            }
+            if let file = box.written, let picture = WritingPictures.shared.picture(at: folder.appending(path: file), pixels: 3) {
+                // To see at once whether it was read right.
+                paper { Image(uiImage: picture).resizable().scaledToFit().frame(maxHeight: 44) }
+                    .accessibilityLabel(L("The name as you wrote it"))
             }
         }
         .groupedRows()
@@ -138,6 +156,18 @@ struct MapBoxSheet: View {
                 }
                 if place < box.parts.count - 1 {
                     Button(L("Move Down"), systemImage: "arrow.down") { withAnimation(AmgiMotion.standard) { box.parts.swapAt(place, place + 1) } }
+                }
+                let ink = part.wrappedValue.handwriting
+                if let ink {
+                    Button(ink.isShown ? L("Turn Into Type…") : L("Read Again…"), systemImage: "textformat") { read(ink.file, in: id) }
+                        .accessibilityIdentifier("map.box.read")
+                    if !ink.isShown {
+                        Button(L("Back to My Writing"), systemImage: "pencil.tip") { perform { try showWriting(ink.file, in: id) } }
+                            .accessibilityIdentifier("map.box.back")
+                    }
+                }
+                if case .writing(let file) = part.wrappedValue.content {
+                    Button(L("Make It a Derivation"), systemImage: "scroll") { perform { try fold(file, in: id) } }
                 }
                 Button(L("Delete"), systemImage: "trash", role: .destructive) {
                     withAnimation(AmgiMotion.standard) { box.parts.removeAll { $0.id == id } }
@@ -198,6 +228,23 @@ struct MapBoxSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L("My Writing"))
+        case .derivation(let derivation, let title, let source):
+            Button { finish(.derivation(derivation)) } label: {
+                HStack(spacing: AmgiSpacing.md) {
+                    Label(title.isEmpty ? L("Derivation") : title, systemImage: "scroll")
+                    Spacer(minLength: 0)
+                    let pages = MapDerivation.pages(of: part.wrappedValue.size)
+                    if let source {
+                        Text(source.name).lineLimit(1).foregroundStyle(palette.textSecondary)
+                    } else if pages > 1 {
+                        Text("\(pages) pages", bundle: .module).foregroundStyle(palette.textSecondary)
+                    }
+                    Image(systemName: "chevron.forward").foregroundStyle(palette.textSecondary).accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            .accessibilityIdentifier("map.box.derivation.open")
         }
     }
 
@@ -233,6 +280,12 @@ struct MapBoxSheet: View {
                     }
                 }
                 .accessibilityIdentifier("map.box.formula")
+                Button(L("Derivation"), systemImage: "scroll") {
+                    let new = UUID()
+                    box.parts.append(MapPart(.derivation(id: new, title: "", source: nil)))
+                    finish(.derivation(new))
+                }
+                .accessibilityIdentifier("map.box.derivation")
                 Button(L("Writing"), systemImage: "pencil.tip") { writing = Writing(id: UUID(), ink: PKDrawing()) }
                     .accessibilityIdentifier("map.box.writing")
                 Menu { PageSourceButtons(isPicture: true) { pictureSource = $0 } } label: { Label(L("Picture"), systemImage: "photo") }
@@ -368,9 +421,46 @@ struct MapBoxSheet: View {
     private func put(_ ink: PKDrawing, in id: UUID) {
         guard !ink.strokes.isEmpty else { return box.parts.removeAll { $0.id == id } }
         perform {
-            let part = try MapPart(ink, id: id, in: model.folder)
+            let part = try MapPart(folding: ink, id: id, in: model.folder)
             if let place = box.parts.firstIndex(where: { $0.id == id }) { box.parts[place] = part } else { box.parts.append(part) }
         }
+    }
+
+    // MARK: From handwriting
+
+    private func drawing(_ file: String) throws -> PKDrawing { try PKDrawing(data: Data(contentsOf: folder.appending(path: file))) }
+
+    private func read(_ file: String, in id: UUID) {
+        perform { maker = Maker(id: id, model: TypeMakerModel(strokes: try drawing(file).strokes, page: 0, isDark: false)) }
+    }
+
+    private func showWriting(_ file: String, in id: UUID) throws {
+        let size = try drawing(file).bounds.size
+        change(id) { $0 = MapPart(id: id, .writing(file: file), size: size) }
+    }
+
+    /// - Parameter keeps: the handwriting stays, and the type comes below it.
+    private func put(_ text: TypedText, in id: UUID, keeps: Bool) throws {
+        guard let place = box.parts.firstIndex(where: { $0.id == id }), let ink = box.parts[place].handwriting else { return }
+        var text = text
+        text.size = 20
+        // One formula alone gets the strip of a formula.
+        let formula = text.lines.count == 1 && text.lines[0].style == .text && text.lines[0].parts.count == 1 ? text.formulas.first : nil
+        let part = if let formula {
+            MapPart(
+                id: keeps ? UUID() : id, .formula(tex: formula.tex, file: formula.file),
+                size: CGSize(width: formula.size.width * FormulaPage.onPaper, height: formula.size.height * FormulaPage.onPaper), written: ink.file
+            )
+        } else {
+            MapPart(id: keeps ? UUID() : id, .words(text), written: ink.file)
+        }
+        if keeps { box.parts.insert(part, at: place + 1) } else { box.parts[place] = part }
+    }
+
+    private func fold(_ file: String, in id: UUID) throws {
+        let data = try Data(contentsOf: folder.appending(path: file)), derivation = UUID()
+        try model.folder.save(data, for: .derivation(derivation))
+        change(id) { $0.content = .derivation(id: derivation, title: "", source: nil) }
     }
 
     private func save() {

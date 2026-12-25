@@ -226,6 +226,15 @@ extension DocumentModel {
                 ))
             }
         }
+        if numbers == nil, let map, let look = pages.first?.look {
+            for (box, derivation) in map.map.derivations {
+                guard let ink = data(for: .derivation(derivation.id)), let rect = map.plan.rects[box.id] else { continue }
+                pages.append(DocumentExport.Page(
+                    look: nil, size: DocumentExport.sheet, ink: ink,
+                    formula: DocumentExport.Formula(look: look, ink: inkData(of: 0), rect: rect, title: "\(box.title): \(derivation.shownTitle)")
+                ))
+            }
+        }
         return DocumentExport(name: isNotebook ? file.name : L("\(file.name) with notes"), pages: pages)
     }
 

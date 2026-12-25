@@ -39,7 +39,8 @@ extension DocumentPages.Content {
         self.init(
             layout: model.layout, index: model.index, openDerivation: model.openDerivation?.id, isLooping: model.isLooping,
             mode: model.mode, liftedCovers: model.liftedCovers, chosenItem: model.chosenItem, typing: model.typing,
-            target: model.target, selected: model.piece.flatMap { $0.lines.isEmpty ? nil : $0 }, map: model.map?.shown, allowsFinger: model.tools.allowsFinger,
+            target: model.target, selected: model.piece.flatMap { $0.lines.isEmpty ? nil : $0 }, map: model.map?.shown, large: model.large?.spot,
+            paperIsOnTop: model.paperIsOnTop, allowsFinger: model.tools.allowsFinger,
             colour: model.colour, accent: accent
         )
     }

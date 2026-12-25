@@ -30,10 +30,10 @@ package enum LineKind: String, Codable, Sendable {
         return long >= 1 && share >= 0.6 && signs == 0 ? .words : .formula
     }
 
-    private static let mathSigns: Set<Character> = [
+    static let mathSigns: Set<Character> = [
         "=", "+", "∑", "∫", "√", "≤", "≥", "<", ">", "∈", "∇", "∂", "^", "_", "{", "}", "|", "±", "×", "÷", "→", "∞", "≈", "≠", "*", "/", "~",
     ]
-    private static let functions: Set<String> = [
+    static let functions: Set<String> = [
         "sin", "cos", "tan", "log", "ln", "exp", "lim", "max", "min", "arg", "det", "sup", "inf", "var", "cov", "tr", "diag", "sinh", "cosh", "mod",
     ]
 }

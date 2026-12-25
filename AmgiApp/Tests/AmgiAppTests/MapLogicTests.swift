@@ -144,13 +144,18 @@ struct MapLogicTests {
         #expect(!map.middle.isFolded)
     }
 
-    @Test func findingLooksIntoTheBoxes() {
+    @Test func findingLooksIntoTheBoxes() throws {
         var (map, a, _, a1, _) = small()
         map.change(a1) { $0.parts = [MapPart(.formula(tex: "\\nabla \\log p", file: "x.pdf"))] }
         map.setFolded(true, [a])
-        #expect(map.find("log").map(\.id) == [a1])
-        #expect(map.find("GRADIENT").count == 2)
-        #expect(map.find(" ").isEmpty)
+        func find(_ words: String) throws -> [UUID?] {
+            let query = try #require(SearchQuery(words))
+            var index = WritingIndex()
+            index.map = map
+            return index.searchable.filter { query.score($0.texts[0]) != nil }.map(\.box)
+        }
+        #expect(try find("log") == [a1])
+        #expect(try find("GRADIENT").count == 2)
     }
 
     // MARK: Files
@@ -624,7 +629,7 @@ struct MapLogicTests {
         let read = try #require(MapReader.map(from: Data(text.utf8), name: "file", center: CGPoint(x: 1, y: 2)))
         #expect(lines(read) == lines(map))
         #expect(read.center == CGPoint(x: 1, y: 2))
-        #expect(read.find("two").map(\.title) == ["x < y & \"z\""])
+        #expect(read.boxes.first { $0.parts.contains { $0.words.contains("two") } }?.title == "x < y & \"z\"")
     }
 
     @Test func filesOfOtherAppsBecomeMaps() throws {

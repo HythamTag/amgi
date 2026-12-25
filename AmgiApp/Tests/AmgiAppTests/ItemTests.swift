@@ -243,10 +243,8 @@ struct ItemTests {
 
     @Test func typedWordsAreFound() throws {
         let model = try notebook()
-        #expect(!model.canSearch)
         model.addPage(after: 0)
         model.addWords("Bellman equation", at: PageSpot(page: 1, point: CGPoint(x: 300, y: 300)))
-        #expect(model.canSearch)
         #expect(model.find("bellman").map(\.page) == [1])
         #expect(model.find("hessian").isEmpty)
     }

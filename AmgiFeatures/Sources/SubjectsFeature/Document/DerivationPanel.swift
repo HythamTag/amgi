@@ -22,6 +22,8 @@ struct DerivationPanel: View {
     let model: DocumentModel
     let derivation: Derivation
     let onMakeCard: () -> Void
+    /// `nil` where it is on a map already.
+    var onPutOnMap: (() -> Void)?
 
     @Environment(\.palette) private var palette
     @State private var formula: UIImage?
@@ -49,7 +51,11 @@ struct DerivationPanel: View {
             Button(L("Delete"), role: .destructive) { model.delete(derivation) }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text("Its writing is deleted too. The document stays as it is.", bundle: .module)
+            if isInBox {
+                Text("Its writing goes too. “Undo” on the map brings it back.", bundle: .module)
+            } else {
+                Text("Its writing is deleted too. The document stays as it is.", bundle: .module)
+            }
         }
     }
 
@@ -57,12 +63,14 @@ struct DerivationPanel: View {
 
     private var header: some View {
         HStack(spacing: AmgiSpacing.md) {
-            Text(verbatim: "\(model.index.number(of: derivation))")
-                .amgiFont(.captionBold)
-                .foregroundStyle(palette.onAccent)
-                .frame(width: 30, height: 30)
-                .background(palette.accent, in: .circle)
-                .accessibilityHidden(true)
+            Group {
+                if isInBox { Image(systemName: "scroll") } else { Text(verbatim: "\(model.index.number(of: derivation))") }
+            }
+            .amgiFont(.captionBold)
+            .foregroundStyle(palette.onAccent)
+            .frame(width: 30, height: 30)
+            .background(palette.accent, in: .circle)
+            .accessibilityHidden(true)
             Text(title)
                 .amgiFont(.bodyEmphasis)
                 .foregroundStyle(palette.textPrimary)
@@ -73,8 +81,12 @@ struct DerivationPanel: View {
             Menu {
                 Button(L("Make a Card"), systemImage: "rectangle.stack.badge.plus", action: onMakeCard)
                     .disabled(!model.writtenDerivations.contains(derivation.id))
+                if let onPutOnMap {
+                    Button(L("Put on a Map…"), systemImage: NotebookKind.map.symbol, action: onPutOnMap)
+                        .disabled(!model.writtenDerivations.contains(derivation.id))
+                }
                 Button(L("Rename…"), systemImage: "pencil") {
-                    newTitle = derivation.title
+                    newTitle = model.index.map?.derivation(derivation.id)?.title ?? derivation.title
                     isRenaming = true
                 }
                 Button(L("Delete…"), systemImage: "trash", role: .destructive) { confirmsDelete = true }
@@ -131,7 +143,7 @@ struct DerivationPanel: View {
             Button {
                 model.show(page: derivation.page, rect: derivation.rect)
             } label: {
-                Text("Formula from page \(derivation.page + 1)", bundle: .module)
+                Text(from)
                     .amgiFont(.caption)
             }
             Group {
@@ -147,15 +159,20 @@ struct DerivationPanel: View {
             }
             .frame(maxWidth: .infinity, maxHeight: 150, alignment: .leading)
             .clipShape(.rect(cornerRadius: AmgiRadius.small))
-            .accessibilityLabel(L("Formula from page \(derivation.page + 1)"))
+            .accessibilityLabel(from)
         }
         .padding(.horizontal, AmgiSpacing.lg)
         .padding(.bottom, AmgiSpacing.md)
     }
 
+    private var isInBox: Bool { model.isInBox(derivation) }
+
+    private var from: String { isInBox ? L("The box on the map") : L("Formula from page \(derivation.page + 1)") }
+
     private func loadFormula() async {
         test = .off
         formula = nil
+        if isInBox { return formula = await model.picture(page: derivation.page, rect: derivation.rect) }
         let area = derivation.rect.insetBy(dx: -8, dy: -8)
         formula = await model.renderer.image(
             of: model.look(of: derivation.page), region: area, pixels: min(area.width * 3, 3000), ink: model.inkData(of: derivation.page)

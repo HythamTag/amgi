@@ -10,7 +10,7 @@ import UIKit
 
 /// What a box shows. Two that are equal look the same.
 struct MapBoxLook: Hashable, Sendable {
-    /// The small numbers at its lower edge.
+    /// Its page stands below its name, and the others at its lower edge.
     struct Numbers: Hashable, Sendable {
         /// Counted from one.
         var page: Int?
@@ -18,7 +18,7 @@ struct MapBoxLook: Hashable, Sendable {
         var lines = 0
         var known: MapKnown?
 
-        var isEmpty: Bool { page == nil && cards == 0 && lines == 0 }
+        var isEmpty: Bool { cards == 0 && lines == 0 }
     }
 
     /// The place for another map in it.
@@ -34,9 +34,13 @@ struct MapBoxLook: Hashable, Sendable {
     var inside: Inside?
     var tint = FolderTint.blue
     var isMiddle = false
+    /// Whether its content is in sight. `nil` when there is none.
+    var isOpen: Bool?
     var numbers = Numbers()
     /// In a test, until it is opened: what stands on the cover.
     var cover: String?
+    /// At least as large as this: someone drew it.
+    var room: CGSize?
 }
 
 /// A box with the place of everything in it, in the coordinates of
@@ -48,19 +52,34 @@ struct MapBoxDrawing: Equatable, Sendable {
     private let parts: [CGRect]
     /// Where the other map is, with a tap to go there.
     let inside: CGRect?
+    /// The page that it is about, with a tap to go there.
+    let page: CGRect?
+    /// How high the bar with its name is, without the page.
+    let name: CGFloat
+    /// Where its content ends. Below that is room for more.
+    let end: CGFloat
 
     static let usualWidth: CGFloat = usual
     private static let narrowest: CGFloat = 150, usual: CGFloat = 330, widest: CGFloat = 480
-    private static let side: CGFloat = 14, gap: CGFloat = 10, foot: CGFloat = 30
+    static let side: CGFloat = 14
+    private static let gap: CGFloat = 10, foot: CGFloat = 30
+    /// The line that opens a derivation.
+    private static let line: CGFloat = 40
+    /// Around a formula, on its strip.
+    private static let room: CGFloat = 10
+    private static let chip: CGFloat = 24
     static let corner: CGFloat = 14
     private static let coverCorner: CGFloat = 8
+    /// A drawn box that is lower is only a name.
+    private static let low: CGFloat = 80
     /// The same with and without a map: nothing moves when it has been read.
     private static let insideSize = CGSize(width: 300, height: 170)
 
     /// - Parameter least: at least as wide as this, for boxes in a column.
     init(_ look: MapBoxLook, least: CGFloat = 0) {
         self.look = look
-        let most = Self.usual - 2 * Self.side
+        let drawn = look.room ?? .zero, wide = drawn.width - 2 * Self.side
+        let most = max(Self.usual - 2 * Self.side, wide), widest = max(Self.widest - 2 * Self.side, wide)
         let opener = look.isMiddle ? 0 : Self.opener
         let title = Self.title(look).size(within: most - opener)
         var width = title.width + opener
@@ -68,21 +87,42 @@ struct MapBoxDrawing: Equatable, Sendable {
             switch part.content {
             case .words(let text): width = max(width, min(text.width, most))
             // A long formula in small letters could not be read.
-            case .formula: width = max(width, min(part.size.width, Self.widest - 2 * Self.side))
-            case .picture, .writing: width = max(width, min(part.size.width, most))
+            case .formula: width = max(width, min(part.size.width + 2 * Self.room, widest))
+            case .writing: width = max(width, min(part.size.width, widest))
+            case .derivation: width = max(width, 220)
+            case .picture: width = max(width, min(part.size.width, most))
             }
         }
         let foot = look.numbers
         if !foot.isEmpty { width = max(width, 96) }
         if look.inside != nil { width = max(width, Self.insideSize.width) }
-        width = max(width, max(least, Self.narrowest) - 2 * Self.side).rounded(.up)
-        let head = look.isMiddle ? title.height + 34 : max(title.height + 20, 44)
+        let shown = look.numbers.page.map { Self.words(page: $0).size().width + 34 }
+        width = max(width, shown ?? 0)
+        width = max(width, max(least, Self.narrowest) - 2 * Self.side, wide).rounded(.up)
+        let isBare = look.parts.isEmpty && look.inside == nil, usualName = max(title.height + 20, 44)
+        if look.isMiddle {
+            name = title.height + 34
+        } else if isBare, drawn.height > 0, drawn.height < Self.low {
+            name = max(usualName, drawn.height)
+        } else if look.title.isEmpty, drawn.height > 0 {
+            // Room to write its name by hand.
+            name = min(max((drawn.height * 0.34).rounded(), 44), 90)
+        } else {
+            name = usualName
+        }
+        page = shown.map { [name] in CGRect(x: Self.side, y: name - 6, width: $0.rounded(.up), height: Self.chip) }
+        let head = page.map { $0.maxY + 10 } ?? name
         var top = head, parts: [CGRect] = []
         if !look.parts.isEmpty { top += Self.gap }
         for part in look.parts {
             var size = part.size
             if case .words(let text) = part.content {
                 size = CGSize(width: width, height: text.height(width: width))
+            } else if part.derivation != nil {
+                size = CGSize(width: width, height: Self.line)
+            } else if case .formula = part.content {
+                let factor = size.width > 0 ? min((width - 2 * Self.room) / size.width, 1) : 0
+                size = CGSize(width: width, height: size.height * factor + 2 * Self.room)
             } else {
                 let factor = size.width > 0 ? min(width / size.width, 1) : 0
                 size = CGSize(width: size.width * factor, height: size.height * factor)
@@ -97,21 +137,52 @@ struct MapBoxDrawing: Equatable, Sendable {
         } else {
             inside = nil
         }
+        end = top
         if !foot.isEmpty { top += look.parts.isEmpty && look.inside == nil ? Self.foot + 4 : Self.foot - 4 }
         self.parts = parts
-        size = MapSize(size: CGSize(width: width + 2 * Self.side, height: top.rounded(.up)), head: head)
+        size = MapSize(size: CGSize(width: width + 2 * Self.side, height: max(top, drawn.height).rounded(.up)), head: head)
     }
 
     var rect: CGRect { CGRect(origin: .zero, size: size.size) }
 
     private var hasBody: Bool { size.size.height > size.head }
 
-    /// The end of the title bar opens the box.
+    /// The end of the title bar shows what is in the box, or hides it.
     static let opener: CGFloat = 26
 
-    /// Where a touch opens it, larger than the arrow there.
+    /// Where a touch does that, larger than the arrow there.
     var openerRect: CGRect? {
-        look.isMiddle ? nil : CGRect(x: rect.maxX - 52, y: 0, width: 52, height: size.head)
+        look.isOpen == nil ? nil : CGRect(x: rect.maxX - 52, y: 0, width: 52, height: name)
+    }
+
+    /// The derivation whose line is there.
+    func derivation(at point: CGPoint) -> UUID? {
+        zip(look.parts, parts).first { $0.derivation != nil && $1.insetBy(dx: -4, dy: -4).contains(point) }?.0.derivation?.id
+    }
+
+    /// `nil` without a name, or with a long one.
+    var nameEnd: CGFloat? {
+        let words = Self.title(look), size = words.size()
+        return look.title.isEmpty || size.width > rect.width - 2 * Self.side - Self.opener ? nil : Self.side + size.width
+    }
+
+    /// Beside the last line in it, where someone goes on writing.
+    var beside: CGRect? {
+        guard let part = look.parts.last, let place = parts.last else { return nil }
+        let left: CGFloat, height: CGFloat
+        switch part.content {
+        case .words(let text):
+            guard let line = text.lines.last else { return nil }
+            let last = TypedText(lines: [line], font: text.font, size: text.size), width = last.width
+            // Nobody sees where a line ends that was too long.
+            guard width < place.width - 20 else { return nil }
+            (left, height) = (place.minX + width, last.height(width: place.width))
+        case .formula:
+            left = place.midX + min(part.size.width, place.width - 2 * Self.room) / 2
+            height = place.height
+        case .picture, .writing, .derivation: return nil
+        }
+        return CGRect(x: left, y: place.maxY - height, width: rect.width - left, height: height)
     }
 
     // MARK: Words
@@ -119,9 +190,16 @@ struct MapBoxDrawing: Equatable, Sendable {
     static func font(_ look: MapBoxLook) -> UIFont { .systemFont(ofSize: look.isMiddle ? 24 : 20, weight: .semibold) }
 
     private static func title(_ look: MapBoxLook) -> NSAttributedString {
-        let words = look.title.isEmpty ? L("No Name") : look.title, black = PaperTint.white.color(of: WordTint.black)
+        // A box that was just drawn waits for its name.
+        let words = look.title.isEmpty && look.room == nil ? L("No Name") : look.title, black = PaperTint.white.color(of: WordTint.black)
         return NSAttributedString(string: words, attributes: [
             .font: font(look), .foregroundColor: look.isMiddle ? UIColor.white : look.title.isEmpty ? black.withAlphaComponent(0.45) : black,
+        ])
+    }
+
+    private static func words(page: Int) -> NSAttributedString {
+        NSAttributedString(string: L("Page \(page)"), attributes: [
+            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: PaperTint.white.color(of: WordTint.black),
         ])
     }
 
@@ -147,11 +225,18 @@ struct MapBoxDrawing: Equatable, Sendable {
 
         let title = Self.title(look), most = rect.width - 2 * Self.side - (look.isMiddle ? 0 : Self.opener), high = title.size(within: most).height
         title.draw(
-            with: CGRect(x: Self.side, y: (size.head - high) / 2, width: most, height: high),
+            with: CGRect(x: Self.side, y: (name - high) / 2, width: most, height: high),
             options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
         )
-        if !look.isMiddle {
-            draw("chevron.right", at: CGPoint(x: rect.maxX - Self.side - 9, y: size.head / 2), PaperTint.white.color(of: PaperInk.word))
+        if let isOpen = look.isOpen {
+            draw(isOpen ? "chevron.up" : "chevron.down", at: CGPoint(x: rect.maxX - Self.side - 13, y: name / 2), PaperTint.white.color(of: PaperInk.word))
+        }
+        if let page, let number = look.numbers.page {
+            UIColor.white.withAlphaComponent(0.85).setFill()
+            UIBezierPath(roundedRect: page, cornerRadius: page.height / 2).fill()
+            let left = page.minX + 9 + draw("doc.text", at: CGPoint(x: page.minX + 9, y: page.midY), PaperTint.white.color(of: PaperInk.word)) + 5
+            let words = Self.words(page: number)
+            words.draw(at: CGPoint(x: left, y: page.midY - words.size().height / 2))
         }
         if let cover = look.cover { draw(cover: cover) } else {
             for (part, place) in zip(look.parts, parts) { draw(part, in: place, context, folder) }
@@ -208,7 +293,15 @@ struct MapBoxDrawing: Equatable, Sendable {
         switch part.content {
         case .words(let text):
             item = PageItem(page: 0, rect: place.insetBy(dx: -PageItem.padding, dy: -PageItem.padding), content: .text(text))
-        case .formula(let tex, let file): item = PageItem(page: 0, rect: place, content: .formula(tex: tex, file: file))
+        case .formula(let tex, let file):
+            // On a strip of its own, where the eye finds it first.
+            UIColor(look.tint.color(in: .light)).withAlphaComponent(0.07).setFill()
+            UIBezierPath(roundedRect: place, cornerRadius: Self.coverCorner).fill()
+            let factor = part.size.width > 0 ? min((place.width - 2 * Self.room) / part.size.width, 1) : 0, wide = part.size.width * factor
+            item = PageItem(
+                page: 0, rect: CGRect(x: place.midX - wide / 2, y: place.minY + Self.room, width: wide, height: part.size.height * factor),
+                content: .formula(tex: tex, file: file)
+            )
         // The number of its page stands below.
         case .picture(let file, _): item = PageItem(page: 0, rect: place, content: .picture(file: file, source: nil))
         case .writing(let file):
@@ -216,8 +309,30 @@ struct MapBoxDrawing: Equatable, Sendable {
             let pixels: CGFloat = abs(context.ctm.a) > 2.5 ? 4 : 2
             WritingPictures.shared.picture(at: folder.appending(path: file), pixels: pixels)?.draw(in: place)
             return
+        case .derivation:
+            if let derivation = part.derivation { draw(derivation, pages: MapDerivation.pages(of: part.size), in: place) }
+            return
         }
         ItemArtist(item: item, folder: folder, paper: .white).draw(in: context)
+    }
+
+    private func draw(_ derivation: MapDerivation, pages: Int, in place: CGRect) {
+        UIColor(look.tint.color(in: .light)).withAlphaComponent(0.12).setFill()
+        UIBezierPath(roundedRect: place, cornerRadius: Self.coverCorner).fill()
+        let black = PaperTint.white.color(of: WordTint.black), grey = PaperTint.white.color(of: PaperInk.word)
+        let left = place.minX + 10 + draw("scroll", at: CGPoint(x: place.minX + 10, y: place.midY), black) + 8
+        draw("chevron.right", at: CGPoint(x: place.maxX - 18, y: place.midY), grey)
+        let words = NSMutableAttributedString(string: derivation.shownTitle, attributes: [
+            .font: UIFont.systemFont(ofSize: 16, weight: .medium), .foregroundColor: black,
+        ])
+        if pages > 1 {
+            words.append(NSAttributedString(string: "  " + L("\(pages) pages"), attributes: [.font: UIFont.systemFont(ofSize: 14), .foregroundColor: grey]))
+        }
+        let high = words.size().height
+        words.draw(
+            with: CGRect(x: left, y: place.midY - high / 2, width: max(place.maxX - 24 - left, 0), height: high),
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil
+        )
     }
 
     private func draw(cover: String) {
@@ -239,7 +354,7 @@ struct MapBoxDrawing: Equatable, Sendable {
         let numbers = look.numbers, middle = rect.maxY - Self.foot / 2 - 1
         var left = Self.side
         let grey = PaperTint.white.color(of: PaperInk.word)
-        for (symbol, number) in [("doc.text", numbers.page ?? 0), ("rectangle.stack", numbers.cards), ("link", numbers.lines)] where number > 0 {
+        for (symbol, number) in [("rectangle.stack", numbers.cards), ("link", numbers.lines)] where number > 0 {
             left += draw(symbol, at: CGPoint(x: left, y: middle), grey) + 4
             let words = NSAttributedString(string: number.formatted(), attributes: [
                 .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: grey,
@@ -264,7 +379,8 @@ struct MapBoxDrawing: Equatable, Sendable {
     var spoken: String {
         let inside = look.cover != nil ? [L("Covered")] : look.parts.map(\.words).filter { !$0.isEmpty }
         let map = if case .map(let preview) = look.inside { [L("Map with \(preview.count) boxes")] } else { [String]() }
-        return ([look.title.isEmpty ? L("No Name") : look.title] + inside + map).joined(separator: ", ")
+        let page = look.numbers.page.map { [L("Page \($0)")] } ?? []
+        return ([look.title.isEmpty ? L("No Name") : look.title] + page + inside + map).joined(separator: ", ")
     }
 }
 

@@ -13,23 +13,36 @@ enum WordReader {
         var text = ""
         /// From 0 to 1.
         var sureness = 0.0
+        /// From left to right.
+        var words: [RowPart.Word] = []
     }
 
     @concurrent
     static func read(_ strokes: [InkStroke], languages: [String]) async throws -> Found {
-        guard let picture = InkPicture.strip(strokes).image else { return Found() }
+        let picture = InkPicture.strip(strokes)
+        guard let image = picture.image else { return Found() }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         request.recognitionLanguages = languages
-        try VNImageRequestHandler(cgImage: picture).perform([request])
+        try VNImageRequestHandler(cgImage: image).perform([request])
         // One line can be found in parts.
         let parts = (request.results ?? []).sorted { $0.boundingBox.minX < $1.boundingBox.minX }.compactMap { $0.topCandidates(1).first }
         guard !parts.isEmpty else { return Found() }
         return Found(
             text: parts.map(\.string).joined(separator: " "),
-            sureness: parts.reduce(0) { $0 + Double($1.confidence) } / Double(parts.count)
+            sureness: parts.reduce(0) { $0 + Double($1.confidence) } / Double(parts.count),
+            words: parts.flatMap { words(in: $0, picture, strokes) }
         )
+    }
+
+    private static func words(in part: VNRecognizedText, _ picture: InkPicture, _ strokes: [InkStroke]) -> [RowPart.Word] {
+        part.string.split(whereSeparator: \.isWhitespace).compactMap { word in
+            guard let box = try? part.boundingBox(for: word.startIndex..<word.endIndex)?.boundingBox else { return nil }
+            // Vision counts from the lower edge.
+            let place = CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height)
+            return RowPart.Word(text: String(word), rect: picture.place(of: place, for: strokes))
+        }
     }
 }
 

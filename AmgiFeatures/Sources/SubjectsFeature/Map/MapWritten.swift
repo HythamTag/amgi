@@ -1,0 +1,150 @@
+//
+//  MapWritten.swift
+//  SubjectsFeature
+//
+
+import CoreGraphics
+import Foundation
+import Handwriting
+import PencilKit
+
+/// A line that was written in a box, on its way into it. What could not be
+/// read stays as it was written.
+struct MapWritten {
+    enum Content {
+        case text(TypedText.Line)
+        case formula(tex: String, FormulaPicture)
+        case writing
+    }
+
+    var content: Content
+    let strokes: [PKStroke]
+    /// It is one formula with the one that stood before it.
+    var hasBefore = false
+
+    init(_ content: Content, strokes: [PKStroke]) {
+        self.content = content
+        self.strokes = strokes
+    }
+
+    @MainActor
+    init(_ line: WrittenLine, strokes: [PKStroke], pictures: FormulaPage, folder: WritingFolder) async {
+        self.init(.writing, strokes: strokes)
+        guard !line.isUnsure else { return }
+        if let tex = line.formula {
+            if let picture = await pictures.picture(of: tex) { content = .formula(tex: tex, picture) }
+        } else if let text = try? await TypedText.Line(line, pictures: pictures, folder: folder) {
+            content = .text(text)
+        }
+    }
+
+    /// Whether the last row had no more room.
+    func isFull(in room: ClosedRange<CGFloat>) -> Bool {
+        guard case .text = content else { return false }
+        let bounds = strokes.map(\.renderBounds), letter = InkLines.letterHeight(of: bounds)
+        guard let low = bounds.map(\.maxY).max() else { return false }
+        let end = bounds.filter { $0.maxY > low - letter * 1.5 }.map(\.maxX).max() ?? 0
+        return end + letter * 1.5 > room.upperBound
+    }
+
+    static func file(_ strokes: [PKStroke], in folder: WritingFolder) throws -> String {
+        try folder.addItemFile(PKDrawing(strokes: strokes).dataRepresentation(), kind: "writing", type: "ink")
+    }
+}
+
+extension MapBox {
+    /// - Parameter isBeside: the first line was written beside the last one.
+    /// - Parameter goesOn: the last line had no more room, so the first one
+    ///   can be the same paragraph.
+    mutating func add(_ made: [MapWritten], isBeside: Bool, goesOn: Bool, isWord: (String) -> Bool, in folder: WritingFolder) throws {
+        var rest = made[...]
+        if let first = rest.first, try join(first, isBeside: isBeside, goesOn: goesOn, isWord: isWord, in: folder) { rest = rest.dropFirst() }
+        while let first = rest.first {
+            switch first.content {
+            case .formula(let tex, let picture):
+                parts.append(try .formula(tex, picture, written: MapWritten.file(first.strokes, in: folder), in: folder))
+                rest = rest.dropFirst()
+            case .text:
+                // Lines of words below each other are one text.
+                let run = rest.prefix { if case .text = $0.content { true } else { false } }
+                let lines = run.compactMap { if case .text(let line) = $0.content { line } else { nil } }
+                try add(lines, strokes: run.flatMap(\.strokes), in: folder)
+                rest = rest.dropFirst(run.count)
+            case .writing:
+                let run = rest.prefix { if case .writing = $0.content { true } else { false } }
+                parts.append(try MapPart(folding: PKDrawing(strokes: run.flatMap(\.strokes)), in: folder))
+                rest = rest.dropFirst(run.count)
+            }
+        }
+    }
+
+    private mutating func add(_ lines: [TypedText.Line], strokes: [PKStroke], in folder: WritingFolder) throws {
+        guard let last = parts.last, case .words(var text) = last.content, last.written != nil else {
+            parts.append(MapPart(.words(TypedText(lines: lines)), written: try MapWritten.file(strokes, in: folder)))
+            return
+        }
+        text.lines += lines
+        let written = try last.adding(strokes, in: folder)
+        parts[parts.count - 1].content = .words(text)
+        parts[parts.count - 1].written = written
+    }
+
+    /// Returns whether it became a part of the last line.
+    private mutating func join(_ new: MapWritten, isBeside: Bool, goesOn: Bool, isWord: (String) -> Bool, in folder: WritingFolder) throws -> Bool {
+        guard isBeside || goesOn, let last = parts.last else { return false }
+        switch (last.content, new.content) {
+        case (.words(var text), .text(let line)):
+            guard var end = text.lines.popLast(), isBeside || (line.style == .text && line.text.first?.isLowercase == true) else { return false }
+            let isBroken = !isBeside && end.text.hasSuffix("-") && end.parts.last?.formula == nil
+            if isBroken, let before = end.text.dropLast().split(separator: " ").last, isWord(String(before) + String(line.text.prefix(while: \.isLetter))) {
+                end.parts[end.parts.count - 1].text.removeLast()
+            } else if !isBroken {
+                end.parts.append(.init(text: " "))
+            }
+            end.parts += line.parts
+            end.join()
+            text.lines.append(end)
+            parts[parts.count - 1].written = try last.adding(new.strokes, in: folder)
+            parts[parts.count - 1].content = .words(text)
+        case (.words(var text), .formula(let tex, let picture)) where isBeside:
+            guard var end = text.lines.popLast() else { return false }
+            let file = try folder.addItemFile(picture.data, kind: "formula", type: "pdf")
+            end.parts += [.init(text: " "), .init(TypedText.Formula(tex: tex, file: file, size: picture.size, depth: picture.depth))]
+            text.lines.append(end)
+            parts[parts.count - 1].written = try last.adding(new.strokes, in: folder)
+            parts[parts.count - 1].content = .words(text)
+        case (.formula, .formula(let tex, let picture)) where isBeside && new.hasBefore:
+            let written = try last.adding(new.strokes, in: folder)
+            parts[parts.count - 1] = try .formula(tex, picture, id: last.id, written: written, in: folder)
+        default: return false
+        }
+        return true
+    }
+}
+
+extension MapPart {
+    static func formula(_ tex: String, _ picture: FormulaPicture, id: UUID = UUID(), written: String?, in folder: WritingFolder) throws -> MapPart {
+        let file = try folder.addItemFile(picture.data, kind: "formula", type: "pdf")
+        let size = CGSize(width: picture.size.width * FormulaPage.onPaper, height: picture.size.height * FormulaPage.onPaper)
+        return MapPart(id: id, .formula(tex: tex, file: file), size: size, written: written)
+    }
+
+    /// The handwriting behind it, with more below that.
+    fileprivate func adding(_ strokes: [PKStroke], in folder: WritingFolder) throws -> String {
+        guard let old = ink(in: folder) else { return try MapWritten.file(strokes, in: folder) }
+        let new = PKDrawing(strokes: strokes)
+        let below = CGAffineTransform(translationX: old.bounds.minX - new.bounds.minX, y: old.bounds.maxY + 14 - new.bounds.minY)
+        return try MapWritten.file(old.strokes + new.transformed(using: below).strokes, in: folder)
+    }
+
+    /// Its handwriting: what it shows, or what it was made from.
+    var handwriting: (file: String, isShown: Bool)? {
+        if case .writing(let file) = content { return (file, true) }
+        return written.map { ($0, false) }
+    }
+
+    /// As someone wrote it.
+    func ink(in folder: WritingFolder) -> PKDrawing? {
+        written.flatMap { try? PKDrawing(data: Data(contentsOf: folder.url.appending(path: $0))) }
+    }
+}
