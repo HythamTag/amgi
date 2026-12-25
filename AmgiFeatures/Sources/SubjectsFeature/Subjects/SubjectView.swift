@@ -48,7 +48,6 @@ package struct SubjectView: View {
     @State private var showsSlides = false
     @State private var renamed: SubjectFile?
     @State private var newName = ""
-    @State private var deleted: SubjectFile?
     @State private var planned: PlanTaskDraft?
     @State private var asksForLectures = false
     @State private var arrived: SubjectFile?
@@ -91,16 +90,6 @@ package struct SubjectView: View {
             TextField(L("Name"), text: $newName)
             Button(L("Cancel"), role: .cancel) {}
             Button(L("Rename")) { rename(file) }
-        }
-        .alert(
-            L("Delete “\(deleted?.name ?? "")”?"),
-            isPresented: Binding(get: { deleted != nil }, set: { if !$0 { deleted = nil } }),
-            presenting: deleted
-        ) { file in
-            Button(L("Delete"), role: .destructive) { delete(file) }
-            Button(L("Cancel"), role: .cancel) {}
-        } message: { _ in
-            Text("Everything you wrote on it is deleted too. This can't be undone.", bundle: .module)
         }
         .subjectError($error)
     }
@@ -402,7 +391,7 @@ package struct SubjectView: View {
     private func fileRow(_ file: SubjectFile, detail: String?, @ViewBuilder picture: () -> some View) -> some View {
         Button { show(file) } label: { row(file.name, detail: detail, picture: picture) }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button(L("Delete"), systemImage: "trash", role: .destructive) { deleted = file }
+                Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: subject) }
             }
             .contextMenu {
                 Button(L("Add to the Plan…"), systemImage: "calendar.badge.plus") { planned = .file(file, subject) }
@@ -420,7 +409,7 @@ package struct SubjectView: View {
                     Button(L("Make a Copy"), systemImage: "plus.square.on.square") { perform { _ = try files.copy(file, of: subject) } }
                         .accessibilityIdentifier("subjects.copy")
                 }
-                Button(L("Delete…"), systemImage: "trash", role: .destructive) { deleted = file }
+                Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: subject) }
             }
     }
 
@@ -508,9 +497,5 @@ package struct SubjectView: View {
         perform {
             try store.rename(file, to: newName, of: subject)
         }
-    }
-
-    private func delete(_ file: SubjectFile) {
-        perform { try files.delete(file, of: subject) }
     }
 }

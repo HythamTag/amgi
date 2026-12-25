@@ -89,7 +89,7 @@ struct SubjectsTests {
         #expect(throws: SubjectFileError.self) { try files.create(" .. ") }
         let renamed = try files.rename(subject, to: "RL")
         #expect(try files.subjects().map(\.name) == ["RL"])
-        try files.delete(renamed)
+        _ = try files.trash(renamed)
         #expect(try files.subjects().isEmpty)
     }
 

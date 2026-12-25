@@ -19,8 +19,9 @@ package struct HomeView: View {
     private let onImportDeck: () -> Void
     private let onPlan: () -> Void
     private let onUnsorted: () -> Void
-    /// Where Settings has no place of its own.
+    /// Where Settings and the Trash have no place of their own.
     private let onSettings: (() -> Void)?
+    private let onTrash: (() -> Void)?
 
     @State private var model = HomeModel()
     @State private var lastOpened: [LastOpened] = []
@@ -35,7 +36,8 @@ package struct HomeView: View {
     package init(
         store: FolderStore, onStudy: @escaping (DeckID) -> Void,
         onOpenFolder: @escaping (Subject) -> Void, onImportDeck: @escaping () -> Void,
-        onPlan: @escaping () -> Void, onUnsorted: @escaping () -> Void, onSettings: (() -> Void)? = nil
+        onPlan: @escaping () -> Void, onUnsorted: @escaping () -> Void,
+        onSettings: (() -> Void)? = nil, onTrash: (() -> Void)? = nil
     ) {
         self.store = store
         self.onStudy = onStudy
@@ -44,6 +46,7 @@ package struct HomeView: View {
         self.onPlan = onPlan
         self.onUnsorted = onUnsorted
         self.onSettings = onSettings
+        self.onTrash = onTrash
     }
 
     /// The numbers depend on the cards and on the settings of the folders.
@@ -60,6 +63,12 @@ package struct HomeView: View {
                 TodayTasks(store: store, onOpen: open, onPlan: onPlan)
                 folders
                 if !lastOpened.isEmpty { recentFiles }
+                if let onTrash, store.trashCount > 0 {
+                    Button(L("Trash"), systemImage: "trash", action: onTrash)
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("home.trash")
+                }
             }
             .padding(.horizontal, AmgiSpacing.xl)
             .padding(.vertical, AmgiSpacing.lg)
@@ -94,6 +103,7 @@ package struct HomeView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { reload() }
         }
+        .onChange(of: store.moves) { lastOpened = LastOpened.load(from: store) }
         .task(id: LoadKey(generation: model.generation, folders: store.subjects, settings: store.settings)) {
             await model.load(folders: store.subjects, settings: store.settings)
         }

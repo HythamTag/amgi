@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 package import SwiftUI
 import Theme
 import UI
@@ -42,10 +43,21 @@ private struct FolderQuestions: ViewModifier {
                 Button(L("Delete"), role: .destructive) { store.delete(subject) }
                 Button(L("Cancel"), role: .cancel) {}
             } message: { _ in
-                Text("Its PDFs in Amgi, your notes and everything you wrote on them are deleted. This can't be undone. Your cards stay.", bundle: .module)
+                Text("It goes to the Trash with its files and everything you wrote on them. You can put it back for 30 days. Your cards stay.", bundle: .module)
             }
             .sheet(item: $store.datingExam) { ExamDateSheet(store: store, subject: $0) }
             .subjectError($store.error)
+            .overlay(alignment: .bottom) {
+                FeedbackToast(
+                    feedback: store.note?.text, onUndo: store.note?.item.map { item in { store.putBack(item) } }, onDismiss: { store.note = nil }
+                )
+                .animation(AmgiMotion.standard, value: store.note)
+            }
+            .task(id: store.note) {
+                guard store.note != nil else { return }
+                try? await Task.sleep(for: .seconds(6))
+                if !Task.isCancelled { store.note = nil }
+            }
     }
 
     private func save(_ naming: FolderStore.Naming) {

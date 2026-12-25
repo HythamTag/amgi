@@ -77,7 +77,7 @@ struct PlanTests {
         #expect(plan.minutes(on: eve) == 45)
         plan.rename(folder: "RL", to: "Reinforcement Learning")
         #expect(plan.tasks.filter { $0.source != nil }.allSatisfy { $0.source?.subject == "Reinforcement Learning" && $0.subject == $0.source?.subject })
-        plan.remove(folder: "Reinforcement Learning")
+        plan.remove(plan.tasks(in: "Reinforcement Learning"))
         #expect(plan.tasks.map(\.words) == ["a", "b"])
     }
 

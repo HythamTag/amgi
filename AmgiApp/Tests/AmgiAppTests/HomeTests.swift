@@ -118,6 +118,47 @@ struct HomeTests {
         #expect(store.recent.entries.isEmpty)
     }
 
+    // MARK: Trash
+
+    @Test func theTrashGivesEverythingBack() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try store.files.create("RL")
+        try Data("pdf".utf8).write(to: folder.url.appending(path: "01.pdf"))
+        store.load()
+        store.change(folder) { $0.deckID = 7 }
+        let file = try #require(store.files.contents(of: folder).documents.first)
+        try store.files.writing(on: file, of: folder).save(Data("ink".utf8), for: .page(0))
+        let source = PageItem.Source(
+            subject: folder.id, file: file.id, name: file.name, page: 0, sheet: nil, rect: .zero, document: nil, box: nil
+        )
+        store.plan.change { $0.set(PlanTask(kind: .read, subject: folder.id, source: source, day: .today(), minutes: 5)) }
+        store.plan.change { $0.set(PlanTask(kind: .other, words: "Ask", subject: folder.id, day: .today(), minutes: 5)) }
+
+        #expect(store.delete(file, of: folder))
+        #expect(store.trashCount == 1 && store.files.contents(of: folder).documents.isEmpty)
+        #expect(store.plan.plan.tasks.map(\.words) == ["Ask"])
+        let item = try #require(store.note?.item)
+        store.putBack(item)
+        #expect(store.trash.isEmpty && store.note?.item == nil)
+        #expect(store.files.writing(on: file, of: folder).ink(.page(0)) == Data("ink".utf8))
+        #expect(store.plan.plan.tasks.count == 2)
+
+        // A folder keeps its deck, and what was planned for it.
+        store.delete(folder)
+        #expect(store.subjects.isEmpty && store.plan.plan.tasks.isEmpty)
+        _ = try store.files.create("RL")
+        store.putBack(try #require(store.trash.first))
+        #expect(store.subjects.map(\.id) == ["RL", "RL 2"])
+        #expect(store.settings["RL 2"]?.deckID == 7)
+        #expect(store.plan.plan.tasks.allSatisfy { $0.subject == "RL 2" })
+        #expect(store.plan.plan.tasks.compactMap(\.source?.subject) == ["RL 2"])
+
+        store.delete(try #require(store.subjects.first))
+        store.deleteForGood(store.trash)
+        #expect(store.trash.isEmpty && store.error == nil)
+    }
+
     // MARK: Lectures to come
 
     @Test func aFolderKnowsWhichFilesAreNews() throws {

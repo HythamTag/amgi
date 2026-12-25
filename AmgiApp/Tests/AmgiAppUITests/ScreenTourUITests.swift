@@ -392,6 +392,27 @@ final class ScreenTourUITests: XCTestCase {
 
     /// Plans a lecture over several days, does the first part, and makes a day
     /// free.
+    func testTrash() {
+        launch(.landscapeLeft, .light)
+        open("Not Sorted")
+        tap(app.buttons["quick.new"].firstMatch)
+        let paper = app.scrollViews["subjects.paper"].firstMatch
+        if paper.waitForExistence(timeout: 5) {
+            let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2))
+            start.press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3)))
+        }
+        tap(app.buttons["quick.done"].firstMatch)
+        let note = app.buttons["quick.note"].firstMatch
+        guard note.waitForExistence(timeout: 5) else { return }
+        note.press(forDuration: 1.2)
+        tap(app.buttons["Delete"].firstMatch)
+        shot("trash-1-undo")
+        open("Trash")
+        shot("trash-2-list", settle: 2)
+        tap(app.buttons["trash.empty"].firstMatch)
+        shot("trash-3-question")
+    }
+
     func testLecturesToCome() {
         launch(.landscapeLeft, .light)
         open("Reinforcement Learning")

@@ -24,10 +24,21 @@ package final class FolderStore {
     private(set) var unsorted: [SubjectFile] = []
     package var unsortedCount: Int { unsorted.count }
     private(set) var settings: [Subject.ID: SubjectSettings] = [:]
+    /// What was deleted in the last 30 days, the newest first.
+    private(set) var trash: [TrashItem] = []
+    package var trashCount: Int { trash.count }
     let files: SubjectFiles
     let recent: RecentFiles
     /// What someone wants to do on which day.
     package let plan: PlanStore
+
+    /// What just happened. An item can come back.
+    struct Note: Equatable {
+        let text: String
+        var item: TrashItem?
+    }
+
+    var note: Note?
 
     /// Counts the files that went to another folder.
     private(set) var moves = 0
@@ -57,6 +68,7 @@ package final class FolderStore {
             settings = Dictionary(uniqueKeysWithValues: found.map { ($0.id, files.settings(of: $0)) })
             subjects = found
             unsorted = files.unsortedFiles()
+            trash = files.dropOldTrash()
         } catch {
             self.error = error.localizedDescription
         }
@@ -210,15 +222,71 @@ package final class FolderStore {
         }
     }
 
+    // MARK: Trash
+
+    /// - Returns: whether it is in the trash now.
+    @discardableResult
+    func delete(_ file: SubjectFile, of subject: Subject) -> Bool {
+        let tasks = plan.plan.tasks(with: file, in: subject)
+        return toTrash(tasks) { try files.trash(file, of: subject, tasks: tasks) }
+    }
+
     func delete(_ subject: Subject) {
+        let tasks = plan.plan.tasks(in: subject.id)
+        toTrash(tasks) { try files.trash(subject, tasks: tasks) }
+    }
+
+    @discardableResult
+    private func toTrash(_ tasks: [PlanTask], _ work: () throws -> TrashItem) -> Bool {
+        defer { load() }
         do {
-            try files.delete(subject)
-            recent.remove(folder: subject.id)
-            plan.change { $0.remove(folder: subject.id) }
+            let item = try work()
+            plan.change { $0.remove(tasks) }
+            note = Note(text: L("“\(item.name)” is in the Trash"), item: item)
+            moves += 1
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+
+    func putBack(_ item: TrashItem) {
+        do {
+            var tasks = item.tasks
+            switch try files.putBack(item) {
+            case .folder(let subject):
+                for index in tasks.indices {
+                    tasks[index].subject = subject.id
+                    if tasks[index].source?.subject == item.from { tasks[index].source?.subject = subject.id }
+                }
+                note = Note(text: L("“\(subject.name)” is back"))
+            case .file(let file, let subject):
+                for index in tasks.indices {
+                    tasks[index].subject = subject.id
+                    tasks[index].source?.subject = subject.id
+                    tasks[index].source?.file = file.id
+                    tasks[index].source?.name = file.name
+                }
+                know([file], in: subject)
+                note = Note(text: subject == files.unsorted && item.from != subject.id
+                    ? L("“\(file.name)” is back, without a folder: “\(item.from)” is gone") : L("“\(file.name)” is back in “\(subject.name)”"))
+            }
+            plan.change { plan in tasks.forEach { plan.set($0) } }
+            moves += 1
         } catch {
             self.error = error.localizedDescription
         }
         load()
+    }
+
+    func deleteForGood(_ items: [TrashItem]) {
+        do {
+            for item in items { try files.deleteForGood(item) }
+        } catch {
+            self.error = error.localizedDescription
+        }
+        trash = files.trashItems()
     }
 }
 
@@ -254,8 +322,6 @@ struct RecentFiles: @unchecked Sendable {
         let old = Entry(folder: from.id, file: file.id)
         save(entries.map { $0 == old ? Entry(folder: to.id, file: new.id) : $0 })
     }
-
-    func remove(folder: String) { save(entries.filter { $0.folder != folder }) }
 
     private func save(_ entries: [Entry]) {
         defaults.set(try? JSONEncoder().encode(Array(entries.prefix(Self.limit))), forKey: Self.key)

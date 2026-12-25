@@ -133,8 +133,15 @@ struct StudyPlan: Codable, Equatable, Sendable {
         }
     }
 
-    mutating func remove(folder: String) {
-        tasks.removeAll { $0.subject == folder }
+    func tasks(in folder: Subject.ID) -> [PlanTask] { tasks.filter { $0.subject == folder } }
+
+    func tasks(with file: SubjectFile, in folder: Subject) -> [PlanTask] {
+        tasks.filter { $0.source?.subject == folder.id && $0.source?.file == file.id }
+    }
+
+    mutating func remove(_ gone: [PlanTask]) {
+        let ids = Set(gone.map(\.id))
+        tasks.removeAll { ids.contains($0.id) }
     }
 }
 

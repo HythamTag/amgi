@@ -21,7 +21,6 @@ package struct UnsortedView: View {
     @State private var writes = false
     @State private var renamed: SubjectFile?
     @State private var newName = ""
-    @State private var deleted: SubjectFile?
     @State private var error: String?
     /// The pictures are drawn again after a note was open.
     @State private var version = 0
@@ -74,16 +73,6 @@ package struct UnsortedView: View {
             Button(L("Cancel"), role: .cancel) {}
             Button(L("Rename")) { perform { try store.rename(file, to: newName, of: place) } }
         }
-        .alert(
-            L("Delete “\(deleted?.name ?? "")”?"),
-            isPresented: Binding(get: { deleted != nil }, set: { if !$0 { deleted = nil } }),
-            presenting: deleted
-        ) { file in
-            Button(L("Delete"), role: .destructive) { perform { try store.files.delete(file, of: place) } }
-            Button(L("Cancel"), role: .cancel) {}
-        } message: { _ in
-            Text("Everything you wrote on it is deleted too. This can't be undone.", bundle: .module)
-        }
         .subjectError($error)
     }
 
@@ -134,7 +123,7 @@ package struct UnsortedView: View {
                 newName = file.name
                 renamed = file
             }
-            Button(L("Delete…"), systemImage: "trash", role: .destructive) { deleted = file }
+            Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: place) }
         }
     }
 

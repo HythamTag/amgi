@@ -130,10 +130,6 @@ struct SubjectFiles: Sendable {
         return Subject(url: url)
     }
 
-    func delete(_ subject: Subject) throws {
-        try FileManager.default.removeItem(at: subject.url)
-    }
-
     func settings(of subject: Subject) -> SubjectSettings {
         guard let data = try? Data(contentsOf: subject.url.appending(path: Self.settingsFile)) else { return .init() }
         return (try? JSONDecoder().decode(SubjectSettings.self, from: data)) ?? .init()
@@ -188,7 +184,8 @@ struct SubjectFiles: Sendable {
         if !failed.isEmpty { throw SubjectFileError.notAdded(failed) }
     }
 
-    /// Deletes a file and what was written on it.
+    /// For good, with what was written on it. What people delete goes to the
+    /// trash instead.
     func delete(_ file: SubjectFile, of subject: Subject) throws {
         try FileManager.default.removeItem(at: file.url)
         let writing = writing(on: file, of: subject).url
@@ -223,11 +220,12 @@ struct SubjectFiles: Sendable {
 
     /// Into another folder, with everything written on it. A PDF goes where the
     /// PDFs of the same kind are, when there is such a place.
-    func move(_ file: SubjectFile, from: Subject, to: Subject) throws -> SubjectFile {
+    /// - Parameter keepsPlace: makes such a place when there is none.
+    func move(_ file: SubjectFile, from: Subject, to: Subject, keepsPlace: Bool = false) throws -> SubjectFile {
         guard from != to else { return file }
         let place = file.isNotebook ? Self.notebooksFolder : file.folder
         let kept = to.url.appending(path: place, directoryHint: .isDirectory)
-        let folder = file.isNotebook || place.isEmpty || isFolder(kept) ? place : ""
+        let folder = file.isNotebook || keepsPlace || isFolder(kept) ? place : ""
         let target = folder.isEmpty ? to.url : kept
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
         // Writing of a document that is gone must not end up on this one.

@@ -41,7 +41,7 @@ struct MainTabView: View {
         case home, plan, decks, cards, read, stats, settings
         case folder(Subject.ID)
         /// Quick notes without a folder.
-        case unsorted
+        case unsorted, trash
     }
 
     @State private var selection: Place = .home
@@ -118,9 +118,10 @@ struct MainTabView: View {
             if case .folder(let id) = selection {
                 selection = .home
                 if let folder = folders.subjects.first(where: { $0.id == id }) { showOnHome(folder) }
-            } else if selection == .unsorted {
+            } else if selection == .unsorted || selection == .trash {
+                let extra = selection == .trash ? Extra.trash : .unsorted
                 selection = .home
-                openUnsorted()
+                openExtra(extra)
             } else if selection == .settings {
                 selection = .home
                 showsSettings = true
@@ -138,22 +139,34 @@ struct MainTabView: View {
         NavigationStack(path: $homePath) {
             HomeView(
                 store: folders, onStudy: onStudy, onOpenFolder: open, onImportDeck: onImport,
-                onPlan: { selection = .plan }, onUnsorted: openUnsorted, onSettings: sizeClass == .compact ? { openSettings() } : nil
+                onPlan: { selection = .plan }, onUnsorted: { openExtra(.unsorted) },
+                onSettings: sizeClass == .compact ? { openSettings() } : nil,
+                onTrash: sizeClass == .compact ? { openExtra(.trash) } : nil
             )
             .navigationDestination(for: Subject.self) { folderPage($0) }
-            .navigationDestination(for: Unsorted.self) { _ in unsortedPage }
+            .navigationDestination(for: Extra.self) { extraPage($0) }
         }
     }
 
-    /// On iPhone the quick notes open on top of Home, as the folders do.
-    private struct Unsorted: Hashable {}
+    /// On iPhone they open on top of Home, as the folders do.
+    private enum Extra: Hashable {
+        case unsorted, trash
 
-    private var unsortedPage: some View { UnsortedView(store: folders, onStudy: onStudy) }
+        var place: Place { self == .unsorted ? .unsorted : .trash }
+    }
 
-    private func openUnsorted() {
-        guard sizeClass == .compact else { return selection = .unsorted }
+    @ViewBuilder
+    private func extraPage(_ extra: Extra) -> some View {
+        switch extra {
+        case .unsorted: UnsortedView(store: folders, onStudy: onStudy)
+        case .trash: TrashView(store: folders)
+        }
+    }
+
+    private func openExtra(_ extra: Extra) {
+        guard sizeClass == .compact else { return selection = extra.place }
         lastHomeFolder = nil
-        homePath = NavigationPath([Unsorted()])
+        homePath = NavigationPath([extra])
     }
 
     private func settings(onDone: (() -> Void)?) -> some View {
@@ -174,9 +187,12 @@ struct MainTabView: View {
                 .contextMenu { FolderMenuItems(store: folders, subject: subject) }
             }
             Tab(L("Not Sorted"), systemImage: "tray", value: Place.unsorted) {
-                NavigationStack { unsortedPage }
+                NavigationStack { extraPage(.unsorted) }
             }
             .badge(folders.unsortedCount)
+            Tab(L("Trash"), systemImage: "trash", value: Place.trash) {
+                NavigationStack { extraPage(.trash) }
+            }
         } header: {
             Text("Folders", bundle: .module)
         }
