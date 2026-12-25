@@ -15,13 +15,17 @@ package struct WritingReader: Sendable {
     package var learned: LearnedSigns
     /// What is written is often one of these.
     package var formulas: KnownFormulas
+    /// Words of the cards that no dictionary has.
+    package var names: [String]
 
     package init(
-        settings: ReaderSettings = .current, learned: LearnedSigns = LearnedStore.shared.signs, formulas: KnownFormulas = KnownFormulaStore.shared.formulas
+        settings: ReaderSettings = .current, learned: LearnedSigns = LearnedStore.shared.signs,
+        formulas: KnownFormulas = KnownFormulaStore.shared.formulas, names: [String] = KnownFormulaStore.shared.names
     ) {
         self.settings = settings
         self.learned = learned
         self.formulas = formulas
+        self.names = names
     }
 
     /// First what this device reads, a moment later the better answer of the
@@ -44,7 +48,7 @@ package struct WritingReader: Sendable {
     private func words(in strokes: [InkStroke]) async -> [ReadLine] {
         var lines: [ReadLine] = []
         for strokes in InkLines.split(strokes) {
-            let words = (try? await WordReader.read(strokes, languages: settings.languages.codes)) ?? WordReader.Found()
+            let words = (try? await WordReader.read(strokes, languages: settings.languages.codes, names: names)) ?? WordReader.Found()
             let parts = await RowPart.split(words, strokes: strokes, languages: settings.languages.codes)
             lines += parts.enumerated().map { number, part in
                 ReadLine(
@@ -61,7 +65,7 @@ package struct WritingReader: Sendable {
         new.kind = kind
         switch kind {
         case .words where new.words.isEmpty:
-            new.words = try await WordReader.read(line.strokes, languages: settings.languages.codes).text
+            new.words = try await WordReader.read(line.strokes, languages: settings.languages.codes, names: names).text
         case .formula where new.signs.isEmpty:
             try await readFormulas(in: [new]) { reading in new = reading.lines[0] }
         default: break

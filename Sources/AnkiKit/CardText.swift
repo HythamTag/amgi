@@ -92,6 +92,20 @@ public enum CardText {
         }
     }
 
+    private static let wordRegex = try? NSRegularExpression(pattern: #"\p{L}[\p{L}\-]{2,}\p{L}"#)
+
+    /// Words with four letters or more, each one once.
+    public static func words(in html: String) -> Set<String> {
+        guard let wordRegex, let formulaRegex, let ttsBreakRegex else { return [] }
+        var text = html
+        for regex in [formulaRegex, ttsBreakRegex] {
+            text = regex.stringByReplacingMatches(in: text, range: NSRange(location: 0, length: (text as NSString).length), withTemplate: " ")
+        }
+        text = plainText(text.replacingOccurrences(of: "\u{1f}", with: " "))
+        let ns = text as NSString
+        return Set(wordRegex.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) })
+    }
+
     private static let ttsBreakRegex = try? NSRegularExpression(
         pattern: #"</?(?:br|address|article|aside|blockquote|canvas|dd|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|noscript|ol|output|p|pre|section|table|tfoot|ul|video)(?:\s[^>]*)?/?>"#,
         options: .caseInsensitive

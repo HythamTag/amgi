@@ -17,14 +17,16 @@ enum WordReader {
         var words: [RowPart.Word] = []
     }
 
+    /// - Parameter names: words that no dictionary has, such as "Jacobian".
     @concurrent
-    static func read(_ strokes: [InkStroke], languages: [String]) async throws -> Found {
+    static func read(_ strokes: [InkStroke], languages: [String], names: [String] = []) async throws -> Found {
         let picture = InkPicture.strip(strokes)
         guard let image = picture.image else { return Found() }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
         request.recognitionLanguages = languages
+        request.customWords = names
         try VNImageRequestHandler(cgImage: image).perform([request])
         // One line can be found in parts.
         let parts = (request.results ?? []).sorted { $0.boundingBox.minX < $1.boundingBox.minX }.compactMap { $0.topCandidates(1).first }

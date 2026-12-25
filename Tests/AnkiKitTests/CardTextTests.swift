@@ -88,6 +88,12 @@ struct CardTextTests {
         #expect(CardText.formulas(in: "nothing (here) [at all]").isEmpty)
     }
 
+    @Test("words come without tags and formulas")
+    func wordsOfACard() {
+        let html = "The <b>Jacobian</b><br>end-effector \u{1f}of a robot \\(\\theta_{max}\\) robot"
+        #expect(CardText.words(in: html) == ["Jacobian", "end-effector", "robot"])
+    }
+
     @Test("no markers yields no filenames")
     func noMarkers() {
         #expect(CardText.soundFilenames(in: "plain text").isEmpty)

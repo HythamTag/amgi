@@ -59,7 +59,7 @@ struct LearnedWritingView: View {
             LabeledContent(L("Formulas on my cards"), value: formulaCount.formatted())
                 .accessibilityIdentifier("handwriting.formulas")
         } footer: {
-            Text(L("What you write is compared with them. When it is not clear, you can tap the right one."))
+            Text(L("What you write is compared with them, and special words of your cards are known too. When it is not clear, you can tap the right one."))
         }
     }
 

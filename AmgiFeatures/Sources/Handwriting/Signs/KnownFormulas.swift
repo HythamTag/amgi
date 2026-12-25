@@ -164,17 +164,22 @@ package extension ReadLine {
     }
 }
 
-/// The ones of the open collection.
+/// The ones of the open collection, and its words that no dictionary has.
 package final class KnownFormulaStore: Sendable {
     package static let shared = KnownFormulaStore()
 
     private let all = Mutex(KnownFormulas())
+    private let words = Mutex<[String]>([])
 
     package init() {}
 
     package var formulas: KnownFormulas { all.withLock { $0 } }
 
     package func set(_ formulas: KnownFormulas) { all.withLock { $0 = formulas } }
+
+    package var names: [String] { words.withLock { $0 } }
+
+    package func set(names: [String]) { words.withLock { $0 = names } }
 
     package func add(_ texts: [String]) {
         guard !texts.isEmpty else { return }
