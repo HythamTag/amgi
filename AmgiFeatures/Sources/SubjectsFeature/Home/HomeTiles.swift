@@ -15,6 +15,7 @@ struct FolderTile: View {
     let due: Int
     let hasDeck: Bool
     let progress: CardProgress?
+    var goal: GoalOutlook?
     var isRow = false
 
     @Environment(\.palette) private var palette
@@ -24,7 +25,7 @@ struct FolderTile: View {
     var body: some View {
         Group {
             if isRow {
-                HomeRow(title: subject.name, detail: [exam, cards].compactMap(\.self).joined(separator: ", ")) {
+                HomeRow(title: subject.name, detail: [exam, cards, goal.flatMap(OutlookText.short)].compactMap(\.self).joined(separator: ", ")) {
                     Image(systemName: "folder.fill")
                         .resizable()
                         .scaledToFit()
@@ -60,6 +61,13 @@ struct FolderTile: View {
             Text(cards)
                 .amgiFont(.caption)
                 .foregroundStyle(palette.textSecondary)
+            if let goal, let text = OutlookText.short(goal) {
+                Label(text, systemImage: goal.isReached ? "checkmark.circle.fill" : goal.isLate ? "exclamationmark.triangle.fill" : "flag.checkered")
+                    .amgiFont(.caption)
+                    .foregroundStyle(goal.isReached ? palette.positive : goal.isLate ? palette.warning : palette.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("home.goal")
+            }
         }
         .padding(AmgiSpacing.md)
         .frame(maxWidth: .infinity)

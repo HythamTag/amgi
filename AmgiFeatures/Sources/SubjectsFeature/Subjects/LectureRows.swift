@@ -289,6 +289,12 @@ enum OutlookText {
         return L("Goal: \(goal.done) of \(goal.cards) cards by \(day), \(goal.newPerDay) new a day")
     }
 
+    /// For the little room on a folder. `nil` when there is nothing to do for it.
+    static func short(_ goal: GoalOutlook) -> String? {
+        if goal.isReached { return goal.done == 0 ? nil : L("Goal reached") }
+        return L("\(goal.done) of \(goal.cards) by \(goal.day.formatted(.dateTime.day().month(.abbreviated)))")
+    }
+
     /// - Parameter lectures: how many are still to come.
     static func text(_ outlook: ExamOutlook, lectures: Int) -> String {
         if outlook.mostPerDay == 0 { return L("You have seen all cards. Only repeats are left.") }

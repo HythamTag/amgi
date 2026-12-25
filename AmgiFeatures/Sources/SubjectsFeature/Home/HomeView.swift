@@ -66,6 +66,8 @@ package struct HomeView: View {
         let generation: Int
         let folders: [Subject]
         let settings: [Subject.ID: SubjectSettings]
+        /// More free days are more cards on all others.
+        let free: Set<Int>
     }
 
     package var body: some View {
@@ -138,8 +140,8 @@ package struct HomeView: View {
             if phase == .active { reload() }
         }
         .onChange(of: store.moves) { lastOpened = LastOpened.load(from: store) }
-        .task(id: LoadKey(generation: model.generation, folders: store.active, settings: store.settings)) {
-            await model.load(folders: store.active, settings: store.settings)
+        .task(id: LoadKey(generation: model.generation, folders: store.active, settings: store.settings, free: store.plan.days.freeOffsets())) {
+            await model.load(folders: store.active, settings: store.settings, free: store.plan.days.freeOffsets())
         }
         .covers(with: $opened, onClose: reload, onStudy: onStudy)
         .sheet(isPresented: $writes, onDismiss: reload) { QuickNoteSheet(store: store) }
@@ -181,7 +183,7 @@ package struct HomeView: View {
                 Text(message)
             } actions: {
                 Button(L("Try Again")) {
-                    Task { await model.load(folders: store.active, settings: store.settings) }
+                    Task { await model.load(folders: store.active, settings: store.settings, free: store.plan.days.freeOffsets()) }
                 }
             }
         } else if model.hasLoaded {
@@ -299,7 +301,8 @@ package struct HomeView: View {
         Button { onOpenFolder(subject) } label: {
             FolderTile(
                 subject: subject, settings: store.settings(of: subject), due: model.dueByFolder[subject.id] ?? 0,
-                hasDeck: model.hasDeck.contains(subject.id), progress: model.progress[subject.id], isRow: isNarrow
+                hasDeck: model.hasDeck.contains(subject.id), progress: model.progress[subject.id], goal: model.goals[subject.id],
+                isRow: isNarrow
             )
         }
         .buttonStyle(.plain)

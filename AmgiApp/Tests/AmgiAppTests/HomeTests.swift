@@ -69,6 +69,8 @@ struct HomeTests {
         let tree = [deck(7, "RL", 3), deck(8, "Spanish", 2)]
         let model = withDependencies {
             $0.deckClient.fetchTree = { tree }
+            $0.deckClient.fetchDeckConfigContext = { _ in DeckConfigsForUpdate() }
+            $0.deckClient.getDeckConfig = { _ in DeckConfig(id: DeckConfigID(1), name: "Default") }
             $0.statsClient.fetchGraphs = { _, _ in GraphsSnapshot() }
             $0.collectionStore = CollectionStore(profileID: { "test" })
         } operation: { HomeModel() }
@@ -80,6 +82,39 @@ struct HomeTests {
         #expect(model.dueByFolder == [folder.id: 3])
         #expect(model.hasDeck == [folder.id])
         #expect(model.minutes == nil)
+        #expect(model.goals.isEmpty)
+    }
+
+    /// "100 cards by the 9th" is on the folder, not only in the deck.
+    @Test func aFolderShowsItsGoal() async throws {
+        var plan = TimingPlan()
+        plan.kind = .goal
+        let last = try #require(Calendar.current.date(byAdding: .day, value: 9, to: .now))
+        plan.goal = StudyGoal(cards: 100, day: last, start: .now, started: 0)
+        let options = DeckConfig(id: DeckConfigID(1), name: "Goal", config: plan.applied(to: DeckConfig.Config()))
+        let tree = [deck(7, "RL", 3)]
+        let model = withDependencies {
+            $0.deckClient.fetchTree = { tree }
+            $0.deckClient.fetchDeckConfigContext = { _ in DeckConfigsForUpdate() }
+            $0.deckClient.getDeckConfig = { _ in options }
+            $0.statsClient.fetchGraphs = { _, _ in
+                var graphs = GraphsSnapshot()
+                graphs.cardCounts.excludingInactive.newCards = 300
+                graphs.cardCounts.includingInactive.newCards = 300
+                return graphs
+            }
+            $0.collectionStore = CollectionStore(profileID: { "test" })
+        } operation: { HomeModel() }
+        let folder = Subject(url: URL(filePath: "/tmp/RL", directoryHint: .isDirectory))
+        await model.load(folders: [folder], settings: [folder.id: SubjectSettings(deckID: 7)])
+        let goal = try #require(model.goals[folder.id])
+        #expect(goal.cards == 100)
+        #expect(goal.done == 0)
+        #expect(goal.newPerDay == 10)
+        #expect(OutlookText.short(goal)?.hasPrefix("0 of 100 by") == true)
+        // Half of the days are free: the others take twice as many.
+        await model.load(folders: [folder], settings: [folder.id: SubjectSettings(deckID: 7)], free: [0, 2, 4, 6, 8])
+        #expect(model.goals[folder.id]?.newPerDay == 20)
     }
 
     // MARK: Folders
