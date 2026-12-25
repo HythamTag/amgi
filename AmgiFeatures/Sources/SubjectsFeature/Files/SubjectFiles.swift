@@ -33,6 +33,10 @@ struct SubjectFile: Identifiable, Hashable, Sendable {
 struct SubjectContents: Equatable, Sendable {
     var documents: [SubjectFile] = []
     var notebooks: [SubjectFile] = []
+    /// Slides that newer ones took the place of.
+    var oldVersions: [SubjectFile] = []
+
+    var all: [SubjectFile] { documents + notebooks + oldVersions }
 
     /// The folders that hold documents, the top level first.
     var folders: [String] {
@@ -49,6 +53,8 @@ struct SubjectSettings: Codable, Equatable, Sendable {
     var examDate: Date?
     /// `nil` until someone said whether more will come.
     var lectures: ComingLectures?
+    /// Pairs of files that look like two versions, but both are wanted.
+    var apart: Set<NewVersion.ID>?
 
     /// A colour of a newer version that this one does not know is blue.
     var tint: FolderTint { colorName.flatMap(FolderTint.init(rawValue:)) ?? .blue }
@@ -65,6 +71,7 @@ enum SubjectFileError: LocalizedError {
     case noPicture(String)
     case noMap(String)
     case gone(String)
+    case sameFile(String)
 
     var errorDescription: String? {
         switch self {
@@ -72,6 +79,7 @@ enum SubjectFileError: LocalizedError {
         case .nameTaken(let name): L("“\(name)” already exists.")
         case .unreadable(let name): L("“\(name)” can't be read as a PDF.")
         case .gone(let name): L("“\(name)” isn't in its folder any more.")
+        case .sameFile(let name): L("This is the same file as “\(name)”. Nothing is different.")
         case .noPicture(let name): L("“\(name)” can't be read as a picture.")
         case .noMap(let name): L("“\(name)” can't be read as a map. Save it as OPML in the other app first.")
         case .locked(let name): L("“\(name)” is protected with a password.")
@@ -146,6 +154,7 @@ struct SubjectFiles: Sendable {
         var contents = SubjectContents()
         for file in files(in: subject.url) {
             switch file.url.pathExtension.lowercased() {
+            case "pdf" where file.folder == Self.oldVersionsFolder: contents.oldVersions.append(file)
             case "pdf": contents.documents.append(file)
             case _ where file.isNotebook: contents.notebooks.append(file)
             default: break
@@ -157,13 +166,15 @@ struct SubjectFiles: Sendable {
     /// Copies a PDF, or all PDFs of a folder with the folders they are in.
     /// The original stays where it is. What is there already is not added
     /// again, so a folder can be chosen once more when it has new files.
-    func add(_ source: URL, to subject: Subject) throws {
+    /// - Returns: those that may take the place of a file that was there.
+    @discardableResult
+    func add(_ source: URL, to subject: Subject) throws -> [NewVersion] {
+        let there = contents(of: subject).documents
         let isScoped = source.startAccessingSecurityScopedResource()
         defer { if isScoped { source.stopAccessingSecurityScopedResource() } }
 
         guard isFolder(source) else {
-            try copyDocument(source, to: subject.url)
-            return
+            return try copyDocument(source, to: subject.url).map { [taken(source, by: $0, "", there)].compactMap(\.self) } ?? []
         }
         let documents = files(in: source).filter { $0.url.pathExtension.lowercased() == "pdf" }
         guard !documents.isEmpty else { throw SubjectFileError.noDocuments(source.lastPathComponent) }
@@ -171,17 +182,20 @@ struct SubjectFiles: Sendable {
         let isSubject = source.lastPathComponent.localizedCaseInsensitiveCompare(subject.name) == .orderedSame
         let base = isSubject ? subject.url : subject.url.appending(path: source.lastPathComponent, directoryHint: .isDirectory)
         // One bad file must not keep the others out.
-        var failed: [String] = []
+        var failed: [String] = [], versions: [NewVersion] = []
         for document in documents {
             let target = document.folder.isEmpty ? base : base.appending(path: document.folder, directoryHint: .isDirectory)
             do {
                 try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
-                try copyDocument(document.url, to: target)
+                guard let new = try copyDocument(document.url, to: target) else { continue }
+                let parents = target.pathComponents.dropFirst(subject.url.pathComponents.count)
+                if let version = taken(document.url, by: new, parents.joined(separator: "/"), there) { versions.append(version) }
             } catch {
                 failed.append(document.name)
             }
         }
         if !failed.isEmpty { throw SubjectFileError.notAdded(failed) }
+        return versions
     }
 
     /// For good, with what was written on it. What people delete goes to the
@@ -392,15 +406,22 @@ struct SubjectFiles: Sendable {
         }
     }
 
-    private func copyDocument(_ source: URL, to folder: URL) throws {
+    private func taken(_ source: URL, by new: URL, _ folder: String, _ there: [SubjectFile]) -> NewVersion? {
+        version(of: SubjectFile(url: new, folder: folder), called: source.deletingPathExtension().lastPathComponent, there: there)
+    }
+
+    /// - Returns: where it is now, or `nil` when it was there already.
+    func copyDocument(_ source: URL, to folder: URL) throws -> URL? {
         let name = source.deletingPathExtension().lastPathComponent
         guard let document = PDFDocument(url: source), document.pageCount > 0 || document.isLocked else {
             throw SubjectFileError.unreadable(name)
         }
         guard !document.isLocked else { throw SubjectFileError.locked(name) }
         let present = folder.appending(path: "\(name).pdf")
-        if FileManager.default.contentsEqual(atPath: source.path, andPath: present.path) { return }
-        try FileManager.default.copyItem(at: source, to: Self.freeURL(name, "pdf", in: folder))
+        if FileManager.default.contentsEqual(atPath: source.path, andPath: present.path) { return nil }
+        let url = Self.freeURL(name, "pdf", in: folder)
+        try FileManager.default.copyItem(at: source, to: url)
+        return url
     }
 
     static func freeURL(

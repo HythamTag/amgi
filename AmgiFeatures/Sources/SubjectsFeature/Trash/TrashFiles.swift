@@ -114,7 +114,7 @@ extension SubjectFiles {
             result = .folder(target)
         } else {
             let contents = contents(of: place)
-            guard let file = (contents.documents + contents.notebooks).first else { throw SubjectFileError.gone(item.name) }
+            guard let file = contents.all.first else { throw SubjectFileError.gone(item.name) }
             let target = try item.from == unsorted.id ? unsorted : subjects().first { $0.id == item.from } ?? unsorted
             result = .file(try move(file, from: place, to: target, keepsPlace: true), target)
         }

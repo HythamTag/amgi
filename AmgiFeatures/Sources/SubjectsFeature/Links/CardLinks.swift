@@ -87,7 +87,7 @@ extension SubjectFiles {
         let ordered = subjects.filter { $0.id == source.subject } + subjects.filter { $0.id != source.subject }
         let all = ordered.flatMap { subject in
             let contents = contents(of: subject)
-            return (contents.documents + contents.notebooks).map { (subject: subject, file: $0) }
+            return contents.all.map { (subject: subject, file: $0) }
         }
         let there = all.first { $0.subject.id == source.subject && $0.file.id == source.file }
         guard let identity = source.document else { return there ?? all.first { $0.file.name == source.name } }

@@ -171,6 +171,17 @@ actor PageRenderer {
         )
     }
 
+    /// The same with what is written on it.
+    func page(
+        _ number: Int, of document: URL, with index: WritingIndex, in folder: WritingFolder, ink: Data?, pixels: CGFloat
+    ) -> UIImage? {
+        guard let page = artist.document(at: document)?.page(at: number) else { return nil }
+        let size = PaperLayout.slide(for: page.shownSize)
+        let look = index.fullLook(of: number, size: size, document: document, folder: folder.url)
+        let region = CGRect(x: 0, y: 0, width: size.width, height: size.height + (index.space[number] ?? 0))
+        return image(of: look, region: region, pixels: pixels, ink: ink)
+    }
+
     /// What is on the first page of a notebook, without the empty paper.
     func content(of file: SubjectFile, in folder: WritingFolder, pixels: CGFloat) -> UIImage? {
         let index = folder.loadIndex()

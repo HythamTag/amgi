@@ -128,7 +128,7 @@ struct LastOpened: Identifiable {
             guard let subject = folders[entry.folder] else { return nil }
             let inside = contents[subject.id] ?? store.files.contents(of: subject)
             contents[subject.id] = inside
-            guard let file = (inside.documents + inside.notebooks).first(where: { $0.id == entry.file }) else { return nil }
+            guard let file = inside.all.first(where: { $0.id == entry.file }) else { return nil }
             let folder = store.files.writing(on: file, of: subject)
             return LastOpened(subject: subject, file: file, folder: folder, page: folder.loadIndex().lastPage)
         }

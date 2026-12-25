@@ -512,6 +512,40 @@ final class ScreenTourUITests: XCTestCase {
         shot("highlight-7-folder", settle: 3)
     }
 
+    /// Corrected slides came: what is different, and the writing goes along.
+    func testNewVersion() {
+        launch(.landscapeLeft, .light)
+        open("Statistics")
+        shot("version-1-question", settle: 2)
+        tap(app.staticTexts["Lecture 3"].firstMatch)
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        tap(app.segmentedControls.buttons["Read"].firstMatch)
+        let word = pages.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: pages.frame.width * 0.45, dy: pages.frame.width * 0.245))
+        word.press(forDuration: 0.7, thenDragTo: word.withOffset(CGVector(dx: pages.frame.width * 0.19, dy: 0)))
+        tap(app.buttons["subjects.tint.yellow"].firstMatch)
+        // Something on a page that changed, too.
+        pages.swipeUp()
+        pages.swipeUp()
+        loop(from: CGVector(dx: 0.2, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.55))
+        tap(app.buttons["subjects.tint.green"].firstMatch)
+        shot("version-2-marked", settle: 1)
+        tap(app.buttons["Close"].firstMatch)
+        tap(app.buttons["subjects.compareVersions"].firstMatch)
+        XCTAssertTrue(app.buttons["version.page"].firstMatch.waitForExistence(timeout: 20))
+        shot("version-3-overview", settle: 1)
+        tap(app.buttons["version.page"].firstMatch)
+        shot("version-4-pages", settle: 3)
+        tap(app.navigationBars.buttons.firstMatch)
+        tap(app.buttons["version.use"].firstMatch)
+        XCTAssertTrue(app.buttons["subjects.compareVersions"].firstMatch.waitForNonExistence(timeout: 20))
+        shot("version-5-done", settle: 2)
+        tap(app.staticTexts["Old Versions"].firstMatch)
+        shot("version-6-old", settle: 1)
+        tap(app.staticTexts["Lecture 3 (corrected)"].firstMatch)
+        shot("version-7-new", settle: 3)
+    }
+
     /// The recording of a lecture beside its slides.
     func testLectureVideo() {
         launch(.landscapeLeft, .light)

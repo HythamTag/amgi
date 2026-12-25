@@ -133,6 +133,20 @@ struct StudyPlan: Codable, Equatable, Sendable {
         }
     }
 
+    /// A new version took the place of a document. Its pages can have other
+    /// numbers.
+    mutating func replace(_ version: NewVersion, with new: SubjectFile, pages: [Int: Int], in subject: Subject) {
+        for index in tasks.indices {
+            guard var source = tasks[index].source, source.subject == subject.id, source.file == version.old.id else { continue }
+            let part = tasks[index].pages.map { range in pages.filter { range.contains($0.key) }.map(\.value) }
+            source.file = new.id
+            source.name = new.name
+            source.page = part?.min() ?? 0
+            tasks[index].lastPage = part?.max()
+            tasks[index].source = source
+        }
+    }
+
     func tasks(in folder: Subject.ID) -> [PlanTask] { tasks.filter { $0.subject == folder } }
 
     func tasks(with file: SubjectFile, in folder: Subject) -> [PlanTask] {

@@ -55,6 +55,12 @@ package struct SubjectView: View {
     @State private var arrived: SubjectFile?
     /// A new page can only open when the sheet is gone.
     @State private var afterSheet: (() -> Void)?
+    /// Files that may take the place of others, one question after the other.
+    @State private var versions: [NewVersion] = []
+    @State private var version: NewVersion?
+    /// The file chooser is for a new version of this one.
+    @State private var replaced: SubjectFile?
+    @State private var showsOldVersions = false
     /// The sheet that someone wants to solve with a clock.
     @State private var solved: SubjectFile?
     @State private var makesExam = false
@@ -124,6 +130,7 @@ package struct SubjectView: View {
         .sheet(item: $solved, onDismiss: runAfterSheet) { file in
             ExamStartSheet(file: file, subject: subject, files: files) { run in afterSheet = { exam = run } }
         }
+        .sheet(item: $version, onDismiss: askForVersion) { NewVersionSheet(version: $0, subject: subject, store: store) }
         .sheet(isPresented: $showsMarks, onDismiss: runAfterSheet) {
             FolderMarksSheet(subject: subject, files: files, all: marks) { file, mark in
                 afterSheet = {
@@ -183,8 +190,8 @@ package struct SubjectView: View {
             if phase == .active { load() }
         }
         .fileImporter(
-            isPresented: $isAdding, allowedContentTypes: isAddingMap ? [.opml, .xml] : [.pdf, .folder],
-            allowsMultipleSelection: !isAddingMap, onCompletion: isAddingMap ? addMap : add
+            isPresented: $isAdding, allowedContentTypes: isAddingMap ? [.opml, .xml] : replaced == nil ? [.pdf, .folder] : [.pdf],
+            allowsMultipleSelection: !isAddingMap && replaced == nil, onCompletion: isAddingMap ? addMap : add
         )
         .covers(with: $opened, onClose: load, onStudy: actions.study)
     }
@@ -388,6 +395,7 @@ package struct SubjectView: View {
 
     @ViewBuilder
     private var documentSections: some View {
+        NewVersionRows(versions: files.versions(among: contents.documents, apart: settings.apart ?? [])) { version = $0 }
         if contents.documents.isEmpty {
             Section {
                 Button(action: chooseFiles) {
@@ -407,6 +415,18 @@ package struct SubjectView: View {
                 }
             } header: {
                 Text(folder.isEmpty ? L("PDFs") : folder.replacingOccurrences(of: "/", with: " › "))
+            }
+            .groupedRows()
+        }
+        if !contents.oldVersions.isEmpty {
+            Section {
+                DisclosureGroup(L("Old Versions"), isExpanded: $showsOldVersions) {
+                    ForEach(contents.oldVersions) { file in
+                        fileRow(file, detail: derivations(of: file)) { symbol("clock.arrow.circlepath") }
+                    }
+                }
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityIdentifier("subjects.oldVersions")
             }
             .groupedRows()
         }
@@ -453,6 +473,13 @@ package struct SubjectView: View {
                 if !file.isNotebook {
                     Button(L("Solve With a Clock…"), systemImage: "stopwatch") { solved = file }
                         .accessibilityIdentifier("subjects.solve")
+                }
+                if !file.isNotebook, file.folder != SubjectFiles.oldVersionsFolder {
+                    Button(L("Add a New Version…"), systemImage: "arrow.triangle.2.circlepath") {
+                        chooseFiles()
+                        replaced = file
+                    }
+                    .accessibilityIdentifier("subjects.newVersion")
                 }
                 Button(L("Add to the Plan…"), systemImage: "calendar.badge.plus") { planned = .file(file, subject) }
                     .accessibilityIdentifier("subjects.plan")
@@ -523,6 +550,7 @@ package struct SubjectView: View {
 
     private func chooseFiles() {
         isAddingMap = false
+        replaced = nil
         isAdding = true
     }
 
@@ -549,10 +577,23 @@ package struct SubjectView: View {
         perform {
             var failure: (any Error)?
             for url in try result.get() {
-                do { try files.add(url, to: subject) } catch { failure = error }
+                do {
+                    if let replaced {
+                        versions.append(try files.addVersion(url, of: replaced, in: subject))
+                    } else {
+                        versions += try files.add(url, to: subject)
+                    }
+                } catch {
+                    failure = error
+                }
             }
             if let failure { throw failure }
         }
+        askForVersion()
+    }
+
+    private func askForVersion() {
+        version = versions.isEmpty ? nil : versions.removeFirst()
     }
 
     private func rename(_ file: SubjectFile) {

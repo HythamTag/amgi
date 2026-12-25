@@ -113,6 +113,18 @@ package final class FolderStore {
         if settings(of: subject).lectures != nil { change(subject) { $0.lectures?.rename(file.id, to: new.id) } }
     }
 
+    /// The new version is the document now, for the plan and the last files too.
+    /// - Parameter leaving: old pages whose writing stays where it is.
+    func replace(_ version: NewVersion, _ changes: VersionChanges, leaving: Set<Int>, of subject: Subject) async throws {
+        let pages = changes.pages
+        let now = try await files.replace(version, pages: pages, leaving: leaving, in: subject)
+        recent.moved(version.old, in: subject, to: now.new, in: subject)
+        plan.change { $0.replace(version, with: now.new, pages: pages, in: subject) }
+        know([version.new, now.new], in: subject)
+        note = Note(text: L("“\(now.new.name)” is the new version. The old one is in “Old Versions”."))
+        moves += 1
+    }
+
     // MARK: Lectures to come
 
     /// The files that are here now are no news any more.
