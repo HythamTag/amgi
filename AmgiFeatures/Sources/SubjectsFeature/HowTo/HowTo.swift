@@ -1,0 +1,98 @@
+//
+//  HowTo.swift
+//  SubjectsFeature
+//
+
+import Foundation
+import Theme
+
+/// Something worth knowing, as a short moving picture with three steps.
+enum HowTo: String, CaseIterable, Identifiable, Hashable {
+    case loop, beside, cover, map, type, times, exam, search
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .loop: L("Loop a Piece")
+        case .beside: L("Space Beside the Slide")
+        case .cover: L("Test Yourself on the Slide")
+        case .map: L("Draw a Map")
+        case .type: L("Writing Becomes Type")
+        case .times: L("Your Own Times")
+        case .exam: L("Practice Exam")
+        case .search: L("Find Anything")
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .loop: L("a card in five seconds")
+        case .beside: L("for a long derivation")
+        case .cover: L("cover, guess, look")
+        case .map: L("with the pencil alone")
+        case .type: L("words and formulas")
+        case .times: L("when a card comes back")
+        case .exam: L("with clock and points")
+        case .search: L("slides, cards and writing")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .loop: "lasso"
+        case .beside: "square.and.pencil"
+        case .cover: "eye.slash"
+        case .map: NotebookKind.map.symbol
+        case .type: "textformat"
+        case .times: "clock"
+        case .exam: "checkmark.seal"
+        case .search: "magnifyingglass"
+        }
+    }
+
+    var steps: [String] {
+        switch self {
+        case .loop: [
+            L("Open a slide and tap Loop."),
+            L("Draw around a formula, a sentence or a picture."),
+            L("Tap Make a Card. The piece is the question, you write the answer."),
+        ]
+        case .beside: [
+            L("Loop the formula and tap Write Beside It."),
+            L("Paper opens next to the slide. It grows as long as you write."),
+            L("The slide shows a small line where the derivation is. Tap it to open it again."),
+        ]
+        case .cover: [
+            L("Loop a piece and tap Cover for Testing."),
+            L("Choose Test at the top of the page. The piece is hidden."),
+            L("Say it to yourself, then tap the cover and look."),
+        ]
+        case .map: [
+            L("In a folder, tap Add and then New Map."),
+            L("Draw a box and write in it. The box closes by itself."),
+            L("Draw a line out of the box. It makes the next box."),
+        ]
+        case .type: [
+            L("Write as you always do. A formula can stand in the middle of a sentence."),
+            L("Loop it and tap Turn Into Type. On a map and on new cards it happens by itself."),
+            L("Tap a marked sign if it is wrong. Your own writing is never lost."),
+        ]
+        case .times: [
+            L("Open a deck and tap Timing."),
+            L("Choose My own times, or Until the exam."),
+            L("Set after how long a card comes back. You see at once what that means for each day."),
+        ]
+        case .exam: [
+            L("Open a folder and choose Practice. Take an old exam, or one made of your cards."),
+            L("Write your answers with the pencil. The clock runs."),
+            L("Hand in, compare with the solution and give yourself points."),
+        ]
+        case .search: [
+            L("Tap Search on the left."),
+            L("Type a word. Small mistakes don't matter."),
+            L("You see slides, cards, your own writing and what was said in the lecture."),
+        ]
+        }
+    }
+}

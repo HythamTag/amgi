@@ -719,9 +719,11 @@ final class ScreenTourUITests: XCTestCase {
         tap(app.buttons["subjects.cards"].firstMatch)
         shot("cards-1-none", settle: 2)
         tap(app.buttons["slide.cards.add"].firstMatch)
+        chooseTyping("subjects.card.question.kind")
         let question = app.descendants(matching: .any)["subjects.card.question"].firstMatch
         tap(question)
         question.typeText("What does the log trick do?")
+        chooseTyping("subjects.card.answer.kind")
         let answer = app.descendants(matching: .any)["subjects.card.answer"].firstMatch
         tap(answer)
         answer.typeText("It turns a gradient of a probability into an expectation")
@@ -947,6 +949,93 @@ final class ScreenTourUITests: XCTestCase {
         shot("pen-8-tidy", settle: 2)
     }
 
+    /// The name of a box is underlined in the slides, and leads to the box.
+    func testWordLinks() {
+        launch(.landscapeLeft, .light)
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Map…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("Ideas\n")
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        tap(app.buttons["map.new"].firstMatch)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        app.typeText("Critic\n")
+        tap(app.buttons["map.open"].firstMatch)
+        tap(app.buttons["map.box.text"].firstMatch)
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        app.typeText("Says how good an action was, so the actor learns with less noise.")
+        tapLast("Done")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
+        tap(app.buttons["Close"].firstMatch)
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        pages.swipeUp()
+        pages.swipeUp()
+        shot("words-1-slide", settle: 3)
+        let word = app.descendants(matching: .any).matching(identifier: "word.link").firstMatch
+        XCTAssertTrue(word.waitForExistence(timeout: 10))
+        word.tap()
+        shot("words-2-meaning", settle: 2)
+        tap(app.buttons["word.map"].firstMatch)
+        shot("words-3-map", settle: 3)
+    }
+
+    /// A card that is written with the pen on both sides.
+    func testCardWithThePen() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        tap(app.buttons["subjects.cards"].firstMatch)
+        tap(app.buttons["slide.cards.add"].firstMatch)
+        let papers = app.scrollViews.matching(identifier: "subjects.paper")
+        XCTAssertTrue(papers.firstMatch.waitForExistence(timeout: 10))
+        shot("pencard-1-empty", settle: 2)
+        write(on: papers.firstMatch, from: 0.1, to: 0.5)
+        shot("pencard-2-reading")
+        shot("pencard-3-read", settle: 6)
+        app.swipeUp()
+        shot("pencard-4-answer", settle: 2)
+    }
+
+    /// A piece of a slide in my own words, as a card and on a map.
+    func testSummary() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        loop(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.5))
+        tap(app.buttons["My Summary…"].firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)["summary.kind"].firstMatch.waitForExistence(timeout: 10))
+        shot("summary-1-pen", settle: 2)
+        tap(app.buttons["summary.side"].firstMatch)
+        let words = app.descendants(matching: .any)["summary.text"].firstMatch
+        tap(words)
+        words.typeText("Good ways get more weight\nNo model is needed\nThe steps are noisy")
+        shot("summary-2-typed", settle: 2)
+        tap(app.buttons["summary.card"].firstMatch)
+        XCTAssertTrue(app.buttons["subjects.card.add"].firstMatch.waitForExistence(timeout: 15))
+        shot("summary-3-card", settle: 2)
+    }
+
+    /// The short pictures in the settings, each at its best moment and moving.
+    func testHowThingsWork() {
+        launch(.landscapeLeft, .light)
+        open("Settings")
+        tap(app.descendants(matching: .any)["settings.howTo"].firstMatch)
+        shot("howto-1-all", settle: 3)
+        for topic in ["loop", "beside", "cover", "map", "type", "times", "exam", "search"] {
+            let tile = app.buttons["howto.\(topic)"].firstMatch
+            if !tile.isHittable { app.swipeUp() }
+            tap(tile)
+            shot("howto-2-\(topic)", settle: 4)
+            tap(app.navigationBars.buttons["How Things Work"].firstMatch)
+        }
+    }
+
     /// One search for slides, cards, own writing and what was said.
     func testSearch() {
         launch(.landscapeLeft, .light)
@@ -1089,6 +1178,13 @@ final class ScreenTourUITests: XCTestCase {
         }
         picker.coordinate(withNormalizedOffset: start)
             .press(forDuration: 0.1, thenDragTo: picker.coordinate(withNormalizedOffset: end))
+    }
+
+    /// An empty card starts with the pen on an iPad.
+    private func chooseTyping(_ picker: String) {
+        let type = app.segmentedControls[picker].firstMatch.buttons["Type"].firstMatch
+        XCTAssertTrue(type.waitForExistence(timeout: 10))
+        type.tap()
     }
 
     private func write(on paper: XCUIElement, from left: CGFloat, to right: CGFloat) {

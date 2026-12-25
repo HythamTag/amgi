@@ -30,12 +30,17 @@ final class TypeMakerModel: Identifiable {
     /// Lines that someone changed. A later answer leaves them alone.
     @ObservationIgnored private var own: Set<Int> = []
     @ObservationIgnored private let ink: [InkStroke]
+    @ObservationIgnored private let known: [ReadLine]
     @ObservationIgnored private let isDark: Bool
     @ObservationIgnored private let reader: WritingReader
     @ObservationIgnored private let learned: LearnedStore
 
-    init(strokes: [PKStroke], page: Int, isDark: Bool, reader: WritingReader = WritingReader(), learned: LearnedStore = .shared) {
+    /// - Parameter known: lines of the same writing that are finished.
+    init(
+        strokes: [PKStroke], page: Int, isDark: Bool, known: [ReadLine] = [], reader: WritingReader = WritingReader(), learned: LearnedStore = .shared
+    ) {
         self.strokes = strokes
+        self.known = known
         self.page = page
         self.reader = reader
         self.learned = learned
@@ -66,7 +71,7 @@ final class TypeMakerModel: Identifiable {
             return
         }
         do {
-            try await reader.read(ink) { [weak self] in await self?.take($0) }
+            try await reader.read(ink, known: known) { [weak self] in await self?.take($0) }
         } catch is CancellationError {
         } catch {
             self.error = error.localizedDescription
@@ -82,6 +87,13 @@ final class TypeMakerModel: Identifiable {
         for number in lines.indices where !own.contains(number) { lines[number] = new.lines[number] }
         // Another answer can have other signs at that place.
         if let line = touched?.line, !own.contains(line) { touched = nil }
+    }
+
+    /// What needs no other look: everything once the readers are done, until
+    /// then what someone changed and what was finished before.
+    var finished: [ReadLine] {
+        if let reading, !reading.isWaiting, !isReading { return lines }
+        return own.sorted().map { lines[$0] } + known
     }
 
     // MARK: Changes

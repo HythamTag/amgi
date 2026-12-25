@@ -72,26 +72,33 @@ struct CardMakerSheet: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 240)
             }
-            TextField(model.hasPicture ? L("Add words to the question") : L("What should be asked?"), text: $model.questionText, axis: .vertical)
-                .accessibilityIdentifier("subjects.card.question")
+            if !model.hasPicture { kinds(L("Question"), \.questionKind).accessibilityIdentifier("subjects.card.question.kind") }
+            if model.hasPicture || model.questionKind == .typed {
+                TextField(model.hasPicture ? L("Add words to the question") : L("What should be asked?"), text: $model.questionText, axis: .vertical)
+                    .accessibilityIdentifier("subjects.card.question")
+            } else {
+                PenTextField(pen: model.questionPen, tools: tools, height: 150)
+            }
         } header: {
             Text("Question", bundle: .module)
         }
         .groupedRows()
     }
 
+    private func kinds(_ title: String, _ side: ReferenceWritableKeyPath<CardMakerModel, CardMakerModel.AnswerKind>) -> some View {
+        Picker(title, selection: Binding(get: { model[keyPath: side] }, set: { model.choose($0, for: side) })) {
+            Text("Write", bundle: .module).tag(CardMakerModel.AnswerKind.written)
+            Text("Type", bundle: .module).tag(CardMakerModel.AnswerKind.typed)
+        }
+        .pickerStyle(.segmented)
+    }
+
     private var answerSection: some View {
         Section {
-            Picker(L("Answer"), selection: $model.answerKind) {
-                Text("Write", bundle: .module).tag(CardMakerModel.AnswerKind.written)
-                Text("Type", bundle: .module).tag(CardMakerModel.AnswerKind.typed)
-            }
-            .pickerStyle(.segmented)
+            kinds(L("Answer"), \.answerKind).accessibilityIdentifier("subjects.card.answer.kind")
             switch model.answerKind {
             case .written:
-                PaperCanvas(drawing: model.answerInk, tools: tools, width: DerivationPanel.paperWidth) { model.answerInk = $0 }
-                    .frame(height: 320)
-                    .clipShape(.rect(cornerRadius: AmgiRadius.small))
+                PenTextField(pen: model.answerPen, tools: tools, height: 320)
             case .typed:
                 TextField(L("Type the answer"), text: $model.answerText, axis: .vertical)
                     .lineLimit(5...)

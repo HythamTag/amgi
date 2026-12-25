@@ -52,3 +52,12 @@ package struct Reading: Equatable, Sendable {
     /// The online reader is still at work.
     package var isWaiting = false
 }
+
+package extension ReadLine {
+    /// Itself, or the finished line with the same ink.
+    func known(from lines: [ReadLine]) -> ReadLine {
+        guard var line = lines.first(where: { $0.strokes == strokes && !$0.isEmpty }) else { return self }
+        line.isBeside = isBeside
+        return line
+    }
+}

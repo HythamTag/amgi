@@ -126,7 +126,7 @@ struct MapWallView: View {
 }
 
 /// One box as on the map, as wide as its column.
-private struct MapBoxPicture: UIViewRepresentable {
+struct MapBoxPicture: UIViewRepresentable {
     let id: UUID
     let drawing: MapBoxDrawing
     let folder: URL
@@ -147,7 +147,7 @@ private struct MapBoxPicture: UIViewRepresentable {
 }
 
 /// SwiftUI places the holder, so that the box keeps its room for the shadow.
-private final class MapBoxHolder: UIView {
+final class MapBoxHolder: UIView {
     let box: MapBoxView
 
     init(id: UUID, folder: URL) {

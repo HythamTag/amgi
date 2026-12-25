@@ -88,6 +88,7 @@ package struct SettingsView: View {
                 }
                 Section(L("App")) {
                     row(.appearance, detail: themeName)
+                    row(.howTo)
                     row(.about, detail: appVersion)
                 }
             }
@@ -139,6 +140,7 @@ package struct SettingsView: View {
         case .storage: StorageView(store: store) { MediaCheckResultView() }
         case .maintenance: MaintenanceView()
         case .appearance: AppearanceSettingsView(manager: .shared)
+        case .howTo: HowThingsWorkView()
         case .about: AboutView()
         }
     }
@@ -165,7 +167,7 @@ private enum SettingsCategory: Hashable {
     case review, reminder, templates, language
     case paper, handwriting
     case backups, storage, maintenance
-    case appearance, about
+    case appearance, howTo, about
 
     var title: String {
         switch self {
@@ -181,6 +183,7 @@ private enum SettingsCategory: Hashable {
         case .storage: L("Files and Space")
         case .maintenance: L("Tidy Up")
         case .appearance: L("Appearance")
+        case .howTo: L("How Things Work")
         case .about: L("About Amgi")
         }
     }
@@ -199,6 +202,7 @@ private enum SettingsCategory: Hashable {
         case .storage: "internaldrive"
         case .maintenance: "wrench.and.screwdriver"
         case .appearance: "paintpalette"
+        case .howTo: "play.rectangle"
         case .about: "info"
         }
     }
@@ -208,7 +212,7 @@ private enum SettingsCategory: Hashable {
         case .profiles, .about: .accent
         case .sync, .maintenance, .handwriting, .storage: .info
         case .appearance, .backups: .mature
-        case .review, .paper: .review
+        case .review, .paper, .howTo: .review
         case .templates, .reminder: .learning
         case .language: .danger
         }

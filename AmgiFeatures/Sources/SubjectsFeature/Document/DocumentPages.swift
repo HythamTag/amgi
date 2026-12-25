@@ -23,6 +23,8 @@ struct DocumentPages: UIViewRepresentable {
         var selected: Piece?
         var map: MapShown?
         var large: LargeSpot?
+        /// Which names of boxes are known, `nil` without any.
+        var words: Int?
         var paperIsOnTop = false
         var allowsFinger: Bool
         /// Of printed pages.
@@ -44,15 +46,18 @@ struct DocumentPages: UIViewRepresentable {
     let content: Content
     /// The piece and its frame in this view.
     let onPiece: (_ piece: Piece, _ frame: CGRect) -> Void
+    var onWord: (_ word: WordLink, _ frame: CGRect) -> Void = { _, _ in }
 
     func makeUIView(context: Context) -> DocumentPagesView {
         let view = DocumentPagesView(model: model, content: content)
         view.onPiece = onPiece
+        view.onWord = onWord
         return view
     }
 
     func updateUIView(_ view: DocumentPagesView, context: Context) {
         view.onPiece = onPiece
+        view.onWord = onWord
         view.show(content)
     }
 }
@@ -62,6 +67,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
 
     let scrollView = UIScrollView()
     var onPiece: ((_ piece: Piece, _ frame: CGRect) -> Void)?
+    var onWord: ((_ word: WordLink, _ frame: CGRect) -> Void)?
     private let model: DocumentModel
     private let paper = UIView()
     private let formulaPicker = FormulaPickerView()
@@ -273,6 +279,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             items: content.index.items.filter { $0.page == page.number }, chosen: content.chosenItem,
             typing: content.typing, accent: tintColor
         )
+        page.show(words: content.words == nil ? [] : model.words.links(on: page.number, of: model))
         page.show(selected: content.selected?.page == page.number ? content.selected?.lines ?? [] : [])
         if let map = content.map { page.show(map: map, isWriting: content.mode == .write) }
         page.canvas.isUserInteractionEnabled = content.mode == .write
@@ -456,6 +463,10 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         }
         page.onPiece = { [weak self, weak page] piece in
             if let page { self?.chose(piece, on: page) }
+        }
+        page.onWord = { [weak self, weak page] word in
+            guard let self, let page else { return }
+            onWord?(word, convert(page.onScreen(word.rect), from: page).intersection(bounds))
         }
         page.onScroll = { [weak self] in self?.scrollMap($0) ?? .zero }
         pages[number] = page

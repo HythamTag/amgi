@@ -37,6 +37,12 @@ struct DocumentView: View {
         let round: Int
     }
 
+    /// The words are read again after something went on a map.
+    private struct WordsKey: Equatable {
+        let isOn: Bool
+        let isOnItsWay: Bool
+    }
+
     @Bindable var model: DocumentModel
     /// `nil` where a round of cards can't start.
     var onStudy: ((DeckID) -> Void)?
@@ -49,12 +55,16 @@ struct DocumentView: View {
     @State private var shared: Shared?
     /// The loop in the coordinates of the page view: its menu points there.
     @State private var loopFrame = CGRect.zero
+    @State private var wordFrame = CGRect.zero
     @State private var cardMaker: CardMakerModel?
     @State private var message: String?
     @State private var messageID = 0
     /// Takes back what the message is about.
     @State private var undo: (() -> Void)?
     @State private var mapPiece: Piece?
+    @State private var summary: SummaryModel?
+    /// Goes on the map together with the piece.
+    @State private var mapSummary: SummaryModel?
     @State private var makesMap = false
     @State private var paperPage: PaperPage?
     @State private var cardsPage: CardsPage?
@@ -65,6 +75,7 @@ struct DocumentView: View {
     @State private var formula: FormulaSheet.Request?
     @State private var typeMaker: TypeMakerModel?
     @AppStorage(LiveType.key) private var turnsIntoType = false
+    @AppStorage(WordLinks.key) private var linksWords = true
     @AppStorage(MapPenModel.Keys.draws) private var drawsBoxes = true
     @AppStorage(MapPenModel.Keys.types) private var turnsBoxesIntoType = true
     @State private var error: String?
@@ -78,7 +89,10 @@ struct DocumentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    var body: some View {
+    /// In parts: all of it at once is too much for the compiler.
+    var body: some View { withMessages(withMaps(withMakers(withReading(screen)))) }
+
+    private var screen: some View {
         NavigationStack {
             pages
                 .background(palette.background)
@@ -105,94 +119,118 @@ struct DocumentView: View {
         .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.notebook?.pages.map(\.id), round: model.round)) {
             await model.cards?.load(for: model)
         }
-        .sheet(isPresented: $showsContents) {
-            DocumentContentsSheet(model: model, tab: contents ?? .pages)
-        }
-        .sheet(item: $shared) { ShareSheet(items: [$0.item]) }
-        .fullScreenCover(item: $older, onDismiss: { model.pauseTools(false) }) { older in
-            OlderWritingView(older: older, onGoBack: goBack)
-        }
-        .sheet(item: $cardMaker) { maker in
-            CardMakerSheet(model: maker, tools: model.tools) { deck in
-                let name = deck.name.components(separatedBy: "::").last ?? deck.name
-                show(message: L("Card added to \(name)"))
+        .task(id: WordsKey(isOn: linksWords, isOnItsWay: mapPiece != nil || makesMap)) { await model.words.load(for: model, isOn: linksWords) }
+    }
+
+    /// Contents, sharing, older writing and new cards.
+    private func withReading(_ view: some View) -> some View {
+        view
+            .sheet(isPresented: $showsContents) {
+                DocumentContentsSheet(model: model, tab: contents ?? .pages)
             }
-        }
-        .sheet(isPresented: $changesCover) {
-            NotebookSheet(kind: model.file.kind ?? .pages, purpose: .cover(name: model.file.name), notebook: model.index.notebook ?? .new()) { _, new in
-                model.changeNotebook {
-                    $0.coverName = new.coverName
-                    $0.growsByItself = new.growsByItself
+            .sheet(item: $shared) { ShareSheet(items: [$0.item]) }
+            .fullScreenCover(item: $older, onDismiss: { model.pauseTools(false) }) { older in
+                OlderWritingView(older: older, onGoBack: goBack)
+            }
+            .sheet(item: $cardMaker) { maker in
+                CardMakerSheet(model: maker, tools: model.tools) { deck in
+                    let name = deck.name.components(separatedBy: "::").last ?? deck.name
+                    show(message: L("Card added to \(name)"))
                 }
             }
-        }
-        .pageImporter($pageSource, isPicture: isForPicture) { picked in
-            perform {
-                if isForPicture {
-                    for one in picked { try model.addPicture(one.data, name: one.name, at: model.middleSpot) }
-                } else {
-                    try model.addPages(from: picked, after: model.currentPage)
-                }
-            }
-        } onError: {
-            error = $0.localizedDescription
-        }
-        .sheet(item: $formula) { FormulaSheet(request: $0) }
-        .background {
-            if let live = model.liveType { FormulaWebView(page: live.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true) }
-            if let pen = model.map?.pen, model.mode == .write || pen.isAwake {
-                FormulaWebView(page: pen.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
-            }
-        }
-        .onChange(of: turnsIntoType, initial: true) { model.setLiveType(turnsIntoType) }
-        .sheet(item: $typeMaker) { maker in
-            TypeSheet(model: maker, folder: model.folder) { text, keeps in
-                perform { try model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: maker.page, keeps: keeps) }
-            }
-        }
-        .sheet(item: $mapPiece) { piece in
-            if let maps = model.maps {
-                PutOnMapSheet(model: model, maps: maps, piece: piece) { done in
-                    show(message: L("It is on the map “\(done.map.name)”")) {
-                        perform { try model.change(done.map, of: maps) { $0.remove([done.box]) } }
+    }
+
+    /// Pages, pictures, formulas and type.
+    private func withMakers(_ view: some View) -> some View {
+        view
+            .sheet(isPresented: $changesCover) {
+                NotebookSheet(kind: model.file.kind ?? .pages, purpose: .cover(name: model.file.name), notebook: model.index.notebook ?? .new()) { _, new in
+                    model.changeNotebook {
+                        $0.coverName = new.coverName
+                        $0.growsByItself = new.growsByItself
                     }
                 }
             }
-        }
-        .sheet(isPresented: $makesMap) {
-            if let maps = model.maps {
-                LectureMapSheet(model: model, maps: maps) { file in grant(.source(maps.source(of: file))) }
+            .pageImporter($pageSource, isPicture: isForPicture) { picked in
+                perform {
+                    if isForPicture {
+                        for one in picked { try model.addPicture(one.data, name: one.name, at: model.middleSpot) }
+                    } else {
+                        try model.addPages(from: picked, after: model.currentPage)
+                    }
+                }
+            } onError: {
+                error = $0.localizedDescription
             }
-        }
-        .onChange(of: model.wish) { _, wish in
-            guard let wish else { return }
-            model.wish = nil
-            grant(wish)
-        }
-        .sheet(item: sizeClass == .compact ? $cardsPage : .constant(nil)) { page in
-            if let cards = model.cards { pageCards(cards, page: page.id) }
-        }
-        .subjectError($error)
-        .subjectError(Binding(get: { model.cards?.error }, set: { model.cards?.error = $0 }))
-        .overlay(alignment: .bottom) {
-            FeedbackToast(feedback: message, onUndo: undo.map { undo in { message = nil; undo() } }, onDismiss: { message = nil })
-                // Above the bar of a map.
-                .padding(.bottom, model.map == nil ? AmgiSpacing.xxl : 88)
-        }
-        .animation(AmgiMotion.momentum, value: message)
-        .task(id: messageID) {
-            guard message != nil else { return }
-            try? await Task.sleep(for: .seconds(undo == nil ? 3 : 6))
-            if !Task.isCancelled { message = nil }
-        }
-        .alert(L("Couldn't save your writing"), isPresented: Binding(
-            get: { model.saveError != nil }, set: { if !$0 { model.saveError = nil } }
-        )) {
-            Button(L("Try Again")) { model.save() }
-            Button(L("Cancel"), role: .cancel) {}
-        } message: {
-            Text(model.saveError ?? "")
-        }
+            .sheet(item: $formula) { FormulaSheet(request: $0) }
+            .background {
+                if let live = model.liveType { FormulaWebView(page: live.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true) }
+                if let pen = model.map?.pen, model.mode == .write || pen.isAwake {
+                    FormulaWebView(page: pen.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .onChange(of: turnsIntoType, initial: true) { model.setLiveType(turnsIntoType) }
+            .sheet(item: $typeMaker) { maker in
+                TypeSheet(model: maker, folder: model.folder) { text, keeps in
+                    perform { try model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: maker.page, keeps: keeps) }
+                }
+            }
+    }
+
+    /// What goes on a map, and the cards of a page.
+    private func withMaps(_ view: some View) -> some View {
+        view
+            .sheet(item: $summary) { summary in
+                SummarySheet(model: summary, document: model) { goOn(with: summary, $0) }
+            }
+            .sheet(item: $mapPiece) { piece in
+                if let maps = model.maps {
+                    PutOnMapSheet(model: model, maps: maps, piece: piece, summary: mapSummary?.piece.id == piece.id ? mapSummary : nil) { done in
+                        show(message: L("It is on the map “\(done.map.name)”")) {
+                            perform { try model.change(done.map, of: maps) { $0.remove([done.box]) } }
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $makesMap) {
+                if let maps = model.maps {
+                    LectureMapSheet(model: model, maps: maps) { file in grant(.source(maps.source(of: file))) }
+                }
+            }
+            .onChange(of: model.wish) { _, wish in
+                guard let wish else { return }
+                model.wish = nil
+                grant(wish)
+            }
+            .sheet(item: sizeClass == .compact ? $cardsPage : .constant(nil)) { page in
+                if let cards = model.cards { pageCards(cards, page: page.id) }
+            }
+    }
+
+    /// What went wrong, and what was done.
+    private func withMessages(_ view: some View) -> some View {
+        view
+            .subjectError($error)
+            .subjectError(Binding(get: { model.cards?.error }, set: { model.cards?.error = $0 }))
+            .overlay(alignment: .bottom) {
+                FeedbackToast(feedback: message, onUndo: undo.map { undo in { message = nil; undo() } }, onDismiss: { message = nil })
+                    // Above the bar of a map.
+                    .padding(.bottom, model.map == nil ? AmgiSpacing.xxl : 88)
+            }
+            .animation(AmgiMotion.momentum, value: message)
+            .task(id: messageID) {
+                guard message != nil else { return }
+                try? await Task.sleep(for: .seconds(undo == nil ? 3 : 6))
+                if !Task.isCancelled { message = nil }
+            }
+            .alert(L("Couldn't save your writing"), isPresented: Binding(
+                get: { model.saveError != nil }, set: { if !$0 { model.saveError = nil } }
+            )) {
+                Button(L("Try Again")) { model.save() }
+                Button(L("Cancel"), role: .cancel) {}
+            } message: {
+                Text(model.saveError ?? "")
+            }
     }
 
     // MARK: Pages and derivation
@@ -258,6 +296,9 @@ struct DocumentView: View {
                 // While someone arranges a map, a loop chooses boxes.
                 model.isLooping = false
                 map.choose(in: piece.rect)
+            }, onWord: { word, frame in
+                wordFrame = frame
+                model.openWord = word
             })
             .id(PagesID(model: ObjectIdentifier(model), round: model.round))
             .popover(
@@ -270,6 +311,14 @@ struct DocumentView: View {
                 ) { tint in
                     colour(piece, tint)
                 } onChoose: { choose($0, for: piece) }
+            }
+            .popover(
+                item: Binding(get: { model.openWord }, set: { model.openWord = $0 }),
+                attachmentAnchor: .rect(.rect(wordFrame))
+            ) { word in
+                if let maps = model.maps {
+                    WordMeaningView(link: word, folder: maps.folder(of: word.map).url, canStudy: onStudy != nil) { choose($0, for: word, maps) }
+                }
             }
             .modifier(MapChrome(
                 model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) },
@@ -495,7 +544,7 @@ struct DocumentView: View {
 
     private func pageCards(_ cards: DocumentCards, page: Int) -> some View {
         PageCardsView(model: model, cards: cards, page: page, onAdd: {
-            present(CardMakerModel(deckID: model.deckID, words: TypedText(lines: [])), for: page)
+            present(CardMakerModel(deckID: model.deckID), for: page)
         }, onStudy: onStudy)
     }
 
@@ -537,7 +586,13 @@ struct DocumentView: View {
                     Button(L("Paper…"), systemImage: "squareshape.split.3x3") { paperPage = PaperPage(id: model.currentPage) }
                         .accessibilityIdentifier("notebook.paper")
                 }
-                if model.document != nil { SlideColourMenu() }
+                if model.document != nil {
+                    SlideColourMenu()
+                    if model.maps != nil {
+                        Toggle(isOn: $linksWords) { Label(L("Underline Words From My Maps"), systemImage: "link") }
+                            .accessibilityIdentifier("subjects.wordLinks")
+                    }
+                }
                 if !model.isBoard { spaceItems }
                 Menu(L("While I Write"), systemImage: "pencil.and.outline") { writingItems }
                     .accessibilityIdentifier("subjects.whileWriting")
@@ -766,6 +821,15 @@ struct DocumentView: View {
         }
     }
 
+    private func choose(_ choice: WordMeaningView.Choice, for word: WordLink, _ maps: SubjectMaps) {
+        model.openWord = nil
+        switch choice {
+        case .slide(let source): grant(.source(source))
+        case .map: grant(.source(maps.source(of: word.map, box: word.id)))
+        case .study: if let onStudy { model.study(word.box.cards, onStudy) }
+        }
+    }
+
     // MARK: Pieces
 
     private func colour(_ piece: Piece, _ tint: HighlightTint?) {
@@ -787,6 +851,12 @@ struct DocumentView: View {
             present(CardMakerModel(deckID: model.deckID) { [model] in
                 await model.picture(page: piece.page, rect: piece.rect)
             }, for: piece.page, rect: piece.rect)
+        case .summary:
+            model.piece = nil
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                summary = SummaryModel(piece: piece)
+            }
         case .map:
             model.piece = nil
             Task {
@@ -815,6 +885,32 @@ struct DocumentView: View {
                     ItemClipboard.copy(picture, from: model.source(of: piece))
                     show(message: L("Copied. Put it on any page or board with + and Paste."))
                 }
+            }
+        }
+    }
+
+    /// To the card with the piece as its question, or to the map with both.
+    private func goOn(with summary: SummaryModel, _ goal: SummarySheet.Goal) {
+        let piece = summary.piece
+        switch goal {
+        case .card:
+            Task {
+                let answer = await summary.answer()
+                let maker = CardMakerModel(deckID: model.deckID, answer: answer.text.isEmpty ? summary.pen.ink : PKDrawing()) { [model] in
+                    await model.picture(page: piece.page, rect: piece.rect)
+                }
+                if !answer.text.isEmpty {
+                    maker.answerKind = .typed
+                    maker.answerText = answer.text
+                    maker.answerPicture = answer.picture
+                }
+                present(maker, for: piece.page, rect: piece.rect)
+            }
+        case .map:
+            mapSummary = summary
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                mapPiece = piece
             }
         }
     }

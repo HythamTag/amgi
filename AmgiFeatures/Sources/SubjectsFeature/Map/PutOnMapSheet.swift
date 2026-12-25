@@ -21,6 +21,8 @@ struct PutOnMapSheet: View {
     let model: DocumentModel
     let maps: SubjectMaps
     let piece: Piece
+    /// Stands above the picture of the piece.
+    var summary: SummaryModel?
     let onDone: (Done) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -37,11 +39,13 @@ struct PutOnMapSheet: View {
     /// The steps that were written beside this piece.
     @State private var derivation: Derivation?
     @State private var takesDerivation = true
+    @State private var pictures = FormulaPage()
+    @State private var isSaving = false
     @AppStorage("subjects.lastMap") private var lastMap = ""
 
     private var map: SubjectMaps.Closed? { all.first { $0.id == chosen } }
     private var source: PageItem.Source { model.source(of: piece) }
-    private var canSave: Bool { picture != nil && (map != nil || SubjectFiles.cleaned(newName) != nil) }
+    private var canSave: Bool { picture != nil && !isSaving && (map != nil || SubjectFiles.cleaned(newName) != nil) }
 
     var body: some View {
         NavigationStack {
@@ -83,12 +87,14 @@ struct PutOnMapSheet: View {
                 if let map { boxes(of: map.map) }
             }
             .groupedPage()
+            // Draws the formulas of the summary. Nobody has to see that.
+            .background { if summary != nil { FormulaWebView(page: pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true) } }
             .navigationTitle(L("Put on the Map"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Put On"), action: save)
+                    Button(L("Put On")) { Task { await save() } }
                         .disabled(!canSave)
                         .accessibilityIdentifier("map.put.done")
                 }
@@ -139,7 +145,9 @@ struct PutOnMapSheet: View {
         parent = map?.map.parent(for: source)
     }
 
-    private func save() {
+    private func save() async {
+        isSaving = true
+        defer { isSaving = false }
         do {
             guard let data = picture?.pngData(), let made = ItemPicture.made(from: data) else { throw SubjectFileError.noPicture(name) }
             let source = source
@@ -151,6 +159,7 @@ struct PutOnMapSheet: View {
                 parts: [MapPart(.picture(file: picture, source: source), size: made.size)]
             )
             box.slide = source
+            if let summary { box.parts = try await summary.parts(pictures: pictures, folder: maps.folder(of: file)) + box.parts }
             if let derivation, takesDerivation {
                 var place = source
                 place.derivation = derivation.id

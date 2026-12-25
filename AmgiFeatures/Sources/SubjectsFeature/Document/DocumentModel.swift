@@ -61,6 +61,10 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored var startsVideo: VideoStart?
     /// The maps of its folder.
     @ObservationIgnored var maps: SubjectMaps?
+    /// What is on one of them already, in the words of the slides.
+    let words = WordLinks()
+    /// The one that shows what it means.
+    var openWord: WordLink?
     /// Opens the document that a piece is from.
     @ObservationIgnored var openSource: ((PageItem.Source, _ open: [DocumentModel]) throws -> DocumentModel)?
     /// The folder of its subject. The videos of its lecture can be there.

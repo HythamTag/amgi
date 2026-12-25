@@ -24,14 +24,20 @@ struct CardPageLink {
 /// question, the answer is written or typed.
 @Observable @MainActor
 final class CardMakerModel: Identifiable {
-    enum AnswerKind: Hashable { case written, typed }
+    enum AnswerKind: String, Hashable { case written, typed }
+
+    /// How someone made the last one.
+    nonisolated static let kindKey = "cards.kind"
 
     /// The piece as a picture; it is there a moment after the sheet.
     private(set) var picture: UIImage?
     var questionText = ""
+    /// Only without a picture: otherwise words are a small extra.
+    var questionKind = AnswerKind.typed
+    let questionPen = PenText()
     var answerKind = AnswerKind.written
     var answerText = ""
-    var answerInk: PKDrawing
+    let answerPen: PenText
     /// Comes below the typed answer, such as the pictures in a box of a map.
     var answerPicture: UIImage?
     private(set) var decks: [DeckInfo] = []
@@ -53,14 +59,31 @@ final class CardMakerModel: Identifiable {
     /// - Parameter answer: ink that is there already, such as a derivation.
     init(deckID: DeckID?, answer: PKDrawing = PKDrawing(), picture: @escaping @MainActor () async -> UIImage?) {
         preferredDeck = deckID
-        answerInk = answer
+        answerPen = PenText(ink: answer)
         loadPicture = picture
+    }
+
+    /// An empty one.
+    init(deckID: DeckID?) {
+        preferredDeck = deckID
+        answerPen = PenText()
+        loadPicture = nil
+        let last = UserDefaults.standard.string(forKey: Self.kindKey).flatMap(AnswerKind.init)
+        let kind = last ?? (UIDevice.current.userInterfaceIdiom == .pad ? .written : .typed)
+        questionKind = kind
+        answerKind = kind
+    }
+
+    /// An empty card starts the same way next time.
+    func choose(_ kind: AnswerKind, for side: ReferenceWritableKeyPath<CardMakerModel, AnswerKind>) {
+        self[keyPath: side] = kind
+        if !hasPicture { UserDefaults.standard.set(kind.rawValue, forKey: Self.kindKey) }
     }
 
     /// Of typed words. Below a heading is the answer to it.
     init(deckID: DeckID?, words: TypedText) {
         preferredDeck = deckID
-        answerInk = PKDrawing()
+        answerPen = PenText()
         loadPicture = nil
         answerKind = .typed
         let lines = words.lines
@@ -75,14 +98,14 @@ final class CardMakerModel: Identifiable {
     /// Of something written: it is the answer, and the question is typed.
     init(deckID: DeckID?, ink: PKDrawing) {
         preferredDeck = deckID
-        answerInk = ink
+        answerPen = PenText(ink: ink)
         loadPicture = nil
     }
 
     /// Of a box on a map.
     init(deckID: DeckID?, box: MapBox, folder: URL) {
         preferredDeck = deckID
-        answerInk = PKDrawing()
+        answerPen = PenText()
         loadPicture = nil
         answerKind = .typed
         questionText = box.title
@@ -93,12 +116,13 @@ final class CardMakerModel: Identifiable {
     var hasPicture: Bool { loadPicture != nil }
 
     private var hasQuestion: Bool {
-        picture != nil || (!hasPicture && !questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        if hasPicture { return picture != nil }
+        return questionKind == .written ? !questionPen.isEmpty : !questionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var hasAnswer: Bool {
         switch answerKind {
-        case .written: !answerInk.strokes.isEmpty
+        case .written: !answerPen.isEmpty
         case .typed: answerPicture != nil || !answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
@@ -125,11 +149,8 @@ final class CardMakerModel: Identifiable {
         defer { isSaving = false }
         var written: [String] = []
         do {
-            let question = CardSide(text: questionText, picture: picture?.pngData())
-            let answer = switch answerKind {
-            case .written: CardSide(picture: answerInk.pictureOnPaper()?.pngData())
-            case .typed: CardSide(text: answerText, picture: answerPicture?.pngData())
-            }
+            let question = hasPicture || questionKind == .typed ? CardSide(text: questionText, picture: picture?.pngData()) : await Self.side(questionPen)
+            let answer = answerKind == .written ? await Self.side(answerPen) : CardSide(text: answerText, picture: answerPicture?.pngData())
             var fields: [String] = []
             for side in [question, answer] {
                 var name: String?
@@ -151,6 +172,14 @@ final class CardMakerModel: Identifiable {
             self.error = error.localizedDescription
             return false
         }
+    }
+}
+
+private extension CardMakerModel {
+    /// As type, and in the own writing where the readers are not sure.
+    static func side(_ pen: PenText) async -> CardSide {
+        await pen.finish()
+        return CardSide(text: pen.words() ?? "", picture: pen.picture?.pngData())
     }
 }
 

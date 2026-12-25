@@ -21,8 +21,10 @@ package struct WritingReader: Sendable {
 
     /// First what this device reads, a moment later the better answer of the
     /// online reader.
-    package func read(_ strokes: [InkStroke], onChange: (Reading) async -> Void) async throws {
-        try await readFormulas(in: words(in: strokes), onChange: onChange)
+    /// - Parameter known: lines that are finished. With the same ink they are
+    ///   not read again, and keep what someone changed.
+    package func read(_ strokes: [InkStroke], known: [ReadLine] = [], onChange: (Reading) async -> Void) async throws {
+        try await readFormulas(in: words(in: strokes).map { $0.known(from: known) }, onChange: onChange)
     }
 
     /// The best that all readers find. A formula that nobody could read is

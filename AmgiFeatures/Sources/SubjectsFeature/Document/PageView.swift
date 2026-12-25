@@ -21,6 +21,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     var onOpen: ((Derivation) -> Void)?
     /// Words that were selected, or a colour that was tapped.
     var onPiece: ((Piece) -> Void)?
+    /// The name of a box was tapped.
+    var onWord: ((WordLink) -> Void)?
     /// Moves the paper under the finger, and returns how far it went.
     var onScroll: ((CGPoint) -> CGPoint)?
 
@@ -51,6 +53,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         return press
     }()
     private let outline = UIView()
+    private var words: [WordLinkView] = []
     private var marks: [MarkButton] = []
     private var covers: [CoverButton] = []
     private var items: [UUID: PageItemView] = [:]
@@ -106,7 +109,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
         tap.delegate = self
         addGestureRecognizer(tap)
         if model.canHighlight { addGestureRecognizer(press) }
-        layer.insertSublayer(selection, above: slideView.layer)
+        // The sharp part of a slide would hide it.
+        layer.insertSublayer(selection, above: detailView.layer)
         loadFarInk()
     }
 
@@ -154,6 +158,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         layoutMarks()
         layoutCovers()
         layoutItems()
+        layoutWords()
         farInk.frame = onScreen(farRect)
         show(selected: selected)
         loadSlide()
@@ -323,6 +328,30 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
     }
 
+    // MARK: Words from maps
+
+    func show(words list: [WordLink]) {
+        guard list != words.map(\.link) else { return }
+        words.forEach { $0.removeFromSuperview() }
+        words = list.map { link in
+            let view = WordLinkView(link) { [weak self] in self?.onWord?(link) }
+            // Below the ink.
+            insertSubview(view, aboveSubview: detailView)
+            return view
+        }
+        layoutWords()
+    }
+
+    private func layoutWords() {
+        for word in words { word.place(onScreen(word.link.rect), scale: scale, isDark: look.tint.isDark) }
+    }
+
+    private func word(at place: CGPoint) -> WordLink? {
+        guard scale > 0 else { return nil }
+        let point = CGPoint(x: place.x / scale, y: place.y / scale)
+        return words.first { $0.link.rects.contains { $0.insetBy(dx: -4, dy: -6).contains(point) } }?.link
+    }
+
     // MARK: Boxes
 
     /// Someone who writes can write over them.
@@ -456,6 +485,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
             guard model.mode == .read else { return }
             if let source = item(at: gesture.location(in: self))?.source {
                 model.wish = .source(source)
+            } else if let word = word(at: gesture.location(in: self)) {
+                onWord?(word)
             } else if let highlight = highlight(at: gesture.location(in: self)) {
                 onPiece?(model.piece(of: highlight))
             }
@@ -471,7 +502,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         model.chosenItem = item?.id
         guard item != nil else {
-            if let highlight = highlight(at: gesture.location(in: self)) { onPiece?(model.piece(of: highlight)) }
+            if let word = word(at: gesture.location(in: self)) {
+                onWord?(word)
+            } else if let highlight = highlight(at: gesture.location(in: self)) { onPiece?(model.piece(of: highlight)) }
             return
         }
         opensMenu = true
@@ -608,8 +641,9 @@ extension PageView: UIGestureRecognizerDelegate {
         }
         return switch model.mode {
         case .write:
-            item != nil || model.chosenItem != nil || model.typing != nil || highlight(at: place) != nil || mapView?.box(at: place) != nil
-        case .read: item?.source != nil || highlight(at: place) != nil
+            item != nil || model.chosenItem != nil || model.typing != nil || word(at: place) != nil || highlight(at: place) != nil
+                || mapView?.box(at: place) != nil
+        case .read: item?.source != nil || word(at: place) != nil || highlight(at: place) != nil
         case .test: false
         }
     }

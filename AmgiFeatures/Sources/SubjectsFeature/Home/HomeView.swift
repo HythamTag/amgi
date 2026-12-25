@@ -32,6 +32,7 @@ package struct HomeView: View {
     @State private var error: String?
     @State private var newTask: PlanTaskDraft?
     @State private var writes = false
+    @State private var showsHowTo = false
     @State private var numbers = PlanNumbers()
     @State private var isAlmostFull = false
     @Environment(\.palette) private var palette
@@ -139,6 +140,7 @@ package struct HomeView: View {
         }
         .covers(with: $opened, onClose: reload, onStudy: onStudy)
         .sheet(isPresented: $writes, onDismiss: reload) { QuickNoteSheet(store: store) }
+        .sheet(isPresented: $showsHowTo) { HowThingsWorkSheet() }
         .sheet(item: $newTask) { TaskSheet(store: store, numbers: numbers, draft: $0) }
         .subjectError($error)
         .planError(store.plan)
@@ -262,6 +264,8 @@ package struct HomeView: View {
                 } actions: {
                     Button(L("New Folder…")) { store.startNew() }
                         .buttonStyle(.borderedProminent)
+                    Button(L("How Things Work")) { showsHowTo = true }
+                        .accessibilityIdentifier("home.howto")
                 }
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: AmgiSpacing.lg, alignment: .top)], spacing: AmgiSpacing.lg) {

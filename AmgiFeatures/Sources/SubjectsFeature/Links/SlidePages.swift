@@ -40,6 +40,7 @@ extension DocumentPages.Content {
             layout: model.layout, index: model.index, openDerivation: model.openDerivation?.id, isLooping: model.isLooping,
             mode: model.mode, liftedCovers: model.liftedCovers, chosenItem: model.chosenItem, typing: model.typing,
             target: model.target, selected: model.piece.flatMap { $0.lines.isEmpty ? nil : $0 }, map: model.map?.shown, large: model.large?.spot,
+            words: model.mode == .test ? nil : model.words.round,
             paperIsOnTop: model.paperIsOnTop, allowsFinger: model.tools.allowsFinger,
             colour: model.colour, accent: accent
         )
