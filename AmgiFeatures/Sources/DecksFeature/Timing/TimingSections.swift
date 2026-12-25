@@ -126,6 +126,9 @@ struct OwnTimesSection: View {
 struct ExamSection: View {
     @Binding var plan: TimingPlan
     let way: TimingForecast.Way?
+    /// How many are still to come.
+    let lectures: Int
+    let onLectures: (() -> Void)?
 
     @Environment(\.palette) private var palette
 
@@ -141,29 +144,19 @@ struct ExamSection: View {
                 Text("1 week before", bundle: .module).tag(7)
                 Text("2 weeks before", bundle: .module).tag(14)
             }
-            if let way { result(way) }
+            if let onLectures {
+                Button(action: onLectures) {
+                    LabeledContent(L("Lectures still to come")) {
+                        Text(lectures == 0 ? L("None") : L("\(lectures) more")).foregroundStyle(palette.accent)
+                    }
+                    .foregroundStyle(palette.textPrimary)
+                }
+                .accessibilityIdentifier("timing.lectures")
+            }
+            if let way { WayResult(way: way, lectures: lectures) }
         } footer: {
             Text("The number of new cards is worked out again every day. If you miss a day, the rest is spread over the days that are left.", bundle: .module)
         }
-    }
-
-    @ViewBuilder
-    private func result(_ way: TimingForecast.Way) -> some View {
-        let new = L("\(way.newPerDay) new cards a day")
-        if way.newPerDay == 0 {
-            Label(L("You have seen all cards. Only repeats are left."), systemImage: "checkmark.circle.fill")
-                .foregroundStyle(palette.positive)
-        } else if way.isLate {
-            Label(L("\(new), up to the exam. There is no quiet time left."), systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(palette.warning)
-        } else {
-            Label(L("\(new). You will have seen all of them by \(day(way.lastNewDay))."), systemImage: "checkmark.circle.fill")
-                .foregroundStyle(palette.positive)
-        }
-    }
-
-    private func day(_ offset: Int) -> String {
-        (Calendar.current.date(byAdding: .day, value: offset, to: .now) ?? .now).formatted(.dateTime.day().month(.wide))
     }
 }
 
@@ -295,6 +288,57 @@ struct ForecastSection: View {
             Text("Cards a Day", bundle: .module)
         } footer: {
             Text("If every answer is right. Cards you miss come on top.", bundle: .module)
+        }
+    }
+
+    private func date(_ offset: Int) -> String {
+        (Calendar.current.date(byAdding: .day, value: offset, to: .now) ?? .now).formatted(.dateTime.day().month(.abbreviated))
+    }
+}
+
+/// The new cards of each day up to the exam, and the room for lectures.
+struct WaySection: View {
+    let way: TimingForecast.Way
+    let waiting: Int
+    let free: Set<Int>
+
+    @Environment(\.palette) private var palette
+
+    private struct Bar: Identifiable {
+        let id: Int
+        let cards: TimingForecast.NewCards
+    }
+
+    private var bars: [Bar] {
+        TimingForecast.newCards(perDay: way.newPerDay, waiting: waiting, lectures: way.lectures, days: way.daysLeft, free: free)
+            .enumerated().map { Bar(id: $0.offset, cards: $0.element) }
+    }
+
+    var body: some View {
+        let known = L("Cards that are here"), kept = L("Kept free for new lectures")
+        Section {
+            Chart(bars) { bar in
+                BarMark(x: .value(L("Day"), bar.id), y: .value(L("Cards"), bar.cards.known))
+                    .foregroundStyle(by: .value(L("Kind"), known))
+                BarMark(x: .value(L("Day"), bar.id), y: .value(L("Cards"), bar.cards.kept))
+                    .foregroundStyle(by: .value(L("Kind"), kept))
+            }
+            .chartForegroundStyleScale([known: palette.accent, kept: palette.accentSoft])
+            .chartLegend(way.lectures.coming.isEmpty ? .hidden : .visible)
+            .chartXAxis {
+                AxisMarks(values: [0, way.daysLeft / 2, way.daysLeft]) { mark in
+                    AxisValueLabel {
+                        if let offset = mark.as(Int.self) { Text(offset == way.daysLeft ? L("Exam") : date(offset)) }
+                    }
+                }
+            }
+            .chartXScale(domain: 0...way.daysLeft)
+            .frame(height: 160)
+            .accessibilityLabel(L("New cards on each day until the exam"))
+        } header: {
+            Text("Your Way to the Exam", bundle: .module)
+        } footer: {
+            Text("New cards a day. Repeats come on top.", bundle: .module)
         }
     }
 

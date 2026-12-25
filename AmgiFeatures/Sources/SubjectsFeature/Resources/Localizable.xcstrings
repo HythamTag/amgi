@@ -484,6 +484,50 @@
           }
         }
       }
+    },
+    "%lld more lectures" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more lecture"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more lectures"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld new cards a day" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new card a day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new cards a day"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

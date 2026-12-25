@@ -392,6 +392,20 @@ final class ScreenTourUITests: XCTestCase {
 
     /// Plans a lecture over several days, does the first part, and makes a day
     /// free.
+    func testLecturesToCome() {
+        launch(.landscapeLeft, .light)
+        open("Reinforcement Learning")
+        shot("lectures-1-folder", settle: 3)
+        if app.buttons["lectures.set"].firstMatch.waitForExistence(timeout: 3) { tap(app.buttons["lectures.set"].firstMatch) }
+        shot("lectures-2-form", settle: 3)
+        tap(app.buttons["lectures.done"].firstMatch)
+        shot("lectures-3-rows", settle: 3)
+        if app.buttons["subjects.outlook"].firstMatch.waitForExistence(timeout: 3) {
+            tap(app.buttons["subjects.outlook"].firstMatch)
+            shot("lectures-4-way", settle: 3)
+        }
+    }
+
     func testQuickNote() {
         launch(.landscapeLeft, .light)
         tap(app.buttons["home.quick"].firstMatch)

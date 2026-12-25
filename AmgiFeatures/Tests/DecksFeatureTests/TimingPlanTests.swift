@@ -93,6 +93,7 @@ struct TimingPlanTests {
     @Test func anExamPlanChangesOnceADay() throws {
         let config = examOptions(from: try january(4), to: try january(30, 16))
         #expect(ExamPlans.change(config, exam: nil, now: try january(4, 23), calendar: calendar) == nil)
+        #expect(ExamPlans.change(config, exam: nil, always: true, now: try january(4, 23), calendar: calendar) != nil)
         guard case .plan(let plan)? = ExamPlans.change(config, exam: nil, now: try january(5, 0), calendar: calendar) else {
             Issue.record("The next day has fewer days left")
             return
@@ -132,7 +133,7 @@ struct TimingPlanTests {
         let way = try #require(TimingForecast.way(
             to: try january(30), quietDays: 7, waiting: 200, now: try january(4), calendar: calendar
         ))
-        #expect(way == .init(daysLeft: 26, newPerDay: 11, lastNewDay: 18, isLate: false))
+        #expect(way == .init(daysLeft: 26, newPerDay: 11, mostPerDay: 11, lastNewDay: 18, isLate: false, lectures: .init()))
         #expect(TimingForecast.way(to: try january(3), quietDays: 7, waiting: 200, now: try january(4), calendar: calendar) == nil)
     }
 }

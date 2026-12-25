@@ -14,17 +14,28 @@ struct TimingView: View {
     /// The exam of the folder that the deck is in.
     let exam: Date?
     let onExam: (Date) -> Void
+    /// `nil` when the deck is not the one of a folder.
+    let onLectures: ((ComingLectures) -> Void)?
+    private let lectures: ComingLectures?
+    private let days: StudyDays
 
     @Environment(\.palette) private var palette
     @State private var model: TimingModel
     @State private var width: CGFloat = 0
     @State private var showsAllOptions = false
     @State private var saveFailed = false
+    @State private var asksForLectures = false
 
-    init(deck: DeckInfo, exam: Date?, days: StudyDays, onExam: @escaping (Date) -> Void) {
+    init(
+        deck: DeckInfo, exam: Date?, lectures: ComingLectures?, days: StudyDays,
+        onExam: @escaping (Date) -> Void, onLectures: ((ComingLectures) -> Void)?
+    ) {
         self.exam = exam
+        self.lectures = lectures
+        self.days = days
         self.onExam = onExam
-        _model = State(initialValue: TimingModel(deck: deck, days: days))
+        self.onLectures = onLectures
+        _model = State(initialValue: TimingModel(deck: deck, days: days, lectures: lectures))
     }
 
     private var isWide: Bool { width > 860 }
@@ -37,6 +48,10 @@ struct TimingView: View {
             .animation(AmgiMotion.momentum, value: model.hasChanges)
             .task(id: model.generation) { await model.load() }
             .onDisappear { model.leave() }
+            .onChange(of: lectures) { _, new in model.lectures = new }
+            .sheet(isPresented: $asksForLectures) {
+                ComingLecturesView(deck: model.deck, exam: model.plan.exam ?? exam, lectures: lectures, days: days) { onLectures?($0) }
+            }
             .sheet(isPresented: $showsAllOptions) {
                 NavigationStack {
                     DeckConfigView(deckId: model.deck.id, deckName: model.deck.name) {
@@ -93,7 +108,10 @@ struct TimingView: View {
                 memorySection
                 sureSection
             case .exam:
-                ExamSection(plan: $model.plan, way: model.way)
+                ExamSection(
+                    plan: $model.plan, way: model.way, lectures: lectures?.left ?? 0,
+                    onLectures: onLectures == nil ? nil : { asksForLectures = true }
+                )
                 memorySection
                 sureSection
             case .own:
@@ -196,6 +214,8 @@ struct TimingView: View {
         if model.plan.kind == .own {
             VisitsSection(plan: model.plan).groupedRows()
             ForecastSection(plan: model.plan, waiting: model.waiting, due: model.due).groupedRows()
+        } else if model.plan.kind == .exam, let way = model.way, way.daysLeft > 0 {
+            WaySection(way: way, waiting: model.waiting, free: model.freeDays).groupedRows()
         } else {
             Section(L("Now")) {
                 LabeledContent(L("New cards that wait")) { Text(model.waiting, format: .number) }
@@ -237,12 +257,6 @@ struct TimingView: View {
         .padding(.vertical, AmgiSpacing.md)
         .background(palette.surfaceElevated)
         .transition(AmgiMotion.slide(from: .bottom))
-    }
-}
-
-private extension Binding where Value == Int {
-    var int32: Binding<Int32> {
-        Binding<Int32> { Int32(clamping: wrappedValue) } set: { wrappedValue = Int($0) }
     }
 }
 

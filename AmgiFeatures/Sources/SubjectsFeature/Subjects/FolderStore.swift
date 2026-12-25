@@ -5,6 +5,7 @@
 
 package import AnkiKit
 package import AppCore
+package import DecksFeature
 package import Foundation
 package import Observation
 import Theme
@@ -85,6 +86,7 @@ package final class FolderStore {
         try files.takeLinks(to: new, from: from, to: to)
         recent.moved(file, in: from, to: new, in: to)
         plan.change { $0.move(file, in: from, to: new, in: to) }
+        know([new], in: to)
         moves += 1
         return new
     }
@@ -93,6 +95,43 @@ package final class FolderStore {
         let new = try files.rename(file, to: name, of: subject)
         recent.moved(file, in: subject, to: new, in: subject)
         plan.change { $0.move(file, in: subject, to: new, in: subject) }
+        if settings(of: subject).lectures != nil { change(subject) { $0.lectures?.rename(file.id, to: new.id) } }
+    }
+
+    // MARK: Lectures to come
+
+    /// The files that are here now are no news any more.
+    func setLectures(_ lectures: ComingLectures, of subject: Subject) {
+        var lectures = lectures
+        let isFirst = settings(of: subject).lectures.map { $0.left == 0 } ?? true
+        if isFirst { lectures.known.formUnion(files.contents(of: subject).documents.map(\.id)) }
+        change(subject) { $0.lectures = lectures }
+    }
+
+    /// These files are no lectures.
+    func know(_ new: [SubjectFile], in subject: Subject) {
+        guard settings(of: subject).lectures != nil else { return }
+        change(subject) { $0.lectures?.known.formUnion(new.map(\.id)) }
+    }
+
+    /// Those that the folder of this deck still waits for.
+    package func lectures(of deck: DeckInfo) -> ComingLectures? {
+        folder(of: deck).flatMap { $0.isWhole ? $0.settings.lectures : nil }
+    }
+
+    /// `nil` for a deck that is not the one of a folder.
+    package func setLectures(of deck: DeckInfo) -> ((ComingLectures) -> Void)? {
+        guard let folder = folder(of: deck), folder.isWhole else { return nil }
+        return { [weak self] in self?.setLectures($0, of: folder.subject) }
+    }
+
+    /// Changes when a plan needs new numbers.
+    package var lecturesKey: [Subject.ID: ComingLectures] {
+        settings.compactMapValues(\.lectures).mapValues {
+            var lectures = $0
+            lectures.known = []
+            return lectures
+        }
     }
 
     // MARK: Decks of folders

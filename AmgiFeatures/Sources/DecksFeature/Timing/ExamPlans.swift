@@ -24,8 +24,13 @@ package struct ExamPlans {
     /// Does something only once a day, or when an exam has moved.
     /// - Parameters:
     ///   - exam: the exam of the folder whose deck this is.
+    ///   - lectures: those of the folder that are still to come.
     ///   - days: free days get no new cards, so the others get more.
-    package func refresh(exam: (DeckInfo) -> Date?, days: StudyDays = StudyDays(), now: Date = .now) async {
+    ///   - always: also when it was done today, because something else changed.
+    package func refresh(
+        exam: (DeckInfo) -> Date?, lectures: (DeckInfo) -> ComingLectures? = { _ in nil },
+        days: StudyDays = StudyDays(), always: Bool = false, now: Date = .now
+    ) async {
         do {
             let decks = try await store.tree().flattened().filter { !$0.isFiltered }
             guard let first = decks.first else { return }
@@ -39,7 +44,9 @@ package struct ExamPlans {
             for options in marked {
                 // The tree lists a deck before those inside it.
                 guard let deck = users[options.id]?.first else { continue }
-                if try await refresh(options, of: deck, exam: exam(deck), days: days, now: now) { hasChanged = true }
+                if try await refresh(
+                    options, of: deck, exam: exam(deck), lectures: lectures(deck), days: days, always: always, now: now
+                ) { hasChanged = true }
             }
             if hasChanged { store.apply(CollectionChanges(deck: true, studyQueues: true)) }
         } catch is CancellationError {
@@ -50,11 +57,13 @@ package struct ExamPlans {
         }
     }
 
-    private func refresh(_ shared: DeckConfig, of deck: DeckInfo, exam: Date?, days: StudyDays, now: Date) async throws -> Bool {
+    private func refresh(
+        _ shared: DeckConfig, of deck: DeckInfo, exam: Date?, lectures: ComingLectures?, days: StudyDays, always: Bool, now: Date
+    ) async throws -> Bool {
         let context = try await deckClient.fetchDeckConfigContext(deck.id)
         var options = shared.applying(context.currentDeck?.limits)
         let old = options.config
-        guard let change = Self.change(old, exam: exam, now: now) else { return false }
+        guard let change = Self.change(old, exam: exam, always: always, now: now) else { return false }
         switch change {
         case .over(let config):
             options.config = config
@@ -63,7 +72,8 @@ package struct ExamPlans {
             let waiting = graphs.cardCounts.excludingInactive.newCards
             if let date = plan.exam,
                let way = TimingForecast.way(
-                to: date, quietDays: plan.quietDays, waiting: waiting, free: days.freeOffsets(from: .today(now)), now: now
+                to: date, quietDays: plan.quietDays, waiting: waiting, total: graphs.cardCounts.total, lectures: lectures,
+                free: days.freeOffsets(from: .today(now)), now: now
                ), way.daysLeft > 0 {
                 plan.newPerDay = way.newPerDay
             }
@@ -85,7 +95,9 @@ package struct ExamPlans {
     }
 
     /// `nil` when the plan is from today and its exam has not moved.
-    nonisolated static func change(_ config: DeckConfig.Config, exam: Date?, now: Date, calendar: Calendar = .current) -> Change? {
+    nonisolated static func change(
+        _ config: DeckConfig.Config, exam: Date?, always: Bool = false, now: Date, calendar: Calendar = .current
+    ) -> Change? {
         guard let mark = TimingMark(in: config.other), mark.kind == .exam else { return nil }
         var plan = TimingPlan(config)
         // The mark keeps whole seconds.
@@ -97,7 +109,7 @@ package struct ExamPlans {
             if let new = mark.before?.newPerDay { plan.newPerDay = new }
             return .over(plan.applied(to: config, now: now, calendar: calendar))
         }
-        guard moved || mark.day != TimingMark.day(now, calendar: calendar) else { return nil }
+        guard moved || always || mark.day != TimingMark.day(now, calendar: calendar) else { return nil }
         return .plan(plan)
     }
 }

@@ -50,6 +50,11 @@ package struct SubjectView: View {
     @State private var newName = ""
     @State private var deleted: SubjectFile?
     @State private var planned: PlanTaskDraft?
+    @State private var asksForLectures = false
+    @State private var arrived: SubjectFile?
+    /// A new page can only open when the sheet is gone.
+    @State private var afterSheet: (() -> Void)?
+    @State private var outlook: ExamOutlook?
     @State private var numbers = PlanNumbers()
     @State private var error: String?
 
@@ -68,49 +73,16 @@ package struct SubjectView: View {
         let deckID: Int64?
     }
 
+    private struct OutlookKey: Equatable {
+        let deck: DeckID?
+        let generation: Int
+        let lectures: ComingLectures?
+        let days: StudyDays
+    }
+
+    /// In three steps: one would be too much for the compiler.
     package var body: some View {
-        page
-        .partPicker($part, options: parts, title: \.title)
-        .deckPages(actions)
-        .toolbar {
-            if let deck, deck.counts.total > 0 {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { actions.study(deck.id) } label: {
-                        Label(L("Study \(deck.counts.total)"), systemImage: "play.fill")
-                            .labelStyle(.titleAndIcon)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("subjects.study")
-                }
-            }
-        }
-        .onAppear(perform: load)
-        // A file can go to another folder, and come from one.
-        .onChange(of: store.moves) { contents = files.contents(of: subject) }
-        .task(id: DeckKey(generation: collection.generation, deckID: settings.deckID)) { await loadDeck() }
-        .onChange(of: scenePhase) { _, phase in
-            // The Files app can add PDFs too.
-            if phase == .active { load() }
-        }
-        .fileImporter(
-            isPresented: $isAdding, allowedContentTypes: isAddingMap ? [.opml, .xml] : [.pdf, .folder],
-            allowsMultipleSelection: !isAddingMap, onCompletion: isAddingMap ? addMap : add
-        )
-        .covers(with: $opened, onClose: load, onStudy: actions.study)
-        .sheet(isPresented: $picksDeck) {
-            DeckPickerSheet(title: L("Cards of This Folder")) { connect($0.id, name: $0.name) }
-        }
-        .sheet(item: $planned) { TaskSheet(store: store, numbers: numbers, draft: $0) }
-        .sheet(isPresented: $showsSlides) { CardsAndSlidesView(subject: subject, store: store) }
-        .sheet(item: $newNotebook) { kind in
-            NotebookSheet(kind: kind, purpose: .new(folder: subject.name), notebook: kind.paper) { name, notebook in
-                perform {
-                    let file = kind == .map
-                        ? try files.createMap(name, on: notebook, in: subject) : try files.createNotebook(name, notebook, in: subject)
-                    opened = try store.open(file, of: subject)
-                }
-            }
-        }
+        sheets
         .alert(
             L("Rename “\(renamed?.name ?? "")”"),
             isPresented: Binding(get: { renamed != nil }, set: { if !$0 { renamed = nil } }),
@@ -133,6 +105,72 @@ package struct SubjectView: View {
         .subjectError($error)
     }
 
+    private var sheets: some View {
+        parted
+        .sheet(isPresented: $picksDeck) {
+            DeckPickerSheet(title: L("Cards of This Folder")) { connect($0.id, name: $0.name) }
+        }
+        .sheet(item: $planned) { TaskSheet(store: store, numbers: numbers, draft: $0) }
+        .sheet(isPresented: $asksForLectures) {
+            ComingLecturesView(deck: deck?.asDeckInfo, exam: settings.examDate, lectures: settings.lectures, days: store.plan.days) {
+                store.setLectures($0, of: subject)
+            }
+        }
+        .sheet(item: $arrived, onDismiss: {
+            afterSheet?()
+            afterSheet = nil
+        }) { file in
+            LectureArrivedSheet(
+                store: store, subject: subject, file: file, deck: deck?.asDeckInfo,
+                onOpen: { afterSheet = { show(file) } }, onImport: { afterSheet = actions.importDeck }
+            )
+        }
+        .sheet(isPresented: $showsSlides) { CardsAndSlidesView(subject: subject, store: store) }
+        .sheet(item: $newNotebook) { kind in
+            NotebookSheet(kind: kind, purpose: .new(folder: subject.name), notebook: kind.paper) { name, notebook in
+                perform {
+                    let file = kind == .map
+                        ? try files.createMap(name, on: notebook, in: subject) : try files.createNotebook(name, notebook, in: subject)
+                    opened = try store.open(file, of: subject)
+                }
+            }
+        }
+    }
+
+    private var parted: some View {
+        page
+        .partPicker($part, options: parts, title: \.title)
+        .deckPages(actions)
+        .toolbar {
+            if let deck, deck.counts.total > 0 {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { actions.study(deck.id) } label: {
+                        Label(L("Study \(deck.counts.total)"), systemImage: "play.fill")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("subjects.study")
+                }
+            }
+        }
+        .onAppear(perform: load)
+        // A file can go to another folder, and come from one.
+        .onChange(of: store.moves) { contents = files.contents(of: subject) }
+        .task(id: DeckKey(generation: collection.generation, deckID: settings.deckID)) { await loadDeck() }
+        .task(id: OutlookKey(deck: deck?.id, generation: collection.generation, lectures: settings.lectures, days: store.plan.days)) {
+            await loadOutlook()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // The Files app can add PDFs too.
+            if phase == .active { load() }
+        }
+        .fileImporter(
+            isPresented: $isAdding, allowedContentTypes: isAddingMap ? [.opml, .xml] : [.pdf, .folder],
+            allowsMultipleSelection: !isAddingMap, onCompletion: isAddingMap ? addMap : add
+        )
+        .covers(with: $opened, onClose: load, onStudy: actions.study)
+    }
+
     // MARK: Parts
 
     /// Times and progress belong to a deck.
@@ -147,6 +185,10 @@ package struct SubjectView: View {
             List {
                 examSection
                 documentSections
+                LectureRows(
+                    store: store, subject: subject, documents: contents.documents, hasPlan: outlook != nil,
+                    onSet: { asksForLectures = true }, onArrived: { arrived = $0 }
+                )
                 notebookSection
             }
             .groupedPage()
@@ -208,6 +250,9 @@ package struct SubjectView: View {
                     }
                 }
             }
+            if settings.examDate != nil {
+                Button(L("Lectures Still to Come…"), systemImage: "calendar.badge.clock") { asksForLectures = true }
+            }
             FolderMenuItems(store: store, subject: subject)
         } label: {
             Label(L("More"), systemImage: "ellipsis")
@@ -225,9 +270,21 @@ package struct SubjectView: View {
                     }
                     .foregroundStyle(palette.textPrimary)
                 }
+                if let outlook {
+                    Button { part = .deck(.timing) } label: { OutlookRow(outlook: outlook, lectures: settings.lectures?.left ?? 0) }
+                        .accessibilityIdentifier("subjects.outlook")
+                }
             }
             .groupedRows()
         }
+    }
+
+    private func loadOutlook() async {
+        guard let deck else { return outlook = nil }
+        let found = try? await DeckForecasts().outlook(
+            of: deck.asDeckInfo, free: store.plan.days.freeOffsets(), lectures: settings.lectures
+        )
+        if !Task.isCancelled { outlook = found }
     }
 
     // MARK: Cards

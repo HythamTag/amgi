@@ -7,6 +7,7 @@ import Foundation
 import PencilKit
 import Testing
 import Theme
+@testable import DecksFeature
 @testable import SubjectsFeature
 
 @MainActor
@@ -115,6 +116,48 @@ struct HomeTests {
         store.delete(renamed)
         #expect(store.subjects.isEmpty)
         #expect(store.recent.entries.isEmpty)
+    }
+
+    // MARK: Lectures to come
+
+    @Test func aFolderKnowsWhichFilesAreNews() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try store.files.create("RL"), other = try store.files.create("Other")
+        func add(_ name: String, to subject: Subject) throws { try Data("pdf".utf8).write(to: subject.url.appending(path: name)) }
+        try add("01.pdf", to: folder)
+        store.load()
+        store.change(folder) {
+            $0.deckID = 7
+            $0.deckName = "RL"
+        }
+        let whole = deck(7, "RL", 0).asDeckInfo, part = deck(8, "RL::01", 0).asDeckInfo
+        #expect(store.lectures(of: whole) == nil)
+        #expect(store.setLectures(of: part) == nil)
+        let set = try #require(store.setLectures(of: whole))
+        set(ComingLectures(left: 2, weeks: 2, next: .today().adding(10)))
+        #expect(store.lectures(of: whole)?.known == ["/01.pdf"])
+        #expect(store.lectures(of: part) == nil)
+        let key = store.lecturesKey
+
+        // A new name is no news, and a file from another folder is not one.
+        let old = try #require(store.files.contents(of: folder).documents.first)
+        try store.rename(old, to: "01 Bandits", of: folder)
+        try add("Sheet.pdf", to: other)
+        let sheet = try #require(store.files.contents(of: other).documents.first)
+        _ = try store.move(sheet, from: other, to: folder)
+        #expect(store.lectures(of: whole)?.known == ["/01 Bandits.pdf", "/Sheet.pdf"])
+        // The plan needs no new numbers for that.
+        #expect(store.lecturesKey == key)
+
+        try add("02.pdf", to: folder)
+        var lectures = try #require(store.lectures(of: whole))
+        lectures.arrive("/02.pdf", getsCards: true, total: 5)
+        store.setLectures(lectures, of: folder)
+        #expect(store.lecturesKey != key)
+        // It is in the file of the folder.
+        #expect(store.files.settings(of: folder).lectures == lectures)
+        #expect(store.files.settings(of: other).lectures == nil)
     }
 
     // MARK: Quick notes

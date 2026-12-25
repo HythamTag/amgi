@@ -6562,6 +6562,28 @@
           }
         }
       }
+    },
+    "%lld more lectures" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more lecture"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more lectures"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -29,6 +29,11 @@ package struct LibraryActions {
     /// The exam of the folder that a deck belongs to.
     package var exam: (DeckInfo) -> Date?
     package var setExam: (DeckInfo, Date) -> Void
+    /// The lectures that a folder still waits for. `nil` when the deck is not
+    /// the one of a folder.
+    package var setLectures: (DeckInfo) -> ((ComingLectures) -> Void)?
+    package var lectures: (DeckInfo) -> ComingLectures?
+    package var importDeck: () -> Void
     /// Free days, for the plans until an exam.
     package var days: () -> StudyDays
 
@@ -37,13 +42,19 @@ package struct LibraryActions {
         showCards: @escaping (DeckInfo) -> Void = { _ in },
         exam: @escaping (DeckInfo) -> Date? = { _ in nil },
         setExam: @escaping (DeckInfo, Date) -> Void = { _, _ in },
-        days: @escaping () -> StudyDays = { StudyDays() }
+        lectures: @escaping (DeckInfo) -> ComingLectures? = { _ in nil },
+        setLectures: @escaping (DeckInfo) -> ((ComingLectures) -> Void)? = { _ in nil },
+        days: @escaping () -> StudyDays = { StudyDays() },
+        importDeck: @escaping () -> Void = {}
     ) {
         self.study = study
         self.showCards = showCards
         self.exam = exam
         self.setExam = setExam
+        self.lectures = lectures
+        self.setLectures = setLectures
         self.days = days
+        self.importDeck = importDeck
     }
 }
 
@@ -71,7 +82,10 @@ package struct DeckPartView: View {
         case .cards:
             DeckDetailView(deck: deck, title: title)
         case .timing:
-            TimingView(deck: deck, exam: actions.exam(deck), days: actions.days()) { actions.setExam(deck, $0) }
+            TimingView(
+                deck: deck, exam: actions.exam(deck), lectures: actions.lectures(deck), days: actions.days(),
+                onExam: { actions.setExam(deck, $0) }, onLectures: actions.setLectures(deck)
+            )
                 .navigationTitle(title ?? deck.title)
         case .progress:
             DeckProgressView(deck: deck)

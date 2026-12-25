@@ -52,6 +52,8 @@ struct MainTabView: View {
     @State private var homePath = NavigationPath()
     @State private var lastHomeFolder: Subject?
     @State private var showsSettings = false
+    /// What the exam plans were made with last.
+    @State private var plannedLectures: [Subject.ID: ComingLectures]?
 
     var body: some View {
         TabView(selection: $selection) {
@@ -97,11 +99,17 @@ struct MainTabView: View {
         .sheet(isPresented: $showsSettings) { settings { showsSettings = false } }
         .onAppear { folders.load() }
         .task(id: ExamPlansKey(
-            generation: collection.generation, exams: folders.examPlansKey, free: folders.plan.days.free, isActive: scenePhase == .active
+            generation: collection.generation, exams: folders.examPlansKey, free: folders.plan.days.free,
+            lectures: folders.lecturesKey, isActive: scenePhase == .active
         )) {
             guard scenePhase == .active else { return }
             await FreeDayCards().move(folders.plan.days, exams: folders.examDays)
-            await ExamPlans().refresh(exam: { folders.ownExam(of: $0) }, days: folders.plan.days)
+            let lectures = folders.lecturesKey
+            await ExamPlans().refresh(
+                exam: { folders.ownExam(of: $0) }, lectures: { folders.lectures(of: $0) }, days: folders.plan.days,
+                always: plannedLectures.map { $0 != lectures } ?? false
+            )
+            plannedLectures = lectures
         }
         .onChange(of: folders.subjects) { _, now in leaveMissingFolders(now) }
         .onChange(of: sizeClass) { _, new in
@@ -187,7 +195,8 @@ struct MainTabView: View {
         LibraryActions(
             study: onStudy, showCards: showCards,
             exam: { folders.exam(of: $0) }, setExam: { folders.setExam($1, of: $0) },
-            days: { folders.plan.days }
+            lectures: { folders.lectures(of: $0) }, setLectures: { folders.setLectures(of: $0) },
+            days: { folders.plan.days }, importDeck: onImport
         )
     }
 
@@ -197,6 +206,7 @@ struct MainTabView: View {
         let generation: Int
         let exams: [Subject.ID: Date]
         let free: Set<StudyDay>
+        let lectures: [Subject.ID: ComingLectures]
         let isActive: Bool
     }
 

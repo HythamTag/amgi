@@ -51,7 +51,8 @@ final class PlanNumbers {
             for part in parts.folders.map({ (name: $0.name, folder: Optional($0.id), deck: $0.deck) })
                 + parts.rest.map({ (name: $0.name, folder: nil, deck: $0) }) {
                 let found = try await forecasts.forecast(
-                    of: part.deck.asDeckInfo, days: Self.length, free: free, exams: exams
+                    of: part.deck.asDeckInfo, days: Self.length, free: free, exams: exams,
+                    lectures: part.folder.flatMap { settings[$0]?.lectures }
                 )
                 // For today the engine knows what is left.
                 var cards = found.cards

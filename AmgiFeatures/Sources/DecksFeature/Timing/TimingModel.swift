@@ -18,7 +18,9 @@ import Observation
 final class TimingModel {
     let deck: DeckInfo
     /// Counted from today.
-    private let freeDays: Set<Int>
+    let freeDays: Set<Int>
+    /// The plan until the exam keeps room for them.
+    var lectures: ComingLectures?
 
     var plan = TimingPlan()
     /// Also for all decks inside this one.
@@ -34,6 +36,8 @@ final class TimingModel {
     /// New cards that were never shown.
     private(set) var waiting = 0
     private(set) var due: [Int: Int] = [:]
+    /// Every card, also those seen already.
+    private(set) var total = 0
     private(set) var usedMemory = true
 
     @ObservationIgnored private var saved = TimingPlan()
@@ -45,8 +49,9 @@ final class TimingModel {
     @ObservationIgnored @Dependency(\.statsClient) private var statsClient
     @ObservationIgnored @Dependency(\.collectionStore) private var store
 
-    init(deck: DeckInfo, days: StudyDays = StudyDays()) {
+    init(deck: DeckInfo, days: StudyDays = StudyDays(), lectures: ComingLectures? = nil) {
         self.deck = deck
+        self.lectures = lectures
         freeDays = days.freeOffsets()
     }
 
@@ -93,6 +98,7 @@ final class TimingModel {
         if let graphs = try? await statsClient.fetchGraphs(DeckSearch.term(deck.name), 1), !Task.isCancelled {
             waiting = graphs.cardCounts.excludingInactive.newCards
             due = graphs.futureDue.futureDue
+            total = graphs.cardCounts.total
         }
     }
 
@@ -129,8 +135,14 @@ final class TimingModel {
 
     // MARK: The exam
 
-    var way: TimingForecast.Way? {
-        plan.exam.flatMap { TimingForecast.way(to: $0, quietDays: plan.quietDays, waiting: waiting, free: freeDays) }
+    var way: TimingForecast.Way? { way(to: plan.exam, lectures: lectures) }
+
+    func way(to exam: Date?, lectures: ComingLectures?) -> TimingForecast.Way? {
+        exam.flatMap {
+            TimingForecast.way(
+                to: $0, quietDays: plan.quietDays, waiting: waiting, total: total, lectures: lectures, free: freeDays
+            )
+        }
     }
 
     func choose(_ kind: TimingPlan.Kind, exam: Date?) {

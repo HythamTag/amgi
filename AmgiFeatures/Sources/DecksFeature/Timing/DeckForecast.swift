@@ -26,10 +26,33 @@ package struct DeckForecast: Equatable, Sendable {
         self.lastNewDay = lastNewDay
     }
 
-    init(_ plan: TimingPlan, waiting: Int, due: [Int: Int], days: Int, free: Set<Int>, exams: [Int]) {
-        cards = TimingForecast.cardsPerDay(plan, waiting: waiting, due: due, days: days, free: free, exams: exams)
+    init(
+        _ plan: TimingPlan, waiting: Int, due: [Int: Int], days: Int, free: Set<Int>, exams: [Int],
+        lectures: TimingForecast.Lectures = TimingForecast.Lectures()
+    ) {
+        cards = TimingForecast.cardsPerDay(plan, waiting: waiting, due: due, days: days, free: free, exams: exams, lectures: lectures)
         self.waiting = waiting
-        lastNewDay = TimingForecast.lastNewDay(waiting: waiting, perDay: plan.newPerDay, free: free)
+        let known = TimingForecast.lastNewDay(waiting: waiting, perDay: plan.newPerDay, free: free)
+        lastNewDay = lectures.coming.isEmpty ? known : TimingForecast
+            .newCards(perDay: plan.newPerDay, waiting: waiting, lectures: lectures, days: days, free: free)
+            .lastIndex { $0.all > 0 } ?? known
+    }
+}
+
+/// The way to an exam, in words that fit on a folder.
+package struct ExamOutlook: Equatable, Sendable {
+    package let newPerDay: Int
+    package let mostPerDay: Int
+    /// Counted from today.
+    package let lastNewDay: Int
+    package let isLate: Bool
+}
+
+extension CardCountsSeries {
+    /// Every card, also those that are left out.
+    var total: Int {
+        let all = includingInactive
+        return all.newCards + all.learn + all.relearn + all.young + all.mature
     }
 }
 
@@ -43,13 +66,39 @@ package struct DeckForecasts {
     /// - Parameters:
     ///   - free: days without cards, counted from today.
     ///   - exams: days of exams, counted from today.
-    package func forecast(of deck: DeckInfo, days: Int, free: Set<Int> = [], exams: [Int] = []) async throws -> DeckForecast {
+    ///   - lectures: those still to come, when the deck learns until the exam.
+    package func forecast(
+        of deck: DeckInfo, days: Int, free: Set<Int> = [], exams: [Int] = [], lectures: ComingLectures? = nil
+    ) async throws -> DeckForecast {
+        let (plan, graphs) = try await load(deck)
+        let way = way(plan, graphs, lectures: lectures, free: free)
+        return DeckForecast(
+            plan, waiting: graphs.cardCounts.excludingInactive.newCards,
+            due: graphs.futureDue.futureDue, days: days, free: free, exams: exams, lectures: way?.lectures ?? .init()
+        )
+    }
+
+    /// How a deck gets to its exam. `nil` when it does not learn for one.
+    package func outlook(of deck: DeckInfo, free: Set<Int> = [], lectures: ComingLectures? = nil) async throws -> ExamOutlook? {
+        let (plan, graphs) = try await load(deck)
+        return way(plan, graphs, lectures: lectures, free: free).map {
+            ExamOutlook(newPerDay: $0.newPerDay, mostPerDay: $0.mostPerDay, lastNewDay: $0.lastNewDay, isLate: $0.isLate)
+        }
+    }
+
+    private func load(_ deck: DeckInfo) async throws -> (TimingPlan, GraphsSnapshot) {
         let context = try await deckClient.fetchDeckConfigContext(deck.id)
         let options = try await deckClient.getDeckConfig(deck.id).applying(context.currentDeck?.limits)
-        let graphs = try await statsClient.fetchGraphs(DeckSearch.term(deck.name), 1)
-        return DeckForecast(
-            TimingPlan(options.config), waiting: graphs.cardCounts.excludingInactive.newCards,
-            due: graphs.futureDue.futureDue, days: days, free: free, exams: exams
+        return (TimingPlan(options.config), try await statsClient.fetchGraphs(DeckSearch.term(deck.name), 1))
+    }
+
+    private func way(
+        _ plan: TimingPlan, _ graphs: GraphsSnapshot, lectures: ComingLectures?, free: Set<Int>
+    ) -> TimingForecast.Way? {
+        guard plan.kind == .exam, let exam = plan.exam else { return nil }
+        return TimingForecast.way(
+            to: exam, quietDays: plan.quietDays, waiting: graphs.cardCounts.excludingInactive.newCards,
+            total: graphs.cardCounts.total, lectures: lectures, free: free
         )
     }
 }

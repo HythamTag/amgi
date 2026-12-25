@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import DecksFeature
 import Foundation
 import PDFKit
 import Theme
@@ -46,6 +47,8 @@ struct SubjectSettings: Codable, Equatable, Sendable {
     var deckName: String?
     var colorName: String?
     var examDate: Date?
+    /// `nil` until someone said whether more will come.
+    var lectures: ComingLectures?
 
     /// A colour of a newer version that this one does not know is blue.
     var tint: FolderTint { colorName.flatMap(FolderTint.init(rawValue:)) ?? .blue }
