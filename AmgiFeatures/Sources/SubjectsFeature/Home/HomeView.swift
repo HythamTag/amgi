@@ -29,6 +29,7 @@ package struct HomeView: View {
     @State private var model = HomeModel()
     @State private var lastOpened: [LastOpened] = []
     @State private var opened: DocumentModel?
+    @State private var planned: PlannedExam?
     @State private var error: String?
     @State private var newTask: PlanTaskDraft?
     @State private var writes = false
@@ -142,13 +143,19 @@ package struct HomeView: View {
         }
         .covers(with: $opened, onClose: reload, onStudy: onStudy)
         .sheet(isPresented: $writes, onDismiss: reload) { QuickNoteSheet(store: store) }
+        .plannedExam($planned, store: store, onStudy: onStudy)
         .sheet(isPresented: $showsHowTo) { HowThingsWorkSheet() }
         .sheet(item: $newTask) { TaskSheet(store: store, numbers: numbers, draft: $0) }
         .subjectError($error)
         .planError(store.plan)
     }
 
-    private func open(_ task: PlanTask) { perform { opened = try store.open(task) } }
+    private func open(_ task: PlanTask) {
+        perform {
+            planned = try store.plannedExam(task)
+            if planned == nil { opened = try store.open(task) }
+        }
+    }
 
     private func perform(_ work: () throws -> Void) {
         do { try work() } catch { self.error = error.localizedDescription }

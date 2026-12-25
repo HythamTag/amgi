@@ -21,6 +21,19 @@ struct MapDerivationTests {
 
     private var folder: WritingFolder { files.writing(on: file, of: subject) }
 
+    /// A photo of a whole page would hide the map around its box.
+    @Test func aTallPictureDoesNotHideTheMap() {
+        var photo = MapBoxLook(title: "Whiteboard")
+        photo.parts = [MapPart(.picture(file: "picture.png", source: nil), size: CGSize(width: 900, height: 1800))]
+        let tall = MapBoxDrawing(photo).size.size
+        #expect(tall.height > 360 && tall.height < 440)
+        #expect(tall.width < 250)
+        photo.parts = [MapPart(.picture(file: "picture.png", source: nil), size: CGSize(width: 900, height: 300))]
+        let wide = MapBoxDrawing(photo).size.size
+        #expect(wide.width == 330)
+        #expect(wide.height < 180)
+    }
+
     private func document() -> DocumentModel { DocumentModel(file: file, folder: folder) }
 
     private func ink(height: CGFloat) -> PKDrawing {

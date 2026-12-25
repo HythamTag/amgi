@@ -68,6 +68,8 @@ struct MapBoxDrawing: Equatable, Sendable {
     /// Around a formula, on its strip.
     private static let room: CGFloat = 10
     private static let chip: CGFloat = 24
+    /// A photo of a whole page must not hide the map.
+    private static let tallest: CGFloat = 360
     static let corner: CGFloat = 14
     private static let coverCorner: CGFloat = 8
     /// A drawn box that is lower is only a name.
@@ -90,7 +92,7 @@ struct MapBoxDrawing: Equatable, Sendable {
             case .formula: width = max(width, min(part.size.width + 2 * Self.room, widest))
             case .writing: width = max(width, min(part.size.width, widest))
             case .derivation: width = max(width, 220)
-            case .picture: width = max(width, min(part.size.width, most))
+            case .picture: width = max(width, min(part.size.width * Self.fit(part), most))
             }
         }
         let foot = look.numbers
@@ -124,7 +126,7 @@ struct MapBoxDrawing: Equatable, Sendable {
                 let factor = size.width > 0 ? min((width - 2 * Self.room) / size.width, 1) : 0
                 size = CGSize(width: width, height: size.height * factor + 2 * Self.room)
             } else {
-                let factor = size.width > 0 ? min(width / size.width, 1) : 0
+                let factor = size.width > 0 ? min(width / size.width, Self.fit(part)) : 0
                 size = CGSize(width: size.width * factor, height: size.height * factor)
             }
             parts.append(CGRect(x: Self.side, y: top, width: size.width, height: size.height))
@@ -141,6 +143,11 @@ struct MapBoxDrawing: Equatable, Sendable {
         if !foot.isEmpty { top += look.parts.isEmpty && look.inside == nil ? Self.foot + 4 : Self.foot - 4 }
         self.parts = parts
         size = MapSize(size: CGSize(width: width + 2 * Self.side, height: max(top, drawn.height).rounded(.up)), head: head)
+    }
+
+    private static func fit(_ part: MapPart) -> CGFloat {
+        guard case .picture = part.content, part.size.height > tallest else { return 1 }
+        return tallest / part.size.height
     }
 
     var rect: CGRect { CGRect(origin: .zero, size: size.size) }

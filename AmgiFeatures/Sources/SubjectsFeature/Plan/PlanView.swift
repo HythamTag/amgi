@@ -34,6 +34,7 @@ package struct PlanView: View {
     @State private var editing: PlanTaskDraft?
     @State private var showsExams = false
     @State private var opened: DocumentModel?
+    @State private var planned: PlannedExam?
     @State private var width: CGFloat = 0
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -117,6 +118,7 @@ package struct PlanView: View {
         .sheet(item: $editing) { TaskSheet(store: store, numbers: numbers, draft: $0) }
         .sheet(isPresented: $showsExams) { ExamsAndDaysView(store: store) }
         .covers(with: $opened, onClose: store.load, onStudy: onStudy)
+        .plannedExam($planned, store: store, onStudy: onStudy)
         .planError(plan)
     }
 
@@ -159,7 +161,8 @@ package struct PlanView: View {
 
     private func open(_ task: PlanTask) {
         do {
-            opened = try store.open(task)
+            planned = try store.plannedExam(task)
+            if planned == nil { opened = try store.open(task) }
         } catch {
             plan.error = error.localizedDescription
         }
