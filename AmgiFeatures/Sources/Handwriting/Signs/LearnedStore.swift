@@ -49,12 +49,15 @@ package final class LearnedStore: Sendable {
         return data.count { $0 == UInt8(ascii: "\n") }
     }
 
+    /// Formulas that someone corrected once can come again.
+    package var formulas: [String] {
+        guard let data = try? Data(contentsOf: examplesFile) else { return [] }
+        return data.split(separator: UInt8(ascii: "\n")).compactMap { try? JSONDecoder().decode(Example.self, from: $0).tex }
+    }
+
     /// Someone copied a formula, so it is known what the writing says.
     package func teach(_ line: ReadLine, tex: String) throws {
-        var line = line
-        line.kind = .formula
-        line.signs = TeXSigns.split(tex).map { ReadSign($0) }
-        try learn(from: line, keepsAll: true)
+        try learn(from: line.corrected(tex), keepsAll: true)
     }
 
     /// After someone took over a line, corrected or not.

@@ -49,8 +49,10 @@ struct PenTextResult: View {
                 Text(pen.isReading ? L("Reading…") : advice(maker))
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
+                Spacer(minLength: 0)
+                if !pen.isReading, let question = maker.question { KnownFormulaButton(question.formulas) { maker.pick($0) } }
             }
-            .frame(minHeight: 32)
+            .frame(minHeight: 44)
             .padding(.horizontal, fills ? AmgiSpacing.lg : 0)
         }
         .sheet(item: $formula) { FormulaSheet(request: $0) }

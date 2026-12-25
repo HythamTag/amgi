@@ -176,6 +176,44 @@ struct HandwritingTests {
         #expect(signs[0].choices.first == #"\rho"#)
     }
 
+    // MARK: Formulas of the cards
+
+    private func read(_ tex: String, unsure: [String: Double] = [:]) -> [ReadSign] {
+        TeXSigns.split(tex).map { ReadSign($0, sureness: unsure[$0] ?? 1) }
+    }
+
+    private var known: KnownFormulas { KnownFormulas([#"Q(s,a) = r + \gamma \max_{a'} Q(s',a')"#, #"V(s) = \sum_a \pi(a|s) Q(s,a)"#, "x"]) }
+
+    @Test(arguments: [
+        (#"\mathbb{E}[X]"#, "E[X]"), ("x_t^2", "x^2_t"), (#"x_{t}^{\prime}"#, "x_t'"), (#"\log\left(\frac{1}{2}\right)"#, #"\mathrm{log}(\dfrac12)"#),
+        (#"s_{t+1}^{*}"#, #"s^\star_{t+1}"#), (#"\operatorname{argmax}_a Q"#, #"\arg\max_a Q"#), (#"\|x\|"#, #"\lVert x\rVert"#),
+    ])
+    func twoWaysToWriteItAreTheSameFormula(_ one: String, _ other: String) {
+        #expect(FormulaShape.of(TeXSigns.split(one)).map(\.text) == FormulaShape.of(TeXSigns.split(other)).map(\.text))
+    }
+
+    @Test func aFormulaOfACardIsSure() {
+        #expect(known.count == 2)
+        let signs = known.fitted(read(#"V ( s ) = \sum _ { a } \pi ( a | s ) Q ( s , a )"#, unsure: [#"\pi"#: 0.3]))
+        #expect(!signs.contains { $0.isUnsure })
+        #expect(ReadLine(strokes: sum(), kind: .formula, signs: signs).guesses(among: known).isEmpty)
+    }
+
+    @Test func onlyWhatWasNotClearIsPutRight() {
+        let fixed = known.fitted(read("V(5) = \\sum_a n(a|s) Q(s,a)", unsure: ["5": 0.5, "n": 0.4]))
+        #expect(fixed.tex == TeXSigns.joined(TeXSigns.split(#"V(s) = \sum_a \pi(a|s) Q(s,a)"#)))
+        #expect(fixed.first { $0.text == #"\pi"# }?.others == ["n"])
+        // Read clearly: then it is another formula, and only a tap changes it.
+        let clear = read(#"V(s) = \sum_a \mu(a|s) Q(s,a)"#)
+        #expect(known.fitted(clear) == clear)
+        #expect(ReadLine(strokes: sum(), kind: .formula, signs: clear).guesses(among: known) == [#"V(s) = \sum_a \pi(a|s) Q(s,a)"#])
+        // Two that are equally near.
+        let odd = read("a+b=e", unsure: ["e": 0.2])
+        #expect(KnownFormulas(["a+b=c", "a+b=d"]).fitted(odd) == odd)
+        let point = known.fitted(read(#"- V(5) = \sum_a \pi(a|s) Q(s,a)"#, unsure: ["5": 0.5]))
+        #expect(point.first?.text == "-" && point.tex.contains("V(s)"))
+    }
+
     // MARK: The page
 
     @Test func everySignOfThePageCanBeTouched() {

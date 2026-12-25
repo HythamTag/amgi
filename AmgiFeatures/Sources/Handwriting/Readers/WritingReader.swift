@@ -13,10 +13,15 @@ import UIKit
 package struct WritingReader: Sendable {
     package var settings: ReaderSettings
     package var learned: LearnedSigns
+    /// What is written is often one of these.
+    package var formulas: KnownFormulas
 
-    package init(settings: ReaderSettings = .current, learned: LearnedSigns = LearnedStore.shared.signs) {
+    package init(
+        settings: ReaderSettings = .current, learned: LearnedSigns = LearnedStore.shared.signs, formulas: KnownFormulas = KnownFormulaStore.shared.formulas
+    ) {
         self.settings = settings
         self.learned = learned
+        self.formulas = formulas
     }
 
     /// First what this device reads, a moment later the better answer of the
@@ -73,7 +78,7 @@ package struct WritingReader: Sendable {
         do {
             for place in formulas {
                 let signs = learned.applied(to: try await LoadedReader.shared.reader(settings.model).read(lines[place].strokes, learned: learned))
-                reading.lines[place].signs = signs
+                reading.lines[place].signs = self.formulas.fitted(signs)
                 reading.lines[place].read = signs
             }
         } catch is CancellationError {
@@ -92,8 +97,8 @@ package struct WritingReader: Sendable {
         do {
             let found = try await OnlineReader(token: token).read(formulas.map { lines[$0].strokes })
             for (place, tex) in zip(formulas, found) where !tex.isEmpty {
-                let signs = checked(TeXSigns.split(tex), against: reading.lines[place].signs)
-                reading.lines[place].signs = signs
+                let signs = checked(TeXSigns.split(tex), against: reading.lines[place].read)
+                reading.lines[place].signs = self.formulas.fitted(signs)
                 reading.lines[place].read = signs
             }
             reading.source = .online(seconds: Date.now.timeIntervalSince(start))

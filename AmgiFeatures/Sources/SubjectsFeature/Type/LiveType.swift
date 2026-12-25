@@ -30,11 +30,14 @@ final class LiveType {
     /// After each line of the pen.
     func wrote(on page: Int) {
         pages.insert(page)
+        model?.questions.penMoves()
         work?.cancel()
         work = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(700))
             guard !Task.isCancelled else { return }
             await self?.turnFinishedLines(newest: page)
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { self?.model?.questions.penRests() }
         }
     }
 
@@ -66,14 +69,35 @@ final class LiveType {
         // Not marked as seen: after the next line of the pen it is read again.
         guard !Task.isCancelled else { return }
         strokes.forEach { seen.insert(Self.time(of: $0)) }
-        guard maker.error == nil, !maker.isEmpty, maker.unsureCount == 0,
-              let text = try? await maker.text(pictures: pictures, folder: model.folder) else { return }
+        guard maker.error == nil, !maker.isEmpty else { return }
+        if maker.unsureCount == 0 { await put(maker, on: page, in: model) } else { ask(about: maker, on: page, in: model) }
+    }
+
+    private func put(_ maker: TypeMakerModel, on page: Int, in model: DocumentModel) async {
+        guard let text = try? await maker.text(pictures: pictures, folder: model.folder) else { return }
         // Paper that changes would drop the line under the pen.
         while model.tools.isWriting { try? await Task.sleep(for: .milliseconds(300)) }
-        let there = Set(model.drawing(for: model.key(of: page)).strokes.map(\.mark))
-        guard strokes.allSatisfy({ there.contains($0.mark) }) else { return }
+        guard Self.isThere(maker.strokes, on: page, in: model) else { return }
         size = maker.size
-        try? model.turnIntoType(text, strokes: strokes, colour: maker.colour, on: page, keeps: false, isChosen: false)
+        try? model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: page, keeps: false, isChosen: false)
+    }
+
+    /// Not sure, but it looks like a formula of the cards.
+    private func ask(about maker: TypeMakerModel, on page: Int, in model: DocumentModel) {
+        guard maker.lines.count == 1, let question = maker.question else { return }
+        model.questions.ask(FormulaQuestions.Question(strokes: maker.strokes, formulas: question.formulas) { [weak model] in
+            model.map { Self.isThere(maker.strokes, on: page, in: $0) } ?? false
+        } onPick: { [weak self, weak model] tex in
+            maker.pick(tex)
+            maker.learn()
+            guard let self, let model else { return }
+            Task { await self.put(maker, on: page, in: model) }
+        })
+    }
+
+    private static func isThere(_ strokes: [PKStroke], on page: Int, in model: DocumentModel) -> Bool {
+        let there = Set(model.drawing(for: model.key(of: page)).strokes.map(\.mark))
+        return strokes.allSatisfy { there.contains($0.mark) }
     }
 
     // MARK: Which ones

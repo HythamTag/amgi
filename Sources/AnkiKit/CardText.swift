@@ -72,6 +72,26 @@ public enum CardText {
         return out.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private static let formulaRegex = try? NSRegularExpression(
+        pattern: #"\\\((.+?)\\\)|\\\[(.+?)\\\]|\[\$\$?\](.+?)\[/\$\$?\]|<anki-mathjax[^>]*>(.+?)</anki-mathjax>"#,
+        options: [.caseInsensitive, .dotMatchesLineSeparators]
+    )
+    private static let clozeRegex = try? NSRegularExpression(pattern: #"\{\{c\d+::(.*?)(?:::[^{}]*)?\}\}"#, options: .dotMatchesLineSeparators)
+
+    /// The LaTeX of all formulas, without the gaps of a cloze card.
+    public static func formulas(in html: String) -> [String] {
+        guard let formulaRegex, html.contains("\\") || html.contains("[$") || html.contains("<anki-mathjax") else { return [] }
+        let text = clozeRegex?.stringByReplacingMatches(
+            in: html, range: NSRange(location: 0, length: (html as NSString).length), withTemplate: "$1"
+        ) ?? html
+        let ns = text as NSString
+        return formulaRegex.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { match in
+            guard let part = (1..<match.numberOfRanges).map({ match.range(at: $0) }).first(where: { $0.location != NSNotFound }) else { return nil }
+            let tex = plainText(ns.substring(with: part))
+            return tex.isEmpty ? nil : tex
+        }
+    }
+
     private static let ttsBreakRegex = try? NSRegularExpression(
         pattern: #"</?(?:br|address|article|aside|blockquote|canvas|dd|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|noscript|ol|output|p|pre|section|table|tfoot|ul|video)(?:\s[^>]*)?/?>"#,
         options: .caseInsensitive

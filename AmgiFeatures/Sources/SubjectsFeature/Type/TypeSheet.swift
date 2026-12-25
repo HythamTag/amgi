@@ -29,6 +29,7 @@ struct TypeSheet: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: AmgiSpacing.lg) {
                 sides
+                if let question = model.question { cards(question) }
                 status
                 lettersRow
                 buttons
@@ -92,6 +93,23 @@ struct TypeSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // Ink is made for paper.
                 .background(Color(uiColor: PaperTint.white.color), in: .rect(cornerRadius: AmgiRadius.control))
+        }
+    }
+
+    // MARK: From my cards
+
+    private func cards(_ question: TypeMakerModel.Question) -> some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
+            HStack {
+                Text("Is it one of these? They are from your cards.", bundle: .module)
+                    .amgiFont(.captionBold)
+                    .foregroundStyle(palette.textSecondary)
+                Spacer(minLength: AmgiSpacing.md)
+                Button(L("None of These")) { model.pickNone() }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("type.none")
+            }
+            KnownFormulaPicker(question.formulas) { model.pick($0) }
         }
     }
 

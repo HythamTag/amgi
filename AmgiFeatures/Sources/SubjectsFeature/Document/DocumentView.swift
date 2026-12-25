@@ -213,9 +213,12 @@ struct DocumentView: View {
             .subjectError($error)
             .subjectError(Binding(get: { model.cards?.error }, set: { model.cards?.error = $0 }))
             .overlay(alignment: .bottom) {
-                FeedbackToast(feedback: message, onUndo: undo.map { undo in { message = nil; undo() } }, onDismiss: { message = nil })
-                    // Above the bar of a map.
-                    .padding(.bottom, model.map == nil ? AmgiSpacing.xxl : 88)
+                VStack(spacing: AmgiSpacing.sm) {
+                    FormulaQuestionBar(questions: model.questions)
+                    FeedbackToast(feedback: message, onUndo: undo.map { undo in { message = nil; undo() } }, onDismiss: { message = nil })
+                }
+                // Above the bar of a map.
+                .padding(.bottom, model.map == nil ? AmgiSpacing.xxl : 88)
             }
             .animation(AmgiMotion.momentum, value: message)
             .task(id: messageID) {

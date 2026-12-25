@@ -85,6 +85,8 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored var middle: (() -> PageSpot?)?
     @ObservationIgnored var history: ((InkKey) -> UndoManager?)?
     /// Only while lines turn into type by themselves.
+    /// Writing that can be one of the formulas on the cards.
+    @ObservationIgnored let questions = FormulaQuestions()
     private(set) var liveType: LiveType?
 
     func setLiveType(_ isOn: Bool) {

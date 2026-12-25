@@ -17,8 +17,11 @@ struct MapWritten {
         case writing
     }
 
+    let id = UUID()
     var content: Content
     let strokes: [PKStroke]
+    /// Formulas of the cards that it could be.
+    var guesses: [String] = []
     /// It is one formula with the one that stood before it.
     var hasBefore = false
 
@@ -71,8 +74,10 @@ extension MapBox {
                 try add(lines, strokes: run.flatMap(\.strokes), in: folder)
                 rest = rest.dropFirst(run.count)
             case .writing:
-                let run = rest.prefix { if case .writing = $0.content { true } else { false } }
-                parts.append(try MapPart(folding: PKDrawing(strokes: run.flatMap(\.strokes)), in: folder))
+                // A tap can still turn it into a formula, so it stays alone.
+                let isAsked = !first.guesses.isEmpty
+                let run = isAsked ? rest.prefix(1) : rest.prefix { if case .writing = $0.content { $0.guesses.isEmpty } else { false } }
+                parts.append(try MapPart(folding: PKDrawing(strokes: run.flatMap(\.strokes)), id: isAsked ? first.id : UUID(), in: folder))
                 rest = rest.dropFirst(run.count)
             }
         }
@@ -119,6 +124,14 @@ extension MapBox {
         default: return false
         }
         return true
+    }
+}
+
+extension MapBox {
+    /// The file of a part that is still handwriting.
+    func writing(_ part: UUID) -> String? {
+        guard case .writing(let file)? = parts.first(where: { $0.id == part })?.content else { return nil }
+        return file
     }
 }
 

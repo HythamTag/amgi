@@ -47,6 +47,7 @@ public struct RootView: View {
     @State private var refreshID = UUID()
     @State private var wordSheet: WordSpotlightSheet?
     private let wordSpotlight = WordSpotlightController.shared
+    @State private var formulas = KnownFormulaLoader()
     @State private var lastLoad = Date()
 
     @Shared(.appStorage(ReaderPreferences.Keys.showTab))
@@ -68,6 +69,12 @@ public struct RootView: View {
             .task(id: store.generation) {
                 guard AmgiRoot.startupError == nil else { return }
                 await wordSpotlight.refresh()
+            }
+            .task(id: store.generation) {
+                // Nobody waits for it, so everything else comes first.
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled, AmgiRoot.startupError == nil else { return }
+                await formulas.refresh()
             }
             .onChange(of: wordSpotlight.pendingLink, initial: true) { _, link in
                 guard let link else { return }

@@ -81,6 +81,13 @@ struct CardTextTests {
         #expect(CardText.plainTextForTTS("a&#127;b&#x85;c&#x9F;d&#xA0;e") == "a&#127;b&#x85;c&#x9F;d e")
     }
 
+    @Test("formulas come without tags, entities and gaps")
+    func formulasOfACard() {
+        let html = #"The <b>rule</b> \(a &lt; b\) and<br>\[ {{c1::\frac{a}{b}}} = {{c2::x::hint}} \] [$]y[/$] [$$]z^2[/$$] <anki-mathjax block="true">q</anki-mathjax>"#
+        #expect(CardText.formulas(in: html) == ["a < b", #"\frac{a}{b} = x"#, "y", "z^2", "q"])
+        #expect(CardText.formulas(in: "nothing (here) [at all]").isEmpty)
+    }
+
     @Test("no markers yields no filenames")
     func noMarkers() {
         #expect(CardText.soundFilenames(in: "plain text").isEmpty)

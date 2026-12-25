@@ -29,8 +29,23 @@ final class TypeMakerModel: Identifiable {
     /// How often someone changed something.
     private(set) var changes = 0
 
+    /// Formulas of the cards that one of the lines could be.
+    struct Question: Equatable {
+        var line: Int
+        var formulas: [String]
+    }
+
+    private(set) var question: Question?
+    /// Lines that are none of them.
+    @ObservationIgnored private var answered: Set<Int> = []
+
     /// Lines that someone changed. A later answer leaves them alone.
-    @ObservationIgnored private var own: Set<Int> = [] { didSet { changes += 1 } }
+    @ObservationIgnored private var own: Set<Int> = [] {
+        didSet {
+            changes += 1
+            ask()
+        }
+    }
     @ObservationIgnored private let ink: [InkStroke]
     @ObservationIgnored private let known: [ReadLine]
     @ObservationIgnored private let isDark: Bool
@@ -82,6 +97,7 @@ final class TypeMakerModel: Identifiable {
 
     private func take(_ new: Reading) {
         reading = new
+        defer { ask() }
         guard lines.count == new.lines.count else {
             lines = new.lines
             return
@@ -96,6 +112,25 @@ final class TypeMakerModel: Identifiable {
     var finished: [ReadLine] {
         if let reading, !reading.isWaiting, !isReading { return lines }
         return own.sorted().map { lines[$0] } + known
+    }
+
+    // MARK: From the cards
+
+    private func ask() {
+        question = lines.indices.lazy.filter { !self.own.contains($0) && !self.answered.contains($0) }.compactMap { number in
+            let formulas = self.lines[number].guesses(among: self.reader.formulas)
+            return formulas.isEmpty ? nil : Question(line: number, formulas: formulas)
+        }.first
+    }
+
+    func pick(_ tex: String) {
+        if let question { setTeX(tex, line: question.line) }
+    }
+
+    func pickNone() {
+        guard let question else { return }
+        answered.insert(question.line)
+        ask()
     }
 
     // MARK: Changes
@@ -122,8 +157,7 @@ final class TypeMakerModel: Identifiable {
     func setTeX(_ tex: String, line: Int) {
         guard lines.indices.contains(line) else { return }
         own.insert(line)
-        lines[line].kind = .formula
-        lines[line].signs = TeXSigns.split(tex).map { ReadSign($0) }
+        lines[line] = lines[line].corrected(tex)
         touched = nil
     }
 

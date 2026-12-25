@@ -55,7 +55,7 @@ enum TypedLinesPage {
         html, body { margin: 0; background: transparent; -webkit-user-select: none; user-select: none; }
         body { font-size: 24px; padding: 12px 14px; color: var(--ink); }
         .row { display: flex; flex-wrap: wrap; align-items: center; }
-        .line { min-height: 44px; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; margin: 2px 0; padding: 0 6px; overflow-x: auto; }
+        .line { min-height: 44px; max-width: 100%; box-sizing: border-box; display: flex; align-items: center; margin: 2px 0; padding: 0 6px; overflow-x: auto; border: var(--frame, 0); border-radius: 10px; }
         .line > * { flex: none; }
         .words { white-space: pre-wrap; flex: 0 1 auto; padding: 6px 2px; }
         .empty { opacity: 0.6; }

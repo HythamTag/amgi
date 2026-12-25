@@ -30,14 +30,17 @@ package struct TypedLinesView: UIViewRepresentable {
         package var mark: Color
         package var accent: Color
         package var marksUnsure: Bool
+        /// Every line has a frame, as something to choose.
+        package var isChoice: Bool
 
-        package init(letters: Letters, size: CGFloat = 24, ink: Color, mark: Color, accent: Color, marksUnsure: Bool = true) {
+        package init(letters: Letters, size: CGFloat = 24, ink: Color, mark: Color, accent: Color, marksUnsure: Bool = true, isChoice: Bool = false) {
             self.letters = letters
             self.size = size
             self.ink = ink
             self.mark = mark
             self.accent = accent
             self.marksUnsure = marksUnsure
+            self.isChoice = isChoice
         }
     }
 
@@ -95,6 +98,7 @@ package struct TypedLinesView: UIViewRepresentable {
             look: [
                 "ink": Self.css(look.ink), "mark": Self.css(look.mark), "accent": Self.css(look.accent), "font": look.letters.css,
                 "size": look.letters.cssSize(look.size), "nothing": L("Nothing found here"),
+                "frame": look.isChoice ? "1.5px solid \(Self.css(look.accent))" : "0",
             ]
         )
     }

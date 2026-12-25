@@ -19,6 +19,8 @@ struct FormulaByHand: View {
     @State private var strokes: [PKStroke] = []
     @State private var isReading = false
     @State private var problem: String?
+    /// Formulas of the cards that it could be.
+    @State private var guesses: [String] = []
 
     /// How long the pen rests before the app reads.
     private static let rest = Duration.seconds(1)
@@ -42,7 +44,12 @@ struct FormulaByHand: View {
                 }
                 .disabled(strokes.isEmpty)
                 Spacer(minLength: AmgiSpacing.sm)
-                if isReading { ProgressView() } else { unsureSigns }
+                if isReading {
+                    ProgressView()
+                } else {
+                    if !guesses.isEmpty, let written, tex == written.signs.tex { KnownFormulaButton(guesses, onPick: take) }
+                    unsureSigns
+                }
             }
             .frame(minHeight: 44)
             if let problem { FormulaProblem(problem) }
@@ -78,6 +85,12 @@ struct FormulaByHand: View {
         }
     }
 
+    private func take(_ known: String) {
+        guesses = []
+        written = written?.corrected(known)
+        tex = written?.signs.tex ?? known
+    }
+
     private func choose(_ text: String, at place: Int) {
         guard var line = written else { return }
         line.signs[place] = ReadSign(text)
@@ -99,6 +112,7 @@ struct FormulaByHand: View {
             guard !line.isEmpty else { return }
             written = line
             tex = line.signs.tex
+            guesses = line.guesses(among: KnownFormulaStore.shared.formulas)
         } catch is CancellationError {
         } catch {
             problem = error.localizedDescription

@@ -130,6 +130,7 @@ final class MapPenModel {
         guard let map, model?.mode == .write else { return }
         let fresh = map.ink.filter { $0.path.creationDate > seen }.sorted { $0.path.creationDate < $1.path.creationDate }
         guard let last = fresh.last else { return rest() }
+        model?.questions.penMoves()
         seen = last.path.creationDate
         var written: [PKStroke] = []
         for stroke in fresh where stroke.ink.inkType != .marker {
@@ -258,6 +259,7 @@ final class MapPenModel {
         pause = Task { [weak self] in
             try? await Task.sleep(for: Self.rest)
             guard !Task.isCancelled else { return }
+            self?.model?.questions.penRests()
             self?.turnAll()
         }
     }
@@ -367,6 +369,7 @@ final class MapPenModel {
         }
         for line in lines {
             made.append(await MapWritten(line, strokes: line.lines.flatMap { found.strokes[$0] }, pictures: pictures, folder: folder))
+            if line.isUnsure, line.lines.count == 1 { made[made.count - 1].guesses = found.lines[line.lines[0]].guesses(among: reader.formulas) }
         }
         if hasBefore { made[0].hasBefore = true }
         await penIsUp()
@@ -380,6 +383,30 @@ final class MapPenModel {
             return
         }
         put(name, made, job, in: id, on: now, folder)
+        for (written, line) in zip(made, lines) where !written.guesses.isEmpty { ask(about: written, found.lines[line.lines[0]], in: id, of: now) }
+    }
+
+    /// Someone says which formula it is, or it stays as it was written.
+    private func ask(about written: MapWritten, _ line: ReadLine, in id: UUID, of map: MapModel) {
+        let part = written.id
+        model?.questions.ask(FormulaQuestions.Question(strokes: written.strokes, formulas: written.guesses) { [weak map] in
+            map?.map[id]?.writing(part) != nil
+        } onPick: { [weak self] tex in
+            if ReaderSettings.learns { try? LearnedStore.shared.learn(from: line.corrected(tex)) }
+            Task { await self?.set(tex, for: part, in: id) }
+        })
+    }
+
+    private func set(_ tex: String, for part: UUID, in id: UUID) async {
+        isAwake = true
+        guard let folder = model?.folder, let picture = await pictures.picture(of: tex) else { return }
+        await penIsUp()
+        guard let map, let file = map.map[id]?.writing(part), let new = try? MapPart.formula(tex, picture, id: part, written: file, in: folder) else { return }
+        map.change { map in
+            map.change(id) { box in
+                if let place = box.parts.firstIndex(where: { $0.id == part }) { box.parts[place] = new }
+            }
+        }
     }
 
     private func put(_ name: String?, _ made: [MapWritten], _ job: Job, in id: UUID, on map: MapModel, _ folder: WritingFolder) {

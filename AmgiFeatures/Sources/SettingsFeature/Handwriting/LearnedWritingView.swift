@@ -13,6 +13,7 @@ struct LearnedWritingView: View {
     @Shared(.appStorage(ReaderSettings.Keys.learns)) private var learns = true
     @State private var fixes: [LearnedSigns.Fix] = []
     @State private var exampleCount = 0
+    @State private var formulaCount = 0
     @State private var confirmsForget = false
     @State private var problem: String?
     @Environment(\.palette) private var palette
@@ -25,6 +26,7 @@ struct LearnedWritingView: View {
                 Text(L("Correct a wrong sign as always. Next time the app knows better. It all stays on this iPad."))
             }
             knownSection
+            cardsSection
             samplesSection
             if !fixes.isEmpty || exampleCount > 0 { forgetSection }
         }
@@ -49,6 +51,15 @@ struct LearnedWritingView: View {
             }
         } header: {
             Text(L("What It Knows About My Hand"))
+        }
+    }
+
+    private var cardsSection: some View {
+        Section {
+            LabeledContent(L("Formulas on my cards"), value: formulaCount.formatted())
+                .accessibilityIdentifier("handwriting.formulas")
+        } footer: {
+            Text(L("What you write is compared with them. When it is not clear, you can tap the right one."))
         }
     }
 
@@ -88,6 +99,7 @@ struct LearnedWritingView: View {
     private func load() {
         fixes = LearnedStore.shared.signs.sorted
         exampleCount = LearnedStore.shared.exampleCount
+        formulaCount = KnownFormulaStore.shared.formulas.count
     }
 
     private func forget() {
