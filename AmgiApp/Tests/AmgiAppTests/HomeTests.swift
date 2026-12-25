@@ -39,6 +39,15 @@ struct HomeTests {
         #expect(due.reduce(0) { $0 + $1.cards } == 105)
     }
 
+    @Test func aDeckThatOnlyHoldsDecksOffersThose() {
+        func names(_ tree: DeckTreeNode) -> [String] { HomeNumbers.due(folders: [], in: [tree]).map(\.name) }
+        let inside = [deck(2, "Robotics", 3), deck(3, "RL", 2), deck(4, "Done", 0)]
+        #expect(names(deck(1, "KIT", 5, inside)) == ["Robotics", "RL"])
+        #expect(names(deck(1, "KIT", 7, inside)) == ["KIT"], "it has cards of its own")
+        #expect(names(deck(1, "KIT", 5, [deck(2, "Robotics", 5)])) == ["KIT"])
+        #expect(names(deck(1, "KIT", 0)).isEmpty)
+    }
+
     @Test func daysAreCountedAsPeopleDo() throws {
         let evening = try date(2026, 12, 24, 22, 41)
         #expect(HomeNumbers.days(until: try date(2026, 12, 25, 0, 5), from: evening, calendar: berlin) == 1)

@@ -43,17 +43,32 @@ enum HomeNumbers {
         where !inside.contains(folder.deck.id) && taken.insert(folder.deck.id).inserted {
             result.append(Due(id: folder.deck.id, name: folder.name, cards: folder.deck.counts.total, folder: folder.id))
         }
+        var rest: [DeckTreeNode] = []
         func addRest(_ nodes: [DeckTreeNode]) {
             for node in nodes where !all.contains(node.id) {
                 if node.flattened().contains(where: { all.contains($0.id) }) {
                     addRest(node.children)
                 } else {
-                    result.append(Due(id: node.id, name: node.name, cards: node.counts.total, folder: nil))
+                    rest.append(node)
                 }
             }
         }
         addRest(tree)
+        result += opened(rest).map { Due(id: $0.id, name: $0.name, cards: $0.counts.total, folder: nil) }
         return result.filter { $0.cards > 0 }
+    }
+
+    /// A single deck that only holds other decks says nothing about what to
+    /// study, so the decks inside take its place.
+    private static func opened(_ decks: [DeckTreeNode]) -> [DeckTreeNode] {
+        var level = decks.filter { $0.counts.total > 0 }
+        while level.count == 1, let only = level.first {
+            let inside = only.children.filter { $0.counts.total > 0 }
+            // Fewer inside means that it has cards of its own.
+            guard inside.count > 1, inside.reduce(0, { $0 + $1.counts.total }) >= only.counts.total else { break }
+            level = inside
+        }
+        return level
     }
 
     /// About how many minutes `cards` take, from the last 30 days. `nil`

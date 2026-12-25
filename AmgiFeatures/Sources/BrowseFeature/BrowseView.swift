@@ -71,7 +71,7 @@ package struct BrowseView: View {
             .environment(\.editMode, $editMode)
             .searchable(text: $model.searchText, prompt: L("Search notes..."))
             .searchFocused($searchFocused)
-            .navigationTitle(isSelecting ? L("\(selection.count) Selected") : L("Browse"))
+            .navigationTitle(isSelecting ? L("\(selection.count) Selected") : L("All Cards"))
             .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 460)
             .toolbar { listToolbar }
             .onChange(of: isSelecting) { if !isSelecting { selection = [] } }

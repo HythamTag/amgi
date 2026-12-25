@@ -10,12 +10,6 @@ import AppShared
 import Theme
 import UI
 
-/// What the library's list can select.
-enum LibraryItem: Hashable {
-    case today
-    case deck(DeckID)
-}
-
 /// The decks as an outline, with the selected deck beside it. On iPhone the
 /// deck opens on top of the list.
 package struct LibraryView: View {
@@ -25,7 +19,7 @@ package struct LibraryView: View {
     private let onImport: () -> Void
 
     @State private var model = LibraryModel()
-    @State private var selection: LibraryItem?
+    @State private var selection: DeckID?
     @State private var searchText = ""
     @State private var isCreating = false
     @State private var renaming: DeckTreeNode?
@@ -60,11 +54,11 @@ package struct LibraryView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .environment(\.libraryActions, actions)
-        .task(id: model.generation) { await model.load() }
-        .onAppear {
-            // Beside the list there is always a page; on its own the list
+        .task(id: model.generation) {
+            await model.load()
+            // Beside the list there is always a deck; on its own the list
             // comes first.
-            if sizeClass == .regular, selection == nil { selection = .today }
+            if sizeClass == .regular, selection.flatMap(model.deck) == nil { selection = model.decks.first?.id }
         }
         .sheet(isPresented: $isCreating) {
             CreateDeckSheet { isCreating = false }
@@ -80,14 +74,8 @@ package struct LibraryView: View {
     private var sidebar: some View {
         List(selection: $selection) {
             if searchText.isEmpty {
-                NavigationLink(value: LibraryItem.today) {
-                    Label(L("Today"), systemImage: "calendar")
-                }
-                .badge(model.due.total)
-                Section(L("Decks")) {
-                    ForEach(model.decks) { deck in
-                        DeckOutline(deck: deck, expanded: expanded, rename: { renaming = $0 }, delete: { deleting = $0 })
-                    }
+                ForEach(model.decks) { deck in
+                    DeckOutline(deck: deck, expanded: expanded, rename: { renaming = $0 }, delete: { deleting = $0 })
                 }
             } else {
                 ForEach(model.matches(searchText)) { deck in
@@ -96,16 +84,42 @@ package struct LibraryView: View {
             }
         }
         .listStyle(.sidebar)
-        .overlay {
-            if !searchText.isEmpty, model.matches(searchText).isEmpty {
-                ContentUnavailableView.search(text: searchText)
-            }
-        }
+        .overlay { listState }
         .refreshable { await model.load() }
         .searchable(text: $searchText, prompt: L("Search decks"))
-        .navigationTitle(L("Library"))
+        .navigationTitle(L("Decks"))
         .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 420)
         .toolbar { toolbarContent }
+    }
+
+    /// Why the list is empty, and what to do about it.
+    @ViewBuilder
+    private var listState: some View {
+        switch model.phase {
+        case .loading:
+            ProgressView()
+        case .failed(let message):
+            ContentUnavailableView {
+                Label(L("Couldn't Load Your Decks"), systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            } actions: {
+                Button(L("Try Again")) { Task { await model.load() } }
+            }
+        case .loaded where model.decks.isEmpty:
+            ContentUnavailableView {
+                Label(L("No Decks Yet"), systemImage: "rectangle.stack")
+            } description: {
+                Text("Import a deck file, or make your own deck and add cards to it.", bundle: .module)
+            } actions: {
+                Button(L("Import Deck…"), action: onImport).buttonStyle(.borderedProminent)
+                Button(L("New Deck…")) { isCreating = true }
+            }
+        case .loaded where !searchText.isEmpty && model.matches(searchText).isEmpty:
+            ContentUnavailableView.search(text: searchText)
+        case .loaded:
+            EmptyView()
+        }
     }
 
     private var expanded: Binding<Set<DeckID>> {
@@ -140,16 +154,11 @@ package struct LibraryView: View {
 
     @ViewBuilder
     private var detail: some View {
-        if case .deck(let id) = selection, let deck = model.deck(id) {
+        if let deck = selection.flatMap(model.deck) {
             DeckDetailView(deck: deck.asDeckInfo)
                 .id(deck.fullName)
-        } else {
-            TodayView(
-                model: model,
-                onOpen: { selection = .deck($0) },
-                onCreate: { isCreating = true },
-                onImport: onImport
-            )
+        } else if model.phase == .loaded, !model.decks.isEmpty {
+            ContentUnavailableView(L("Choose a Deck"), systemImage: "rectangle.stack")
         }
     }
 }
@@ -204,7 +213,7 @@ private struct DeckLink: View {
     let delete: (DeckTreeNode) -> Void
 
     var body: some View {
-        NavigationLink(value: LibraryItem.deck(deck.id)) {
+        NavigationLink(value: deck.id) {
             Label {
                 VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
                     Text(deck.name).lineLimit(2)
