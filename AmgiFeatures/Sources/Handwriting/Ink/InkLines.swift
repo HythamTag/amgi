@@ -37,6 +37,7 @@ package enum InkLines {
 
     /// How tall a usual letter is. Dots, bars and brackets are no letters.
     package static func letterHeight(of boxes: [CGRect]) -> CGFloat {
+        guard !boxes.isEmpty else { return 1 }
         let heights = boxes.map(\.height).sorted()
         let tall = heights[min(heights.count * 3 / 4, heights.count - 1)]
         let letters = heights.filter { $0 > tall * 0.35 && $0 < tall * 1.6 }

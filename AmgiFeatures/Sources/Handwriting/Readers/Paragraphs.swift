@@ -94,7 +94,8 @@ package enum Paragraphs {
 
     private static func list(_ text: String, _ strokes: [CGRect], letter: CGFloat) -> (beginning: Beginning, textLeft: CGFloat)? {
         let row = strokes.sorted { $0.minX < $1.minX }, whole = around(row)
-        let first = row[0], next = row.dropFirst().first { $0.minX > first.maxX }?.minX ?? first.maxX
+        guard let first = row.first else { return nil }
+        let next = row.dropFirst().first { $0.minX > first.maxX }?.minX ?? first.maxX
         if let sign = text.firstMatch(of: /^[\-–—•·*●]\s*(?=\S)/) {
             return (Beginning(.bullet, sign: sign.output.count), next)
         }

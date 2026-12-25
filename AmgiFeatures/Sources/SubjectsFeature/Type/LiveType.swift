@@ -84,7 +84,8 @@ final class LiveType {
 
     /// Not sure, but it looks like a formula of the cards.
     private func ask(about maker: TypeMakerModel, on page: Int, in model: DocumentModel) {
-        guard maker.lines.count == 1, let question = maker.question else { return }
+        // One answer must be enough for the whole line.
+        guard let question = maker.question, maker.lines.indices.filter({ maker.lines[$0].isUnsure }) == [question.line] else { return }
         model.questions.ask(FormulaQuestions.Question(strokes: maker.strokes, formulas: question.formulas) { [weak model] in
             model.map { Self.isThere(maker.strokes, on: page, in: $0) } ?? false
         } onPick: { [weak self, weak model] tex in

@@ -16,6 +16,9 @@ package final class KnownFormulaLoader {
     @Dependency(\.noteClient) private var noteClient
 
     private var loaded: (profile: String, time: Date)?
+    /// Words that no dictionary was asked for yet.
+    private var open: [String] = []
+    private var names: [String] = []
     private let store: KnownFormulaStore
 
     /// More notes than that would take too long.
@@ -31,19 +34,24 @@ package final class KnownFormulaLoader {
         let fields = notes.map(\.flds), found = await Self.formulas(in: fields, old: isNew ? store.formulas : nil)
         guard !Task.isCancelled, ProfileScope.current() == profile else { return }
         store.set(found)
-        guard !isNew else { return }
-        loaded = (profile, now)
-        await findNames(in: fields)
+        if !isNew {
+            loaded = (profile, now)
+            (open, names) = (await Self.words(in: fields), [])
+        }
+        await findNames()
     }
 
-    private func findNames(in notes: [String]) async {
-        let words = await Self.words(in: notes), isWord = KnownWords.check()
-        var names: [String] = []
-        for (number, word) in words.enumerated() {
-            if !isWord(word) { names.append(word) }
-            // The dictionary only answers here, where the screen is drawn too.
-            if number % 25 == 24 { try? await Task.sleep(for: .milliseconds(5)) }
+    /// Every answer to a card is a change that stops this. The next time it
+    /// goes on where it was.
+    private func findNames() async {
+        guard !open.isEmpty else { return }
+        let isWord = KnownWords.check()
+        while !open.isEmpty {
             guard !Task.isCancelled else { return }
+            names += open.prefix(25).filter { !isWord($0) }
+            open.removeFirst(min(25, open.count))
+            // The dictionary only answers here, where the screen is drawn too.
+            try? await Task.sleep(for: .milliseconds(5))
         }
         store.set(names: names)
     }

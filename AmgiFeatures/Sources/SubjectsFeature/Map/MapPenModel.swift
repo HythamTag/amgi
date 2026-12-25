@@ -369,7 +369,7 @@ final class MapPenModel {
         }
         for line in lines {
             made.append(await MapWritten(line, strokes: line.lines.flatMap { found.strokes[$0] }, pictures: pictures, folder: folder))
-            if line.isUnsure, line.lines.count == 1 { made[made.count - 1].guesses = found.lines[line.lines[0]].guesses(among: reader.formulas) }
+            if line.isUnsure { made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? [] }
         }
         if hasBefore { made[0].hasBefore = true }
         await penIsUp()
@@ -383,25 +383,37 @@ final class MapPenModel {
             return
         }
         put(name, made, job, in: id, on: now, folder)
-        for (written, line) in zip(made, lines) where !written.guesses.isEmpty { ask(about: written, found.lines[line.lines[0]], in: id, of: now) }
+        for (written, line) in zip(made, lines) where !written.guesses.isEmpty {
+            ask(about: written, line.lines.map { found.lines[$0] }, in: id, of: now)
+        }
+    }
+
+    /// The only formula that is not sure. With two of them one answer would
+    /// not be enough for the row.
+    nonisolated static func asked(in row: [ReadLine]) -> ReadLine? {
+        let unsure = row.filter(\.isUnsure)
+        return unsure.count == 1 && unsure[0].kind == .formula ? unsure[0] : nil
     }
 
     /// Someone says which formula it is, or it stays as it was written.
-    private func ask(about written: MapWritten, _ line: ReadLine, in id: UUID, of map: MapModel) {
+    private func ask(about written: MapWritten, _ row: [ReadLine], in id: UUID, of map: MapModel) {
+        guard let line = Self.asked(in: row) else { return }
         let part = written.id
         model?.questions.ask(FormulaQuestions.Question(strokes: written.strokes, formulas: written.guesses) { [weak map] in
             map?.map[id]?.writing(part) != nil
         } onPick: { [weak self] tex in
             if ReaderSettings.learns { try? LearnedStore.shared.learn(from: line.corrected(tex)) }
-            Task { await self?.set(tex, for: part, in: id) }
+            Task { await self?.set(row.map { $0.id == line.id ? $0.corrected(tex) : $0 }, for: part, in: id) }
         })
     }
 
-    private func set(_ tex: String, for part: UUID, in id: UUID) async {
+    /// A row that is clear now takes the place of its handwriting.
+    private func set(_ row: [ReadLine], for part: UUID, in id: UUID) async {
         isAwake = true
-        guard let folder = model?.folder, let picture = await pictures.picture(of: tex) else { return }
+        guard let folder = model?.folder, let line = WrittenText.lines(of: row, isWord: KnownWords.check()).first else { return }
+        let made = await MapWritten(line, strokes: [], pictures: pictures, folder: folder)
         await penIsUp()
-        guard let map, let file = map.map[id]?.writing(part), let new = try? MapPart.formula(tex, picture, id: part, written: file, in: folder) else { return }
+        guard let map, let file = map.map[id]?.writing(part), let new = try? made.part(part, written: file, in: folder) else { return }
         map.change { map in
             map.change(id) { box in
                 if let place = box.parts.firstIndex(where: { $0.id == part }) { box.parts[place] = new }

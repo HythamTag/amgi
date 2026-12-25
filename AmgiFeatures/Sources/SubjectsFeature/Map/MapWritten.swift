@@ -50,6 +50,16 @@ struct MapWritten {
         return end + letter * 1.5 > room.upperBound
     }
 
+    /// Alone, in the place of the handwriting in `file`. `nil` when it could
+    /// not be read either.
+    func part(_ id: UUID, written file: String, in folder: WritingFolder) throws -> MapPart? {
+        switch content {
+        case .formula(let tex, let picture): try .formula(tex, picture, id: id, written: file, in: folder)
+        case .text(let line): MapPart(id: id, .words(TypedText(lines: [line])), written: file)
+        case .writing: nil
+        }
+    }
+
     static func file(_ strokes: [PKStroke], in folder: WritingFolder) throws -> String {
         try folder.addItemFile(PKDrawing(strokes: strokes).dataRepresentation(), kind: "writing", type: "ink")
     }
