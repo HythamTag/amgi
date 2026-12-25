@@ -4,6 +4,7 @@ import AppShared
 import Dependencies
 import Foundation
 import Testing
+import Theme
 @testable import SubjectsFeature
 
 @MainActor

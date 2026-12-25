@@ -81,7 +81,7 @@ package struct ExamPlans {
     }
 
     /// `nil` when the plan is from today and its exam has not moved.
-    static func change(_ config: DeckConfig.Config, exam: Date?, now: Date, calendar: Calendar = .current) -> Change? {
+    nonisolated static func change(_ config: DeckConfig.Config, exam: Date?, now: Date, calendar: Calendar = .current) -> Change? {
         guard let mark = TimingMark(in: config.other), mark.kind == .exam else { return nil }
         var plan = TimingPlan(config)
         // The mark keeps whole seconds.

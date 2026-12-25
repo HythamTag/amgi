@@ -84,8 +84,12 @@ struct LongCardTests {
             page.show(names: ["Front", "Back"], values: html, css: ".card p { margin: 0 }")
             let window = try show(UIHostingController(rootView: CardEditorWebView(page: page)))
             defer { window.isHidden = true }
-            func find(_ view: UIView) -> WKWebView? {
-                view as? WKWebView ?? view.subviews.lazy.compactMap(find).first
+            @MainActor func find(_ view: UIView) -> WKWebView? {
+                if let web = view as? WKWebView { return web }
+                for child in view.subviews {
+                    if let web = find(child) { return web }
+                }
+                return nil
             }
             let deadline = ContinuousClock.now.advanced(by: .seconds(15))
             var web: WKWebView?
