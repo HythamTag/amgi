@@ -134,7 +134,7 @@ struct NotebookTests {
         #expect(model.layout.pages[0].height > 5000)
         #expect(model.folder.ink(model.key(of: 0)) == long)
         // On its old lines, and it grows on.
-        #expect(abs(PaperPrint(try #require(model.index.notebook).paper, size: DocumentExport.sheet).lines[0].from.y - 36) < 0.01)
+        #expect((PaperPrint(try #require(model.index.notebook).paper, size: DocumentExport.sheet).lines[0].from.y - 36).magnitude < 0.01)
         let height = model.layout.pages[0].height
         model.record(ink(at: height - 50), for: model.key(of: 0))
         model.contentChanged(on: 0)

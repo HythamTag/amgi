@@ -330,7 +330,7 @@ struct SubjectsTests {
         #expect(view.pages[30] != nil)
         #expect(view.pages[0] != nil)
         #expect(view.pages[5] == nil)
-        #expect(abs(view.scrollView.contentOffset.y - (model.layout.pages[30].minY - PaperLayout.gap)) < 1)
+        #expect((view.scrollView.contentOffset.y - (model.layout.pages[30].minY - PaperLayout.gap)).magnitude < 1)
 
         // Ink and slide keep their place after a pinch.
         view.scrollView.contentOffset.y *= 2
@@ -352,7 +352,7 @@ struct SubjectsTests {
         #expect(!picker.isHidden)
         picker.onPick?(CGRect(x: 232, y: 332, width: 400, height: 100))
         // The menu points at the loop as it was drawn.
-        #expect(abs(loopFrame.minX - 232) < 1 && abs(loopFrame.width - 400) < 1)
+        #expect((loopFrame.minX - 232).magnitude < 1 && (loopFrame.width - 400).magnitude < 1)
         let piece = try #require(model.piece)
         #expect(!model.isLooping)
         #expect(model.openDerivation == nil)
@@ -360,7 +360,7 @@ struct SubjectsTests {
         #expect(model.piece == nil)
         let derivation = try #require(model.openDerivation)
         #expect(derivation.page == 30)
-        #expect(abs(derivation.rect.width - 200) < 1)
+        #expect((derivation.rect.width - 200).magnitude < 1)
         view.show(content())
         #expect(view.pages[30]?.subviews.contains { $0 is MarkButton } == true)
 

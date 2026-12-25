@@ -33,6 +33,7 @@ struct DocumentView: View {
     private struct CardsKey: Equatable {
         let generation: Int?
         let sheets: [UUID]?
+        let round: Int
     }
 
     @Bindable var model: DocumentModel
@@ -65,6 +66,8 @@ struct DocumentView: View {
     @AppStorage(LiveType.key) private var turnsIntoType = false
     @State private var error: String?
     @State private var isExporting = false
+    /// How it was written on before.
+    @State private var older: OlderWriting?
     /// The recording of the lecture, beside the pages.
     @State private var video: LectureVideoModel?
 
@@ -94,13 +97,16 @@ struct DocumentView: View {
             model.asksForMap = false
             makesMap = true
         }
-        .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.notebook?.pages.map(\.id))) {
+        .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.notebook?.pages.map(\.id), round: model.round)) {
             await model.cards?.load(for: model)
         }
         .sheet(isPresented: $showsContents) {
             DocumentContentsSheet(model: model, tab: contents ?? .pages)
         }
         .sheet(item: $shared) { ShareSheet(items: [$0.item]) }
+        .fullScreenCover(item: $older, onDismiss: { model.pauseTools(false) }) { older in
+            OlderWritingView(older: older, onGoBack: goBack)
+        }
         .sheet(item: $cardMaker) { maker in
             CardMakerSheet(model: maker, tools: model.tools) { deck in
                 let name = deck.name.components(separatedBy: "::").last ?? deck.name
@@ -223,6 +229,7 @@ struct DocumentView: View {
                 model.isLooping = false
                 map.choose(in: piece.rect)
             })
+            .id(PagesID(model: ObjectIdentifier(model), round: model.round))
             .popover(
                 item: Binding(get: { model.piece }, set: { model.piece = $0 }),
                 attachmentAnchor: .rect(.rect(loopFrame))
@@ -380,6 +387,23 @@ struct DocumentView: View {
         onClose()
     }
 
+    // MARK: Older versions
+
+    private func lookBack() {
+        model.map?.endNaming()
+        model.pauseTools(true)
+        older = OlderWriting(of: model)
+    }
+
+    private func goBack(to version: WritingHistory.Version) {
+        perform {
+            guard let before = try model.goBack(to: version) else { return }
+            show(message: L("Back to how it was: \(OlderWriting.text(version.date))")) {
+                perform { _ = try model.goBack(to: before) }
+            }
+        }
+    }
+
     // MARK: Video
 
     private var canShowVideo: Bool { model.subjectFolder != nil && !model.isBoard && model.map == nil }
@@ -498,6 +522,10 @@ struct DocumentView: View {
                         Task { await export() }
                     }
                     .disabled(isExporting)
+                }
+                if model.folder.keepsOlder {
+                    Button(model.map == nil ? L("Older Writing…") : L("Older Versions…"), systemImage: "clock.arrow.circlepath", action: lookBack)
+                        .accessibilityIdentifier("subjects.older")
                 }
                 if let kind = model.file.kind {
                     Button(kind.colourItem, systemImage: kind == .pages ? "book.closed" : "paintpalette") { changesCover = true }

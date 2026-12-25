@@ -198,7 +198,7 @@ struct MapLogicTests {
             map.shape = shape
             let plan = MapPlan(map, sizes: sizes)
             let middle = plan.rects[map.middle.id] ?? .zero
-            #expect(abs(middle.midX - 6000) < 0.01 && abs(middle.midY - 6000) < 0.01)
+            #expect((middle.midX - 6000).magnitude < 0.01 && (middle.midY - 6000).magnitude < 0.01)
             #expect(plan.folds[map.middle.id] == nil && plan.folds[a] != nil)
         }
     }

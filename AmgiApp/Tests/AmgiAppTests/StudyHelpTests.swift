@@ -64,8 +64,8 @@ struct MemoryCurveTests {
     }
 
     @Test func theChanceIsNinetyPercentAfterTheStability() {
-        #expect(abs(MemoryCurve.chance(after: 7, 7, decay: nil) - 0.9) < 1e-9)
-        #expect(abs(MemoryCurve.chance(after: 7, 7, decay: 0.1542) - 0.9) < 1e-9)
+        #expect((MemoryCurve.chance(after: 7, 7, decay: nil) - 0.9).magnitude < 1e-9)
+        #expect((MemoryCurve.chance(after: 7, 7, decay: 0.1542) - 0.9).magnitude < 1e-9)
         #expect(MemoryCurve.chance(after: 0, 7, decay: 0.1542) == 1)
     }
 

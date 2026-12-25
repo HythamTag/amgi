@@ -272,10 +272,10 @@ struct SubjectFiles: Sendable {
 
     /// The folder with the ink. A notebook is that folder itself.
     func writing(on file: SubjectFile, of subject: Subject) -> WritingFolder {
-        if file.isNotebook { return WritingFolder(url: file.url) }
+        if file.isNotebook { return WritingFolder(url: file.url, keepsOlder: true) }
         var url = subject.url.appending(path: Self.writingFolder, directoryHint: .isDirectory)
         if !file.folder.isEmpty { url.append(path: file.folder, directoryHint: .isDirectory) }
-        return WritingFolder(url: url.appending(path: file.url.lastPathComponent, directoryHint: .isDirectory))
+        return WritingFolder(url: url.appending(path: file.url.lastPathComponent, directoryHint: .isDirectory), keepsOlder: true)
     }
 
     /// Quick notes and other files without a folder, the newest first.
@@ -320,6 +320,9 @@ struct SubjectFiles: Sendable {
         let file = try upgraded(file), folder = file.url.deletingLastPathComponent()
         let url = Self.freeURL(L("\(file.name) copy"), file.url.pathExtension, in: folder)
         try FileManager.default.copyItem(at: file.url, to: url)
+        // What the first one was before does not belong to the new one.
+        let older = url.appending(path: WritingHistory.folderName, directoryHint: .isDirectory)
+        if FileManager.default.fileExists(atPath: older.path) { try FileManager.default.removeItem(at: older) }
         // Links lead to the first one, and a lecture keeps the map it has.
         let written = WritingFolder(url: url)
         var index = written.loadNotebook()

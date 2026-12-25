@@ -51,12 +51,15 @@ extension WritingFolder {
         let gone = notebook.deleted.filter { ids.contains($0.id) }
         notebook.deleted.removeAll { ids.contains($0.id) }
         index.notebook = notebook
+        // There is no way back from this.
+        let folder = WritingFolder(url: url)
         // First the list: a file too many does no harm, a missing one does.
-        guard (try? save(index)) != nil else { return }
-        let left = index.usedFiles
+        guard (try? folder.save(index)) != nil else { return }
+        history?.forget(Set(gone.map(\.id)), derivations: Set(gone.flatMap(\.derivations).map(\.id)))
+        let left = index.usedFiles.union(history?.usedFiles ?? [])
         for page in gone {
-            try? save(nil, for: .sheet(page.id))
-            for derivation in page.derivations { try? save(nil, for: .derivation(derivation.id)) }
+            try? folder.save(nil, for: .sheet(page.id))
+            for derivation in page.derivations { try? folder.save(nil, for: .derivation(derivation.id)) }
             for file in Set(page.items.flatMap(\.files) + [page.page.print?.file].compactMap(\.self)).subtracting(left) {
                 try? FileManager.default.removeItem(at: url.appending(path: file))
             }

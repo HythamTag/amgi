@@ -149,7 +149,7 @@ struct ItemTests {
                 with: CGSize(width: 436 * scale, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
             ).height / scale
         }
-        for scale in [0.6, 1.032, 1.366, 2.7, 5] { #expect(abs(lines(scale) - lines(1)) < 6) }
+        for scale in [0.6, 1.032, 1.366, 2.7, 5] { #expect((lines(scale) - lines(1)).magnitude < 6) }
     }
 
     private var mean: TypedText.Formula { TypedText.Formula(tex: "\\frac{a}{b}", file: "formula-1.pdf", size: CGSize(width: 60, height: 70), depth: 28) }
@@ -257,13 +257,13 @@ struct ItemTests {
         let model = try notebook()
         try model.addFormula("x^2", picture: formula(), at: PageSpot(page: 0, point: CGPoint(x: 500, y: 500)))
         let item = try #require(model.index.items.first)
-        #expect(abs(item.rect.width - 200) < 0.5 && abs(item.rect.height - 40) < 0.5)
+        #expect((item.rect.width - 200).magnitude < 0.5 && (item.rect.height - 40).magnitude < 0.5)
         var large = item
         large.rect.size = CGSize(width: 400, height: 80)
         model.change(large)
         try model.change(large, to: "x^2+y^2", picture: formula(CGSize(width: 480, height: 64)))
         let new = try #require(model.index.items.first)
-        #expect(abs(new.rect.width - 600) < 1 && abs(new.rect.height - 80) < 1)
+        #expect((new.rect.width - 600).magnitude < 1 && (new.rect.height - 80).magnitude < 1)
         // Undo may still need the old picture.
         #expect(FileManager.default.fileExists(atPath: model.folder.url.appending(path: try #require(item.files.first)).path))
     }
@@ -387,8 +387,8 @@ struct ItemTests {
         model.change(moved)
         model.bringBackWriting(of: try #require(model.items(on: 0).first))
         #expect(model.items(on: 0).isEmpty)
-        let back = try #require(model.drawing(for: key).strokes.min { abs($0.renderBounds.midY - 515) < abs($1.renderBounds.midY - 515) })
-        #expect(abs(back.renderBounds.midY - 515) < 3)
+        let back = try #require(model.drawing(for: key).strokes.min { ($0.renderBounds.midY - 515).magnitude < ($1.renderBounds.midY - 515).magnitude })
+        #expect((back.renderBounds.midY - 515).magnitude < 3)
     }
 
     @Test func bothCanStay() throws {

@@ -7,6 +7,13 @@ import AppShared
 import SwiftUI
 import Theme
 
+/// The pages are made anew for another document, and after an older version
+/// came back.
+struct PagesID: Hashable {
+    let model: ObjectIdentifier
+    let round: Int
+}
+
 /// The pages of a document only to read, with everything written on them.
 struct SlidePages: View {
     let model: DocumentModel
@@ -20,7 +27,7 @@ struct SlidePages: View {
             ContentUnavailableView(L("This PDF can't be opened"), systemImage: "doc.questionmark")
         } else {
             DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent)) { _, _ in }
-                .id(ObjectIdentifier(model))
+                .id(PagesID(model: ObjectIdentifier(model), round: model.round))
                 .slideColour(of: model)
         }
     }

@@ -108,6 +108,11 @@ enum InkKey: Hashable, Sendable {
 /// never touched. A notebook is such a folder without a document.
 struct WritingFolder: Sendable {
     let url: URL
+    /// Before something changes, it keeps how it was.
+    var keepsOlder = false
+
+    /// `nil` where only the newest counts, as in the try of an exam.
+    var history: WritingHistory? { keepsOlder ? WritingHistory(writing: url) : nil }
 
     private var indexURL: URL { url.appending(path: "index.json") }
 
@@ -122,8 +127,16 @@ struct WritingFolder: Sendable {
     }
 
     func save(_ index: WritingIndex) throws {
+        if let history, !history.holds(indexURL.lastPathComponent), isChange(index) { history.keep(indexURL.lastPathComponent) }
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         try JSONEncoder().encode(index).write(to: indexURL, options: .atomic)
+    }
+
+    /// Not when only another page is on screen.
+    private func isChange(_ index: WritingIndex) -> Bool {
+        guard let data = try? Data(contentsOf: indexURL) else { return index.written != WritingIndex() }
+        guard let old = try? JSONDecoder().decode(WritingIndex.self, from: data) else { return true }
+        return old.written != index.written
     }
 
     func ink(_ key: InkKey) -> Data? {
@@ -132,6 +145,7 @@ struct WritingFolder: Sendable {
 
     /// `nil` removes the file: an empty page needs none.
     func save(_ ink: Data?, for key: InkKey) throws {
+        history?.keep(key.fileName)
         let file = url.appending(path: key.fileName)
         if let ink {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -162,7 +176,7 @@ struct WritingFolder: Sendable {
     func dropUnusedItemFiles(of index: WritingIndex, now: Date = .now) {
         let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         guard !files.contains(where: { $0.pathExtension.hasPrefix("damaged") }) else { return }
-        let used = index.usedFiles
+        let used = index.usedFiles.union(history?.usedFiles ?? [])
         for file in files {
             let name = file.lastPathComponent
             guard ["formula-", "picture-", "writing-"].contains(where: name.hasPrefix), !used.contains(name),

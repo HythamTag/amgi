@@ -834,6 +834,39 @@ final class ScreenTourUITests: XCTestCase {
         shot("exam-days-9-folder", settle: 2)
     }
 
+    /// How a page was before: look at it, go back, and undo that.
+    func testOlderWriting() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        tap(app.segmentedControls.buttons["Write"].firstMatch)
+        write(on: pages, from: 0.3, to: 0.6)
+        shot("older-1-written", settle: 3)
+        lookBack()
+        shot("older-2-before", settle: 3)
+        tap(app.buttons["older.after"].firstMatch)
+        shot("older-3-now", settle: 3)
+        XCTAssertFalse(app.buttons["older.goBack"].firstMatch.isEnabled)
+        tap(app.buttons["older.before"].firstMatch)
+        tap(app.buttons["older.goBack"].firstMatch)
+        shot("older-4-back", settle: 2)
+        tap(app.buttons["toast.undo"].firstMatch)
+        shot("older-5-undone", settle: 3)
+        lookBack()
+        shot("older-6-two-more", settle: 3)
+        XCUIDevice.shared.orientation = .portrait
+        shot("older-7-portrait", settle: 3)
+        tap(app.buttons["older.close"].firstMatch)
+        shot("older-8-closed", settle: 2)
+    }
+
+    private func lookBack() {
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        tap(app.buttons["subjects.older"].firstMatch)
+    }
+
     /// A number of cards until a date, and where a folder and Stats show it.
     func testGoal() {
         launch(.landscapeLeft, .light)

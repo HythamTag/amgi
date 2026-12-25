@@ -64,7 +64,7 @@ struct VideoTests {
         let video = try #require(TestFiles.url("Policy Gradients", "mp4")), document = try #require(TestFiles.url("Policy Gradients", "pdf"))
         let moments = try #require(await SlideFinder.moments(in: video, of: document) { _ in })
         #expect(moments.map(\.page) == [0, 1, nil, 2, 3])
-        for (moment, time) in zip(moments, [0.0, 8, 18, 24, 34]) { #expect(abs(moment.time - time) <= 5) }
+        for (moment, time) in zip(moments, [0.0, 8, 18, 24, 34]) { #expect((moment.time - time).magnitude <= 5) }
     }
 
     @Test func theSlidesFollowUntilSomeoneLeaves() async throws {

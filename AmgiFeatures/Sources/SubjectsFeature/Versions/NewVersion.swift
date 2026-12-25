@@ -332,7 +332,9 @@ struct SourceTurn: Sendable {
         }
         if links != before { try files.save(links, of: subject) }
         for file in files.contents(of: subject).all {
-            let folder = files.writing(on: file, of: subject)
+            var folder = files.writing(on: file, of: subject)
+            // Nobody wrote anything.
+            folder.keepsOlder = false
             var index = folder.loadIndex()
             let before = index
             index.eachSource(turn)

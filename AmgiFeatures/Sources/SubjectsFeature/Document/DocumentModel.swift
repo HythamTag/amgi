@@ -102,6 +102,8 @@ final class DocumentModel: Identifiable {
     private(set) var isLocked = false
     /// Of printed pages, on the screen only.
     var colour = SlideColour.shownNow
+    /// One more every time that everything was replaced on disk.
+    private(set) var round = 0
 
     /// `nil` for a notebook.
     @ObservationIgnored let document: PDFDocument?
@@ -123,6 +125,7 @@ final class DocumentModel: Identifiable {
         isLocked = document?.isLocked == true
         self.document = document
         var index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
+        folder.history?.thin()
         folder.dropOldPages(of: &index)
         folder.dropUnusedItemFiles(of: index)
         self.index = index
@@ -138,6 +141,35 @@ final class DocumentModel: Identifiable {
         mode = .read
         map?.fit()
         updateTools()
+    }
+
+    /// Reads everything again, after an older version came back.
+    func reload() {
+        saving?.cancel()
+        saving = nil
+        unsaved = []
+        isIndexUnsaved = false
+        ink = [:]
+        writtenDerivations = []
+        openDerivation = nil
+        liftedCovers = []
+        isLooping = false
+        piece = nil
+        chosenItem = nil
+        typing = nil
+        found = nil
+        index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
+        layout = Self.layout(of: index, slides: slides)
+        round += 1
+        show(page: min(currentPage, max(pageCount - 1, 0)))
+        map = index.map != nil && layout.isBoard ? MapModel(model: self) : nil
+        map?.fit()
+        updateTools()
+    }
+
+    /// While something else is in front of its pages.
+    func pauseTools(_ isPaused: Bool) {
+        tools.setInUse(!isPaused && (mode == .write || openDerivation != nil))
     }
 
     private static func slides(of document: PDFDocument?) -> [CGSize] {
@@ -305,7 +337,7 @@ final class DocumentModel: Identifiable {
     }
 
     private func updateTools() {
-        tools.setInUse(mode == .write || openDerivation != nil)
+        pauseTools(false)
     }
 
     // MARK: Pieces

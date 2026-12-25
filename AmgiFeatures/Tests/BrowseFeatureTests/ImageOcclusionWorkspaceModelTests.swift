@@ -191,7 +191,7 @@ struct ImageOcclusionWorkspaceModelTests {
             Issue.record("expected a rect duplicate")
             return
         }
-        #expect(abs(left - 0.13) < 0.0001)
+        #expect((left - 0.13).magnitude < 0.0001)
         // The duplicate is its own group, not a member of the original's.
         #expect(model.masks[1].serializationOrdinal != model.masks[0].serializationOrdinal)
     }
@@ -207,7 +207,7 @@ struct ImageOcclusionWorkspaceModelTests {
                 Issue.record("expected rects")
                 return
             }
-            #expect(abs(left) < 0.0001)
+            #expect((left).magnitude < 0.0001)
         }
     }
 
@@ -281,7 +281,7 @@ struct ImageOcclusionWorkspaceModelTests {
             Issue.record("expected a rect")
             return
         }
-        #expect(abs(left - 0.1) < 0.0001)
+        #expect((left - 0.1).magnitude < 0.0001)
     }
 
     /// `OcclusionCanvasUIView` buffers a drag in its own `masks` and pushes the
@@ -318,7 +318,7 @@ struct ImageOcclusionWorkspaceModelTests {
             Issue.record("expected a rect")
             return
         }
-        #expect(abs(restored - 0.1) < 0.0001)
+        #expect((restored - 0.1).magnitude < 0.0001)
     }
 
     @Test("committing an unchanged mask array does not touch the document")

@@ -121,17 +121,17 @@ struct BoardTests {
     @Test func itOpensWhereItWasLeft() throws {
         let model = try board()
         let first = screen(of: model)
-        #expect(abs(middle(first).x - 6000) < 2 && abs(middle(first).y - 6000) < 2)
+        #expect((middle(first).x - 6000).magnitude < 2 && (middle(first).y - 6000).magnitude < 2)
         model.boardShows(BoardView(center: CGPoint(x: 3000, y: 8000), zoom: 0.5))
         model.save()
         let again = try open(model.file)
         #expect(again.boardView == BoardView(center: CGPoint(x: 3000, y: 8000), zoom: 0.5))
         let second = screen(of: again)
-        #expect(abs(middle(second).x - 3000) < 2 && abs(middle(second).y - 8000) < 2)
+        #expect((middle(second).x - 3000).magnitude < 2 && (middle(second).y - 8000).magnitude < 2)
         // Turning the iPad keeps the middle where it is.
         second.frame.size = CGSize(width: 700, height: 1300)
         second.layoutIfNeeded()
-        #expect(abs(middle(second).x - 3000) < 3 && abs(middle(second).y - 8000) < 3)
+        #expect((middle(second).x - 3000).magnitude < 3 && (middle(second).y - 8000).magnitude < 3)
     }
 
     @Test func whatIsFarAwayNeedsNoPicture() throws {
@@ -145,7 +145,7 @@ struct BoardTests {
         let hit = try #require(model.find("far").first)
         model.show(page: hit.page, rect: hit.rect)
         view.show(content(of: model))
-        #expect(abs(middle(view).x - (hit.rect?.midX ?? 0)) < 3)
+        #expect((middle(view).x - (hit.rect?.midX ?? 0)).magnitude < 3)
     }
 
     @Test func scrollingAwayFromTypedWordsStaysThere() throws {

@@ -67,7 +67,7 @@ struct HighlightTests {
         model.highlight(word, .yellow)
         let after = try #require(await model.picture(page: 0, rect: word.rect)?.averageColour)
         #expect(after.blue < before.blue - 0.1)
-        #expect(abs(after.red - before.red) < 0.1)
+        #expect((after.red - before.red).magnitude < 0.1)
     }
 }
 
