@@ -54,6 +54,8 @@ final class CardEditorPage: NSObject, WKScriptMessageHandler, WKNavigationDelega
     @ObservationIgnored private var fields: [[String: String]] = []
     @ObservationIgnored private var css = ""
     @ObservationIgnored private var look: Look?
+    /// The last change of a formula that is on its way.
+    @ObservationIgnored private var changing: Task<Void, Never>?
 
     // MARK: Orders
 
@@ -94,7 +96,7 @@ final class CardEditorPage: NSObject, WKScriptMessageHandler, WKNavigationDelega
     func change(_ changed: Formula) {
         guard formula != nil, changed != formula else { return }
         formula = changed
-        Task {
+        inOrder { [self] in
             let error = await result("return await amgiEditor.setFormula(tex, isBlock)", ["tex": changed.tex, "isBlock": changed.isBlock])
             if formula == changed { formulaError = error as? String }
         }
@@ -103,18 +105,29 @@ final class CardEditorPage: NSObject, WKScriptMessageHandler, WKNavigationDelega
     func closeFormula() {
         formula = nil
         formulaError = nil
-        run("amgiEditor.closeFormula()")
+        inOrder { [self] in _ = await result("amgiEditor.closeFormula()", [:]) }
     }
 
     func deleteFormula() {
         formula = nil
         formulaError = nil
-        run("amgiEditor.deleteFormula()")
+        inOrder { [self] in _ = await result("amgiEditor.deleteFormula()", [:]) }
+    }
+
+    /// A formula takes a moment to be drawn. Without this, "Save" right after
+    /// the last letter would save the formula before it.
+    private func inOrder(_ work: @escaping () async -> Void) {
+        let before = changing
+        changing = Task {
+            await before?.value
+            await work()
+        }
     }
 
     /// Closes what is open and hands over the last changes. News from the
     /// page may still be on their way when a button is tapped.
     func finish() async {
+        await changing?.value
         let values = await result("return amgiEditor.finish()", [:]) as? [Any] ?? []
         formula = nil
         formulaError = nil

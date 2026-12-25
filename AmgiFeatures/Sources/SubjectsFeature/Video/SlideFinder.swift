@@ -27,10 +27,10 @@ enum SlideFinder {
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 480, height: 480)
         // A video has whole pictures only every few seconds. Taking those
-        // makes it ten times as fast.
-        let slack = CMTime(seconds: step, preferredTimescale: 600)
-        generator.requestedTimeToleranceBefore = slack
-        generator.requestedTimeToleranceAfter = slack
+        // makes it ten times as fast. Never a later one: two looks could then
+        // be ten seconds apart, and a short slide between them is missed.
+        generator.requestedTimeToleranceBefore = CMTime(seconds: step, preferredTimescale: 600)
+        generator.requestedTimeToleranceAfter = .zero
         let times = stride(from: 0, to: length, by: step).map { CMTime(seconds: $0, preferredTimescale: 600) }
         var frames: [(time: Double, picture: SlideMatcher.Picture)] = [], done = 0
         for await result in generator.images(for: times) {

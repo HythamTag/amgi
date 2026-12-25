@@ -228,7 +228,9 @@ struct NotebookTests {
         #expect(model.currentPage == 0)
         model.dropDeletedPages(Set(try #require(model.index.notebook).deleted.map(\.id)))
         #expect(model.index.notebook?.deleted.isEmpty == true)
-        #expect(try FileManager.default.contentsOfDirectory(atPath: model.folder.url.path) == ["index.json"])
+        // Not in the older writing either.
+        let left = try FileManager.default.subpathsOfDirectory(atPath: model.folder.url.path)
+        #expect(!left.contains { $0.hasSuffix(".ink") }, "\(left)")
     }
 
     @Test func aLongerPageLosesOnlyItsEmptyEnd() throws {

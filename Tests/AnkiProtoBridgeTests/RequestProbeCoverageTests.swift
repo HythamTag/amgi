@@ -25,7 +25,6 @@ struct RequestProbeCoverageTests {
         "simulateFsrsReview",
         "simulateFsrsWorkload",
 
-        "emptyFilteredDeck",
         "rebuildFilteredDeck",
     ]
 

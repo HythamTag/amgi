@@ -18,10 +18,7 @@ import AnkiKit
         var template = try backend.invoke(.newNote(notetypeId: basic.id))
         template.fields[0] = "front"
         template.fields[1] = "back"
-        _ = try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
-
-        let queued: QueuedCardsResult = try backend.invoke(.getQueuedCards(fetchLimit: 1))
-        let noteId = try #require(queued.cards.first?.card.nid)
+        let noteId: NoteID = try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
         return try #require(try backend.invoke(.cardIDsOfNote(id: noteId)).first)
     }
 

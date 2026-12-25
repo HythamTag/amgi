@@ -58,11 +58,11 @@ struct TagsSection: View {
         tags = (list + [name]).joined(separator: " ")
     }
 
-    static func title(of tag: String) -> String {
+    nonisolated static func title(of tag: String) -> String {
         tag.replacingOccurrences(of: "::", with: " › ").replacingOccurrences(of: "_", with: " ")
     }
 
-    static func matches(for typed: String, in known: [String], without used: [String]) -> [String] {
+    nonisolated static func matches(for typed: String, in known: [String], without used: [String]) -> [String] {
         let words = typed.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return [] }
         let used = Set(used)

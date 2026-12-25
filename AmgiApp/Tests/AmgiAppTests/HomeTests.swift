@@ -72,8 +72,7 @@ struct HomeTests {
             $0.deckClient.fetchDeckConfigContext = { _ in DeckConfigsForUpdate() }
             $0.deckClient.getDeckConfig = { _ in DeckConfig(id: DeckConfigID(1), name: "Default") }
             $0.statsClient.fetchGraphs = { _, _ in GraphsSnapshot() }
-            $0.collectionStore = CollectionStore(profileID: { "test" })
-        } operation: { HomeModel() }
+        } operation: { withDependencies { $0.collectionStore = CollectionStore(profileID: { "test" }) } operation: { HomeModel() } }
         let folder = Subject(url: URL(filePath: "/tmp/RL", directoryHint: .isDirectory))
         let plain = Subject(url: URL(filePath: "/tmp/Maths", directoryHint: .isDirectory))
         await model.load(folders: [folder, plain], settings: [folder.id: SubjectSettings(deckID: 7), plain.id: SubjectSettings()])
@@ -103,8 +102,7 @@ struct HomeTests {
                 graphs.cardCounts.includingInactive.newCards = 300
                 return graphs
             }
-            $0.collectionStore = CollectionStore(profileID: { "test" })
-        } operation: { HomeModel() }
+        } operation: { withDependencies { $0.collectionStore = CollectionStore(profileID: { "test" }) } operation: { HomeModel() } }
         let folder = Subject(url: URL(filePath: "/tmp/RL", directoryHint: .isDirectory))
         await model.load(folders: [folder], settings: [folder.id: SubjectSettings(deckID: 7)])
         let goal = try #require(model.goals[folder.id])
@@ -148,9 +146,10 @@ struct HomeTests {
         #expect(store.settings(of: renamed).tint == .teal)
         #expect(LastOpened.load(from: store).map(\.subject) == [renamed])
 
+        // It can come back from the Trash, so its last files are only not shown.
         store.delete(renamed)
         #expect(store.subjects.isEmpty)
-        #expect(store.recent.entries.isEmpty)
+        #expect(LastOpened.load(from: store).isEmpty)
     }
 
     @Test func theDaysAwayAreThoseWithoutAnswers() {

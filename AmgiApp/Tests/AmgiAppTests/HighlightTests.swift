@@ -30,7 +30,7 @@ struct HighlightTests {
     @Test func draggingTakesTheWordsBetween() throws {
         let model = try open()
         let line = try #require(model.words(from: probability, to: CGPoint(x: 640, y: 237), on: 0))
-        #expect(line.text == "probability to every action.")
+        #expect(line.text == "probability to every action")
         let expected = CGPoint(x: 637, y: 275)
         let lines = try #require(model.words(from: probability, to: expected, on: 0))
         #expect(lines.lines.count == 2)
@@ -55,7 +55,7 @@ struct HighlightTests {
         let kept = folder.loadIndex()
         #expect(kept.highlights.map(\.tint) == [.pink, .blue])
         #expect(kept.marks.map(\.page) == [0, 1])
-        #expect(kept.marks.first?.title == "probability to every action.")
+        #expect(kept.marks.first?.title == "probability to every action")
         model.removeHighlight(found.id)
         #expect(model.index.highlights.map(\.tint) == [.blue])
     }

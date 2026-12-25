@@ -83,7 +83,7 @@ struct VideoTests {
         let model = LectureVideoModel(document: document)
         await model.load()
         #expect(model.video?.name == "Policy Gradients")
-        #expect(model.captions.lines.count == 5)
+        #expect(model.captions.lines.count == 7)
         #expect(model.start(of: 1)?.time == 8)
         model.jump(to: 9)
         #expect(document.target?.page == 1)

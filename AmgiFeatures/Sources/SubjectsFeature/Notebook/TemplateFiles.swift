@@ -17,7 +17,7 @@ struct TemplateFiles: Sendable {
         let files = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
         return files
             .filter { $0.pathExtension.lowercased() == "pdf" }
-            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+            .sorted { $0.deletingPathExtension().lastPathComponent.localizedStandardCompare($1.deletingPathExtension().lastPathComponent) == .orderedAscending }
     }
 
     /// A PDF or a picture. A name that is taken gets a number.

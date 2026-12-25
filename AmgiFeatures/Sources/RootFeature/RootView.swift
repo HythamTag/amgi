@@ -38,6 +38,7 @@ public struct RootView: View {
     @Dependency(\.collectionStore) private var store
     @Dependency(\.deckClient) private var deckClient
     @Dependency(\.studyRounds) private var rounds
+    @Dependency(\.context) private var context
     @Bindable private var accountStore = AccountStore.shared
 
     @State private var pendingReviewDeckId: DeckID?
@@ -75,7 +76,7 @@ public struct RootView: View {
             .task(id: store.generation) {
                 // Nobody waits for it, so everything else comes first.
                 try? await Task.sleep(for: .seconds(4))
-                guard !Task.isCancelled, AmgiRoot.startupError == nil else { return }
+                guard !Task.isCancelled, context != .test, AmgiRoot.startupError == nil else { return }
                 await formulas.refresh()
             }
             .onChange(of: wordSpotlight.pendingLink, initial: true) { _, link in

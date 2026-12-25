@@ -382,8 +382,10 @@ struct ItemTests {
         // The writing comes back where the words are now.
         var moved = try #require(model.items(on: 0).first)
         moved.rect.origin.y += 300
+        undo.beginUndoGrouping()
         model.change(moved)
         model.bringBackWriting(of: try #require(model.items(on: 0).first))
+        undo.endUndoGrouping()
         #expect(model.items(on: 0).isEmpty)
         let back = try #require(model.drawing(for: key).strokes.min { ($0.renderBounds.midY - 515).magnitude < ($1.renderBounds.midY - 515).magnitude })
         #expect((back.renderBounds.midY - 515).magnitude < 3)
@@ -485,6 +487,7 @@ struct ItemTests {
         var missing = source
         missing.file = "Notebooks/Gone.amginotebook"
         missing.name = "Gone"
+        missing.document = nil
         #expect(throws: SubjectFileError.self) { try to.openSource?(missing, [to]) }
     }
 

@@ -201,7 +201,7 @@ enum ExamReader {
 
     /// "a total of 120 points", "Total: 60 marks", "100 points in total".
     private static func total(_ pages: ArraySlice<String>) -> Double? {
-        let before = /(?i)total\s+(?:number\s+)?(?:of\s+)?(?:points|marks|punkte)?\s*(?:is|are|:|=|available)?\s*(\d{2,3})\s*(?:points|marks|pts|punkte)?\b/
+        let before = /(?i)total\b\s*(?:number\s+)?(?:of\s+)?(?:points|marks|punkte)?\s*(?:is|are|:|=|available)?\s*(\d{2,3})\s*(?:points|marks|pts|punkte)?\b/
         let after = /(?i)\b(\d{2,3})\s*(?:points|marks|pts|punkte)\s*(?:in\s+)?(?:total|insgesamt|gesamt)\b/
         let outOf = /(?i)\bout\s+of\s+(\d{2,3})\s*(?:points|marks)\b/
         let text = pages.joined(separator: "\n")

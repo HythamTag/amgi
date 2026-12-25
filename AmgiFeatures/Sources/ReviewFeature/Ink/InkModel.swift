@@ -31,7 +31,7 @@ struct InkCanvasState: Equatable {
 @Observable @MainActor
 final class InkModel {
     /// Room the system palette needs below the answer buttons.
-    static let paletteHeight: CGFloat = 96
+    static let paletteHeight: CGFloat = 120
 
     private(set) var placement: InkPlacement
     private(set) var allowsFinger: Bool

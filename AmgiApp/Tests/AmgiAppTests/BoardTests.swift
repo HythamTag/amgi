@@ -136,6 +136,7 @@ struct BoardTests {
 
     @Test func whatIsFarAwayNeedsNoPicture() throws {
         let model = try board()
+        model.boardShows(BoardView(center: CGPoint(x: 6000, y: 6000), zoom: 1))
         model.addWords("near", at: PageSpot(page: 0, point: CGPoint(x: 6000, y: 6000)))
         model.addWords("far", at: PageSpot(page: 0, point: CGPoint(x: 1000, y: 1000)))
         let view = screen(of: model)

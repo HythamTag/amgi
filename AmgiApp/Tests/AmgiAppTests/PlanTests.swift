@@ -163,7 +163,6 @@ struct PlanTests {
             )
         }
         let numbers = withDependencies {
-            $0.collectionStore = CollectionStore(profileID: { "test" })
             $0.deckClient.fetchTree = { tree }
             $0.deckClient.fetchDeckConfigContext = { _ in DeckConfigsForUpdate() }
             $0.deckClient.getDeckConfig = { _ in DeckConfig(id: DeckConfigID(1), name: "Default") }
@@ -173,7 +172,7 @@ struct PlanTests {
                 if search.isEmpty { graphs.reviews = ReviewCountsAndTimes(count: [0: .init(learn: 20)], time: [0: .init(learn: 400_000)]) }
                 return graphs
             }
-        } operation: { PlanNumbers() }
+        } operation: { withDependencies { $0.collectionStore = CollectionStore(profileID: { "test" }) } operation: { PlanNumbers() } }
         await numbers.load(folders: [folder], settings: [folder.id: SubjectSettings(deckID: 7)], days: StudyDays(), today: eve)
         #expect(numbers.error == nil)
         #expect(numbers.rows.map(\.name) == ["RL", "Spanish"])

@@ -200,7 +200,8 @@ struct CardPlaybackTests {
         try #require(try await wait {
             try await web.evaluateJavaScript("window.runs === 1 && getComputedStyle(document.body).paddingBottom === '136px'") as? Bool == true
         })
-        _ = try await web.evaluateJavaScript("window.scrollTo(0, 250)")
+        // A slow computer has not laid out the long card yet.
+        _ = try await wait { (try await web.evaluateJavaScript("window.scrollTo(0, 250); window.scrollY") as? Double ?? 0) > 0 }
         let offset = try #require(try await web.evaluateJavaScript("window.scrollY") as? Double)
         try #require(offset > 0)
         for (inset, expected) in [(20, 96), (180, 196), (0, 96)] {
