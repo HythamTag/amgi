@@ -315,9 +315,28 @@ extension DocumentModel {
             } else {
                 show(page: min(page, max(pageCount - 1, 0)))
             }
-        case .own(let page, let rect, let box, let derivation, _): go(to: page, rect: rect, box: box, derivation: derivation)
+        case .own(let page, let rect, let box, let derivation, _):
+            go(to: page, rect: rect, box: box, derivation: derivation)
+            if let words { Task { await markOwn(place, words: words) } }
         case .moment(let video, let time): startsVideo = VideoStart(name: video, time: time)
         }
+    }
+}
+
+extension DocumentModel {
+    /// The handwriting has to be read before the other places are known, so
+    /// the bar with "2 of 5" comes a moment after the page.
+    func markOwn(_ place: FoundPlace, words: String) async {
+        guard case .own(let page, let rect, let box, let derivation, _) = place.spot else { return }
+        await readInk()
+        let hits = find(words)
+        let first = hits.firstIndex { hit in
+            guard hit.page == page, hit.box == box, hit.derivation == derivation else { return false }
+            guard derivation == nil, let rect, let other = hit.rect else { return true }
+            return other.intersects(rect)
+        }
+        guard found == nil, let first else { return }
+        setFound(FoundWords(words: words, hits: hits, place: first), goes: false)
     }
 }
 

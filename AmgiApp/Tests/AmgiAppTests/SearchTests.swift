@@ -107,6 +107,24 @@ struct SearchTests {
         #expect(first == two.id)
     }
 
+    /// The bar with "1 of 2" also comes for own words, not only for slides.
+    @Test func ownWordsCanBeSteppedThrough() async throws {
+        let one = MapBox(title: "Policy gradient"), two = MapBox(title: "Gradient of a policy")
+        let map = try files.createMap("Both", in: subject) { map in
+            map.add(one, under: map.middle.id)
+            map.add(two, under: map.middle.id)
+        }
+        let query = try #require(SearchQuery("policy gradient")), found = await files.searchDocuments(in: [subject]).find(query)
+        let place = try #require(found.places[.own]?.last)
+        let model = DocumentModel(file: map, folder: files.writing(on: map, of: subject))
+        model.show(place, words: query.text)
+        await model.markOwn(place, words: query.text)
+        #expect(model.found?.hits.count == 2)
+        guard case .own(_, _, let box, _, _) = place.spot else { return }
+        #expect(model.found?.hit?.box == box)
+        #expect(model.map?.found == [one.id, two.id])
+    }
+
     @Test func handwritingOfAnUnknownPageLeadsNowhere() {
         let index = WritingIndex()
         #expect(index.own(["mean"], at: .zero, in: InkKey.sheet(UUID()).fileName) == nil)

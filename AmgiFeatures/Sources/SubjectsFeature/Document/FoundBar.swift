@@ -73,10 +73,11 @@ struct FoundBar: View {
 }
 
 extension DocumentModel {
-    func setFound(_ new: FoundWords?) {
+    /// - Parameter goes: not when the place is in sight already.
+    func setFound(_ new: FoundWords?, goes: Bool = true) {
         found = new
         map?.found = new.map { Set($0.hits.compactMap(\.box)) }.flatMap { $0.isEmpty ? nil : $0 }
-        guard let hit = new?.hit else { return }
+        guard goes, let hit = new?.hit else { return }
         go(to: hit.page, rect: hit.rect, box: hit.box, derivation: hit.derivation)
     }
 
