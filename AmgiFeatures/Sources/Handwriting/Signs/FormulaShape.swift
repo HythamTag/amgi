@@ -61,6 +61,58 @@ enum FormulaShape {
         return nil
     }
 
+    // MARK: Steps
+
+    /// Someone can write one line of a derivation alone, or one step of
+    /// "a = b = c".
+    static func steps(of signs: [String]) -> [[String]] {
+        let lines = Self.lines(of: signs)
+        return (lines.count > 1 ? lines : []) + lines.flatMap(equations)
+    }
+
+    /// Without the orders for standing below each other.
+    private static func lines(of signs: [String]) -> [[String]] {
+        var lines: [[String]] = [[]], inside: [String] = [], depth = 0
+        for sign in signs {
+            switch sign {
+            case let begin where begin.hasPrefix("\\begin{"): inside.append(String(begin.dropFirst(6)))
+            case let end where end.hasPrefix("\\end{"): _ = inside.popLast()
+            case "{": depth += 1
+            case "}": depth -= 1
+            default: break
+            }
+            // A matrix stays whole.
+            let isLoose = depth <= 0 && inside.allSatisfy(aligned.contains)
+            if isLoose, sign == "\\\\" {
+                lines.append([])
+            } else if !isLoose || !isOrder(sign) {
+                lines[lines.count - 1].append(sign)
+            }
+        }
+        return lines.filter { !$0.isEmpty }
+    }
+
+    private static func isOrder(_ sign: String) -> Bool { sign == "&" || aligned.contains { sign == "\\begin" + $0 || sign == "\\end" + $0 } }
+
+    private static let aligned: Set<String> = [
+        "{aligned}", "{align}", "{align*}", "{split}", "{gathered}", "{gather}", "{gather*}", "{eqnarray}", "{eqnarray*}", "{equation}", "{equation*}",
+    ]
+
+    /// Two sides at a time, when there are more.
+    private static func equations(_ line: [String]) -> [[String]] {
+        var sides: [ArraySlice<String>] = [], depth = 0, start = line.startIndex
+        for (place, sign) in line.enumerated() {
+            if ["{", "(", "[", "\\{", "\\left"].contains(sign) || sign.hasPrefix("\\begin{") { depth += 1 }
+            if ["}", ")", "]", "\\}", "\\right"].contains(sign) || sign.hasPrefix("\\end{") { depth -= 1 }
+            guard sign == "=", depth == 0 else { continue }
+            sides.append(line[start..<place])
+            start = place + 1
+        }
+        sides.append(line[start...])
+        guard sides.count > 2 else { return [] }
+        return zip(sides, sides.dropFirst()).map { $0 + ["="] + $1 }
+    }
+
     private static let silent: Set<String> = [
         "{", "}", "~", "\\left", "\\right", "\\middle", "\\big", "\\Big", "\\bigg", "\\Bigg", "\\bigl", "\\bigr", "\\Bigl", "\\Bigr", "\\biggl", "\\biggr",
         "\\Biggl", "\\Biggr", "\\bigm", "\\displaystyle", "\\textstyle", "\\scriptstyle", "\\limits", "\\nolimits", "\\,", "\\;", "\\:", "\\!", "\\ ", "\\>",

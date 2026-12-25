@@ -38,16 +38,22 @@ package struct KnownFormulas: Sendable {
 
     package mutating func add(_ texts: some Sequence<String>) {
         for tex in texts {
-            let shape = FormulaShape.of(TeXSigns.split(tex))
-            guard Self.lengths.contains(shape.count) else { continue }
-            let signs = shape.map { sign in
-                let number = numbers[sign.text] ?? Int32(numbers.count)
-                numbers[sign.text] = number
-                return number
-            }
-            guard known.insert(signs).inserted else { continue }
-            entries.append(Entry(tex: tex.trimmingCharacters(in: .whitespacesAndNewlines), signs: signs, bag: signs.sorted()))
+            let signs = TeXSigns.split(tex)
+            add(signs, tex.trimmingCharacters(in: .whitespacesAndNewlines))
+            for step in FormulaShape.steps(of: signs) { add(step, TeXSigns.joined(step)) }
         }
+    }
+
+    private mutating func add(_ signs: [String], _ tex: String) {
+        let shape = FormulaShape.of(signs)
+        guard Self.lengths.contains(shape.count) else { return }
+        let signs = shape.map { sign in
+            let number = numbers[sign.text] ?? Int32(numbers.count)
+            numbers[sign.text] = number
+            return number
+        }
+        guard known.insert(signs).inserted else { return }
+        entries.append(Entry(tex: tex, signs: signs, bag: signs.sorted()))
     }
 
     // MARK: Which one is meant

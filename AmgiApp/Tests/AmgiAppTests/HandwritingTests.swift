@@ -192,6 +192,17 @@ struct HandwritingTests {
         #expect(FormulaShape.of(TeXSigns.split(one)).map(\.text) == FormulaShape.of(TeXSigns.split(other)).map(\.text))
     }
 
+    @Test func everyStepOfADerivationIsKnown() {
+        func steps(_ tex: String) -> [String] { FormulaShape.steps(of: TeXSigns.split(tex)).map { $0.joined(separator: " ") } }
+        #expect(steps(#"\begin{aligned} a &= b \\ &= c+d \end{aligned}"#) == ["a = b", "= c + d"])
+        #expect(steps("a=b=c") == ["a = b", "b = c"])
+        #expect(steps("a=b").isEmpty)
+        // Not between brackets, and a matrix stays whole.
+        #expect(steps("P(X=x)=p").isEmpty)
+        #expect(steps(#"A=\begin{pmatrix}1&2\\3&4\end{pmatrix}"#).isEmpty)
+        #expect(KnownFormulas(["V=r+W=r+U"]).nearest(to: read("r+W=r+U")).first?.distance == 0)
+    }
+
     @Test func aFormulaOfACardIsSure() {
         #expect(known.count == 2)
         let signs = known.fitted(read(#"V ( s ) = \sum _ { a } \pi ( a | s ) Q ( s , a )"#, unsure: [#"\pi"#: 0.3]))
