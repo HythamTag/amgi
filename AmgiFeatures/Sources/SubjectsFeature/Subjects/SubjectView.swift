@@ -85,6 +85,8 @@ package struct SubjectView: View {
             }
         }
         .onAppear(perform: load)
+        // A file can go to another folder, and come from one.
+        .onChange(of: store.moves) { contents = files.contents(of: subject) }
         .task(id: DeckKey(generation: collection.generation, deckID: settings.deckID)) { await loadDeck() }
         .onChange(of: scenePhase) { _, phase in
             // The Files app can add PDFs too.
@@ -352,6 +354,11 @@ package struct SubjectView: View {
                     newName = file.name
                     renamed = file
                 }
+                if store.subjects.count > 1 {
+                    Menu(L("Move To"), systemImage: "folder") {
+                        MoveItems(store: store, file: file, from: subject) { error = $0 }
+                    }
+                }
                 if file.isNotebook {
                     Button(L("Make a Copy"), systemImage: "plus.square.on.square") { perform { _ = try files.copy(file, of: subject) } }
                         .accessibilityIdentifier("subjects.copy")
@@ -442,8 +449,7 @@ package struct SubjectView: View {
 
     private func rename(_ file: SubjectFile) {
         perform {
-            let new = try files.rename(file, to: newName, of: subject)
-            store.recent.renamed(file, to: new, in: subject)
+            try store.rename(file, to: newName, of: subject)
         }
     }
 

@@ -34,7 +34,7 @@ extension FolderStore {
     private func open(_ source: PageItem.Source, besides openNow: [DocumentModel]) throws -> DocumentModel {
         // What is open may not have its identity on disk yet.
         openNow.forEach { $0.save() }
-        guard let (subject, file) = files.find(source, in: subjects) else { throw SubjectFileError.gone(source.name) }
+        guard let (subject, file) = files.find(source, in: places) else { throw SubjectFileError.gone(source.name) }
         let model = try openNow.first { $0.subject == subject.id && $0.file.id == file.id } ?? open(file, of: subject)
         model.show(source)
         return model

@@ -462,6 +462,28 @@
           }
         }
       }
+    },
+    "%lld notes wait" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note waits"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes wait"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

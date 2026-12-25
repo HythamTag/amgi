@@ -58,6 +58,36 @@ struct FolderTile: View {
     }
 }
 
+/// The quick notes, beside the folders they can go to.
+struct UnsortedTile: View {
+    let count: Int
+
+    @Environment(\.palette) private var palette
+    @ScaledMetric(relativeTo: .largeTitle) private var symbolSize = 62.0
+
+    var body: some View {
+        VStack(spacing: AmgiSpacing.sm) {
+            Image(systemName: "tray.full.fill")
+                .resizable()
+                .scaledToFit()
+                .frame(height: symbolSize)
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityHidden(true)
+            Text("Not Sorted", bundle: .module)
+                .amgiFont(.bodyEmphasis)
+                .foregroundStyle(palette.textPrimary)
+            Text("\(count) notes wait", bundle: .module)
+                .amgiFont(.caption)
+                .foregroundStyle(palette.textSecondary)
+        }
+        .padding(AmgiSpacing.md)
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.unsorted")
+    }
+}
+
 enum ExamText {
     /// Beside the date: how much time is left.
     static func left(_ exam: Date, now: Date = .now) -> String {
@@ -92,7 +122,7 @@ struct LastOpened: Identifiable {
 
     @MainActor
     static func load(from store: FolderStore) -> [LastOpened] {
-        let folders = Dictionary(uniqueKeysWithValues: store.subjects.map { ($0.id, $0) })
+        let folders = Dictionary(uniqueKeysWithValues: store.places.map { ($0.id, $0) })
         var contents: [Subject.ID: SubjectContents] = [:]
         return store.recent.entries.compactMap { entry in
             guard let subject = folders[entry.folder] else { return nil }

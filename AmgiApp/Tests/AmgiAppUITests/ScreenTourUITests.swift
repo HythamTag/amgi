@@ -392,6 +392,27 @@ final class ScreenTourUITests: XCTestCase {
 
     /// Plans a lecture over several days, does the first part, and makes a day
     /// free.
+    func testQuickNote() {
+        launch(.landscapeLeft, .light)
+        tap(app.buttons["home.quick"].firstMatch)
+        shot("quick-1-empty", settle: 3)
+        let paper = app.scrollViews["subjects.paper"].firstMatch
+        if paper.waitForExistence(timeout: 5) {
+            let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2))
+            start.press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3)))
+        }
+        shot("quick-2-written")
+        tap(app.buttons["quick.folder"].firstMatch)
+        shot("quick-3-folders")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+        tap(app.buttons["quick.done"].firstMatch)
+        shot("quick-4-home", settle: 2)
+        open("Not Sorted")
+        shot("quick-5-not-sorted", settle: 3)
+        tap(app.buttons["quick.move"].firstMatch)
+        shot("quick-6-move")
+    }
+
     func testPlan() {
         launch(.landscapeLeft, .light)
         open("Plan")

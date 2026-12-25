@@ -122,6 +122,17 @@ struct StudyPlan: Codable, Equatable, Sendable {
         }
     }
 
+    /// A file got another name or another folder.
+    mutating func move(_ file: SubjectFile, in from: Subject, to new: SubjectFile, in to: Subject) {
+        for index in tasks.indices {
+            guard let source = tasks[index].source, source.subject == from.id, source.file == file.id else { continue }
+            tasks[index].source?.subject = to.id
+            tasks[index].source?.file = new.id
+            tasks[index].source?.name = new.name
+            tasks[index].subject = to.id
+        }
+    }
+
     mutating func remove(folder: String) {
         tasks.removeAll { $0.subject == folder }
     }

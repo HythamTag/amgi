@@ -72,6 +72,13 @@ final class CardMakerModel: Identifiable {
         }
     }
 
+    /// Of something written: it is the answer, and the question is typed.
+    init(deckID: DeckID?, ink: PKDrawing) {
+        preferredDeck = deckID
+        answerInk = ink
+        loadPicture = nil
+    }
+
     /// Of a box on a map.
     init(deckID: DeckID?, box: MapBox, folder: URL) {
         preferredDeck = deckID

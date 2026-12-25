@@ -83,6 +83,8 @@ enum SubjectFileError: LocalizedError {
 /// up in the Files app and people can put PDFs in it themselves.
 struct SubjectFiles: Sendable {
     static let writingFolder = "Amgi Writing"
+    /// For quick notes. It is a folder like the others, only never shown as one.
+    static let unsortedFolder = "Not Sorted"
     static let notebooksFolder = "Notebooks"
     /// A notebook is a folder. The Files app shows it as one file.
     static let notebookExtension = "amginotebook"
@@ -99,13 +101,15 @@ struct SubjectFiles: Sendable {
         self.root = root
     }
 
+    var unsorted: Subject { Subject(url: root.appending(path: Self.unsortedFolder, directoryHint: .isDirectory)) }
+
     // MARK: Subjects
 
     func subjects() throws -> [Subject] {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return try FileManager.default
             .contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)
-            .filter(isFolder)
+            .filter { isFolder($0) && $0.lastPathComponent != Self.unsortedFolder }
             .map { Subject(url: $0) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
@@ -214,12 +218,54 @@ struct SubjectFiles: Sendable {
         return renamed
     }
 
+    /// Into another folder, with everything written on it. A PDF goes where the
+    /// PDFs of the same kind are, when there is such a place.
+    func move(_ file: SubjectFile, from: Subject, to: Subject) throws -> SubjectFile {
+        guard from != to else { return file }
+        let place = file.isNotebook ? Self.notebooksFolder : file.folder
+        let kept = to.url.appending(path: place, directoryHint: .isDirectory)
+        let folder = file.isNotebook || place.isEmpty || isFolder(kept) ? place : ""
+        let target = folder.isEmpty ? to.url : kept
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        // Writing of a document that is gone must not end up on this one.
+        let url = Self.freeURL(file.name, file.url.pathExtension, in: target) { url in
+            let writing = writing(on: SubjectFile(url: url, folder: folder), of: to).url
+            return !FileManager.default.fileExists(atPath: writing.path)
+        }
+        let new = SubjectFile(url: url, folder: folder)
+        let oldWriting = writing(on: file, of: from).url, newWriting = writing(on: new, of: to).url
+        let hasWriting = !file.isNotebook && FileManager.default.fileExists(atPath: oldWriting.path)
+        if hasWriting {
+            try FileManager.default.createDirectory(at: newWriting.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
+        try FileManager.default.moveItem(at: file.url, to: new.url)
+        guard hasWriting else { return new }
+        do {
+            try FileManager.default.moveItem(at: oldWriting, to: newWriting)
+        } catch {
+            try? FileManager.default.moveItem(at: new.url, to: file.url)
+            throw error
+        }
+        return new
+    }
+
     /// The folder with the ink. A notebook is that folder itself.
     func writing(on file: SubjectFile, of subject: Subject) -> WritingFolder {
         if file.isNotebook { return WritingFolder(url: file.url) }
         var url = subject.url.appending(path: Self.writingFolder, directoryHint: .isDirectory)
         if !file.folder.isEmpty { url.append(path: file.folder, directoryHint: .isDirectory) }
         return WritingFolder(url: url.appending(path: file.url.lastPathComponent, directoryHint: .isDirectory))
+    }
+
+    /// Quick notes and other files without a folder, the newest first.
+    func unsortedFiles() -> [SubjectFile] {
+        let contents = contents(of: unsorted)
+        return (contents.notebooks + contents.documents).map { ($0, changed($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
+    }
+
+    func changed(_ file: SubjectFile) -> Date {
+        let url = file.isNotebook ? file.url.appending(path: "index.json") : file.url
+        return (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
     }
 
     // MARK: Notebooks
@@ -314,7 +360,8 @@ struct SubjectFiles: Sendable {
     private func newFolder(_ name: String) throws -> URL {
         guard let name = Self.cleaned(name) else { throw SubjectFileError.emptyName }
         let url = root.appending(path: name, directoryHint: .isDirectory)
-        guard !FileManager.default.fileExists(atPath: url.path) else { throw SubjectFileError.nameTaken(name) }
+        let isReserved = name.localizedCaseInsensitiveCompare(Self.unsortedFolder) == .orderedSame
+        guard !isReserved, !FileManager.default.fileExists(atPath: url.path) else { throw SubjectFileError.nameTaken(name) }
         return url
     }
 
@@ -355,10 +402,12 @@ struct SubjectFiles: Sendable {
         try FileManager.default.copyItem(at: source, to: Self.freeURL(name, "pdf", in: folder))
     }
 
-    static func freeURL(_ name: String, _ pathExtension: String, in folder: URL) -> URL {
+    static func freeURL(
+        _ name: String, _ pathExtension: String, in folder: URL, isFree: (URL) -> Bool = { _ in true }
+    ) -> URL {
         var url = folder.appending(path: "\(name).\(pathExtension)")
         var number = 2
-        while FileManager.default.fileExists(atPath: url.path) {
+        while FileManager.default.fileExists(atPath: url.path) || !isFree(url) {
             url = folder.appending(path: "\(name) \(number).\(pathExtension)")
             number += 1
         }

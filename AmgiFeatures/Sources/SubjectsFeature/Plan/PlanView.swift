@@ -178,7 +178,7 @@ extension FolderStore {
     /// The document of a task, at its first page.
     func open(_ task: PlanTask) throws -> DocumentModel? {
         guard let source = task.source else { return nil }
-        guard let (subject, file) = files.find(source, in: subjects) else { throw SubjectFileError.gone(source.name) }
+        guard let (subject, file) = files.find(source, in: places) else { throw SubjectFileError.gone(source.name) }
         let model = try open(file, of: subject)
         // The place where someone stopped, when it is inside the task.
         if task.pages?.contains(model.currentPage) != true { model.show(source) }

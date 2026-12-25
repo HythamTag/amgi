@@ -1,8 +1,10 @@
 import AnkiClients
 import AnkiKit
+import AppCore
 import AppShared
 import Dependencies
 import Foundation
+import PencilKit
 import Testing
 import Theme
 @testable import SubjectsFeature
@@ -113,6 +115,111 @@ struct HomeTests {
         store.delete(renamed)
         #expect(store.subjects.isEmpty)
         #expect(store.recent.entries.isEmpty)
+    }
+
+    // MARK: Quick notes
+
+    private var line: PKDrawing {
+        let points = (0..<5).map { index in
+            PKStrokePoint(
+                location: CGPoint(x: 100 + Double(index) * 40, y: 1800), timeOffset: Double(index) / 60, size: CGSize(width: 3, height: 3),
+                opacity: 1, force: 1, azimuth: 0, altitude: .pi / 2
+            )
+        }
+        return PKDrawing(strokes: [PKStroke(ink: PKInk(.pen, color: .black), path: PKStrokePath(controlPoints: points, creationDate: .now))])
+    }
+
+    private func quickNote(_ store: FolderStore) throws -> QuickNoteModel {
+        let defaults = try #require(UserDefaults(suiteName: "HomeTests.\(UUID().uuidString)"))
+        return QuickNoteModel(store: store, tools: WritingTools(defaults: defaults, supportsPencil: true))
+    }
+
+    @Test func aQuickNoteWaitsForItsFolder() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try store.files.create("RL")
+        store.load()
+        #expect(store.unsorted.isEmpty)
+
+        let empty = try quickNote(store)
+        empty.write(PKDrawing())
+        #expect(empty.finish() && empty.document == nil)
+        #expect(!FileManager.default.fileExists(atPath: store.files.unsorted.url.path))
+
+        let note = try quickNote(store)
+        note.write(line)
+        // It is on disk before anyone says "Done".
+        #expect(note.document != nil && !note.isEmpty)
+        note.save()
+        #expect(store.files.unsortedFiles().count == 1)
+        #expect(note.finish())
+        let waiting = try #require(store.unsorted.first)
+        #expect(store.unsortedCount == 1)
+        // It is no folder of its own, and its page holds all lines.
+        #expect(store.subjects.map(\.id) == [folder.id])
+        let page = try #require(store.files.writing(on: waiting, of: store.files.unsorted).loadIndex().notebook?.pages.first)
+        #expect(page.height > 1800)
+
+        _ = try store.open(waiting, of: store.files.unsorted)
+        store.plan.change {
+            var task = PlanTask(kind: .read, day: .today(), minutes: 5)
+            task.source = PageItem.Source(
+                subject: store.files.unsorted.id, file: waiting.id, name: waiting.name, page: 0, sheet: nil, rect: .zero, document: nil, box: nil
+            )
+            $0.set(task)
+        }
+        let moved = try store.move(waiting, from: store.files.unsorted, to: folder)
+        store.load()
+        #expect(store.unsorted.isEmpty)
+        #expect(store.files.contents(of: folder).notebooks.map(\.id) == [moved.id])
+        #expect(LastOpened.load(from: store).map(\.subject.id) == [folder.id])
+        #expect(store.plan.plan.tasks.first?.source?.file == moved.id)
+        #expect(store.plan.plan.tasks.first?.subject == folder.id)
+        #expect(store.files.writing(on: moved, of: folder).ink(note.document?.key(of: 0) ?? .page(0)) != nil)
+
+        // One that is wiped out again leaves nothing behind.
+        let wiped = try quickNote(store)
+        wiped.write(line)
+        wiped.write(PKDrawing())
+        #expect(wiped.finish())
+        #expect(store.unsorted.isEmpty)
+        // Straight into a folder.
+        let direct = try quickNote(store)
+        direct.write(line)
+        direct.folder = folder.id
+        #expect(direct.finish())
+        #expect(store.unsorted.isEmpty && store.files.contents(of: folder).notebooks.count == 2)
+        #expect(throws: SubjectFileError.self) { try store.files.create("not sorted") }
+    }
+
+    @Test func aMovedPDFTakesItsWritingAlong() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let from = try store.files.create("A"), to = try store.files.create("B")
+        let week = from.url.appending(path: "Week 1", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: week, withIntermediateDirectories: true)
+        try Data("pdf".utf8).write(to: week.appending(path: "01.pdf"))
+        store.load()
+        let file = try #require(store.files.contents(of: from).documents.first)
+        #expect(file.folder == "Week 1")
+        try store.files.writing(on: file, of: from).save(Data("ink".utf8), for: .page(0))
+        // Cards point at it, and at something else.
+        let identity = try store.files.makeIdentity(of: file, in: from)
+        func slide(_ document: UUID) -> CardLinks.Choice {
+            .slide(PageItem.Source(subject: "A", file: file.id, name: file.name, page: 0, sheet: nil, rect: .zero, document: document, box: nil))
+        }
+        try store.files.changeLink(of: NoteID(1), in: from, to: slide(identity))
+        try store.files.changeLink(of: NoteID(2), in: from, to: slide(UUID()))
+        let moved = try store.move(file, from: from, to: to)
+        // The other folder has no "Week 1".
+        #expect(moved.id == "/01.pdf")
+        #expect(store.files.contents(of: from).documents.isEmpty)
+        #expect(store.files.contents(of: to).documents.map(\.id) == [moved.id])
+        #expect(store.files.writing(on: moved, of: to).ink(.page(0)) == Data("ink".utf8))
+        #expect(!FileManager.default.fileExists(atPath: store.files.writing(on: file, of: from).url.path))
+        #expect(store.moves == 1)
+        #expect(store.files.links(of: to).all == [NoteID(1): slide(identity)])
+        #expect(store.files.links(of: from).all.count == 2)
     }
 
     @Test func aNameThatIsTakenIsRefused() throws {

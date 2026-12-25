@@ -68,6 +68,19 @@ extension SubjectFiles {
         try save(links, of: subject)
     }
 
+    /// The cards of a document that came from another folder. They stay in the
+    /// list of that one too: its deck has them.
+    func takeLinks(to file: SubjectFile, from old: Subject, to new: Subject) throws {
+        guard let identity = identity(of: file, in: new) else { return }
+        var links = links(of: new)
+        let before = links
+        for (note, choice) in self.links(of: old).all where links[note] == nil {
+            guard case .slide(let source) = choice, source.document == identity else { continue }
+            links[note] = choice
+        }
+        if links != before { try save(links, of: new) }
+    }
+
     /// The document that a source names, also after it got another name or
     /// another folder: its writing went along, and the identity is in there.
     func find(_ source: PageItem.Source, in subjects: [Subject]) -> (subject: Subject, file: SubjectFile)? {

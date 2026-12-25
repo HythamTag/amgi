@@ -18,6 +18,7 @@ package struct HomeView: View {
     private let onOpenFolder: (Subject) -> Void
     private let onImportDeck: () -> Void
     private let onPlan: () -> Void
+    private let onUnsorted: () -> Void
     /// Where Settings has no place of its own.
     private let onSettings: (() -> Void)?
 
@@ -26,6 +27,7 @@ package struct HomeView: View {
     @State private var opened: DocumentModel?
     @State private var error: String?
     @State private var newTask: PlanTaskDraft?
+    @State private var writes = false
     @State private var numbers = PlanNumbers()
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -33,13 +35,14 @@ package struct HomeView: View {
     package init(
         store: FolderStore, onStudy: @escaping (DeckID) -> Void,
         onOpenFolder: @escaping (Subject) -> Void, onImportDeck: @escaping () -> Void,
-        onPlan: @escaping () -> Void, onSettings: (() -> Void)? = nil
+        onPlan: @escaping () -> Void, onUnsorted: @escaping () -> Void, onSettings: (() -> Void)? = nil
     ) {
         self.store = store
         self.onStudy = onStudy
         self.onOpenFolder = onOpenFolder
         self.onImportDeck = onImportDeck
         self.onPlan = onPlan
+        self.onUnsorted = onUnsorted
         self.onSettings = onSettings
     }
 
@@ -73,6 +76,10 @@ package struct HomeView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
+                Button(L("Quick Note"), systemImage: "square.and.pencil") { writes = true }
+                    .accessibilityIdentifier("home.quick")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button(L("Something to Do…"), systemImage: "checklist") { newTask = .new(on: .today()) }
                     Button(L("New Folder…"), systemImage: "folder.badge.plus") { store.startNew() }
@@ -91,6 +98,7 @@ package struct HomeView: View {
             await model.load(folders: store.subjects, settings: store.settings)
         }
         .covers(with: $opened, onClose: reload, onStudy: onStudy)
+        .sheet(isPresented: $writes, onDismiss: reload) { QuickNoteSheet(store: store) }
         .sheet(item: $newTask) { TaskSheet(store: store, numbers: numbers, draft: $0) }
         .subjectError($error)
         .planError(store.plan)
@@ -225,6 +233,10 @@ package struct HomeView: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu { FolderMenuItems(store: store, subject: subject) }
+                    }
+                    if store.unsortedCount > 0 {
+                        Button(action: onUnsorted) { UnsortedTile(count: store.unsortedCount) }
+                            .buttonStyle(.plain)
                     }
                 }
             }

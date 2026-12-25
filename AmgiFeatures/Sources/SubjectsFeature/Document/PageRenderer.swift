@@ -149,6 +149,18 @@ actor PageRenderer {
         )
     }
 
+    /// What is on the first page of a notebook, without the empty paper.
+    func content(of file: SubjectFile, in folder: WritingFolder, pixels: CGFloat) -> UIImage? {
+        let index = folder.loadIndex()
+        guard let page = index.notebook?.pages.first else { return nil }
+        let ink = folder.ink(index.key(of: 0))
+        guard let content = index.contentRect(of: 0, ink: ink.flatMap { try? PKDrawing(data: $0) }) else { return nil }
+        return image(
+            of: index.fullLook(of: 0, size: page.size, document: file.url, folder: folder.url),
+            region: content.insetBy(dx: -20, dy: -20), pixels: pixels, ink: ink
+        )
+    }
+
     /// The page that was open last, without opening the whole document.
     func lastPage(of file: SubjectFile, in folder: WritingFolder, pixels: CGFloat) -> UIImage? {
         let index = folder.loadIndex()

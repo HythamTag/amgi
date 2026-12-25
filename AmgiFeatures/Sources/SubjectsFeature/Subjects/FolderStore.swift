@@ -19,11 +19,17 @@ package final class FolderStore {
     }
 
     package private(set) var subjects: [Subject] = []
+    /// Quick notes that wait for a folder, the newest first.
+    private(set) var unsorted: [SubjectFile] = []
+    package var unsortedCount: Int { unsorted.count }
     private(set) var settings: [Subject.ID: SubjectSettings] = [:]
     let files: SubjectFiles
     let recent: RecentFiles
     /// What someone wants to do on which day.
     package let plan: PlanStore
+
+    /// Counts the files that went to another folder.
+    private(set) var moves = 0
 
     /// The questions that are open now; `folderQuestions` shows them.
     var naming: Naming?
@@ -49,6 +55,7 @@ package final class FolderStore {
             let found = try files.subjects()
             settings = Dictionary(uniqueKeysWithValues: found.map { ($0.id, files.settings(of: $0)) })
             subjects = found
+            unsorted = files.unsortedFiles()
         } catch {
             self.error = error.localizedDescription
         }
@@ -65,6 +72,27 @@ package final class FolderStore {
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// Every place where a document can be.
+    var places: [Subject] { subjects + [files.unsorted] }
+
+    // MARK: Files
+
+    /// It stays in the list of the last files, and in the plan.
+    func move(_ file: SubjectFile, from: Subject, to: Subject) throws -> SubjectFile {
+        let new = try files.move(file, from: from, to: to)
+        try files.takeLinks(to: new, from: from, to: to)
+        recent.moved(file, in: from, to: new, in: to)
+        plan.change { $0.move(file, in: from, to: new, in: to) }
+        moves += 1
+        return new
+    }
+
+    func rename(_ file: SubjectFile, to name: String, of subject: Subject) throws {
+        let new = try files.rename(file, to: name, of: subject)
+        recent.moved(file, in: subject, to: new, in: subject)
+        plan.change { $0.move(file, in: subject, to: new, in: subject) }
     }
 
     // MARK: Decks of folders
@@ -183,9 +211,9 @@ struct RecentFiles: @unchecked Sendable {
     }
 
     /// Its place in the list stays.
-    func renamed(_ file: SubjectFile, to new: SubjectFile, in subject: Subject) {
-        let old = Entry(folder: subject.id, file: file.id)
-        save(entries.map { $0 == old ? Entry(folder: subject.id, file: new.id) : $0 })
+    func moved(_ file: SubjectFile, in from: Subject, to new: SubjectFile, in to: Subject) {
+        let old = Entry(folder: from.id, file: file.id)
+        save(entries.map { $0 == old ? Entry(folder: to.id, file: new.id) : $0 })
     }
 
     func remove(folder: String) { save(entries.filter { $0.folder != folder }) }

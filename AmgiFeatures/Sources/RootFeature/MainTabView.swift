@@ -40,6 +40,8 @@ struct MainTabView: View {
     private enum Place: Hashable {
         case home, plan, decks, cards, read, stats, settings
         case folder(Subject.ID)
+        /// Quick notes without a folder.
+        case unsorted
     }
 
     @State private var selection: Place = .home
@@ -108,6 +110,9 @@ struct MainTabView: View {
             if case .folder(let id) = selection {
                 selection = .home
                 if let folder = folders.subjects.first(where: { $0.id == id }) { showOnHome(folder) }
+            } else if selection == .unsorted {
+                selection = .home
+                openUnsorted()
             } else if selection == .settings {
                 selection = .home
                 showsSettings = true
@@ -125,10 +130,22 @@ struct MainTabView: View {
         NavigationStack(path: $homePath) {
             HomeView(
                 store: folders, onStudy: onStudy, onOpenFolder: open, onImportDeck: onImport,
-                onPlan: { selection = .plan }, onSettings: sizeClass == .compact ? { openSettings() } : nil
+                onPlan: { selection = .plan }, onUnsorted: openUnsorted, onSettings: sizeClass == .compact ? { openSettings() } : nil
             )
             .navigationDestination(for: Subject.self) { folderPage($0) }
+            .navigationDestination(for: Unsorted.self) { _ in unsortedPage }
         }
+    }
+
+    /// On iPhone the quick notes open on top of Home, as the folders do.
+    private struct Unsorted: Hashable {}
+
+    private var unsortedPage: some View { UnsortedView(store: folders, onStudy: onStudy) }
+
+    private func openUnsorted() {
+        guard sizeClass == .compact else { return selection = .unsorted }
+        lastHomeFolder = nil
+        homePath = NavigationPath([Unsorted()])
     }
 
     private func settings(onDone: (() -> Void)?) -> some View {
@@ -148,6 +165,10 @@ struct MainTabView: View {
                 }
                 .contextMenu { FolderMenuItems(store: folders, subject: subject) }
             }
+            Tab(L("Not Sorted"), systemImage: "tray", value: Place.unsorted) {
+                NavigationStack { unsortedPage }
+            }
+            .badge(folders.unsortedCount)
         } header: {
             Text("Folders", bundle: .module)
         }

@@ -249,7 +249,7 @@ struct TaskSheet: View {
         case .new: break
         case .file(let file, let subject): choose(file, of: subject)
         case .change(let task):
-            guard let source = task.source, let (subject, file) = store.files.find(source, in: store.subjects) else { return }
+            guard let source = task.source, let (subject, file) = store.files.find(source, in: store.places) else { return }
             pageCount = store.files.pageCount(of: file, in: subject)
             last = Int32(clamping: (task.lastPage ?? (pageCount ?? 1) - 1) + 1)
             first = Int32(clamping: min(source.page + 1, Int(last)))
