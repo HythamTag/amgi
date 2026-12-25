@@ -145,6 +145,31 @@ final class DocumentCards {
         await sort(for: model)
     }
 
+    /// They come tomorrow, whatever their plan was. Paused ones stay paused.
+    /// Returns how many cards that are.
+    func askTomorrow(_ notes: [NoteID]) async -> Int? {
+        do {
+            let ids = try await cardClient.search("nid:" + notes.map { String($0.rawValue) }.joined(separator: ",") + " -is:suspended")
+            if !ids.isEmpty {
+                try await cardClient.change(.setDueDate("1"), ids)
+                store.apply(CollectionChanges(card: true, studyQueues: true))
+            }
+            return ids.count
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
+    }
+
+    func undoLast() async {
+        do {
+            try await cardClient.undoLast()
+            store.apply(CollectionChanges(card: true, studyQueues: true))
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
     /// A deck with only these cards, for one round.
     func study(_ notes: [NoteID]) async -> DeckID? {
         do {

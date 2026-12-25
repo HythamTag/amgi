@@ -242,6 +242,50 @@
           }
         }
       }
+    },
+    "%lld cards come tomorrow" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card comes tomorrow"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards come tomorrow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Study the %lld Cards of This Map" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Study the %lld Card of This Map"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Study the %lld Cards of This Map"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

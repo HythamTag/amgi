@@ -10,6 +10,8 @@ import UI
 /// While someone tests themselves on a map.
 struct MapTestBar: View {
     let map: MapModel
+    /// `nil` without cards.
+    let onTomorrow: (([Int64]) -> Void)?
 
     @Environment(\.palette) private var palette
 
@@ -22,7 +24,7 @@ struct MapTestBar: View {
                         .foregroundStyle(palette.textPrimary)
                         .padding(AmgiSpacing.lg)
                 } else if test.isOver {
-                    MapTestResult(map: map, test: test)
+                    MapTestResult(map: map, test: test, onTomorrow: onTomorrow)
                 } else if let open = map.map[test.open] {
                     question(open)
                 } else {
@@ -79,11 +81,14 @@ struct MapTestBar: View {
 private struct MapTestResult: View {
     let map: MapModel
     let test: MapTest
+    let onTomorrow: (([Int64]) -> Void)?
 
+    /// Once is enough.
+    @State private var hasAsked = false
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let missed = test.missed(on: map.map)
+        let missed = test.missed(on: map.map), cards = map.cards(in: Set(missed.map(\.id)))
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
             Text("\(test.known) of \(test.asked.count) known", bundle: .module)
                 .amgiFont(.sectionHeading)
@@ -111,6 +116,17 @@ private struct MapTestResult: View {
                 }
                 .buttonStyle(AmgiPrimaryButtonStyle())
                 .accessibilityIdentifier("map.test.again")
+                if let onTomorrow, !cards.isEmpty {
+                    Button {
+                        hasAsked = true
+                        onTomorrow(cards)
+                    } label: {
+                        Label(L("Ask Me Their Cards Tomorrow"), systemImage: "calendar").frame(maxWidth: .infinity, minHeight: 32)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(hasAsked)
+                    .accessibilityIdentifier("map.test.tomorrow")
+                }
             }
             Button { map.setTest(MapTest(of: map.map)) } label: {
                 Text("Test All Again", bundle: .module).frame(maxWidth: .infinity, minHeight: 44)

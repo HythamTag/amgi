@@ -16,6 +16,7 @@ struct MapBar: View {
     /// `nil` where a round of cards can't start.
     let onStudy: ((Set<UUID>) -> Void)?
     let onPaper: () -> Void
+    let onTomorrow: (([Int64]) -> Void)?
 
     @State private var panel: Panel?
     @Environment(\.palette) private var palette
@@ -23,7 +24,7 @@ struct MapBar: View {
     var body: some View {
         Group {
             if map.test != nil {
-                MapTestBar(map: map)
+                MapTestBar(map: map, onTomorrow: onTomorrow)
             } else if let question = map.question {
                 MapDropBar(map: map, question: question)
             } else {
@@ -172,7 +173,7 @@ struct MapBarLabel: View {
     }
 }
 
-private struct MapBarButton: View {
+struct MapBarButton: View {
     let title: String
     let symbol: String
     var isDestructive = false

@@ -25,6 +25,7 @@ struct MapChrome: ViewModifier {
     let onPaper: () -> Void
     let onCard: (MapBox) -> Void
     let onSlide: (PageItem.Source) -> Void
+    let onTomorrow: ([Int64]) -> Void
 
     @State private var wish: MapBoxWish?
     /// All cards of its lecture, by page.
@@ -37,7 +38,7 @@ struct MapChrome: ViewModifier {
     func body(content: Content) -> some View {
         if let map = model.map {
             content
-                .overlay(alignment: .top) { if !model.isLooping { hint(map) } }
+                .overlay(alignment: .top) { if !model.isLooping, model.found == nil { hint(map) } }
                 .overlay(alignment: .bottom) { controls(map) }
                 .overlay(alignment: .bottomLeading) { if sizeClass != .compact { missingButton(map).padding(AmgiSpacing.md) } }
                 .sheet(isPresented: $showsMissing) {
@@ -82,7 +83,8 @@ struct MapChrome: ViewModifier {
                 .padding(.bottom, AmgiSpacing.md)
             if sizeClass == .compact { missingButton(map).padding(.bottom, AmgiSpacing.sm) }
             if model.mode != .write, !model.isLooping, map.naming == nil {
-                MapBar(model: model, map: map, onStudy: onStudy.map { start in { ids in study(map.cards(below: ids), start) } }, onPaper: onPaper)
+                MapBar(model: model, map: map, onStudy: onStudy.map { start in { ids in model.study(map.cards(below: ids), start) } }, onPaper: onPaper,
+                       onTomorrow: model.cards == nil ? nil : onTomorrow)
             }
         }
         .animation(AmgiMotion.momentum, value: map.note)
@@ -128,12 +130,6 @@ struct MapChrome: ViewModifier {
         map.setKnown(notes.all(of: map.map))
     }
 
-    private func study(_ notes: [Int64], _ start: @escaping (DeckID) -> Void) {
-        Task {
-            if let deck = await model.cards?.study(notes.map { NoteID($0) }) { start(deck) }
-        }
-    }
-
     // MARK: Wishes
 
     /// Only once the sheet is gone: nothing else can come before that.
@@ -143,10 +139,20 @@ struct MapChrome: ViewModifier {
         switch wish {
         case .slide(let source): onSlide(source)
         case .card(let box): onCard(map.map[box.id] ?? box)
-        case .study(let id): if let onStudy, let box = map.map[id] { study(box.cards, onStudy) }
-        case .connect(let id): map.connecting = id
+        case .study(let id): if let onStudy, let box = map.map[id] { model.study(box.cards, onStudy) }
+        case .connect(let id):
+            map.setStyle(.map)
+            map.connecting = id
         case .takeOff(let id): map.takeOff([id])
         case .line(let id): map.line = id
+        }
+    }
+}
+
+extension DocumentModel {
+    func study(_ notes: [Int64], _ start: @escaping (DeckID) -> Void) {
+        Task {
+            if let deck = await cards?.study(notes.map { NoteID($0) }) { start(deck) }
         }
     }
 }

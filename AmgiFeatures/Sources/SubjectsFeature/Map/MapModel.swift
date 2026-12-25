@@ -40,6 +40,7 @@ final class MapModel {
     var chosen: Set<UUID> = []
     /// Only to look at, such as beside a card.
     var isFixed = false
+    private(set) var style = MapStyle.map
     /// Every tap adds a box to the chosen ones, or takes it away.
     var isChoosing = false
     /// The next tap on a box draws a line to it from here.
@@ -54,6 +55,8 @@ final class MapModel {
     var opened: UUID?
     /// All others are pale.
     private(set) var focus: UUID?
+    /// The boxes with the words that someone looks for.
+    var found: Set<UUID>?
     /// How well someone knows the cards of each box.
     private(set) var known: [UUID: MapCards] = [:]
     /// In a test: what is still covered.
@@ -84,7 +87,7 @@ final class MapModel {
     var one: MapBox? { chosen.count == 1 ? map[chosen.first] : nil }
 
     /// What is not pale, or `nil` when nothing is.
-    var bright: Set<UUID>? { focus.map { Set(map.branch(of: $0).map(\.id)) } }
+    var bright: Set<UUID>? { found ?? focus.map { Set(map.branch(of: $0).map(\.id)) } }
 
     // MARK: Changes
 
@@ -261,6 +264,7 @@ final class MapModel {
     /// Goes to a box from a list.
     func choose(_ id: UUID) {
         stopChoosing()
+        guard map[id] != nil else { return }
         chosen = [id]
         show([id])
     }
@@ -297,6 +301,15 @@ final class MapModel {
 
     /// The middle has nobody beside it, so it gets a branch.
     func addNeighbour(of id: UUID) { begin { $0.add(MapBox(title: ""), beside: id) } }
+
+    /// In a list: the line after another one.
+    func addLine(after id: UUID) { begin { $0.addLine(after: id) } }
+
+    /// Moves a line. While someone types in it, that is one step for “Undo”
+    /// together with the words.
+    func arrange(_ id: UUID, _ change: (inout MindMap) -> Void) {
+        if naming?.box == id { apply(change) } else { self.change(change) }
+    }
 
     private func begin(_ add: (inout MindMap) -> UUID) {
         endNaming()
@@ -428,6 +441,18 @@ final class MapModel {
 
     // MARK: How it looks
 
+    /// Back on the map it shows the box that someone was at last.
+    func setStyle(_ new: MapStyle) {
+        guard new != style else { return }
+        endNaming()
+        let last = one?.id
+        isChoosing = false
+        connecting = nil
+        question = nil
+        style = new
+        if new == .map, let last { show([last]) } else { chosen = [] }
+    }
+
     /// - Parameter tint: `nil` for the colour of the box above.
     func setColour(_ tint: FolderTint?) {
         let ids = chosen
@@ -489,6 +514,12 @@ final class MapModel {
         return map.tops(of: ids).flatMap { map.branch(of: $0.id) }.flatMap(\.cards).filter { seen.insert($0).inserted }
     }
 
+    /// The cards of these boxes only.
+    func cards(in ids: Set<UUID>) -> [Int64] {
+        var seen: Set<Int64> = []
+        return map.boxes.filter { ids.contains($0.id) }.flatMap(\.cards).filter { seen.insert($0).inserted }
+    }
+
     func setKnown(_ new: [UUID: MapCards]) {
         guard new != known else { return }
         known = new
@@ -500,6 +531,8 @@ final class MapModel {
     /// Everything in the boxes is covered, and only the names are there.
     func setTest(_ new: MapTest?) {
         endNaming()
+        style = .map
+        found = nil
         chosen = []
         isChoosing = false
         connecting = nil

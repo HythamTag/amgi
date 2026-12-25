@@ -62,6 +62,8 @@ final class DocumentModel: Identifiable {
     private(set) var map: MapModel?
     /// The cards of its pages, when it is in a folder.
     var cards: DocumentCards?
+    /// What someone looked for, until they close it.
+    var found: FoundWords?
     /// The maps of its folder.
     @ObservationIgnored var maps: SubjectMaps?
     /// Opens the document that a piece is from.
@@ -264,6 +266,7 @@ final class DocumentModel: Identifiable {
         chosenItem = nil
         // Every test starts with everything hidden.
         liftedCovers = []
+        if new == .test { found = nil }
         map?.setTest(new == .test ? MapTest(of: index.map) : nil)
         updateTools()
     }

@@ -197,16 +197,20 @@ struct DocumentView: View {
                     ) { piece in
                         PieceMenu(isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, hasWriting: !model.writing(in: piece).isEmpty) { choose($0, for: piece) }
                     }
-                    .modifier(MapChrome(model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) }) {
-                        grant(.source($0))
-                    })
+                    .modifier(MapChrome(
+                        model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) },
+                        onSlide: { grant(.source($0)) }, onTomorrow: { askTomorrow($0) }
+                    ))
                     // On an iPhone the pens or the bar of a map lie along the
                     // lower edge.
                     .overlay(alignment: isWide || (model.mode != .write && (model.map == nil || sizeClass != .compact)) ? .bottomTrailing : .topTrailing) {
                         if model.isBoard, !model.isLooping { BoardZoomBar(model: model) }
                     }
                     .overlay(alignment: .top) { if model.isLooping { loopHint } }
-                    .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil { testHint } }
+                    .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil, model.found == nil { testHint } }
+                    .overlay(alignment: .top) {
+                        if let found = model.found, !model.isLooping { FoundBar(model: model, found: found) { show(.pages) } }
+                    }
                     if let derivation = model.openDerivation {
                         Divider()
                         DerivationPanel(model: model, derivation: derivation) { makeCard(from: derivation) }
@@ -215,6 +219,24 @@ struct DocumentView: View {
                 }
             }
             .ignoresSafeArea(edges: .bottom)
+            .accessibilityHidden(styled != nil)
+            // Outside, because its lines have to stay above the keyboard.
+            .overlay {
+                if let map = styled {
+                    MapStyleView(model: model, map: map, onStudy: onStudy.map { start in { model.study(map.cards(in: $0), start) } })
+                }
+            }
+        }
+    }
+
+    /// The map while it is a list or a wall.
+    private var styled: MapModel? { model.map.flatMap { $0.style == .map || model.mode != .read ? nil : $0 } }
+
+    private func askTomorrow(_ notes: [Int64]) {
+        guard let cards = model.cards else { return }
+        Task {
+            guard let count = await cards.askTomorrow(notes.map { NoteID($0) }) else { return }
+            show(message: L("\(count) cards come tomorrow"), undo: count == 0 ? nil : { Task { await cards.undoLast() } })
         }
     }
 
@@ -281,6 +303,7 @@ struct DocumentView: View {
                 }
             }
             Button(L("Loop"), systemImage: "lasso") { model.isLooping.toggle() }
+                .disabled(styled != nil)
                 .accessibilityIdentifier("subjects.loop")
             if canAdd, sizeClass != .compact {
                 Menu { newItems } label: { Label(L("Add"), systemImage: "plus") }
@@ -409,7 +432,15 @@ struct DocumentView: View {
     @ViewBuilder
     private func mapItems(_ maps: SubjectMaps) -> some View {
         if let map = model.map {
+            if model.mode == .read { MapStylePicker(map: map) }
             Section {
+                if let onStudy {
+                    let cards = map.cards(below: [map.map.middle.id])
+                    if !cards.isEmpty {
+                        Button(L("Study the \(cards.count) Cards of This Map"), systemImage: "play") { model.study(cards, onStudy) }
+                            .accessibilityIdentifier("map.studyAll")
+                    }
+                }
                 if let about = map.map.about {
                     Button(L("Go to “\(about.name)”"), systemImage: "doc.richtext") { grant(.source(about)) }
                         .accessibilityIdentifier("map.lecture")

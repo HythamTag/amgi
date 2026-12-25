@@ -28,7 +28,8 @@ extension MapModel {
         return MapShown(
             plan: plan, boxes: artist.boxes, lines: map.look.showsLines ? map.lines.map { test?.shown($0) ?? $0 } : [],
             hidden: Dictionary(uniqueKeysWithValues: map.boxes.filter(\.isFolded).map { ($0.id, map.hidden(below: $0.id)) }),
-            chosen: chosen, naming: naming, bright: bright, connecting: connecting, isTest: test != nil, isFixed: isFixed
+            chosen: chosen, naming: style == .map ? naming : nil, bright: bright, connecting: connecting, isTest: test != nil,
+            isFixed: isFixed || style != .map
         )
     }
 }
@@ -599,10 +600,10 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
 
     // MARK: Keyboard
 
-    override var canBecomeFirstResponder: Bool { shown?.isTest == false }
+    override var canBecomeFirstResponder: Bool { shown?.isTest == false && shown?.isFixed == false }
 
     override var keyCommands: [UIKeyCommand]? {
-        guard shown?.isTest == false, shown?.naming == nil else { return nil }
+        guard canBecomeFirstResponder, shown?.naming == nil else { return nil }
         let keys: [(String, Selector, String)] = [
             ("\t", #selector(keyChild), L("New Box Below")), ("\r", #selector(keyNeighbour), L("New Box Beside")),
             (" ", #selector(keyRename), L("Rename")), (UIKeyCommand.inputDelete, #selector(keyRemove), L("Take Off")),

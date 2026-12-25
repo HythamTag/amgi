@@ -56,6 +56,7 @@ struct DocumentContentsSheet: View {
                 hits = model.find(searchText)
                 foundText = searchText
             }
+            .onAppear { searchText = model.found?.words ?? "" }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("Close")) { dismiss() }
@@ -119,7 +120,7 @@ struct DocumentContentsSheet: View {
             List {
                 ForEach(hits) { hit in
                     Button {
-                        if let box = hit.box { model.map?.choose(box) } else { model.show(page: hit.page, rect: hit.rect) }
+                        model.setFound(FoundWords(words: foundText, hits: hits, place: hits.firstIndex(of: hit) ?? 0))
                         dismiss()
                     } label: {
                         VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {

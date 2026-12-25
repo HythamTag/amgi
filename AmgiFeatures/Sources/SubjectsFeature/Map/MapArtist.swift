@@ -13,11 +13,13 @@ struct MapArtist {
     let map: MindMap
     let boxes: [UUID: MapBoxDrawing]
     let plan: MapPlan
+    private let known: [UUID: MapCards]
 
     /// - Parameter known: how well someone knows the cards of each box.
     /// - Parameter covers: in a test, what stands on the closed boxes.
     init(_ map: MindMap, known: [UUID: MapCards] = [:], covers: [UUID: String] = [:], old: [UUID: MapBoxDrawing] = [:]) {
         self.map = map
+        self.known = known
         var links: [UUID: Int] = [:]
         for line in map.lines {
             links[line.from, default: 0] += 1
@@ -42,6 +44,16 @@ struct MapArtist {
         }
         self.boxes = boxes
         plan = MapPlan(map, sizes: boxes.mapValues(\.size))
+    }
+
+    /// A box with everything in it, also when the map shows less of it.
+    func whole(_ box: MapBox) -> MapBoxDrawing {
+        var look = MapBoxLook(title: box.title, parts: box.parts, tint: map.tint(of: box.id), isMiddle: false)
+        look.numbers = .init(
+            page: box.slide.map { $0.page + 1 }, cards: known[box.id]?.count ?? box.cards.count, lines: map.lines(of: box.id).count,
+            known: known[box.id]?.known
+        )
+        return MapBoxDrawing(look, least: MapBoxDrawing.usualWidth)
     }
 
     /// Below the boxes, in the coordinates of `PaperLayout`.

@@ -413,6 +413,134 @@ struct MapLogicTests {
         #expect(read == map)
     }
 
+    // MARK: As a list
+
+    /// A (B (C), D), E
+    private func outline() -> (map: MindMap, ids: [String: UUID]) {
+        var map = MindMap(title: "Map", center: .zero), ids: [String: UUID] = [:]
+        ids["Map"] = map.middle.id
+        for (name, parent) in [("A", "Map"), ("B", "A"), ("C", "B"), ("D", "A"), ("E", "Map")] {
+            ids[name] = map.add(MapBox(title: name), under: ids[parent] ?? map.middle.id)
+        }
+        return (map, ids)
+    }
+
+    /// Such as "Map A -B --C": one "-" for each level below the first.
+    private func lines(_ map: MindMap) -> String {
+        map.rows().map { String(repeating: "-", count: max($0.level - 1, 0)) + $0.box.title }.joined(separator: " ")
+    }
+
+    @Test func linesGoRightAndLeft() throws {
+        var (map, ids) = outline()
+        let a = try #require(ids["A"]), b = try #require(ids["B"]), c = try #require(ids["C"]), d = try #require(ids["D"]), e = try #require(ids["E"])
+        #expect(lines(map) == "Map A -B --C -D E")
+        #expect(!map.canIndent(b) && map.canIndent(d) && map.canIndent(e) && !map.canIndent(map.middle.id))
+        map.indent(d)
+        #expect(lines(map) == "Map A -B --C --D E")
+        map.outdent(d)
+        #expect(lines(map) == "Map A -B --C -D E")
+        // It comes right behind the box it was below, with all of its own.
+        map.outdent(b)
+        #expect(lines(map) == "Map A -D B -C E")
+        #expect(!map.canOutdent(b) && !map.canOutdent(a) && !map.canOutdent(map.middle.id) && map.canOutdent(c))
+        map.outdent(b)
+        #expect(lines(map) == "Map A -D B -C E")
+        // Below a folded box it would be gone, so that opens.
+        map.setFolded(true, [b])
+        map.indent(e)
+        #expect(lines(map) == "Map A -D B -C -E")
+    }
+
+    @Test func linesGoUpAndDown() throws {
+        var (map, ids) = outline()
+        let a = try #require(ids["A"]), b = try #require(ids["B"]), e = try #require(ids["E"])
+        #expect(!map.canStep(a, -1) && map.canStep(a, 1) && !map.canStep(e, 1) && !map.canStep(map.middle.id, 1))
+        map.step(a, 1)
+        #expect(lines(map) == "Map E A -B --C -D")
+        map.step(b, 1)
+        #expect(lines(map) == "Map E A -D -B --C")
+        map.step(b, -1)
+        map.step(a, -1)
+        #expect(lines(map) == "Map A -B --C -D E")
+        map.step(a, -1)
+        #expect(lines(map) == "Map A -B --C -D E")
+    }
+
+    @Test func aNewLineComesRightAfter() throws {
+        func after(_ name: String, folded: Bool = false) throws -> String {
+            var (map, ids) = outline()
+            let id = try #require(ids[name])
+            if folded { map.setFolded(true, [id]) }
+            let new = map.addLine(after: id)
+            map.change(new) { $0.title = "+" }
+            return lines(map)
+        }
+        let results = [try after("Map"), try after("A"), try after("C"), try after("D"), try after("E"), try after("B", folded: true)]
+        #expect(results == [
+            "Map + A -B --C -D E", "Map A -+ -B --C -D E", "Map A -B --C --+ -D E", "Map A -B --C -D -+ E", "Map A -B --C -D E +",
+            "Map A -B -+ -D E",
+        ])
+    }
+
+    @Test func aDraggedLineTakesTheLevelThere() throws {
+        func dragged(_ name: String, _ place: Int) throws -> String {
+            var (map, ids) = outline()
+            map.drag(try #require(ids[name]), to: place)
+            return lines(map)
+        }
+        // Places: 0 Map, 1 A, 2 B, 3 C, 4 D, 5 E, 6 the end.
+        let results = [
+            try dragged("E", 1), try dragged("E", 2), try dragged("E", 3), try dragged("E", 4), try dragged("E", 5), try dragged("E", 6),
+            try dragged("A", 6), try dragged("B", 6), try dragged("D", 2), try dragged("D", 1), try dragged("B", 5), try dragged("A", 3),
+            try dragged("E", 0), try dragged("Map", 3),
+        ]
+        #expect(results == [
+            "Map E A -B --C -D", "Map A -E -B --C -D", "Map A -B --E --C -D", "Map A -B --C --E -D", "Map A -B --C -D E", "Map A -B --C -D E",
+            "Map E A -B --C -D", "Map A -D E B -C", "Map A -D -B --C E", "Map D A -B --C E", "Map A -D -B --C E", "Map A -B --C -D E",
+            "Map A -B --C -D E", "Map A -B --C -D E",
+        ])
+    }
+
+    @Test func theListCanShowOnlySome() {
+        var box = MapBox(title: "A")
+        box.parent = UUID()
+        #expect(MapFilter.allCases.filter { $0.fits(box, nil) } == [.all, .noCards])
+        box.cards = [1]
+        #expect(MapFilter.allCases.filter { $0.fits(box, .missed) } == [.all, .missed])
+        #expect(MapFilter.allCases.filter { $0.fits(box, .new) } == [.all, .new])
+        #expect(MapFilter.allCases.filter { $0.fits(MapBox(title: "Map"), nil) } == [.all])
+    }
+
+    // MARK: As a wall
+
+    @Test func theWallSortsTheBoxes() throws {
+        var (map, ids) = outline()
+        let a = try #require(ids["A"]), b = try #require(ids["B"]), c = try #require(ids["C"]), d = try #require(ids["D"]), e = try #require(ids["E"])
+        let known: [UUID: MapKnown] = [b: .safe, c: .missed, d: .missed]
+        func shown(_ sorting: MapWall.Sorting) -> [String] {
+            MapWall.columns(of: map, by: sorting, known: known).map { $0.boxes.map(\.title).joined() }
+        }
+        #expect(shown(.known) == ["CD", "B", "AE"])
+        #expect(MapWall.columns(of: map, by: .known, known: known).map(\.id) == [.known(.missed), .known(.safe), .noCards])
+        #expect(shown(.topic) == ["ABCD", "E"])
+        #expect(shown(.lecture) == ["ABCDE"])
+        map.change(b) { $0.slide = self.slides(UUID(), 3) }
+        #expect(MapWall.columns(of: map, by: .lecture, known: known).map(\.id) == [.lecture("05"), .noLecture])
+        let tint = map.tint(of: a), other = map.tint(of: e)
+        #expect(tint != other)
+        #expect(MapWall.columns(of: map, by: .colour, known: known).count == 2)
+
+        // To another column by hand.
+        #expect(!map.canPut(a, in: .topic(a)) && !map.canPut(b, in: .topic(a)) && map.canPut(c, in: .topic(a)) && map.canPut(b, in: .topic(e)))
+        #expect(!map.canPut(b, in: .known(.new)) && !map.canPut(b, in: .colour(tint)) && map.canPut(b, in: .colour(other)))
+        map.put(b, in: .topic(e))
+        #expect(lines(map) == "Map A -D E -B --C")
+        map.put(d, in: .colour(other))
+        #expect(map.tint(of: d) == other)
+        map.put(d, in: .known(.new))
+        #expect(lines(map) == "Map A -D E -B --C")
+    }
+
     // MARK: Test mode
 
     /// Three boxes with something in them, one line with words.

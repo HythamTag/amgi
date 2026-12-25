@@ -8,9 +8,6 @@ import SwiftUI
 import Theme
 import UIKit
 
-/// How well someone knows the cards of a box.
-enum MapKnown: String, CaseIterable, Hashable, Sendable { case missed, learning, safe, new }
-
 /// What a box shows. Two that are equal look the same.
 struct MapBoxLook: Hashable, Sendable {
     /// The small numbers at its lower edge.
@@ -41,12 +38,14 @@ struct MapBoxDrawing: Equatable, Sendable {
     let size: MapSize
     private let parts: [CGRect]
 
+    static let usualWidth: CGFloat = usual
     private static let narrowest: CGFloat = 150, usual: CGFloat = 330, widest: CGFloat = 480
     private static let side: CGFloat = 14, gap: CGFloat = 10, foot: CGFloat = 30
     static let corner: CGFloat = 14
     private static let coverCorner: CGFloat = 8
 
-    init(_ look: MapBoxLook) {
+    /// - Parameter least: at least as wide as this, for boxes in a column.
+    init(_ look: MapBoxLook, least: CGFloat = 0) {
         self.look = look
         let most = Self.usual - 2 * Self.side
         let opener = look.isMiddle ? 0 : Self.opener
@@ -62,7 +61,7 @@ struct MapBoxDrawing: Equatable, Sendable {
         }
         let foot = look.numbers
         if !foot.isEmpty { width = max(width, 96) }
-        width = max(width, Self.narrowest - 2 * Self.side).rounded(.up)
+        width = max(width, max(least, Self.narrowest) - 2 * Self.side).rounded(.up)
         let head = look.isMiddle ? title.height + 34 : max(title.height + 20, 44)
         var top = head, parts: [CGRect] = []
         if !look.parts.isEmpty { top += Self.gap }
