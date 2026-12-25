@@ -10,9 +10,6 @@ public import Foundation
 /// Mirror for `Anki_Notetypes_Notetype`. Carries identity + bookkeeping
 /// fields, the inner `Config` payload, the field schema, and the card
 /// templates.
-///
-/// Coexists with the lightweight `NotetypeInfo` summary type; the
-/// full mirror is what consumers like `DeckTemplateListView` need.
 public struct Notetype: Sendable, Hashable, Identifiable {
     public var id: NotetypeID
     public var name: String
@@ -39,6 +36,8 @@ public struct Notetype: Sendable, Hashable, Identifiable {
         self.fields = fields
         self.templates = templates
     }
+
+    public var fieldNames: [String] { fields.map(\.name) }
 
     public enum Kind: Int, Sendable, Hashable, Codable, CaseIterable {
         case normal = 0

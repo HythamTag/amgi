@@ -388,6 +388,13 @@ struct EasyDaysSection: View {
             Text("Choose the days on which you want fewer reviews.", bundle: .module)
         }
     }
+
+    /// Anki stores easyDaysPercentages indexed Mon=0..Sun=6. Use fixed
+    /// short labels rather than `Calendar.shortWeekdaySymbols` so the UI
+    /// order matches the underlying storage regardless of locale.
+    static func weekdayLabel(_ idx: Int) -> String {
+        [L("Monday"), L("Tuesday"), L("Wednesday"), L("Thursday"), L("Friday"), L("Saturday"), L("Sunday")][idx]
+    }
 }
 
 struct ApplySection: View {
@@ -477,12 +484,5 @@ private extension EasyDaysSection {
         } set: {
             easyDayPercentages[day] = $0
         }
-    }
-
-    /// Anki stores easyDaysPercentages indexed Mon=0..Sun=6. Use fixed
-    /// short labels rather than `Calendar.shortWeekdaySymbols` so the UI
-    /// order matches the underlying storage regardless of locale.
-    static func weekdayLabel(_ idx: Int) -> String {
-        [L("Monday"), L("Tuesday"), L("Wednesday"), L("Thursday"), L("Friday"), L("Saturday"), L("Sunday")][idx]
     }
 }

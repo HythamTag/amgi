@@ -5,18 +5,6 @@
 //  Created by Vladimir Gusev on 01.04.2026.
 //
 
-public struct NotetypeInfo: Sendable {
-    public let id: NotetypeID
-    public let name: String
-    public let fieldNames: [String]
-
-    package init(id: NotetypeID, name: String, fieldNames: [String]) {
-        self.id = id
-        self.name = name
-        self.fieldNames = fieldNames
-    }
-}
-
 /// Per-field config info for a notetype field — used by typed-answer rendering.
 public struct NotetypeFieldInfo: Sendable {
     public let name: String

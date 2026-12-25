@@ -45,23 +45,25 @@ extension CardWebView {
         let mathJaxConfigScriptURL = jsStringLiteral(CardAssetPath.mathJaxConfigScriptURLString)
         let mathJaxCoreScriptURL = jsStringLiteral(CardAssetPath.mathJaxCoreScriptURLString)
 
-        return bridgeFrameTemplate
-            .replacingOccurrences(of: "__AMGI_HTML_CLASS__", with: htmlClass)
-            .replacingOccurrences(of: "__AMGI_COLOR_SCHEME__", with: colorScheme)
-            .replacingOccurrences(of: "__AMGI_DEFAULT_CARD_BG__", with: defaultCardBackground)
-            .replacingOccurrences(of: "__AMGI_TEXT_COLOR__", with: textColor)
-            .replacingOccurrences(of: "__AMGI_HR_COLOR__", with: hrColor)
-            .replacingOccurrences(of: "__AMGI_TYPE_BORDER_COLOR__", with: typeBorderColor)
-            .replacingOccurrences(of: "__AMGI_TYPE_BG_COLOR__", with: typeBgColor)
-            .replacingOccurrences(of: "__AMGI_TYPE_FOCUS_BORDER__", with: typeFocusBorder)
-            .replacingOccurrences(of: "__AMGI_TYPE_FOCUS_SHADOW__", with: typeFocusShadow)
-            .replacingOccurrences(of: "__AMGI_TYPE_CODE_BG__", with: typeCodeBg)
-            .replacingOccurrences(of: "__AMGI_MISSING_MEDIA_COLOR__", with: missingMediaColor)
-            .replacingOccurrences(of: "__AMGI_PLAY_ICON_LITERAL__", with: playIconLiteral)
-            .replacingOccurrences(of: "__AMGI_PAUSE_ICON_LITERAL__", with: pauseIconLiteral)
-            .replacingOccurrences(of: "__AMGI_MATHJAX_CONFIG_URL__", with: mathJaxConfigScriptURL)
-            .replacingOccurrences(of: "__AMGI_MATHJAX_CORE_URL__", with: mathJaxCoreScriptURL)
-            .replacingOccurrences(of: "__AMGI_BASE_TAG__", with: baseTag)
+        let values: [(name: String, value: String)] = [
+            ("__AMGI_HTML_CLASS__", htmlClass),
+            ("__AMGI_COLOR_SCHEME__", colorScheme),
+            ("__AMGI_DEFAULT_CARD_BG__", defaultCardBackground),
+            ("__AMGI_TEXT_COLOR__", textColor),
+            ("__AMGI_HR_COLOR__", hrColor),
+            ("__AMGI_TYPE_BORDER_COLOR__", typeBorderColor),
+            ("__AMGI_TYPE_BG_COLOR__", typeBgColor),
+            ("__AMGI_TYPE_FOCUS_BORDER__", typeFocusBorder),
+            ("__AMGI_TYPE_FOCUS_SHADOW__", typeFocusShadow),
+            ("__AMGI_TYPE_CODE_BG__", typeCodeBg),
+            ("__AMGI_MISSING_MEDIA_COLOR__", missingMediaColor),
+            ("__AMGI_PLAY_ICON_LITERAL__", playIconLiteral),
+            ("__AMGI_PAUSE_ICON_LITERAL__", pauseIconLiteral),
+            ("__AMGI_MATHJAX_CONFIG_URL__", mathJaxConfigScriptURL),
+            ("__AMGI_MATHJAX_CORE_URL__", mathJaxCoreScriptURL),
+            ("__AMGI_BASE_TAG__", baseTag),
+        ]
+        return values.reduce(bridgeFrameTemplate) { $0.replacingOccurrences(of: $1.name, with: $1.value) }
     }
 
     /// Builds the evaluateJavaScript call that shows the card.

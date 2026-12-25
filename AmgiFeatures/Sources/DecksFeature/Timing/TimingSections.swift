@@ -177,21 +177,7 @@ struct WeekSection: View {
         Section {
             HStack(spacing: AmgiSpacing.xs) {
                 ForEach(days.indices, id: \.self) { index in
-                    Button { days[index] = days[index].next } label: {
-                        VStack(spacing: AmgiSpacing.xxs) {
-                            Text(EasyDaysSection.weekdayLabel(index).prefix(3))
-                                .amgiFont(.captionBold)
-                            Text(days[index].text).amgiFont(.micro)
-                        }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .foregroundStyle(foreground(days[index]))
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .background(background(days[index]), in: .rect(cornerRadius: AmgiRadius.small))
-                    }
-                    .accessibilityLabel(EasyDaysSection.weekdayLabel(index))
-                    .accessibilityValue(days[index].text)
-                    .accessibilityHint(L("Changes how many cards this day gets"))
+                    dayButton(index)
                 }
             }
             .buttonStyle(.plain)
@@ -202,7 +188,25 @@ struct WeekSection: View {
         }
     }
 
-    private func foreground(_ load: TimingPlan.DayLoad) -> Color {
+    private func dayButton(_ index: Int) -> some View {
+        let load = days[index], name = EasyDaysSection.weekdayLabel(index)
+        return Button { days[index] = load.next } label: {
+            VStack(spacing: AmgiSpacing.xxs) {
+                Text(String(name.prefix(3))).amgiFont(.captionBold)
+                Text(load.text).amgiFont(.micro)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundStyle(textColor(load))
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(tileColor(load), in: .rect(cornerRadius: AmgiRadius.small))
+        }
+        .accessibilityLabel(name)
+        .accessibilityValue(load.text)
+        .accessibilityHint(L("Changes how many cards this day gets"))
+    }
+
+    private func textColor(_ load: TimingPlan.DayLoad) -> Color {
         switch load {
         case .full: palette.onAccent
         case .half: palette.accent
@@ -210,7 +214,7 @@ struct WeekSection: View {
         }
     }
 
-    private func background(_ load: TimingPlan.DayLoad) -> Color {
+    private func tileColor(_ load: TimingPlan.DayLoad) -> Color {
         switch load {
         case .full: palette.accent
         case .half: palette.accentSoft
