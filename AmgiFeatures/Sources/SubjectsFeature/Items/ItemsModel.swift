@@ -298,7 +298,8 @@ extension DocumentModel {
         if let found = index.derivations.first(where: { $0.id == source.derivation }) { return open(found) }
         if let map, let box = source.box, map.map[box] != nil { return map.choose(box) }
         let place = source.sheet.map { id in index.notebook?.pages.firstIndex { $0.id == id } } ?? source.page
-        show(page: min(place ?? source.page, max(pageCount - 1, 0)), rect: place == nil ? nil : source.rect)
+        // A whole document has no place: a board or a map opens as it was left.
+        show(page: min(place ?? source.page, max(pageCount - 1, 0)), rect: place == nil || source.rect.isEmpty ? nil : source.rect)
     }
 }
 

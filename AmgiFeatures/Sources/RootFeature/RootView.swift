@@ -36,9 +36,12 @@ public struct RootView: View {
 
     @Dependency(\.collectionStore) private var store
     @Dependency(\.deckClient) private var deckClient
+    @Dependency(\.studyRounds) private var rounds
     @Bindable private var accountStore = AccountStore.shared
 
     @State private var pendingReviewDeckId: DeckID?
+    /// Still slides off the screen.
+    @State private var closingRound: DeckID?
     @State private var showImport = false
     @State private var openedFile: URL?
     @State private var refreshID = UUID()
@@ -137,6 +140,12 @@ public struct RootView: View {
         }
     }
 
+    private func endRound() {
+        guard let round = closingRound else { return }
+        closingRound = nil
+        rounds.end(round)
+    }
+
     private func refreshIfDayRolledOver() {
         let now = Date()
         guard AnkiDay.shouldRefreshOnResume(
@@ -169,8 +178,9 @@ public struct RootView: View {
             store.invalidateAll()
             refreshID = UUID()
         }
-        .fullScreenCover(item: $pendingReviewDeckId) { deckId in
+        .fullScreenCover(item: $pendingReviewDeckId, onDismiss: endRound) { deckId in
             ReviewView(deckId: deckId) {
+                closingRound = deckId
                 pendingReviewDeckId = nil
                 Task {
                     // Only chosen cards have a round to end.

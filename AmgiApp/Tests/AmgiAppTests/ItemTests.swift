@@ -481,10 +481,28 @@ struct ItemTests {
         opened.origin = to
         let back = PageItem.Source(subject: place.subject.id, file: two.id, name: "Two", page: 0, rect: .zero)
         #expect(try opened.openSource?(back, opened.openDocuments) === to)
+        #expect(to.target?.rect == nil, "a map would jump to its empty corner")
         var missing = source
         missing.file = "Notebooks/Gone.amginotebook"
         missing.name = "Gone"
         #expect(throws: SubjectFileError.self) { try to.openSource?(missing, [to]) }
+    }
+
+    /// After the cards of a page the same page is there again, read from the
+    /// disk: beside a card it can get new writing.
+    @Test func afterARoundThePageIsBack() throws {
+        let store = FolderStore(files: place.files, recent: RecentFiles(defaults: try #require(UserDefaults(suiteName: "ItemTests.\(UUID())"))))
+        store.load()
+        let file = try place.files.createNotebook("One", in: place.subject)
+        let model = try store.open(file, of: place.subject)
+        model.addPage(after: 0)
+        model.addPage(after: 1)
+        model.pageBecameCurrent(1)
+        model.save()
+        let back = try #require(try model.reopened())
+        #expect(back !== model)
+        #expect(back.file.id == file.id && back.pageCount == 3)
+        #expect(back.target?.page == 1)
     }
 
     // MARK: Screen

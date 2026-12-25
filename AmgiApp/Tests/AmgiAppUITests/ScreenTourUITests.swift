@@ -741,6 +741,10 @@ final class ScreenTourUITests: TourCase {
         XCUIDevice.shared.orientation = .portrait
         shot("cards-7-portrait", settle: 3)
         tap(app.buttons["Close"].firstMatch)
+        // The page whose cards were studied is there again.
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        shot("cards-7b-page-again", settle: 2)
+        tap(app.buttons["Close"].firstMatch)
         tap(app.buttons["subjects.more"].firstMatch)
         tap(app.buttons["subjects.slides"].firstMatch)
         shot("cards-8-all", settle: 4)

@@ -4,6 +4,8 @@
 //
 
 import AnkiKit
+import AppShared
+import Dependencies
 import SwiftUI
 
 extension FolderStore {
@@ -42,7 +44,23 @@ extension FolderStore {
     }
 }
 
+extension DocumentModel {
+    /// The same place, as it is on the disk now: beside a card a slide can get
+    /// new writing, and this one would save over it.
+    func reopened() throws -> DocumentModel? {
+        let pages = index.notebook?.pages ?? []
+        return try openSource?(
+            PageItem.Source(
+                subject: subject, file: file.id, name: file.name, page: currentPage,
+                sheet: pages.indices.contains(currentPage) ? pages[currentPage].id : nil, rect: .zero, document: nil
+            ),
+            []
+        )
+    }
+}
+
 extension View {
+    /// After a round with its cards the document is open again.
     /// - Parameter onStudy: starts a round with the cards of a page, or `nil`
     ///   where that can't be, such as in the middle of another round.
     func covers(
@@ -60,13 +78,23 @@ private struct DocumentCover: ViewModifier {
     /// Only one thing can cover the screen, so the cards wait until the
     /// document is gone.
     @State private var round: DeckID?
+    /// Where someone was when the round began.
+    @State private var left: (round: DeckID, document: DocumentModel)?
+    @Dependency(\.studyRounds) private var rounds
 
     func body(content: Content) -> some View {
         content.fullScreenCover(item: $file, onDismiss: closed) { model in
-            OpenedFile(first: model, onClose: { file = nil }, onStudy: onStudy.map { _ in { deck in
+            OpenedFile(first: model, onClose: { file = nil }, onStudy: onStudy.map { _ in { deck, document in
                 round = deck
+                left = (deck, document)
                 file = nil
             } })
+        }
+        .onChange(of: rounds.count) {
+            guard let left, left.round == rounds.ended else { return }
+            self.left = nil
+            // It can be gone or renamed by now: then nothing opens.
+            if file == nil { file = try? left.document.reopened() }
         }
     }
 
@@ -82,13 +110,13 @@ private struct DocumentCover: ViewModifier {
 private struct OpenedFile: View {
     let first: DocumentModel
     let onClose: () -> Void
-    let onStudy: ((DeckID) -> Void)?
+    let onStudy: ((DeckID, DocumentModel) -> Void)?
 
     @State private var next: DocumentModel?
 
     var body: some View {
         let model = next ?? first
-        DocumentView(model: model, onStudy: onStudy) {
+        DocumentView(model: model, onStudy: onStudy.map { study in { study($0, model) } }) {
             guard let origin = model.origin else { return onClose() }
             origin.show(page: origin.currentPage)
             next = origin
