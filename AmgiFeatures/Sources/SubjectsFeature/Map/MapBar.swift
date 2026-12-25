@@ -62,6 +62,10 @@ struct MapBar: View {
             .accessibilityIdentifier("map.new")
         MapBarButton(title: L("Select"), symbol: "lasso") { model.isLooping = true }
             .accessibilityIdentifier("map.select")
+        if model.cards != nil, map.map.drafts().contains(where: { !$0.isList }) {
+            MapBarButton(title: L("Make Cards"), symbol: "rectangle.stack.badge.plus") { map.cardsWish = .init() }
+                .accessibilityIdentifier("map.cards.all")
+        }
         shapeButton
         if !map.map.isTidy {
             MapBarButton(title: L("Tidy Up"), symbol: "wand.and.stars") { map.change { $0.tidyUp() } }
