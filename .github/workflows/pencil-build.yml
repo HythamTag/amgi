@@ -279,6 +279,14 @@ jobs:
           tuist install
           tuist generate --path AmgiApp --no-open
 
+      # What the compiler made last time. Only files that changed are compiled again.
+      - name: Restore the compiled code
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
+          key: compiled-tests-${{ matrix.mac }}-${{ github.sha }}
+          restore-keys: compiled-tests-${{ matrix.mac }}-
+
       - name: Build the app and its tests
         id: build
         run: |
@@ -294,8 +302,16 @@ jobs:
           xcodebuild build-for-testing \
             -workspace AmgiApp/AmgiApp.xcworkspace -scheme AmgiApp -configuration Debug \
             -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            -IDEBuildingContinueBuildingAfterErrors=YES -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation \
+            COMPILATION_CACHE_ENABLE_CACHING=YES -IDEBuildingContinueBuildingAfterErrors=YES -disableAutomaticPackageResolution -skipPackagePluginValidation -skipMacroValidation \
             2>&1 | tee build.log
+
+      - name: Keep the compiled code
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/DerivedData/CompilationCache.noindex
+          key: compiled-tests-${{ matrix.mac }}-${{ github.sha }}
 
       - name: Run the tests
         id: test
