@@ -16,16 +16,12 @@ import WebKit
 struct FormulaSheet: View {
     struct Request: Identifiable {
         let id = UUID()
-        var spot: PageSpot
-        /// The one to change.
-        var item: PageItem?
-
-        var tex: String { if case .formula(let tex, _) = item?.content { tex } else { "" } }
+        /// The one to change, or nothing for a new one.
+        var tex = ""
+        let onDone: (_ tex: String, _ picture: FormulaPicture) -> Void
     }
 
     let request: Request
-    /// The formula as a PDF, and the size of that picture.
-    let onDone: (_ tex: String, _ picture: Data, _ size: CGSize) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
@@ -33,9 +29,8 @@ struct FormulaSheet: View {
     @State private var page = FormulaPage()
     @State private var isDrawing = false
 
-    init(request: Request, onDone: @escaping (_ tex: String, _ picture: Data, _ size: CGSize) -> Void) {
+    init(request: Request) {
         self.request = request
-        self.onDone = onDone
         _tex = State(initialValue: request.tex)
     }
 
@@ -60,7 +55,7 @@ struct FormulaSheet: View {
             }
             .padding(AmgiSpacing.lg)
             .background(palette.background)
-            .navigationTitle(request.item == nil ? L("New Formula") : L("Change Formula"))
+            .navigationTitle(request.tex.isEmpty ? L("New Formula") : L("Change Formula"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -81,9 +76,18 @@ struct FormulaSheet: View {
         isDrawing = true
         defer { isDrawing = false }
         guard let drawn = await page.picture(of: tex) else { return }
-        onDone(tex, drawn.data, drawn.size)
+        request.onDone(tex, drawn)
         dismiss()
     }
+}
+
+/// A formula as a PDF.
+struct FormulaPicture: Sendable {
+    var data: Data
+    /// For letters of the size `FormulaPage.size`.
+    var size: CGSize
+    /// How much of it lies below the line.
+    var depth: CGFloat
 }
 
 /// A web page with nothing but one formula, drawn by the same MathJax as on
@@ -96,8 +100,10 @@ final class FormulaPage: NSObject, WKNavigationDelegate {
     @ObservationIgnored private var webView: WKWebView?
     @ObservationIgnored private var wanted = ""
 
-    /// Larger than on a page, where it is as large as typed words.
-    static let onPaper: CGFloat = 20 / 32
+    /// Larger than on a page, so that thin lines are good in it.
+    nonisolated static let size: CGFloat = 32
+    /// There it is as large as typed words.
+    nonisolated static let onPaper: CGFloat = 20 / size
 
     static let html = """
         <!doctype html><html><head><meta charset="utf-8">
@@ -134,8 +140,14 @@ final class FormulaPage: NSObject, WKNavigationDelegate {
             MathJax.startup.document.updateDocument();
             await document.fonts.ready;
             node.style.margin = '0';
+            // Something without a size stands on the line of the letters.
+            const mark = document.createElement('span');
+            mark.style.cssText = 'display: inline-block; width: 0; height: 0';
+            node.append(mark);
+            const line = mark.getBoundingClientRect().bottom;
+            mark.remove();
             const area = box.getBoundingClientRect();
-            return { x: area.x + scrollX, y: area.y + scrollY, width: area.width, height: area.height };
+            return { x: area.x + scrollX, y: area.y + scrollY, width: area.width, height: area.height, depth: Math.max(area.bottom - line, 0) };
         }
         </script>
         <script src="amgi-asset://assets/mathjax/vendor/tex-chtml-full.js"></script>
@@ -162,28 +174,28 @@ final class FormulaPage: NSObject, WKNavigationDelegate {
 
     /// Where the formula is in the page, or `nil` when it can't be drawn.
     @discardableResult
-    func show(_ tex: String) async -> CGRect? {
+    func show(_ tex: String) async -> (area: CGRect, depth: CGFloat)? {
         wanted = tex
         guard isReady, let webView else { return nil }
         do {
             let answer = try await webView.callAsyncJavaScript("return await show(tex)", arguments: ["tex": tex], in: nil, contentWorld: .page)
             guard let answer = answer as? [String: Any], answer["old"] == nil else { return nil }
             problem = answer["error"] as? String
-            let numbers = ["x", "y", "width", "height"].compactMap { (answer[$0] as? NSNumber)?.doubleValue }
-            guard numbers.count == 4, numbers[2] > 0, numbers[3] > 0 else { return nil }
-            return CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3])
+            let numbers = ["x", "y", "width", "height", "depth"].compactMap { (answer[$0] as? NSNumber)?.doubleValue }
+            guard numbers.count == 5, numbers[2] > 0, numbers[3] > 0 else { return nil }
+            return (CGRect(x: numbers[0], y: numbers[1], width: numbers[2], height: numbers[3]), CGFloat(numbers[4]))
         } catch {
             problem = error.localizedDescription
             return nil
         }
     }
 
-    func picture(of tex: String) async -> (data: Data, size: CGSize)? {
-        guard let webView, let area = await show(tex) else { return nil }
+    func picture(of tex: String) async -> FormulaPicture? {
+        guard let webView, let (area, depth) = await show(tex) else { return nil }
         let options = WKPDFConfiguration()
         options.rect = area
         do {
-            return (try await webView.pdf(configuration: options), area.size)
+            return FormulaPicture(data: try await webView.pdf(configuration: options), size: area.size, depth: depth)
         } catch {
             problem = error.localizedDescription
             return nil
@@ -191,7 +203,7 @@ final class FormulaPage: NSObject, WKNavigationDelegate {
     }
 }
 
-private struct FormulaWebView: UIViewRepresentable {
+struct FormulaWebView: UIViewRepresentable {
     let page: FormulaPage
 
     func makeUIView(context: Context) -> WKWebView {

@@ -63,10 +63,10 @@ final class CardMakerModel: Identifiable {
         answerKind = .typed
         let lines = words.lines
         if lines.count > 1, lines[0].style == .heading {
-            questionText = lines[0].text
-            answerText = TypedText(lines: Array(lines.dropFirst())).shown
+            questionText = TypedText(lines: [lines[0]]).forCard
+            answerText = TypedText(lines: Array(lines.dropFirst())).forCard
         } else {
-            answerText = words.shown
+            answerText = words.forCard
         }
     }
 

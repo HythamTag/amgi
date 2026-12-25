@@ -79,6 +79,35 @@ jobs:
       - name: Install mise tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
+      - name: Restore the readers for handwriting
+        id: readers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            AmgiApp/Resources/Readers
+            AmgiApp/Resources/Fonts
+          key: readers-${{ hashFiles('scripts/readers/**') }}
+
+      # The app works without them, so a page that is down stops nothing.
+      - name: Prepare the readers for handwriting
+        id: prepare
+        if: steps.readers.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          mise exec python@3.12 -- python -m venv "$RUNNER_TEMP/readers"
+          "$RUNNER_TEMP/readers/bin/pip" install -q -r scripts/readers/requirements.txt
+          "$RUNNER_TEMP/readers/bin/python" scripts/readers/prepare.py
+          du -sh AmgiApp/Resources/Readers
+
+      - name: Keep the readers for handwriting
+        if: steps.prepare.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            AmgiApp/Resources/Readers
+            AmgiApp/Resources/Fonts
+          key: ${{ steps.readers.outputs.cache-primary-key }}
+
       - name: Generate the Xcode project
         run: |
           tuist install
@@ -122,8 +151,10 @@ jobs:
           if [ "$GITHUB_REF_NAME" = feature/pencil-next ]; then BRANCH=$BRANCH-next; fi
           mkdir -p "$OUT"
           if [ -f build.log ]; then gzip -c build.log > "$OUT/build.log.gz"; fi
-          cp "$RUNNER_TEMP/ipa/AmgiApp-pencil-unsigned.ipa" "$OUT/" 2>/dev/null || true
-          echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }}" > "$OUT/status.txt"
+          # GitHub refuses files over 100 MB: join them with "cat AmgiApp-pencil-unsigned.ipa.*".
+          split -b 90m "$RUNNER_TEMP/ipa/AmgiApp-pencil-unsigned.ipa" "$OUT/AmgiApp-pencil-unsigned.ipa." || true
+          READERS=$(python3 scripts/readers/prepare.py --check > /dev/null 2>&1 && echo there || echo missing)
+          echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }} readers $READERS" > "$OUT/status.txt"
           cd "$OUT"
           git init -q -b "$BRANCH"
           git config user.name "github-actions"
@@ -197,6 +228,35 @@ jobs:
 
       - name: Install mise tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+
+      - name: Restore the readers for handwriting
+        id: readers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            AmgiApp/Resources/Readers
+            AmgiApp/Resources/Fonts
+          key: readers-${{ hashFiles('scripts/readers/**') }}
+
+      # The app works without them, so a page that is down stops nothing.
+      - name: Prepare the readers for handwriting
+        id: prepare
+        if: steps.readers.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          mise exec python@3.12 -- python -m venv "$RUNNER_TEMP/readers"
+          "$RUNNER_TEMP/readers/bin/pip" install -q -r scripts/readers/requirements.txt
+          "$RUNNER_TEMP/readers/bin/python" scripts/readers/prepare.py
+          du -sh AmgiApp/Resources/Readers
+
+      - name: Keep the readers for handwriting
+        if: steps.prepare.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            AmgiApp/Resources/Readers
+            AmgiApp/Resources/Fonts
+          key: ${{ steps.readers.outputs.cache-primary-key }}
 
       - name: Generate the Xcode project
         run: |
@@ -288,7 +348,8 @@ jobs:
           for log in build.log test.log tour.log; do
             if [ -f "$log" ]; then gzip -c "$log" > "$OUT/$log.gz"; fi
           done
-          echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }} tests ${{ steps.test.outcome }} pictures ${{ steps.tour.outcome }}" > "$OUT/status.txt"
+          READERS=$(python3 scripts/readers/prepare.py --check > /dev/null 2>&1 && echo there || echo missing)
+          echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }} tests ${{ steps.test.outcome }} pictures ${{ steps.tour.outcome }} readers $READERS" > "$OUT/status.txt"
           cd "$OUT"
           BRANCH=build-shots-${{ matrix.mac }}
           if [ "$GITHUB_REF_NAME" = feature/pencil-next ]; then BRANCH=$BRANCH-next; fi

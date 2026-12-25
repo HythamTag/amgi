@@ -321,7 +321,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         for view in items.values { view.show(view.item, on: look.tint, scale: scale) }
         if let itemFrame { itemFrame.show(itemFrame.item, page: pageSize, scale: scale) }
         if let textView, let item = typedItem.flatMap({ items[$0] })?.item {
-            textView.show(scale: scale)
+            textView.show(scale: scale, width: item.wordsWidth)
             textView.frame = onScreen(item.rect)
         }
     }
@@ -375,11 +375,19 @@ final class PageView: UIView, PKCanvasViewDelegate {
         typedItem = item?.id
         guard let item, let text = item.text else { return }
         if textView == nil {
-            let view = ItemTextView(text, colour: item.wordColour(on: look.tint), scale: scale)
+            let paper = TypedLook(
+                scale: scale, colour: item.wordColour(on: look.tint), width: item.wordsWidth, folder: model.folder.url,
+                pixels: max(traitCollection.displayScale, 1)
+            )
+            let view = ItemTextView(text, look: paper, cursor: model.typing?.start)
             if let note = item.noteTint { view.backgroundColor = note.color }
             view.onChange = { [weak self] in self?.model.typed($0) }
             view.onEnd = { [weak self] in
                 if self?.textView != nil { self?.model.endTyping() }
+            }
+            view.onFormula = { [weak self] old, place in
+                guard let model = self?.model, let item = model.item(model.typing?.item) else { return }
+                model.wish = .formulaInWords(item, place, old: old)
             }
             addSubview(view)
             textView = view
@@ -457,6 +465,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         isWriting = false
         model.tools.isWriting = false
         model.contentChanged(on: number)
+        model.liveType?.wrote(on: number)
         onWritingEnd?()
     }
 

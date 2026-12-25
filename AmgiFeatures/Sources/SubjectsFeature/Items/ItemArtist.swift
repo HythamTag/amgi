@@ -21,10 +21,10 @@ struct ItemArtist {
         context.saveGState()
         defer { context.restoreGState() }
         switch item.content {
-        case .text(let text): draw(text)
+        case .text(let text): draw(text, in: context)
         case .note(let text):
             fill(item.noteTint ?? .yellowNote, corner: 3, in: context)
-            draw(text)
+            draw(text, in: context)
         case .formula(_, let file):
             // The formula itself is black.
             if paper.isDark { fill(.white, corner: Self.corner, in: context) }
@@ -43,8 +43,10 @@ struct ItemArtist {
         context.restoreGState()
     }
 
-    private func draw(_ text: TypedText) {
-        text.attributed(colour: item.wordColour(on: paper)).draw(
+    private func draw(_ text: TypedText, in context: CGContext) {
+        // Sharp on a page that is zoomed in, and in print.
+        let pixels: CGFloat = abs(context.ctm.a) > 4 ? 8 : 4
+        text.attributed(TypedLook(colour: item.wordColour(on: paper), width: item.wordsWidth, folder: folder, pixels: pixels)).draw(
             with: item.rect.insetBy(dx: PageItem.padding, dy: PageItem.padding),
             options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
         )

@@ -3,15 +3,44 @@
 //  SubjectsFeature
 //
 
+import CoreGraphics
 import Foundation
+import Handwriting
 
-/// Typed words on a page: lines with a style, and stretches that are bold or
-/// italic.
+/// Typed words on a page: lines with a style, stretches that are bold or
+/// italic, and formulas between the words.
 struct TypedText: Hashable, Sendable {
+    /// A formula as it was drawn first, black on nothing.
+    struct Formula: Codable, Hashable, Sendable {
+        var tex: String
+        /// A PDF in the folder of the document.
+        var file: String
+        /// Of the picture, for letters of the size `FormulaPage.size`.
+        var size: CGSize
+        /// How much of it lies below the line.
+        var depth: CGFloat
+    }
+
     struct Stretch: Hashable, Sendable {
+        /// Stands for a formula among the letters, as in UIKit.
+        static let formulaSign = "\u{FFFC}"
+
         var text: String
         var isBold = false
         var isItalic = false
+        /// Then `text` is only its sign.
+        var formula: Formula?
+
+        init(text: String, isBold: Bool = false, isItalic: Bool = false) {
+            self.text = text
+            self.isBold = isBold
+            self.isItalic = isItalic
+        }
+
+        init(_ formula: Formula) {
+            text = Self.formulaSign
+            self.formula = formula
+        }
     }
 
     struct Line: Hashable, Sendable {
@@ -28,18 +57,14 @@ struct TypedText: Hashable, Sendable {
         var isList: Bool { self == .bullet || self == .number }
     }
 
-    enum Font: String, Codable, CaseIterable, Sendable {
-        case print, hand
-    }
-
     /// The size of a usual line, in the coordinates of `PaperLayout`.
     static let sizes: [Double] = [16, 20, 28, 40]
 
     var lines: [Line] = []
-    var font = Font.print
+    var font = Letters.print
     var size = 20.0
 
-    init(lines: [Line] = [], font: Font = .print, size: Double = 20) {
+    init(lines: [Line] = [], font: Letters = .print, size: Double = 20) {
         self.lines = lines
         self.font = font
         self.size = size
@@ -49,8 +74,23 @@ struct TypedText: Hashable, Sendable {
         lines = plain.components(separatedBy: .newlines).map { Line(parts: $0.isEmpty ? [] : [Stretch(text: $0)]) }
     }
 
-    /// Without the signs in front of a list.
-    var plain: String { lines.map(\.text).joined(separator: "\n") }
+    /// Without the signs in front of a list, and with LaTeX for each formula.
+    var plain: String { words { $0 } }
+
+    /// `formula` writes what stands for a formula.
+    func words(_ formula: (_ tex: String) -> String) -> String {
+        lines.map { line in line.parts.map { part in part.formula.map { formula($0.tex) } ?? part.text }.joined() }.joined(separator: "\n")
+    }
+
+    /// In reading order.
+    var formulas: [Formula] { lines.flatMap(\.parts).compactMap(\.formula) }
+
+    /// Words with lists as they look, and formulas as a card wants them.
+    var forCard: String {
+        zip(signs, lines).map { sign, line in
+            sign + line.parts.map { part in part.formula.map { "\\(\($0.tex)\\)" } ?? part.text }.joined()
+        }.joined(separator: "\n")
+    }
 
     var isEmpty: Bool { plain.allSatisfy(\.isWhitespace) }
 }
@@ -62,7 +102,7 @@ extension TypedText: Codable {
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         lines = try values.decode([Line].self, forKey: .lines)
-        font = (try? values.decode(Font.self, forKey: .font)) ?? .print
+        font = (try? values.decode(Letters.self, forKey: .font)) ?? .print
         size = (try? values.decode(Double.self, forKey: .size)) ?? 20
     }
 }
@@ -78,13 +118,14 @@ extension TypedText.Line: Codable {
 }
 
 extension TypedText.Stretch: Codable {
-    private enum CodingKeys: String, CodingKey { case text, isBold, isItalic }
+    private enum CodingKeys: String, CodingKey { case text, isBold, isItalic, formula }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         text = try values.decode(String.self, forKey: .text)
         isBold = try values.decodeIfPresent(Bool.self, forKey: .isBold) ?? false
         isItalic = try values.decodeIfPresent(Bool.self, forKey: .isItalic) ?? false
+        formula = try? values.decode(TypedText.Formula.self, forKey: .formula)
     }
 }
 
@@ -174,6 +215,27 @@ extension TypedText {
         for number in chosen { lines[number].style = isOn ? .text : style }
     }
 
+    /// Puts a formula at a place, or instead of the one right before it.
+    /// Returns the place behind it.
+    mutating func put(_ formula: Formula, at place: Place, replaces: Bool) -> Place {
+        if lines.isEmpty { lines = [Line()] }
+        let number = min(max(place.line, 0), lines.count - 1)
+        var (head, tail) = lines[number].split(at: place.offset)
+        if replaces, head.last?.formula != nil { head.removeLast() }
+        head.append(Stretch(formula))
+        lines[number].parts = head + tail
+        return Place(line: number, offset: head.reduce(0) { $0 + $1.text.utf16.count })
+    }
+
+    /// The formula right before a place, or else right behind it.
+    func formula(at place: Place) -> (formula: Formula, end: Place)? {
+        guard lines.indices.contains(place.line) else { return nil }
+        let (head, tail) = lines[place.line].split(at: place.offset)
+        let start = head.reduce(0) { $0 + $1.text.utf16.count }
+        if let formula = head.last?.formula { return (formula, Place(line: place.line, offset: start)) }
+        return tail.first?.formula.map { ($0, Place(line: place.line, offset: start + 1)) }
+    }
+
     /// Makes a stretch on screen bold or italic, or takes that away.
     func with(isBold: Bool?, isItalic: Bool?, in range: NSRange) -> TypedText {
         let from = place(at: range.location), to = place(at: range.location + range.length)
@@ -184,7 +246,10 @@ extension TypedText {
             let (head, rest) = lines[number].split(at: start)
             let (chosen, tail) = Line(parts: rest).split(at: end - start)
             new.lines[number].parts = head + chosen.map {
-                Stretch(text: $0.text, isBold: isBold ?? $0.isBold, isItalic: isItalic ?? $0.isItalic)
+                var part = $0
+                part.isBold = isBold ?? $0.isBold
+                part.isItalic = isItalic ?? $0.isItalic
+                return part
             } + tail
             new.lines[number].join()
         }
@@ -221,7 +286,7 @@ extension TypedText.Line {
     mutating func join() {
         parts = parts.reduce(into: []) { joined, part in
             guard !part.text.isEmpty else { return }
-            if let last = joined.last, last.isBold == part.isBold, last.isItalic == part.isItalic {
+            if let last = joined.last, last.isBold == part.isBold, last.isItalic == part.isItalic, last.formula == nil, part.formula == nil {
                 joined[joined.count - 1].text += part.text
             } else {
                 joined.append(part)
@@ -259,7 +324,7 @@ extension TypedText {
 
 private extension TypedText.Stretch {
     var html: String {
-        var html = text
+        var html = (formula.map { "\\(\($0.tex)\\)" } ?? text)
             .replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")

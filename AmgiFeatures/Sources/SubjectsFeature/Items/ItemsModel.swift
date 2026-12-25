@@ -4,7 +4,9 @@
 //
 
 import Foundation
+import Handwriting
 import PDFKit
+import PencilKit
 import Theme
 import UIKit
 
@@ -18,12 +20,16 @@ struct PageSpot: Equatable, Sendable {
 enum ItemWish: Identifiable, Equatable {
     /// A new formula, or another one instead of `item`.
     case formula(PageSpot, item: PageItem?)
+    /// A new formula among the words of an item, or another one instead of the
+    /// one right before that place.
+    case formulaInWords(PageItem, TypedText.Place, old: TypedText.Formula?)
     case card(PageItem)
     case source(PageItem.Source)
 
     var id: String {
         switch self {
         case .formula(_, let item): "formula\(item?.id.uuidString ?? "")"
+        case .formulaInWords(let item, let place, _): "words\(item.id)\(place)"
         case .card(let item): "card\(item.id)"
         case .source(let source): "source\(source.file)\(source.page)"
         }
@@ -72,22 +78,33 @@ extension DocumentModel {
         add(.note(TypedText(lines: [.init()])), size: CGSize(width: side, height: side), at: spot ?? middleSpot, typing: true)
     }
 
-    /// `picture` is the formula as a PDF, and `size` how large it is in there.
-    func addFormula(_ tex: String, picture: Data, size: CGSize, at spot: PageSpot) throws {
-        let file = try folder.addItemFile(picture, kind: "formula", type: "pdf")
+    func addFormula(_ tex: String, picture: FormulaPicture, at spot: PageSpot) throws {
+        let file = try folder.addItemFile(picture.data, kind: "formula", type: "pdf")
         let factor = FormulaPage.onPaper
-        add(.formula(tex: tex, file: file), size: CGSize(width: size.width * factor, height: size.height * factor), at: spot)
+        add(.formula(tex: tex, file: file), size: CGSize(width: picture.size.width * factor, height: picture.size.height * factor), at: spot)
+    }
+
+    /// Among typed words. The typing goes on behind it.
+    func put(_ tex: String, picture: FormulaPicture, in item: PageItem, at place: TypedText.Place, replaces: Bool) throws {
+        let file = try folder.addItemFile(picture.data, kind: "formula", type: "pdf")
+        // A box without a word went away while the formula was made.
+        var new = self.item(item.id) ?? item
+        guard var text = new.text else { return }
+        let end = text.put(TypedText.Formula(tex: tex, file: file, size: picture.size, depth: picture.depth), at: place, replaces: replaces)
+        new.text = text
+        if self.item(new.id) == nil { setItems(items(on: new.page) + [placed(new)], on: key(of: new.page)) } else { change(new) }
+        if let item = self.item(new.id), mode == .write { type(in: item, at: end) }
     }
 
     /// The new formula stays as large as the old one was.
-    func change(_ item: PageItem, to tex: String, picture: Data, size: CGSize) throws {
+    func change(_ item: PageItem, to tex: String, picture: FormulaPicture) throws {
         guard case .formula(_, let old) = item.content else { return }
-        let file = try folder.addItemFile(picture, kind: "formula", type: "pdf")
+        let file = try folder.addItemFile(picture.data, kind: "formula", type: "pdf")
         var new = item
         let before = folder.formulaSize(old)
         let factor = before.width > 0 ? item.rect.width / before.width : FormulaPage.onPaper
         new.content = .formula(tex: tex, file: file)
-        new.rect.size = CGSize(width: size.width * factor, height: size.height * factor)
+        new.rect.size = CGSize(width: picture.size.width * factor, height: picture.size.height * factor)
         new.rect = PageItem.inside(new.rect, of: self.size(of: item.page))
         change(new)
     }
@@ -164,6 +181,7 @@ extension DocumentModel {
     }
 
     func duplicate(_ item: PageItem) {
+        // The writing comes back once, not twice.
         let copy = PageItem(page: item.page, rect: item.rect, content: item.content, colour: item.colour)
             .moved(by: CGSize(width: 24, height: 24), on: size(of: item.page))
         setItems(items(on: item.page) + [copy], on: key(of: item.page))
@@ -172,11 +190,13 @@ extension DocumentModel {
 
     // MARK: Typing
 
-    func type(in item: PageItem, isNew: Bool = false) {
+    /// Without a place the cursor is behind the last letter.
+    func type(in item: PageItem, isNew: Bool = false, at place: TypedText.Place? = nil) {
         guard item.text != nil else { return }
         endTyping()
         chosenItem = nil
-        typing = TypingState(item: item.id, key: key(of: item.page), before: isNew ? items(on: item.page).filter { $0.id != item.id } : items(on: item.page))
+        let before = items(on: item.page).filter { !isNew || $0.id != item.id }
+        typing = TypingState(item: item.id, key: key(of: item.page), before: before, start: place)
     }
 
     /// Every letter is saved, but only the whole change can be undone.
@@ -197,6 +217,63 @@ extension DocumentModel {
         if case .text(let text) = item.content, text.isEmpty { changeIndex { $0.items.removeAll { $0.id == item.id } } }
         if items(on: item.page) != typing.before { allowUndo(to: typing.before, on: typing.key) }
         contentChanged(on: item.page)
+    }
+
+    // MARK: Handwriting and type
+
+    /// The handwriting in a loop.
+    func writing(in piece: Piece) -> [PKStroke] { drawing(for: key(of: piece.page)).strokes(in: piece.rect.insetBy(dx: -6, dy: -6)) }
+
+    /// Puts typed words on the page. Without `keeps` they take the place of
+    /// the handwriting, which is kept in the item.
+    func turnIntoType(_ text: TypedText, strokes: [PKStroke], colour: WordTint, on page: Int, keeps: Bool, isChosen: Bool = true) throws {
+        let area = PKDrawing(strokes: strokes).bounds, size = size(of: page), padding = PageItem.padding
+        guard size != .zero, !strokes.isEmpty else { return }
+        var origin = CGPoint(x: area.minX - padding, y: area.minY - padding)
+        let wanted = min(max(text.width, 40) + 2 * padding, size.width * 0.9)
+        if keeps {
+            // Beside the writing if there is room, or else below it.
+            if area.maxX + 20 + wanted <= size.width { origin.x = area.maxX + 20 } else { origin.y = area.maxY + 8 }
+        }
+        origin.x = max(min(origin.x, size.width - wanted), 0)
+        var item = PageItem(
+            page: page, rect: CGRect(origin: origin, size: CGSize(width: wanted, height: 50)), content: .text(text), colour: colour.rawValue
+        )
+        let key = key(of: page), old = drawing(for: key)
+        var ink = old
+        if !keeps {
+            let file = try folder.addItemFile(PKDrawing(strokes: strokes).dataRepresentation(), kind: "writing", type: "ink")
+            let gone = Set(strokes.map(\.mark))
+            ink = PKDrawing(strokes: old.strokes.filter { !gone.contains($0.mark) })
+            item.writing = PageItem.Writing(file: file, origin: item.rect.origin)
+        }
+        item = placed(item)
+        // It may have moved up at the end of the page.
+        if item.writing != nil { item.writing?.origin = item.rect.origin }
+        set(ink, items: items(on: page) + [item], on: key)
+        if isChosen { chosenItem = item.id }
+    }
+
+    /// One tap, and the words are handwriting again, where they are now.
+    func bringBackWriting(of item: PageItem) {
+        guard let writing = item.writing, let data = try? Data(contentsOf: folder.url.appending(path: writing.file)),
+              let drawing = try? PKDrawing(data: data) else { return }
+        let move = CGAffineTransform(translationX: item.rect.minX - writing.origin.x, y: item.rect.minY - writing.origin.y)
+        let key = key(of: item.page)
+        set(self.drawing(for: key).appending(drawing.transformed(using: move)), items: items(on: item.page).filter { $0.id != item.id }, on: key)
+    }
+
+    /// Ink and items change together, and one “Undo” takes back both.
+    private func set(_ ink: PKDrawing, items new: [PageItem], on key: InkKey) {
+        guard let page = (0..<pageCount).first(where: { self.key(of: $0) == key }) else { return }
+        let oldInk = drawing(for: key), oldItems = items(on: page)
+        put(new, on: page)
+        record(ink, for: key)
+        showInk?(key, ink)
+        history?(key)?.registerUndo(withTarget: self) { model in
+            MainActor.assumeIsolated { model.set(oldInk, items: oldItems, on: key) }
+        }
+        contentChanged(on: page)
     }
 
     // MARK: Undo
@@ -226,10 +303,25 @@ struct TypingState: Equatable {
     var key: InkKey
     /// What was on the page before.
     var before: [PageItem]
+    /// Where the cursor is at first.
+    var start: TypedText.Place?
 }
 
 private extension CGFloat {
     func clamped(to range: ClosedRange<CGFloat>) -> CGFloat { Swift.min(Swift.max(self, range.lowerBound), range.upperBound) }
+}
+
+extension PKStroke {
+    /// Tells the lines of one page apart.
+    struct Mark: Hashable {
+        var date: Date
+        var x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat
+        var points: Int
+    }
+
+    var mark: Mark {
+        Mark(date: path.creationDate, x: renderBounds.minX, y: renderBounds.minY, width: renderBounds.width, height: renderBounds.height, points: path.count)
+    }
 }
 
 /// A picture as it is kept: not larger than a page needs.

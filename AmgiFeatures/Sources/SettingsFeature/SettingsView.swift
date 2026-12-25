@@ -54,6 +54,8 @@ package struct SettingsView: View {
                 Section {
                     row(.appearance, detail: themeName)
                     row(.review)
+                    row(.handwriting)
+                        .accessibilityIdentifier("settings.handwriting")
                     row(.templates)
                     row(.language)
                         .accessibilityIdentifier("settings.language")
@@ -98,6 +100,7 @@ package struct SettingsView: View {
         case .sync: SyncSettingsView()
         case .appearance: AppearanceSettingsView(manager: .shared)
         case .review: ReviewSettingsView()
+        case .handwriting: HandwritingSettingsView()
         case .templates: DeckTemplateListView()
         case .language: LanguageSettingsView()
         case .backups: BackupView(username: AccountStore.shared.current.displayName)
@@ -120,7 +123,7 @@ package struct SettingsView: View {
 
 private enum SettingsCategory: Hashable {
     case profiles, sync
-    case appearance, review, templates, language
+    case appearance, review, handwriting, templates, language
     case backups, maintenance
     case about
 
@@ -130,6 +133,7 @@ private enum SettingsCategory: Hashable {
         case .sync: L("Sync")
         case .appearance: L("Appearance")
         case .review: L("Review")
+        case .handwriting: L("Turn Into Type")
         case .templates: L("Card Templates")
         case .language: L("Language Learning")
         case .backups: L("Backups")
@@ -144,6 +148,7 @@ private enum SettingsCategory: Hashable {
         case .sync: "arrow.triangle.2.circlepath"
         case .appearance: "paintpalette"
         case .review: "rectangle.on.rectangle"
+        case .handwriting: "pencil.and.scribble"
         case .templates: "doc.text"
         case .language: "character.book.closed"
         case .backups: "clock.arrow.circlepath"
@@ -155,7 +160,7 @@ private enum SettingsCategory: Hashable {
     var tone: SettingsTone {
         switch self {
         case .profiles, .about: .accent
-        case .sync, .maintenance: .info
+        case .sync, .maintenance, .handwriting: .info
         case .appearance, .backups: .mature
         case .review: .review
         case .templates: .learning

@@ -32,6 +32,7 @@ let project = Project(
                 .folderReference(path: "Resources/mathjax"),
                 .folderReference(path: "Resources/Review"),
                 .folderReference(path: "Resources/Fonts"),
+                .folderReference(path: "Resources/Readers"),
                 .folderReference(path: "Resources/EPUBReader"),
                 // App Intents titles and dialogs, Siri phrases and Info.plist
                 // strings are read from the main bundle, so their catalogs

@@ -71,6 +71,16 @@ final class DocumentModel: Identifiable {
     /// button takes back.
     @ObservationIgnored var middle: (() -> PageSpot?)?
     @ObservationIgnored var history: ((InkKey) -> UndoManager?)?
+    /// Only while lines turn into type by themselves.
+    private(set) var liveType: LiveType?
+
+    func setLiveType(_ isOn: Bool) {
+        guard isOn != (liveType != nil) else { return }
+        liveType = isOn ? LiveType(model: self) : nil
+    }
+
+    /// Shows ink that did not come from the pen.
+    @ObservationIgnored var showInk: ((InkKey, PKDrawing) -> Void)?
     @ObservationIgnored var zoomBoard: ((BoardZoom) -> Void)?
     @ObservationIgnored var undoTyping: ((_ isRedo: Bool) -> Void)?
 

@@ -31,6 +31,7 @@ public enum CardAssetPath {
             guard let mediaRoot else { return nil }
             return resolved(root: mediaRoot, relativePath: relativePath)
         case "assets":
+            if relativePath.hasPrefix("Fonts/") { return bundleRoot.flatMap { resolved(root: $0, relativePath: relativePath) } }
             guard relativePath.hasPrefix("mathjax/") else { return nil }
             return resolvedMathJaxAsset(relativePath: relativePath, preferredRoot: bundleRoot)
         default:
@@ -51,6 +52,8 @@ public enum CardAssetPath {
             return "text/css"
         case "svg":
             return "image/svg+xml"
+        case "ttf":
+            return "font/ttf"
         case "woff":
             return "font/woff"
         case "woff2":

@@ -110,6 +110,50 @@
           }
         }
       }
+    },
+    "%lld signs are marked. Tap a sign to change it." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sign is marked. Tap it if it is wrong."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld signs are marked. Tap a sign to change it."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Read online in %lld seconds." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Read online in %lld second."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Read online in %lld seconds."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

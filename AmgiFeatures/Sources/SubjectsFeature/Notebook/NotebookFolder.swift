@@ -49,7 +49,7 @@ extension WritingFolder {
         for page in gone {
             try? save(nil, for: .sheet(page.id))
             for derivation in page.derivations { try? save(nil, for: .derivation(derivation.id)) }
-            for file in Set(page.items.compactMap(\.file) + [page.page.print?.file].compactMap(\.self)).subtracting(left) {
+            for file in Set(page.items.flatMap(\.files) + [page.page.print?.file].compactMap(\.self)).subtracting(left) {
                 try? FileManager.default.removeItem(at: url.appending(path: file))
             }
         }

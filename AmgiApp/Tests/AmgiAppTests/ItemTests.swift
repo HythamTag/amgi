@@ -6,6 +6,7 @@ import SwiftUI
 import Testing
 import Theme
 import UIKit
+@testable import Handwriting
 @testable import SubjectsFeature
 
 /// Typed words, sticky notes, formulas and pictures on pages.
@@ -60,12 +61,13 @@ struct ItemTests {
     }
 
     /// A black bar as a PDF, instead of a real formula.
-    private func formula(_ size: CGSize = CGSize(width: 320, height: 64)) -> Data {
-        UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).pdfData { context in
+    private func formula(_ size: CGSize = CGSize(width: 320, height: 64)) -> FormulaPicture {
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: size)).pdfData { context in
             context.beginPage()
             UIColor.black.setFill()
             context.fill(CGRect(origin: .zero, size: size))
         }
+        return FormulaPicture(data: data, size: size, depth: 20)
     }
 
     private func colour(in image: UIImage, at point: CGPoint) throws -> [Int] {
@@ -143,33 +145,36 @@ struct ItemTests {
     @Test func linesBreakTheSameAtEveryZoom() {
         let text = TypedText(plain: "The gradient of the expected return does not change when a function of the state is taken away from it.")
         func lines(_ scale: CGFloat) -> CGFloat {
-            text.attributed(scale: scale, colour: .black).boundingRect(
+            text.attributed(TypedLook(scale: scale, width: 436)).boundingRect(
                 with: CGSize(width: 436 * scale, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
             ).height / scale
         }
         for scale in [0.6, 1.032, 1.366, 2.7, 5] { #expect(abs(lines(scale) - lines(1)) < 6) }
     }
 
+    private var mean: TypedText.Formula { TypedText.Formula(tex: "\\frac{a}{b}", file: "formula-1.pdf", size: CGSize(width: 60, height: 70), depth: 28) }
+
     @Test func aTextFieldKnowsItsLook() throws {
         var text = TypedText(lines: [
             .init(style: .heading, parts: [.init(text: "Why?")]),
             .init(style: .bullet, parts: [.init(text: "less "), .init(text: "variance", isBold: true)]),
             .init(style: .number, parts: [.init(text: "first", isItalic: true)]), .init(style: .number, parts: [.init(text: "second")]),
-            .init(parts: [.init(text: "the end")]),
+            .init(parts: [.init(text: "so "), .init(mean), .init(text: " is the end")]),
         ])
-        for font in TypedText.Font.allCases {
+        let look = TypedLook(scale: 1.3, width: 400)
+        for font in Letters.allCases {
             text.font = font
-            let shown = text.attributed(scale: 1.3, colour: .black)
+            let shown = text.attributed(look)
             #expect(shown.string == text.shown)
             #expect(TypedText(shown, like: text, scale: 1.3) == text)
         }
-        let field = ItemTextView(text, colour: .black, scale: 1.3)
+        let field = ItemTextView(text, look: look)
         #expect(field.value == text)
         #expect(field.text == text.shown)
     }
 
     @Test func theFieldKeepsListsGoingAndTakesBackSteps() throws {
-        let field = ItemTextView(TypedText(lines: [.init(style: .bullet, parts: [.init(text: "one")])]), colour: .black, scale: 1)
+        let field = ItemTextView(TypedText(lines: [.init(style: .bullet, parts: [.init(text: "one")])]), look: TypedLook(width: 400))
         let end = NSRange(location: field.textStorage.length, length: 0)
         #expect(!field.textView(field, shouldChangeTextIn: end, replacementText: "\n"))
         #expect(field.value.lines.map(\.style) == [.bullet, .bullet])
@@ -250,23 +255,23 @@ struct ItemTests {
 
     @Test func aFormulaKeepsItsSizeWhenItChanges() throws {
         let model = try notebook()
-        try model.addFormula("x^2", picture: formula(), size: CGSize(width: 320, height: 64), at: PageSpot(page: 0, point: CGPoint(x: 500, y: 500)))
+        try model.addFormula("x^2", picture: formula(), at: PageSpot(page: 0, point: CGPoint(x: 500, y: 500)))
         let item = try #require(model.index.items.first)
         #expect(abs(item.rect.width - 200) < 0.5 && abs(item.rect.height - 40) < 0.5)
         var large = item
         large.rect.size = CGSize(width: 400, height: 80)
         model.change(large)
-        try model.change(large, to: "x^2+y^2", picture: formula(CGSize(width: 480, height: 64)), size: CGSize(width: 480, height: 64))
+        try model.change(large, to: "x^2+y^2", picture: formula(CGSize(width: 480, height: 64)))
         let new = try #require(model.index.items.first)
         #expect(abs(new.rect.width - 600) < 1 && abs(new.rect.height - 80) < 1)
         // Undo may still need the old picture.
-        #expect(FileManager.default.fileExists(atPath: model.folder.url.appending(path: try #require(item.file)).path))
+        #expect(FileManager.default.fileExists(atPath: model.folder.url.appending(path: try #require(item.files.first)).path))
     }
 
     @Test func thingsAreInPicturesAndInTheNewPDF() async throws {
         let model = try notebook()
         try model.addPicture(picture(.systemRed), name: "Red", at: PageSpot(page: 0, point: CGPoint(x: 300, y: 300)))
-        try model.addFormula("x", picture: formula(), size: CGSize(width: 320, height: 64), at: PageSpot(page: 0, point: CGPoint(x: 700, y: 300)))
+        try model.addFormula("x", picture: formula(), at: PageSpot(page: 0, point: CGPoint(x: 700, y: 300)))
         model.addNote(at: PageSpot(page: 0, point: CGPoint(x: 300, y: 800)))
         type("remember", in: model)
         let image = try #require(await model.thumbnail(of: 0, pixels: 1000))
@@ -277,6 +282,153 @@ struct ItemTests {
         #expect(yellow[0] > 220 && yellow[2] < 200)
         let pdf = try #require(PDFDocument(url: try await model.export()))
         #expect(pdf.page(at: 0)?.string?.contains("remember") == true)
+    }
+
+    // MARK: Formulas among words
+
+    @Test func aFormulaStandsAmongWords() throws {
+        let model = try notebook()
+        model.addText(at: PageSpot(page: 0, point: CGPoint(x: 400, y: 300)))
+        model.typed(TypedText(plain: "The mean is here"))
+        let item = try #require(model.index.items.first)
+        try model.put("\\mu", picture: formula(CGSize(width: 24, height: 30)), in: item, at: .init(line: 0, offset: 12), replaces: false)
+        // The typing goes on right behind it.
+        #expect(model.typing?.start == .init(line: 0, offset: 13))
+        model.endTyping()
+        var text = try #require(try again(model).index.items.first?.text)
+        #expect(text.plain == "The mean is \\muhere")
+        #expect(text.forCard == "The mean is \\(\\mu\\)here")
+        #expect(text.html == "<div>The mean is \\(\\mu\\)here</div>")
+        #expect(text.words { "$\($0)$" } == "The mean is $\\mu$here")
+        // Another one instead of it.
+        try model.put("\\nu", picture: formula(), in: try #require(model.index.items.first), at: .init(line: 0, offset: 13), replaces: true)
+        model.endTyping()
+        text = try #require(model.index.items.first?.text)
+        #expect(text.formulas.map(\.tex) == ["\\nu"])
+        #expect(text.lines[0].length == "The mean is here".count + 1)
+        #expect(model.index.items[0].files.count == 1)
+    }
+
+    @Test func aBoxThatOnlyHoldsAFormulaStays() throws {
+        let model = try notebook()
+        model.addText(at: PageSpot(page: 0, point: CGPoint(x: 400, y: 300)))
+        let item = try #require(model.index.items.first)
+        // The box is empty while the formula is made, so it goes away.
+        model.endTyping()
+        #expect(model.index.items.isEmpty)
+        try model.put("x", picture: formula(), in: item, at: .init(line: 0, offset: 0), replaces: false)
+        model.endTyping()
+        #expect(model.index.items.first?.text?.plain == "x")
+    }
+
+    @Test func aStretchBesideAFormulaKeepsItWhole() {
+        var text = TypedText(lines: [.init(parts: [.init(text: "a "), .init(mean), .init(text: " b")])])
+        let bold = text.with(isBold: true, isItalic: nil, in: NSRange(location: 0, length: 5))
+        #expect(bold.formulas == [mean])
+        #expect(bold.lines[0].parts.count == 3)
+        #expect(text.breakLine(at: .init(line: 0, offset: 3)) == .init(line: 1, offset: 0))
+        #expect(text.lines.map(\.text) == ["a \(TypedText.Stretch.formulaSign)", " b"])
+        #expect(text.formula(at: .init(line: 0, offset: 3))?.formula == mean)
+        #expect(text.formula(at: .init(line: 0, offset: 2))?.end == .init(line: 0, offset: 3))
+        #expect(text.formula(at: .init(line: 1, offset: 1)) == nil)
+    }
+
+    @Test func formulasComeAlongWhenWordsAreCopied() throws {
+        let model = try notebook(), other = try notebook("Second")
+        model.addText(at: PageSpot(page: 0, point: CGPoint(x: 400, y: 300)))
+        model.typed(TypedText(plain: "so "))
+        try model.put("x", picture: formula(), in: try #require(model.index.items.first), at: .init(line: 0, offset: 3), replaces: false)
+        model.endTyping()
+        model.copy(try #require(model.index.items.first))
+        try other.paste(at: PageSpot(page: 0, point: CGPoint(x: 400, y: 300)))
+        let item = try #require(other.index.items.first), file = try #require(item.files.first)
+        #expect(item.text?.plain == "so x")
+        #expect(FileManager.default.fileExists(atPath: other.folder.url.appending(path: file).path))
+    }
+
+    // MARK: Handwriting and type
+
+    private func line(from start: CGPoint, to end: CGPoint, at date: Date = .now) -> PKStroke {
+        let points = [start, end].enumerated().map { number, point in
+            PKStrokePoint(location: point, timeOffset: Double(number), size: CGSize(width: 3, height: 3), opacity: 1, force: 1, azimuth: 0, altitude: 1)
+        }
+        return PKStroke(ink: PKInk(.pen, color: .black), path: PKStrokePath(controlPoints: points, creationDate: date))
+    }
+
+    @Test func typeTakesThePlaceOfWritingAndGivesItBack() throws {
+        let model = try notebook()
+        let word = line(from: CGPoint(x: 200, y: 200), to: CGPoint(x: 400, y: 230)), rest = line(from: CGPoint(x: 200, y: 700), to: CGPoint(x: 400, y: 730))
+        let key = model.key(of: 0)
+        model.record(PKDrawing(strokes: [word, rest]), for: key)
+        let view = screen(of: model)
+        defer { view.removeFromSuperview() }
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        model.history = { _ in undo }
+
+        let chosen = model.writing(in: Piece(page: 0, rect: CGRect(x: 180, y: 180, width: 240, height: 80)))
+        #expect(chosen.count == 1)
+        undo.beginUndoGrouping()
+        try model.turnIntoType(TypedText(plain: "Hello"), strokes: chosen, colour: .blue, on: 0, keeps: false)
+        undo.endUndoGrouping()
+        #expect(model.drawing(for: key).strokes.count == 1)
+        let item = try #require(model.items(on: 0).first)
+        #expect(item.text?.plain == "Hello" && item.writing != nil && item.colour == WordTint.blue.rawValue)
+
+        // One step back brings back both.
+        undo.undo()
+        #expect(model.drawing(for: key).strokes.count == 2 && model.items(on: 0).isEmpty)
+        undo.redo()
+        #expect(model.drawing(for: key).strokes.count == 1 && model.items(on: 0).count == 1)
+
+        // The writing comes back where the words are now.
+        var moved = try #require(model.items(on: 0).first)
+        moved.rect.origin.y += 300
+        model.change(moved)
+        model.bringBackWriting(of: try #require(model.items(on: 0).first))
+        #expect(model.items(on: 0).isEmpty)
+        let back = try #require(model.drawing(for: key).strokes.min { abs($0.renderBounds.midY - 515) < abs($1.renderBounds.midY - 515) })
+        #expect(abs(back.renderBounds.midY - 515) < 3)
+    }
+
+    @Test func bothCanStay() throws {
+        let model = try notebook()
+        let word = line(from: CGPoint(x: 100, y: 200), to: CGPoint(x: 300, y: 230))
+        model.record(PKDrawing(strokes: [word]), for: model.key(of: 0))
+        try model.turnIntoType(TypedText(plain: "Hello"), strokes: [word], colour: .black, on: 0, keeps: true)
+        let item = try #require(model.items(on: 0).first)
+        #expect(model.drawing(for: model.key(of: 0)).strokes.count == 1)
+        #expect(item.writing == nil && item.rect.minX > 300)
+    }
+
+    @Test func onlyFinishedNewLinesChangeWhileSomeoneWrites() throws {
+        let model = try notebook()
+        let old = line(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 160, y: 130), at: .now.addingTimeInterval(-60))
+        model.setLiveType(true)
+        let live = try #require(model.liveType)
+        func row(_ y: Double, after seconds: Double) -> [PKStroke] {
+            (0..<4).map { line(from: CGPoint(x: 100 + $0 * 30, y: Int(y)), to: CGPoint(x: 120 + $0 * 30, y: Int(y) + 24), at: .now.addingTimeInterval(seconds + Double($0))) }
+        }
+        let first = row(300, after: 1), second = row(400, after: 10)
+        model.record(PKDrawing(strokes: [old] + first), for: model.key(of: 0))
+        // The line under the pen is not finished.
+        #expect(live.finishedLines(on: 0, isNewest: true).isEmpty)
+        model.record(PKDrawing(strokes: [old] + first + second), for: model.key(of: 0))
+        #expect(live.finishedLines(on: 0, isNewest: true).map(\.count) == [4])
+        // Someone went on to another page, so both are finished.
+        #expect(live.finishedLines(on: 0, isNewest: false).map(\.count) == [4, 4])
+        model.setLiveType(false)
+        #expect(model.liveType == nil)
+    }
+
+    @Test func wordsAreAboutAsLargeAsTheWriting() {
+        func ink(_ height: CGFloat) -> [InkStroke] {
+            (0..<6).compactMap { InkStroke(points: [CGPoint(x: Double($0) * 20, y: 0), CGPoint(x: Double($0) * 20 + 10, y: height)]) }
+        }
+        #expect(TypeMakerModel.size(for: ink(8)) == 16)
+        #expect(TypeMakerModel.size(for: ink(16)) == 20)
+        #expect(TypeMakerModel.size(for: ink(60)) == 40)
+        #expect(WordTint(near: .black) == .black && WordTint(near: .systemBlue) == .blue && WordTint(near: .systemRed) == .red && WordTint(near: .gray) == .black)
     }
 
     @Test func somethingElseIsNoPicture() throws {
@@ -297,7 +449,7 @@ struct ItemTests {
         let model = try notebook()
         try model.addPicture(picture(.red), name: "a", at: model.middleSpot)
         try model.addPicture(picture(.systemBlue), name: "b", at: model.middleSpot)
-        let kept = try #require(model.index.items[0].file), gone = try #require(model.index.items[1].file)
+        let kept = try #require(model.index.items[0].files.first), gone = try #require(model.index.items[1].files.first)
         model.delete(model.index.items[1])
         func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: model.folder.url.appending(path: name).path) }
         model.folder.dropUnusedItemFiles(of: model.index)

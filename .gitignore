@@ -38,3 +38,9 @@ design/
 Derived/
 Tuist/.build/
 Tuist/.tuist-cache/
+
+# Readers and letters — put here by scripts/readers/prepare.py
+AmgiApp/Resources/Readers/*
+!AmgiApp/Resources/Readers/README.md
+AmgiApp/Resources/Fonts/*
+!AmgiApp/Resources/Fonts/Nanum*

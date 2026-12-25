@@ -3,56 +3,67 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import Theme
 import UIKit
 
-/// How typed words look. The system font has other widths at every size, so
-/// that a line would break at another place after a zoom. These two don't.
-extension TypedText {
-    private static func font(_ font: Font, size: CGFloat, isBold: Bool, isItalic: Bool) -> UIFont {
-        let name = switch (font, isBold, isItalic) {
-        case (.print, false, false): "HelveticaNeue"
-        case (.print, true, false): "HelveticaNeue-Bold"
-        case (.print, false, true): "HelveticaNeue-Italic"
-        case (.print, true, true): "HelveticaNeue-BoldItalic"
-        case (.hand, false, _): "Noteworthy-Light"
-        case (.hand, true, _): "Noteworthy-Bold"
-        }
-        return UIFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: isBold ? .bold : .regular)
-    }
+/// What typed words are drawn with.
+struct TypedLook {
+    /// How many times as large as on paper.
+    var scale: CGFloat = 1
+    var colour = UIColor.black
+    /// How wide the words are on paper.
+    var width: CGFloat
+    /// With the pictures of the formulas. Without it they only take their
+    /// place.
+    var folder: URL?
+    /// For each point of a formula.
+    var pixels: CGFloat = 4
+}
 
+/// How typed words look.
+extension TypedText {
     private static let headingFactor = 1.4
+    /// For letters that have no bold or slanted ones.
+    private static let boldStroke = -3.0, slant = 0.2
 
     /// For one stretch in a line. New letters get it too.
-    func attributes(_ style: LineStyle, isBold: Bool = false, isItalic: Bool = false, scale: CGFloat, colour: UIColor) -> [NSAttributedString.Key: Any] {
+    func attributes(_ style: LineStyle, isBold: Bool = false, isItalic: Bool = false, _ look: TypedLook) -> [NSAttributedString.Key: Any] {
         let isHeading = style == .heading
-        let points = CGFloat(isHeading ? size * Self.headingFactor : size) * scale
+        let points = CGFloat(isHeading ? size * Self.headingFactor : size) * look.scale
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineHeightMultiple = font == .print ? 1.1 : 0.9
+        paragraph.lineHeightMultiple = font.lineHeight
         if style.isList {
-            let indent = CGFloat(size) * 1.5 * scale
+            let indent = CGFloat(size) * 1.5 * look.scale
             paragraph.headIndent = indent
             paragraph.tabStops = [NSTextTab(textAlignment: .left, location: indent)]
         }
-        var look: [NSAttributedString.Key: Any] = [
-            .font: Self.font(font, size: points, isBold: isBold || isHeading, isItalic: isItalic),
-            .foregroundColor: colour, .paragraphStyle: paragraph,
-        ]
-        // The font like handwriting has no italic letters.
-        if isItalic, font == .hand { look[.obliqueness] = 0.2 }
-        return look
+        let font = font.font(size: points, isBold: isBold || isHeading, isItalic: isItalic)
+        var all: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: look.colour, .paragraphStyle: paragraph]
+        let traits = font.fontDescriptor.symbolicTraits
+        if isBold || isHeading, !traits.contains(.traitBold) { all[.strokeWidth] = Self.boldStroke }
+        if isItalic, !traits.contains(.traitItalic) { all[.obliqueness] = Self.slant }
+        return all
     }
 
-    /// With the signs of its lists, on paper that is `scale` times as large.
-    func attributed(scale: CGFloat = 1, colour: UIColor) -> NSAttributedString {
+    static func isBold(_ look: [NSAttributedString.Key: Any]) -> Bool {
+        (look[.font] as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitBold) == true || look[.strokeWidth] != nil
+    }
+
+    static func isItalic(_ look: [NSAttributedString.Key: Any]) -> Bool {
+        (look[.font] as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitItalic) == true || look[.obliqueness] != nil
+    }
+
+    /// With the signs of its lists.
+    func attributed(_ look: TypedLook) -> NSAttributedString {
         let whole = NSMutableAttributedString(string: "")
         for (number, (sign, line)) in zip(signs, lines).enumerated() {
-            let usual = attributes(line.style, scale: scale, colour: colour)
+            let usual = attributes(line.style, look)
             whole.append(NSAttributedString(string: sign, attributes: usual))
             for part in line.parts {
-                whole.append(NSAttributedString(string: part.text, attributes: attributes(
-                    line.style, isBold: part.isBold, isItalic: part.isItalic, scale: scale, colour: colour
-                )))
+                var all = attributes(line.style, isBold: part.isBold, isItalic: part.isItalic, look)
+                if let formula = part.formula { all[.attachment] = FormulaAttachment(formula, size: size, look: look) }
+                whole.append(NSAttributedString(string: part.text, attributes: all))
             }
             if number < lines.count - 1 { whole.append(NSAttributedString(string: "\n", attributes: usual)) }
         }
@@ -81,19 +92,31 @@ extension TypedText {
             line.style = sign.style
             text = NSRange(location: range.location + sign.length, length: range.length - sign.length)
         } else if range.length > 0, let first = shown.attribute(.font, at: range.location, effectiveRange: nil) as? UIFont,
-                  first.pointSize > CGFloat(size) * scale * 1.2 {
+                  first.pointSize > font.font(size: CGFloat(size) * scale).pointSize * 1.2 {
             line.style = .heading
         }
         shown.enumerateAttributes(in: text) { look, part, _ in
-            let traits = (look[.font] as? UIFont)?.fontDescriptor.symbolicTraits ?? []
-            line.parts.append(Stretch(
-                text: (shown.string as NSString).substring(with: part),
-                isBold: line.style != .heading && traits.contains(.traitBold),
-                isItalic: traits.contains(.traitItalic) || look[.obliqueness] != nil
-            ))
+            var stretch: Stretch
+            if let formula = (look[.attachment] as? FormulaAttachment)?.formula {
+                stretch = Stretch(formula)
+            } else {
+                // Other things that came with pasted words can't be shown.
+                stretch = Stretch(text: (shown.string as NSString).substring(with: part).replacing(Stretch.formulaSign, with: ""))
+            }
+            stretch.isBold = line.style != .heading && Self.isBold(look)
+            stretch.isItalic = Self.isItalic(look)
+            line.parts.append(stretch)
         }
         line.join()
         return line
+    }
+
+    /// Of the longest line, without a break.
+    var width: CGFloat {
+        let widest = CGFloat(4000)
+        return attributed(TypedLook(width: widest)).boundingRect(
+            with: CGSize(width: widest, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
+        ).width.rounded(.up) + 1
     }
 
     /// How tall the lines are when they are `width` wide.
@@ -104,7 +127,7 @@ extension TypedText {
         for number in filled.lines.indices where filled.lines[number].length == 0 {
             filled.lines[number].parts = [Stretch(text: " ")]
         }
-        return filled.attributed(colour: .black).boundingRect(
+        return filled.attributed(TypedLook(width: width)).boundingRect(
             with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
         ).height.rounded(.up)
     }
@@ -114,11 +137,13 @@ extension PageItem {
     /// Between the edge of a box and its words.
     static let padding: CGFloat = 12
 
+    var wordsWidth: CGFloat { max(rect.width - 2 * Self.padding, 1) }
+
     /// As tall as its words. A sticky note can also be taller.
     func fitted() -> PageItem {
         guard let text else { return self }
         var new = self
-        let needed = text.height(width: rect.width - 2 * Self.padding) + 2 * Self.padding
+        let needed = text.height(width: wordsWidth) + 2 * Self.padding
         if case .note = content { new.rect.size.height = max(needed, rect.height) } else { new.rect.size.height = needed }
         return new
     }

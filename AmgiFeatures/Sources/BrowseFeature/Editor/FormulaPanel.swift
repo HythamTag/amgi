@@ -5,6 +5,7 @@
 
 import AppShared
 import Foundation
+import Handwriting
 package import SwiftUI
 import Theme
 import UI
@@ -101,9 +102,14 @@ struct FormulaKey: Hashable, Identifiable {
     }
 }
 
-/// LaTeX with a row of keys for what is hard to type.
+/// LaTeX with a row of keys for what is hard to type, or a paper to write the
+/// formula on.
 package struct FormulaField: View {
+    private enum Way: Hashable { case keys, hand }
+
     @Binding private var tex: String
+    @State private var way = Way.keys
+    @State private var written: ReadLine?
 
     @Environment(\.palette) private var palette
     @State private var selection: TextSelection?
@@ -113,6 +119,12 @@ package struct FormulaField: View {
 
     package var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            Picker(L("How to write it"), selection: $way) {
+                Text("Keys", bundle: .module).tag(Way.keys)
+                Text("By Hand", bundle: .module).tag(Way.hand)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("formula.way")
             TextField(L("LaTeX, for example x^2"), text: Binding(get: { tex }, set: { tex = FormulaKey.plain($0) }), selection: $selection, axis: .vertical)
                 .lineLimit(1...4)
                 .amgiFont(.body)
@@ -126,9 +138,22 @@ package struct FormulaField: View {
                 .padding(AmgiSpacing.md)
                 .background(palette.background, in: .rect(cornerRadius: AmgiRadius.control))
                 .accessibilityIdentifier("formula.tex")
-            keys
+            switch way {
+            case .keys: keys
+            case .hand: FormulaByHand(tex: $tex, written: $written)
+            }
         }
         .task { isFocused = true }
+        // The keyboard would cover the paper.
+        .onChange(of: way) { isFocused = way == .keys }
+        .onDisappear(perform: learn)
+    }
+
+    /// Whatever was changed after the reading is a correction.
+    private func learn() {
+        guard ReaderSettings.learns, var line = written, !tex.isEmpty else { return }
+        line.signs = TeXSigns.split(tex).map { ReadSign($0) }
+        try? LearnedStore.shared.learn(from: line)
     }
 
     private var keys: some View {

@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import Theme
 import UIKit
 
@@ -11,20 +12,21 @@ import UIKit
 final class ItemTextView: UITextView, UITextViewDelegate {
     var onChange: ((TypedText) -> Void)?
     var onEnd: (() -> Void)?
+    /// Asks for a new formula, or for another one instead of an old one.
+    var onFormula: ((TypedText.Formula?, TypedText.Place) -> Void)?
 
     private(set) var value: TypedText
-    private var colour: UIColor
-    private var scale: CGFloat
+    private var look: TypedLook
     private var history = TypingHistory()
     /// What the next change starts from.
     private var before: (step: TypingHistory.Step, change: TypingHistory.Change)?
     private let bold = UIBarButtonItem()
     private let italic = UIBarButtonItem()
 
-    init(_ value: TypedText, colour: UIColor, scale: CGFloat) {
+    /// Without a place the cursor is behind the last letter.
+    init(_ value: TypedText, look: TypedLook, cursor: TypedText.Place? = nil) {
         self.value = value
-        self.colour = colour
-        self.scale = scale
+        self.look = look
         super.init(frame: .zero, textContainer: nil)
         isScrollEnabled = false
         backgroundColor = .clear
@@ -38,7 +40,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
         accessibilityIdentifier = "subjects.item.text"
         accessibilityLabel = L("Text")
         inputAccessoryView = makeBar()
-        draw(value, cursor: value.shown.utf16.count)
+        draw(value, cursor: cursor.map(value.offset) ?? value.shown.utf16.count)
     }
 
     @available(*, unavailable)
@@ -50,13 +52,14 @@ final class ItemTextView: UITextView, UITextViewDelegate {
     }
 
     /// After a zoom the letters have another size.
-    func show(scale new: CGFloat) {
-        guard new != scale else { return }
-        scale = new
+    func show(scale: CGFloat, width: CGFloat) {
+        guard scale != look.scale || (width != look.width && !value.formulas.isEmpty) else { return }
+        look.scale = scale
+        look.width = width
         draw(value, cursor: selectedRange.location)
     }
 
-    func change(size: Double? = nil, font: TypedText.Font? = nil) {
+    func change(size: Double? = nil, font: Letters? = nil) {
         var new = value
         new.size = size ?? value.size
         new.font = font ?? value.font
@@ -107,9 +110,9 @@ final class ItemTextView: UITextView, UITextViewDelegate {
     private func draw(_ new: TypedText, cursor: Int) {
         value = new
         textContainerInset = UIEdgeInsets(
-            top: PageItem.padding * scale, left: PageItem.padding * scale, bottom: 0, right: PageItem.padding * scale
+            top: PageItem.padding * look.scale, left: PageItem.padding * look.scale, bottom: 0, right: PageItem.padding * look.scale
         )
-        attributedText = new.attributed(scale: scale, colour: colour)
+        attributedText = new.attributed(look)
         selectedRange = NSRange(location: min(max(cursor, 0), textStorage.length), length: 0)
         setTyping()
     }
@@ -122,7 +125,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
         let line = value.lines.indices.contains(place.line) ? value.lines[place.line] : TypedText.Line()
         let before = line.split(at: place.offset).head.last ?? line.parts.first
         typingAttributes = value.attributes(
-            line.style, isBold: before?.isBold ?? false, isItalic: before?.isItalic ?? false, scale: scale, colour: colour
+            line.style, isBold: before?.isBold ?? false, isItalic: before?.isItalic ?? false, look
         )
         updateBar()
     }
@@ -142,7 +145,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
             let place = value.place(at: selectedRange.location)
             let style = value.lines.indices.contains(place.line) ? value.lines[place.line].style : .text
             typingAttributes = value.attributes(
-                style, isBold: isBold ? !isOn : bold.isSelected, isItalic: isBold ? italic.isSelected : !isOn, scale: scale, colour: colour
+                style, isBold: isBold ? !isOn : bold.isSelected, isItalic: isBold ? italic.isSelected : !isOn, look
             )
             return updateBar()
         }
@@ -154,9 +157,8 @@ final class ItemTextView: UITextView, UITextViewDelegate {
     private func updateBar() {
         let look = selectedRange.length > 0
             ? textStorage.attributes(at: selectedRange.location, effectiveRange: nil) : typingAttributes
-        let traits = (look[.font] as? UIFont)?.fontDescriptor.symbolicTraits ?? []
-        bold.isSelected = traits.contains(.traitBold)
-        italic.isSelected = traits.contains(.traitItalic) || look[.obliqueness] != nil
+        bold.isSelected = TypedText.isBold(look)
+        italic.isSelected = TypedText.isItalic(look)
     }
 
     private func makeBar() -> UIView {
@@ -171,23 +173,28 @@ final class ItemTextView: UITextView, UITextViewDelegate {
         let look = UIBarButtonItem(title: L("Letters"), image: UIImage(systemName: "textformat"), menu: UIMenu(children: [
             UIDeferredMenuElement.uncached { [weak self] done in done(self?.lookChoices ?? []) },
         ]))
+        let formula = UIBarButtonItem(primaryAction: UIAction(title: L("Formula…"), image: UIImage(systemName: "function")) { [weak self] _ in
+            self?.askForFormula()
+        })
+        formula.accessibilityIdentifier = "subjects.item.formula"
         let end = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.end() })
         end.accessibilityIdentifier = "subjects.item.done"
         let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 400, height: 50))
         bar.autoresizingMask = .flexibleWidth
-        bar.items = styles + [bold, italic, look, .flexibleSpace(), end]
+        bar.items = styles + [bold, italic, look, formula, .flexibleSpace(), end]
         return bar
     }
 
     private var lookChoices: [UIMenuElement] {
-        let names = [L("Small"), L("Normal"), L("Large"), L("Very Large")]
-        let sizes = zip(TypedText.sizes, names).map { size, name in
-            UIAction(title: name, state: value.size == size ? .on : .off) { [weak self] _ in self?.change(size: size) }
-        }
-        let fonts = [(TypedText.Font.print, L("Clear Letters")), (.hand, L("Like Handwriting"))].map { font, name in
-            UIAction(title: name, state: value.font == font ? .on : .off) { [weak self] _ in self?.change(font: font) }
-        }
-        return [UIMenu(title: L("Size"), options: .displayInline, children: sizes), UIMenu(title: L("Font"), options: .displayInline, children: fonts)]
+        LettersMenu.elements(font: value.font, size: value.size) { [weak self] font, size in self?.change(size: size, font: font) }
+    }
+
+    // MARK: Formulas
+
+    /// With the cursor at a formula it is about that one.
+    private func askForFormula() {
+        let place = value.place(at: NSMaxRange(selectedRange))
+        if let old = value.formula(at: place) { onFormula?(old.formula, old.end) } else { onFormula?(nil, place) }
     }
 
     // MARK: UITextViewDelegate
@@ -217,7 +224,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
 
     func textViewDidChange(_ textView: UITextView) {
         guard markedTextRange == nil else { return }
-        let read = TypedText(textStorage, like: value, scale: scale)
+        let read = TypedText(textStorage, like: value, scale: look.scale)
         let isList = read.signs.contains { !$0.isEmpty }
         let looksRight = read.shown == textStorage.string
         if read != value { history.note(before?.step ?? .init(text: value, cursor: selectedRange.location), before?.change ?? .other) }

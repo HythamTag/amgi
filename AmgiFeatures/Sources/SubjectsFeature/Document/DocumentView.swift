@@ -58,6 +58,8 @@ struct DocumentView: View {
     /// The next picture comes on a page and does not become one.
     @State private var isForPicture = false
     @State private var formula: FormulaSheet.Request?
+    @State private var typeMaker: TypeMakerModel?
+    @AppStorage(LiveType.key) private var turnsIntoType = false
     @State private var error: String?
     @State private var isExporting = false
 
@@ -108,15 +110,14 @@ struct DocumentView: View {
         } onError: {
             error = $0.localizedDescription
         }
-        .sheet(item: $formula) { request in
-            FormulaSheet(request: request) { tex, picture, size in
-                perform {
-                    if let item = request.item {
-                        try model.change(item, to: tex, picture: picture, size: size)
-                    } else {
-                        try model.addFormula(tex, picture: picture, size: size, at: request.spot)
-                    }
-                }
+        .sheet(item: $formula) { FormulaSheet(request: $0) }
+        .background {
+            if let live = model.liveType { FormulaWebView(page: live.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true) }
+        }
+        .onChange(of: turnsIntoType, initial: true) { model.setLiveType(turnsIntoType) }
+        .sheet(item: $typeMaker) { maker in
+            TypeSheet(model: maker, folder: model.folder) { text, keeps in
+                perform { try model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: maker.page, keeps: keeps) }
             }
         }
         .onChange(of: model.wish) { _, wish in
@@ -170,7 +171,7 @@ struct DocumentView: View {
                         item: Binding(get: { model.piece }, set: { model.piece = $0 }),
                         attachmentAnchor: .rect(.rect(loopFrame))
                     ) { piece in
-                        PieceMenu(isOnBoard: model.isBoard) { choose($0, for: piece) }
+                        PieceMenu(isOnBoard: model.isBoard, hasWriting: !model.writing(in: piece).isEmpty) { choose($0, for: piece) }
                     }
                     // On an iPhone the pens lie along the lower edge.
                     .overlay(alignment: isWide || model.mode != .write ? .bottomTrailing : .topTrailing) {
@@ -354,6 +355,8 @@ struct DocumentView: View {
                 Toggle(isOn: Binding(get: { model.tools.allowsFinger }, set: { model.tools.setAllowsFinger($0) })) {
                     Label(L("Draw with Finger"), systemImage: "hand.draw")
                 }
+                Toggle(isOn: $turnsIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
+                    .accessibilityIdentifier("subjects.liveType")
             }
             Section {
                 Button(model.isNotebook ? L("Save as a PDF…") : L("Share as New PDF…"), systemImage: "square.and.arrow.up") {
@@ -410,7 +413,7 @@ struct DocumentView: View {
                 Button(L("Sticky Note"), systemImage: "note.text") { model.addNote() }
                     .accessibilityIdentifier("subjects.add.note")
                 Button(L("Formula…"), systemImage: "function") {
-                    formula = FormulaSheet.Request(spot: model.middleSpot)
+                    grant(.formula(model.middleSpot, item: nil))
                 }
                 .accessibilityIdentifier("subjects.add.formula")
                 Menu(L("Picture"), systemImage: "photo") { PageSourceButtons(isPicture: true) { choose($0, isForPicture: true) } }
@@ -458,7 +461,19 @@ struct DocumentView: View {
 
     private func grant(_ wish: ItemWish) {
         switch wish {
-        case .formula(let spot, let item): formula = FormulaSheet.Request(spot: spot, item: item)
+        case .formula(let spot, let item):
+            var tex = ""
+            if case .formula(let old, _) = item?.content { tex = old }
+            formula = FormulaSheet.Request(tex: tex) { tex, picture in
+                perform {
+                    if let item { try model.change(item, to: tex, picture: picture) } else { try model.addFormula(tex, picture: picture, at: spot) }
+                }
+            }
+        case .formulaInWords(let item, let place, let old):
+            model.endTyping()
+            formula = FormulaSheet.Request(tex: old?.tex ?? "") { tex, picture in
+                perform { try model.put(tex, picture: picture, in: item, at: place, replaces: old != nil) }
+            }
         case .card(let item):
             if let words = item.text {
                 present(CardMakerModel(deckID: model.deckID, words: words), for: item.page, rect: item.rect)
@@ -486,6 +501,14 @@ struct DocumentView: View {
             present(CardMakerModel(deckID: model.deckID) { [model] in
                 await model.picture(page: piece.page, rect: piece.rect)
             }, for: piece.page, rect: piece.rect)
+        case .type:
+            let maker = TypeMakerModel(strokes: model.writing(in: piece), page: piece.page, isDark: false)
+            model.piece = nil
+            Task {
+                // A sheet can only come once the menu at the loop is gone.
+                try? await Task.sleep(for: .milliseconds(400))
+                typeMaker = maker
+            }
         case .write: model.writeBeside(piece)
         case .cover:
             model.cover(piece)

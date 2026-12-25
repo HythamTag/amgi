@@ -67,7 +67,7 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var usedFiles: Set<String> {
         let deleted = notebook?.deleted ?? []
         let prints = ((notebook?.pages ?? []) + deleted.map(\.page)).compactMap(\.print?.file)
-        return Set(prints + (items + deleted.flatMap(\.items)).compactMap(\.file))
+        return Set(prints + (items + deleted.flatMap(\.items)).flatMap(\.files))
     }
 
     /// In reading order.
@@ -159,7 +159,7 @@ struct WritingFolder: Sendable {
         let used = index.usedFiles
         for file in files {
             let name = file.lastPathComponent
-            guard name.hasPrefix("formula-") || name.hasPrefix("picture-"), !used.contains(name),
+            guard ["formula-", "picture-", "writing-"].contains(where: name.hasPrefix), !used.contains(name),
                   let date = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
                   now.timeIntervalSince(date) > Double(DeletedPage.days) * 86_400 else { continue }
             try? FileManager.default.removeItem(at: file)

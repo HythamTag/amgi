@@ -32,6 +32,14 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         var document: UUID?
     }
 
+    /// The handwriting that became these words. One tap brings it back.
+    struct Writing: Codable, Hashable, Sendable {
+        /// Its lines, in the coordinates of the page.
+        var file: String
+        /// Where the item lay when they became words.
+        var origin: CGPoint
+    }
+
     enum Corner: CaseIterable, Sendable {
         case topLeft, topRight, bottomLeft, bottomRight
 
@@ -47,13 +55,15 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
     var content: Content
     /// `RRGGBB`: of the words, or of a sticky note itself.
     var colour: String?
+    var writing: Writing?
 
-    init(id: UUID = UUID(), page: Int, rect: CGRect, content: Content, colour: String? = nil) {
+    init(id: UUID = UUID(), page: Int, rect: CGRect, content: Content, colour: String? = nil, writing: Writing? = nil) {
         self.id = id
         self.page = page
         self.rect = rect
         self.content = content
         self.colour = colour
+        self.writing = writing
     }
 
     static let smallest: CGFloat = 40
@@ -79,12 +89,13 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         }
     }
 
-    /// The file in the folder of the document.
-    var file: String? {
-        switch content {
-        case .text, .note: nil
-        case .formula(_, let file), .picture(let file, _): file
+    /// What it shows from the folder of the document.
+    var files: [String] {
+        let shown = switch content {
+        case .text(let text), .note(let text): text.formulas.map(\.file)
+        case .formula(_, let file), .picture(let file, _): [file]
         }
+        return shown + (writing.map { [$0.file] } ?? [])
     }
 
     var source: Source? { if case .picture(_, let source) = content { source } else { nil } }
