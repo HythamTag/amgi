@@ -62,52 +62,57 @@ extension EnvironmentValues {
     @Entry var libraryActions = LibraryActions()
 }
 
+/// The times or the progress of a deck, on a page of their own.
+struct DeckPartPage: Hashable {
+    let deck: DeckInfo
+    /// Instead of the name of the deck.
+    let title: String?
+    let part: DeckPart
+}
+
+/// In the row that leads to the times of a deck: how its plan goes.
+package struct TimingNote: Equatable {
+    package let text: String
+    package let isLate: Bool
+
+    package init(text: String, isLate: Bool) {
+        self.text = text
+        self.isLate = isLate
+    }
+}
+
 /// One part of a deck, for a page that has its own switch between the parts.
 package struct DeckPartView: View {
     private let deck: DeckInfo
     private let title: String?
     private let part: DeckPart
+    private let timing: TimingNote?
 
     @Environment(\.libraryActions) private var actions
 
     /// - Parameter title: instead of the name of the deck.
-    package init(deck: DeckInfo, title: String? = nil, part: DeckPart) {
+    package init(deck: DeckInfo, title: String? = nil, part: DeckPart, timing: TimingNote? = nil) {
         self.deck = deck
         self.title = title
         self.part = part
+        self.timing = timing
     }
+
+    private var name: String { title ?? deck.title }
 
     package var body: some View {
         switch part {
         case .cards:
-            DeckDetailView(deck: deck, title: title)
+            DeckDetailView(deck: deck, title: title, timing: timing)
         case .timing:
             TimingView(
                 deck: deck, exam: actions.exam(deck), lectures: actions.lectures(deck), days: actions.days(),
                 onExam: { actions.setExam(deck, $0) }, onLectures: actions.setLectures(deck)
             )
-                .navigationTitle(title ?? deck.title)
+                .navigationTitle(L("Timing of \(name)"))
         case .progress:
             DeckProgressView(deck: deck)
-                .navigationTitle(title ?? deck.title)
-        }
-    }
-}
-
-/// The page of a deck, with the switch between its parts.
-struct DeckPage: View {
-    let deck: DeckInfo
-
-    @State private var part = DeckPart.cards
-
-    var body: some View {
-        // A filtered deck only borrows cards; their times belong to the decks
-        // they come from.
-        if deck.isFiltered {
-            DeckDetailView(deck: deck)
-        } else {
-            DeckPartView(deck: deck, part: part)
-                .partPicker($part, options: DeckPart.allCases, title: \.title)
+                .navigationTitle(L("Progress in \(name)"))
         }
     }
 }
@@ -118,7 +123,12 @@ extension View {
     package func deckPages(_ actions: LibraryActions) -> some View {
         environment(\.libraryActions, actions)
             .navigationDestination(for: DeckInfo.self) {
-                DeckPage(deck: $0).environment(\.libraryActions, actions).sideMenuButton()
+                DeckDetailView(deck: $0).environment(\.libraryActions, actions).sideMenuButton()
+            }
+            .navigationDestination(for: DeckPartPage.self) {
+                DeckPartView(deck: $0.deck, title: $0.title, part: $0.part)
+                    .environment(\.libraryActions, actions)
+                    .sideMenuButton()
             }
     }
 }

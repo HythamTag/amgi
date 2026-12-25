@@ -15,15 +15,13 @@ import UniformTypeIdentifiers
 
 /// One folder: its files, and its cards.
 package struct SubjectView: View {
-    private enum Part: Hashable {
-        case files
-        case deck(DeckPart)
-        case practice
+    private enum Part: Hashable, CaseIterable {
+        case files, cards, practice
 
         var title: String {
             switch self {
             case .files: L("Files")
-            case .deck(let part): part.title
+            case .cards: L("Cards")
             case .practice: L("Practice")
             }
         }
@@ -165,10 +163,11 @@ package struct SubjectView: View {
 
     private var parted: some View {
         page
-        .partPicker($part, options: parts, title: \.title)
+        .partPicker($part, options: Part.allCases, title: \.title)
         .deckPages(actions)
         .toolbar {
-            if let deck, deck.counts.total > 0 {
+            // The page with the cards has its own button.
+            if part == .files, let deck, deck.counts.total > 0 {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { actions.study(deck.id) } label: {
                         // The bar would show only the symbol of a label.
@@ -177,12 +176,12 @@ package struct SubjectView: View {
                             Text("Study \(deck.counts.total)", bundle: .module)
                         }
                     }
-                    .buttonStyle(.amgiProminent)
                     .accessibilityIdentifier("subjects.study")
                 }
             }
         }
         .onAppear(perform: load)
+        .task(id: store.wish) { await grantWish() }
         // A file can go to another folder, and come from one.
         .onChange(of: store.moves) { contents = files.contents(of: subject) }
         .task(id: DeckKey(generation: collection.generation, deckID: settings.deckID)) { await loadDeck() }
@@ -202,11 +201,6 @@ package struct SubjectView: View {
 
     // MARK: Parts
 
-    /// Times and progress belong to a deck.
-    private var parts: [Part] {
-        [.files] + (deck == nil ? [.cards] : DeckPart.allCases).map(Part.deck) + [.practice]
-    }
-
     @ViewBuilder
     private var page: some View {
         switch part {
@@ -214,13 +208,6 @@ package struct SubjectView: View {
             List {
                 if settings.putAway != nil { PutAwayRow(store: store, subject: subject) }
                 examSection
-                if let goal {
-                    Section {
-                        Button { part = .deck(.timing) } label: { GoalRow(goal: goal) }
-                            .accessibilityIdentifier("subjects.goal")
-                    }
-                    .groupedRows()
-                }
                 documentSections
                 marksSection
                 LectureRows(
@@ -240,9 +227,9 @@ package struct SubjectView: View {
                 store: store, subject: subject, documents: contents.documents, deck: deck, changes: examsClosed,
                 onNew: { makesExam = true }, onStart: { solved = $0 }, onOpen: { exam = $0 }, onStudy: study
             )
-        case .deck(let part):
+        case .cards:
             if let deck {
-                DeckPartView(deck: deck.asDeckInfo, title: subject.name, part: part)
+                DeckPartView(deck: deck.asDeckInfo, title: subject.name, part: .cards, timing: timing)
                     .id(deck.id)
             } else {
                 noCards.navigationTitle(subject.name)
@@ -328,13 +315,15 @@ package struct SubjectView: View {
                     }
                     .foregroundStyle(palette.textPrimary)
                 }
-                if let outlook {
-                    Button { part = .deck(.timing) } label: { OutlookRow(outlook: outlook, lectures: settings.lectures?.left ?? 0) }
-                        .accessibilityIdentifier("subjects.outlook")
-                }
             }
             .groupedRows()
         }
+    }
+
+    /// Whether the cards are done before the exam, or how far the goal is.
+    private var timing: TimingNote? {
+        if let goal { return TimingNote(text: OutlookText.text(goal), isLate: goal.isLate) }
+        return outlook.map { TimingNote(text: OutlookText.text($0, lectures: settings.lectures?.left ?? 0), isLate: $0.isLate) }
     }
 
     private func loadOutlook() async {
@@ -373,7 +362,6 @@ package struct SubjectView: View {
     private func loadDeck() async {
         do {
             deck = HomeNumbers.deck(of: settings, in: try await collection.tree())
-            if deck == nil, case .deck = part { part = .deck(.cards) }
             hasLoadedDeck = true
         } catch is CancellationError {
             return
@@ -428,7 +416,7 @@ package struct SubjectView: View {
         ForEach(contents.folders, id: \.self) { folder in
             Section {
                 ForEach(contents.documents.filter { $0.folder == folder }) { file in
-                    fileRow(file, detail: derivations(of: file)) { symbol("doc.richtext") }
+                    fileRow(file, detail: derivations(of: file)) { page(of: file) }
                 }
             } header: {
                 Text(folder.isEmpty ? L("PDFs") : folder.replacingOccurrences(of: "/", with: " › "))
@@ -464,7 +452,7 @@ package struct SubjectView: View {
                     fileRow(file, detail: kind == .map ? mapDetail(index.map) : L("Board")) { BoardCover(tint: notebook?.cover ?? .blue, kind: kind) }
                 } else {
                     fileRow(file, detail: notebook.map { L("\($0.pages.count) pages") }) {
-                        NotebookCover(tint: notebook?.cover ?? .blue).frame(height: 34)
+                        NotebookCover(tint: notebook?.cover ?? .blue).frame(width: 30, height: 38)
                     }
                 }
             }
@@ -517,6 +505,16 @@ package struct SubjectView: View {
             }
     }
 
+    /// A lecture is found faster by its picture than by its name.
+    private func page(of file: SubjectFile) -> some View {
+        let folder = files.writing(on: file, of: subject)
+        return FilePicture(file: file, folder: folder, page: folder.loadIndex().lastPage, pixels: 160)
+            .frame(width: 52, height: 39, alignment: .top)
+            .background(palette.surface)
+            .clipShape(.rect(cornerRadius: AmgiSpacing.xs))
+            .overlay { RoundedRectangle(cornerRadius: AmgiSpacing.xs).strokeBorder(palette.border) }
+    }
+
     private func symbol(_ name: String) -> some View {
         Image(systemName: name)
             .foregroundStyle(palette.accent)
@@ -525,7 +523,7 @@ package struct SubjectView: View {
 
     private func row(_ title: String, detail: String?, @ViewBuilder picture: () -> some View) -> some View {
         HStack(spacing: AmgiSpacing.md) {
-            picture().frame(width: 30)
+            picture().frame(width: 52)
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
                 Text(title)
                     .amgiFont(.body)
@@ -543,6 +541,20 @@ package struct SubjectView: View {
     }
 
     // MARK: Actions
+
+    /// Home and the menu can ask for something new in this folder.
+    private func grantWish() async {
+        guard let wish = store.wish, wish.folder == subject.id else { return }
+        part = .files
+        // The page has to be there before something can cover it.
+        try? await Task.sleep(for: .milliseconds(450))
+        guard !Task.isCancelled else { return }
+        store.wish = nil
+        switch wish.kind {
+        case .documents: chooseFiles()
+        case .notebook(let kind): newNotebook = kind
+        }
+    }
 
     private func load() {
         store.load()

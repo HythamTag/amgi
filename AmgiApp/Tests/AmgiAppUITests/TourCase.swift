@@ -21,14 +21,15 @@ class TourCase: XCTestCase {
             "-theme.appearance", appearance == .dark ? "dark" : "light",
         ] + extra
         app.launch()
-        XCTAssertTrue(app.buttons["home.new"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["home.quick"].firstMatch.waitForExistence(timeout: 30))
     }
 
     /// The places are in the bar on iPhone and in the menu at the side on
     /// iPad, which is behind a button when there is no room for it.
     func open(_ place: String) {
-        // Both are in one place.
-        let allCards = place == "All Cards", place = ["Decks", "All Cards"].contains(place) ? "Cards" : place
+        // They are in one place.
+        let inside = ["All Cards": "library.all", "Stats": "library.stats"][place]
+        let place = inside != nil || place == "Decks" ? "Cards" : place
         let inBar = app.tabBars.buttons[place].firstMatch
         if inBar.exists, inBar.isHittable {
             inBar.tap()
@@ -37,7 +38,19 @@ class TourCase: XCTestCase {
             if !row.waitForExistence(timeout: 3) { tap(app.buttons["menu.show"].firstMatch) }
             tap(row)
         }
-        if allCards { tap(app.descendants(matching: .any)["library.all"].firstMatch) }
+        guard let inside else { return }
+        let row = app.descendants(matching: .any)[inside].firstMatch
+        // On iPhone the list can be below another page.
+        if !row.waitForExistence(timeout: 3) { tap(app.navigationBars.buttons.firstMatch) }
+        tap(row)
+    }
+
+    /// The times or the progress of the deck that is open. One of them can be
+    /// open already.
+    func openPart(_ part: String) {
+        let row = app.descendants(matching: .any)["deck.\(part)"].firstMatch
+        if !row.waitForExistence(timeout: 4) { tap(app.navigationBars.buttons["Back"].firstMatch) }
+        tap(row)
     }
 
     /// Cards of the open folder go into this deck. An earlier tour may have

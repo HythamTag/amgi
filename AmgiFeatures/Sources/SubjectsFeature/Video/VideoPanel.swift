@@ -41,11 +41,11 @@ struct VideoPanel: View {
                 VideoPlayerView(player: model.player)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .accessibilityIdentifier("video.player")
+                // Not at the lower edge, where the pens can lie over them.
+                actions
                 pageRow
                 Divider()
                 content
-                Divider()
-                actions
             } else if model.isLooking {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

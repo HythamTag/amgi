@@ -41,6 +41,35 @@ final class ScreenTourUITests: TourCase {
         }
     }
 
+    /// Home on the first day and later, and everything that begins there.
+    func testBegin() {
+        launch(.landscapeLeft, .light)
+        shot("home-1-landscape", settle: 4)
+        tap(app.buttons["home.continue"].firstMatch)
+        shot("home-2-lecture", settle: 4)
+        tap(app.buttons["Close"].firstMatch)
+        shot("home-3-after", settle: 3)
+        for (button, name) in [("home.new.doc.badge.plus", "pdf"), ("home.new.book.closed", "notebook")] {
+            tap(app.buttons[button].firstMatch)
+            shot("home-4-\(name)-folder", settle: 1)
+            tap(app.buttons["Reinforcement Learning"].firstMatch)
+            shot("home-5-\(name)", settle: 3)
+            tap(app.buttons["Cancel"].firstMatch)
+            open("Home")
+        }
+        tap(app.buttons["home.task"].firstMatch)
+        shot("home-6-task", settle: 2)
+        tap(app.buttons["Cancel"].firstMatch)
+        app.swipeUp()
+        shot("home-7-below", settle: 2)
+        XCUIDevice.shared.orientation = .portrait
+        shot("home-8-portrait", settle: 3)
+        open("Reinforcement Learning")
+        shot("home-9-folder-portrait", settle: 4)
+        tap(app.segmentedControls.buttons["Cards"].firstMatch)
+        shot("home-10-folder-cards-portrait", settle: 3)
+    }
+
     /// The sheets and pages behind the main screens.
     func testDetails() {
         launch(.landscapeLeft, .light)
@@ -135,7 +164,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light)
         open("Decks")
         tap(app.staticTexts["Machine Learning"].firstMatch)
-        tap(app.segmentedControls.buttons["Timing"].firstMatch)
+        openPart("timing")
         shot("timing-1-automatic", settle: 2)
         tap(app.buttons["timing.way.exam"].firstMatch)
         shot("timing-2-exam")
@@ -145,16 +174,16 @@ final class ScreenTourUITests: TourCase {
         shot("timing-4-own-changed")
 
         // What is not saved is still there after a look at another part.
-        tap(app.segmentedControls.buttons["Progress"].firstMatch)
+        openPart("progress")
         shot("timing-5-progress", settle: 2)
-        tap(app.segmentedControls.buttons["Timing"].firstMatch)
+        openPart("timing")
         let save = app.buttons["timing.save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         tap(save)
         XCTAssertTrue(save.waitForNonExistence(timeout: 10))
         shot("timing-6-saved")
 
-        tap(app.segmentedControls.buttons["Progress"].firstMatch)
+        openPart("progress")
         tap(app.buttons["progress.reset"].firstMatch)
         shot("timing-7-reset", settle: 2)
         let reset = app.buttons["progress.reset.confirm"].firstMatch
@@ -181,7 +210,7 @@ final class ScreenTourUITests: TourCase {
         launch(.portrait, .light)
         open("Decks")
         tap(app.staticTexts["Machine Learning"].firstMatch)
-        tap(app.segmentedControls.buttons["Timing"].firstMatch)
+        openPart("timing")
         openAllOptions()
         let page = app.buttons["Sister Cards"].firstMatch
         XCTAssertTrue(app.buttons["Save"].firstMatch.waitForExistence(timeout: 10))
@@ -681,10 +710,8 @@ final class ScreenTourUITests: TourCase {
         shot("lectures-2-form", settle: 3)
         tap(app.buttons["lectures.done"].firstMatch)
         shot("lectures-3-rows", settle: 3)
-        if app.buttons["subjects.outlook"].firstMatch.waitForExistence(timeout: 3) {
-            tap(app.buttons["subjects.outlook"].firstMatch)
-            shot("lectures-4-way", settle: 3)
-        }
+        tap(app.segmentedControls.buttons["Cards"].firstMatch)
+        shot("lectures-4-way", settle: 3)
     }
 
     func testQuickNote() {
@@ -860,7 +887,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["exam.answer"].firstMatch)
         tap(app.buttons["afterExam.done"].firstMatch)
         shot("exam-days-6-put-away", settle: 3)
-        tap(app.buttons["home.putAway"].firstMatch)
+        open("Put Away")
         shot("exam-days-7-list", settle: 2)
         tap(app.buttons["putAway.back"].firstMatch)
         shot("exam-days-8-back", settle: 3)
@@ -1217,7 +1244,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light)
         open("Decks")
         tap(app.staticTexts["French"].firstMatch)
-        tap(app.segmentedControls.buttons["Timing"].firstMatch)
+        openPart("timing")
         tap(app.buttons["timing.way.goal"].firstMatch)
         shot("goal-1-new", settle: 3)
         tap(app.buttons["timing.save"].firstMatch)

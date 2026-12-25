@@ -6,80 +6,106 @@
 import DecksFeature
 import SwiftUI
 import Theme
-import UIKit
 
-/// A folder with its exam, its cards of today and how far they are.
+/// What lies in a folder: how much, and the first pages of it.
+struct FolderInside {
+    /// More would not fit on a tile.
+    static let most = 3
+
+    let documents: Int
+    let notebooks: Int
+    let first: [LastOpened]
+
+    @MainActor
+    init(_ subject: Subject, in store: FolderStore) {
+        let contents = store.files.contents(of: subject)
+        documents = contents.documents.count
+        notebooks = contents.notebooks.count
+        let lectures = contents.documents.filter { $0.folder.localizedCaseInsensitiveContains("lecture") }
+        first = (lectures.isEmpty ? contents.documents + contents.notebooks : lectures).prefix(Self.most)
+            .map { LastOpened($0, in: subject, of: store.files) }
+    }
+
+    var text: String {
+        switch (documents, notebooks) {
+        case (0, 0): L("Empty")
+        case (_, 0): L("\(documents) PDFs")
+        case (0, _): L("\(notebooks) notebooks")
+        default: L("\(documents) PDFs") + ", " + L("\(notebooks) notebooks")
+        }
+    }
+}
+
+/// A folder with the pages in it, its exam and its goal.
 struct FolderTile: View {
     let subject: Subject
     let settings: SubjectSettings
-    let due: Int
-    let hasDeck: Bool
-    let progress: CardProgress?
+    let inside: FolderInside?
     var goal: GoalOutlook?
     var isRow = false
 
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
-    @ScaledMetric(relativeTo: .largeTitle) private var symbolSize = 62.0
 
     var body: some View {
         Group {
             if isRow {
-                HomeRow(title: subject.name, detail: [exam, cards, goal.flatMap(OutlookText.short)].compactMap(\.self).joined(separator: ", ")) {
+                HomeRow(title: subject.name, detail: [exam, inside?.text, goal.flatMap(OutlookText.short)].compactMap(\.self).joined(separator: ", ")) {
                     Image(systemName: "folder.fill")
                         .resizable()
                         .scaledToFit()
                         .foregroundStyle(settings.tint.color(in: scheme))
                 }
             } else {
-                tile
+                HomeCard(title: subject.name, detail: inside?.text ?? " ") {
+                    pages
+                } more: {
+                    if let exam {
+                        Label(exam, systemImage: "flag.checkered")
+                            .amgiFont(.caption)
+                            .foregroundStyle(palette.textSecondary)
+                    }
+                    if let goal, let text = OutlookText.short(goal) {
+                        Label(text, systemImage: goal.isReached ? "checkmark.circle.fill" : goal.isLate ? "exclamationmark.triangle.fill" : "target")
+                            .amgiFont(.caption)
+                            .foregroundStyle(goal.isReached ? palette.positive : goal.isLate ? palette.warning : palette.textSecondary)
+                            .accessibilityIdentifier("home.goal")
+                    }
+                }
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home.folder.\(subject.name)")
     }
 
-    private var tile: some View {
-        VStack(spacing: AmgiSpacing.sm) {
-            Image(systemName: "folder.fill")
-                .resizable()
-                .scaledToFit()
-                .frame(height: symbolSize)
-                .foregroundStyle(settings.tint.color(in: scheme))
-                .accessibilityHidden(true)
-            Text(subject.name)
-                .amgiFont(.bodyEmphasis)
-                .foregroundStyle(palette.textPrimary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-            if let exam {
-                Text(exam)
-                    .amgiFont(.caption)
-                    .foregroundStyle(palette.textSecondary)
-            }
-            if let progress, progress.total > 0 { CardProgressBar(progress: progress).frame(maxWidth: 140) }
-            Text(cards)
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
-            if let goal, let text = OutlookText.short(goal) {
-                Label(text, systemImage: goal.isReached ? "checkmark.circle.fill" : goal.isLate ? "exclamationmark.triangle.fill" : "flag.checkered")
-                    .amgiFont(.caption)
-                    .foregroundStyle(goal.isReached ? palette.positive : goal.isLate ? palette.warning : palette.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("home.goal")
+    /// Like papers that look out of a folder.
+    @ViewBuilder
+    private var pages: some View {
+        let first = inside?.first ?? []
+        ZStack {
+            settings.tint.color(in: scheme).opacity(0.22)
+            if first.isEmpty {
+                Image(systemName: "folder.fill")
+                    .amgiFont(.displayHero)
+                    .foregroundStyle(settings.tint.color(in: scheme))
+            } else {
+                HStack(spacing: -AmgiSpacing.xxl) {
+                    ForEach(first.indices, id: \.self) { index in
+                        FilePicture(file: first[index].file, folder: first[index].folder, page: first[index].page, pixels: 320)
+                            .frame(width: 88, height: 66, alignment: .top)
+                            .background(palette.surfaceElevated)
+                            .clipShape(.rect(cornerRadius: AmgiSpacing.xs))
+                            .overlay { RoundedRectangle(cornerRadius: AmgiSpacing.xs).strokeBorder(palette.border) }
+                            .rotationEffect(.degrees(Double(index * 2 - first.count + 1) * 4))
+                            .zIndex(Double(first.count - index))
+                    }
+                }
             }
         }
-        .padding(AmgiSpacing.md)
-        .frame(maxWidth: .infinity)
-        .contentShape(.rect)
+        .overlay(alignment: .top) { settings.tint.color(in: scheme).frame(height: 5) }
     }
 
     private var exam: String? { settings.examDate.flatMap { ExamText.short($0) } }
-
-    private var cards: String {
-        guard hasDeck else { return L("No cards yet") }
-        return due == 0 ? L("Done for today") : L("\(due) cards today")
-    }
 }
 
 /// The quick notes, beside the folders they can go to.
@@ -88,7 +114,6 @@ struct UnsortedTile: View {
     var isRow = false
 
     @Environment(\.palette) private var palette
-    @ScaledMetric(relativeTo: .largeTitle) private var symbolSize = 62.0
 
     var body: some View {
         Group {
@@ -100,30 +125,77 @@ struct UnsortedTile: View {
                         .foregroundStyle(palette.textSecondary)
                 }
             } else {
-                tile
+                HomeCard(title: L("Not Sorted"), detail: L("\(count) notes wait")) {
+                    Image(systemName: "tray.full.fill")
+                        .amgiFont(.displayHero)
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(palette.surface)
+                } more: {
+                }
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home.unsorted")
     }
+}
 
-    private var tile: some View {
-        VStack(spacing: AmgiSpacing.sm) {
-            Image(systemName: "tray.full.fill")
-                .resizable()
-                .scaledToFit()
-                .frame(height: symbolSize)
-                .foregroundStyle(palette.textSecondary)
-                .accessibilityHidden(true)
-            Text("Not Sorted", bundle: .module)
-                .amgiFont(.bodyEmphasis)
-                .foregroundStyle(palette.textPrimary)
-            Text("\(count) notes wait", bundle: .module)
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
+struct LastOpenedTile: View {
+    let item: LastOpened
+    var isRow = false
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Group {
+            if isRow {
+                HomeRow(title: item.file.name, detail: item.detail) {
+                    picture.clipShape(.rect(cornerRadius: AmgiSpacing.xs))
+                        .overlay { RoundedRectangle(cornerRadius: AmgiSpacing.xs).strokeBorder(palette.border) }
+                }
+            } else {
+                HomeCard(title: item.file.name, detail: item.detail) { picture } more: {
+                }
+            }
         }
-        .padding(AmgiSpacing.md)
-        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var picture: some View { FilePicture(file: item.file, folder: item.folder, page: item.page, written: item.written, pixels: 480) }
+}
+
+/// A picture, and below it what it is.
+private struct HomeCard<Picture: View, More: View>: View {
+    let title: String
+    let detail: String
+    @ViewBuilder let picture: Picture
+    @ViewBuilder let more: More
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            picture
+                .frame(height: 120, alignment: .top)
+                .frame(maxWidth: .infinity)
+                .background(palette.surface)
+                .clipped()
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                Text(title)
+                    .amgiFont(.bodyEmphasis)
+                    .foregroundStyle(palette.textPrimary)
+                Text(detail)
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                more
+            }
+            .lineLimit(1)
+            .padding(AmgiSpacing.md)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.surfaceElevated)
+        .clipShape(.rect(cornerRadius: AmgiRadius.inset))
         .contentShape(.rect)
     }
 }
@@ -146,105 +218,6 @@ enum ExamText {
         case 0: L("Exam today")
         case 1: L("Exam tomorrow")
         case let days: L("Exam in \(days) days")
-        }
-    }
-}
-
-/// A file that was open lately and is still there.
-struct LastOpened: Identifiable {
-    let subject: Subject
-    let file: SubjectFile
-    let folder: WritingFolder
-    /// Counted from zero.
-    let page: Int
-
-    var id: String { subject.id + "/" + file.id }
-
-    @MainActor
-    static func load(from store: FolderStore) -> [LastOpened] {
-        let folders = Dictionary(uniqueKeysWithValues: store.places.map { ($0.id, $0) })
-        var contents: [Subject.ID: SubjectContents] = [:]
-        return store.recent.entries.compactMap { entry in
-            guard let subject = folders[entry.folder] else { return nil }
-            let inside = contents[subject.id] ?? store.files.contents(of: subject)
-            contents[subject.id] = inside
-            guard let file = inside.all.first(where: { $0.id == entry.file }) else { return nil }
-            let folder = store.files.writing(on: file, of: subject)
-            return LastOpened(subject: subject, file: file, folder: folder, page: folder.loadIndex().lastPage)
-        }
-    }
-}
-
-struct LastOpenedTile: View {
-    let item: LastOpened
-    var isRow = false
-
-    @Environment(\.palette) private var palette
-    @State private var picture: UIImage?
-
-    var body: some View {
-        Group {
-            if isRow {
-                HomeRow(title: item.file.name, detail: detail) {
-                    if let picture {
-                        Image(uiImage: picture)
-                            .resizable()
-                            .scaledToFit()
-                            .clipShape(.rect(cornerRadius: AmgiSpacing.xs))
-                            .overlay { RoundedRectangle(cornerRadius: AmgiSpacing.xs).strokeBorder(palette.border) }
-                    } else {
-                        Image(systemName: item.file.symbol).foregroundStyle(palette.accent)
-                    }
-                }
-            } else {
-                tile
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .task(id: item.id) {
-            picture = await PageRenderer().lastPage(of: item.file, in: item.folder, pixels: 480)
-        }
-    }
-
-    private var tile: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Group {
-                if let picture {
-                    Image(uiImage: picture).resizable().scaledToFill()
-                } else {
-                    Image(systemName: item.file.symbol)
-                        .amgiFont(.displayHero)
-                        .foregroundStyle(palette.accent)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(height: 120, alignment: .top)
-            .frame(maxWidth: .infinity)
-            .background(palette.surface)
-            .clipped()
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(item.file.name)
-                    .amgiFont(.bodyEmphasis)
-                    .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
-                Text(detail)
-                    .amgiFont(.caption)
-                    .foregroundStyle(palette.textSecondary)
-                    .lineLimit(1)
-            }
-            .padding(AmgiSpacing.md)
-        }
-        .background(palette.surfaceElevated)
-        .clipShape(.rect(cornerRadius: AmgiRadius.inset))
-        .contentShape(.rect)
-    }
-
-    private var detail: String {
-        switch item.file.kind {
-        case .board: L("\(item.subject.name), board")
-        case .map: L("\(item.subject.name), map")
-        case .pages, nil: L("\(item.subject.name), page \(item.page + 1)")
         }
     }
 }

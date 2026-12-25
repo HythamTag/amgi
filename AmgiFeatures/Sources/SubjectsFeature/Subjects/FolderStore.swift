@@ -46,6 +46,16 @@ package final class FolderStore {
 
     var note: Note?
 
+    /// What someone wants to make in a folder that opens now.
+    struct Wish: Equatable {
+        enum Kind: Hashable { case documents, notebook(NotebookKind) }
+
+        let folder: Subject.ID
+        let kind: Kind
+    }
+
+    var wish: Wish?
+
     /// Counts the files that went to another folder.
     private(set) var moves = 0
 

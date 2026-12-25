@@ -12,16 +12,17 @@ import UI
 
 /// What the list of decks can open.
 package enum LibraryPlace: Hashable {
-    case allCards
+    case allCards, stats
     case deck(DeckID)
 }
 
-/// Everything about cards in one place: all of them, and below the decks as
-/// an outline. What is selected stands beside the list; on iPhone it opens on
+/// Everything about cards in one place: all of them, the numbers, and below
+/// the decks as an outline. What is selected stands beside the list; on iPhone it opens on
 /// top of it.
-package struct LibraryView<AllCards: View>: View {
+package struct LibraryView<AllCards: View, Stats: View>: View {
     private let actions: LibraryActions
     private let allCards: AllCards
+    private let stats: Stats
     private let onSwitchProfile: (AmgiAccount) async -> Void
     private let onSync: () -> Void
     private let onImport: () -> Void
@@ -35,17 +36,21 @@ package struct LibraryView<AllCards: View>: View {
     @SceneStorage("library.expandedDecks") private var expandedDecks = ""
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    /// - Parameter allCards: the page with every card. It has its own navigation.
+    /// - Parameters:
+    ///   - allCards: the page with every card. It has its own navigation.
+    ///   - stats: the page with the numbers. It has its own navigation too.
     package init(
         selection: Binding<LibraryPlace?>,
         onSwitchProfile: @escaping (AmgiAccount) async -> Void,
         onSync: @escaping () -> Void,
         onImport: @escaping () -> Void,
         actions: LibraryActions,
-        @ViewBuilder allCards: () -> AllCards
+        @ViewBuilder allCards: () -> AllCards,
+        @ViewBuilder stats: () -> Stats
     ) {
         _selection = selection
         self.allCards = allCards()
+        self.stats = stats()
         self.onSwitchProfile = onSwitchProfile
         self.onSync = onSync
         self.onImport = onImport
@@ -67,7 +72,7 @@ package struct LibraryView<AllCards: View>: View {
             await model.load()
             // Beside the list there is always something; on its own the list
             // comes first.
-            if sizeClass == .regular, model.phase == .loaded, chosenDeck == nil, selection != .allCards {
+            if sizeClass == .regular, model.phase == .loaded, chosenDeck == nil, selection != .allCards, selection != .stats {
                 selection = model.decks.first.map { .deck($0.id) }
             }
         }
@@ -89,6 +94,10 @@ package struct LibraryView<AllCards: View>: View {
                     Label(L("All Cards"), systemImage: "rectangle.and.text.magnifyingglass")
                 }
                 .accessibilityIdentifier("library.all")
+                NavigationLink(value: LibraryPlace.stats) {
+                    Label(L("Stats"), systemImage: "chart.bar")
+                }
+                .accessibilityIdentifier("library.stats")
             }
             Section(L("Decks")) {
                 ForEach(model.decks) { deck in
@@ -174,11 +183,13 @@ package struct LibraryView<AllCards: View>: View {
     private var detail: some View {
         if selection == .allCards {
             allCards
+        } else if selection == .stats {
+            stats
         } else {
             NavigationStack {
                 Group {
                     if let deck = chosenDeck {
-                        DeckPage(deck: deck.asDeckInfo).id(deck.fullName)
+                        DeckDetailView(deck: deck.asDeckInfo).id(deck.fullName)
                     } else if model.phase == .loaded, !model.decks.isEmpty {
                         ContentUnavailableView(L("Choose a Deck"), systemImage: "rectangle.stack")
                     }

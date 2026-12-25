@@ -24,7 +24,6 @@ package struct SearchView: View {
 
     @State private var model = SearchModel()
     @State private var isTyping = false
-    @State private var lastOpened: [LastOpened] = []
     @State private var opened: DocumentModel?
     @State private var card: NoteID?
     @State private var error: String?
@@ -59,7 +58,6 @@ package struct SearchView: View {
             ToolbarItem(placement: .topBarTrailing) { folderMenu }
         }
         .onAppear {
-            lastOpened = LastOpened.load(from: store)
             if model.text.isEmpty { isTyping = true }
         }
         .task(id: scenePhase) {
@@ -75,7 +73,6 @@ package struct SearchView: View {
 
     /// Something may be written now that was not there before.
     private func closed() {
-        lastOpened = LastOpened.load(from: store)
         Task { await model.read(store) }
     }
 
@@ -115,23 +112,10 @@ package struct SearchView: View {
                 .scrollIndicators(.hidden)
             }
         }
-        if !lastOpened.isEmpty {
-            VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-                heading(L("Opened Last"))
-                tiles {
-                    ForEach(lastOpened) { item in
-                        Button { perform { opened = try store.open(item.file, of: item.subject) } } label: { LastOpenedTile(item: item) }
-                            .buttonStyle(.plain)
-                    }
-                }
-            }
-        }
-        if model.last.isEmpty, lastOpened.isEmpty {
-            ContentUnavailableView(
-                L("Find Anything"), systemImage: "magnifyingglass",
-                description: Text("Words on slides, in cards, in your own handwriting, and what was said in the lecture videos.", bundle: .module)
-            )
-        }
+        ContentUnavailableView(
+            L("Find Anything"), systemImage: "magnifyingglass",
+            description: Text("Words on slides, in cards, in your own handwriting, and what was said in the lecture videos.", bundle: .module)
+        )
     }
 
     // MARK: Results

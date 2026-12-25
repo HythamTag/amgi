@@ -244,43 +244,6 @@ struct LectureArrivedSheet: View {
     }
 }
 
-/// How the cards of a folder get to the exam, in one line.
-struct OutlookRow: View {
-    let outlook: ExamOutlook
-    /// How many are still to come.
-    let lectures: Int
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        HStack(spacing: AmgiSpacing.md) {
-            Label(OutlookText.text(outlook, lectures: lectures), systemImage: outlook.isLate ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(outlook.isLate ? palette.warning : palette.positive)
-            Spacer(minLength: 0)
-            Text("Timing", bundle: .module).foregroundStyle(palette.accent)
-        }
-        .contentShape(.rect)
-    }
-
-}
-
-/// How far the goal of a folder's deck is.
-struct GoalRow: View {
-    let goal: GoalOutlook
-
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        HStack(spacing: AmgiSpacing.md) {
-            Label(OutlookText.text(goal), systemImage: goal.isLate ? "exclamationmark.triangle.fill" : goal.isReached ? "checkmark.circle.fill" : "flag.checkered")
-                .foregroundStyle(goal.isLate ? palette.warning : goal.isReached ? palette.positive : palette.textPrimary)
-            Spacer(minLength: 0)
-            Text("Timing", bundle: .module).foregroundStyle(palette.accent)
-        }
-        .contentShape(.rect)
-    }
-}
-
 /// The way to an exam or a goal in one sentence.
 enum OutlookText {
     static func text(_ goal: GoalOutlook) -> String {

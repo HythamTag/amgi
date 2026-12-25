@@ -41,7 +41,7 @@ struct MainTabView: View {
     @Dependency(\.collectionStore) private var collection
 
     private enum Place: Hashable {
-        case search, home, plan, cards, read, stats, settings
+        case search, home, plan, cards, read, settings
         case folder(Subject.ID)
         /// Quick notes without a folder.
         case unsorted, putAway, trash
@@ -134,13 +134,13 @@ struct MainTabView: View {
     private var home: some View {
         NavigationStack(path: $homePath) {
             HomeView(
-                store: folders, onStudy: onStudy, onOpenFolder: open, onImportDeck: onImport,
+                store: folders, onStudy: onStudy, onOpenFolder: open,
                 onPlan: { selection = .plan }, onUnsorted: { openExtra(.unsorted) },
                 onStorage: {
                     settingsRequest = .storage
                     openSettings()
                 },
-                onPutAway: { openExtra(.putAway) },
+                onPutAway: sizeClass == .compact ? { openExtra(.putAway) } : nil,
                 onSettings: sizeClass == .compact ? { openSettings() } : nil,
                 onSearch: sizeClass == .compact ? { openExtra(.search) } : nil,
                 onTrash: sizeClass == .compact ? { openExtra(.trash) } : nil
@@ -222,6 +222,10 @@ struct MainTabView: View {
                         actions: deckActions
                     ) {
                         BrowseView(deckRequest: $browseRequest, onStudy: onStudy)
+                    } stats: {
+                        NavigationStack {
+                            StatsOverview(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }
+                        }
                     }
                 }
             }
@@ -230,15 +234,7 @@ struct MainTabView: View {
                     place { NavigationStack { ReaderLibraryView(refreshID: refreshID).sideMenuButton() } }
                 }
             }
-            Tab(L("Stats"), systemImage: "chart.bar", value: Place.stats) {
-                place {
-                    NavigationStack {
-                        StatsOverview(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }
-                            .sideMenuButton()
-                    }
-                }
-            }
-            // On iPhone five places fit; Settings is a button on Home there.
+            // On iPhone Settings is a button on Home.
             if hasMenu { menuPlaces }
         }
         .tabViewStyle(.tabBarOnly)
@@ -307,7 +303,6 @@ struct MainTabView: View {
                     row(L("Plan"), "calendar", .plan)
                     row(L("Cards"), "rectangle.stack", .cards)
                     if showReaderTab { row(L("Read"), "book", .read) }
-                    row(L("Stats"), "chart.bar", .stats)
                     folderRows
                 }
                 .padding(.horizontal, AmgiSpacing.md)

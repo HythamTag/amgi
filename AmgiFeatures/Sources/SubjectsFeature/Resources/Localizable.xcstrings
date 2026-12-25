@@ -23,28 +23,6 @@
         }
       }
     },
-    "%lld cards today" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld card today"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld cards today"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "About %lld minutes" : {
       "localizations" : {
         "en" : {
@@ -1072,6 +1050,72 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld cards added to %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld PDFs" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld PDF"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld PDFs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notebooks" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notebook"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notebooks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Study %lld cards" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Study %lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Study %lld cards"
                 }
               }
             }

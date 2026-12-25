@@ -78,8 +78,8 @@ struct HomeTests {
         await model.load(folders: [folder, plain], settings: [folder.id: SubjectSettings(deckID: 7), plain.id: SubjectSettings()])
         #expect(model.hasLoaded)
         #expect(model.cards == 5)
-        #expect(model.dueByFolder == [folder.id: 3])
-        #expect(model.hasDeck == [folder.id])
+        #expect(model.due.map(\.cards) == [3, 2])
+        #expect(model.due.first?.folder == folder.id)
         #expect(model.minutes == nil)
         #expect(model.goals.isEmpty)
     }
@@ -150,6 +150,36 @@ struct HomeTests {
         store.delete(renamed)
         #expect(store.subjects.isEmpty)
         #expect(LastOpened.load(from: store).isEmpty)
+    }
+
+    /// Before anything was open, Home offers the first lecture of the folder
+    /// whose exam comes first, and a folder says what is in it.
+    @Test func homeBeginsWithTheLecture() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        var folders: [Subject] = []
+        for (name, days) in [("Later", 60.0), ("Soon", 20.0), ("Over", -5.0)] {
+            store.startNew()
+            store.nameField = name
+            let folder = try #require(store.saveName(.new))
+            store.change(folder) { $0.examDate = Date.now.addingTimeInterval(days * 86_400) }
+            for file in ["Exams/Winter.pdf", "Lectures/1 Start.pdf", "Lectures/2 More.pdf"] {
+                let url = folder.url.appending(path: file)
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data("%PDF-1.4".utf8).write(to: url)
+            }
+            folders.append(folder)
+        }
+        store.load()
+        let first = try #require(LastOpened.first(in: store))
+        #expect(first.subject.name == "Soon")
+        #expect(first.file.name == "1 Start")
+
+        _ = try store.files.createNotebook("Week 1", in: folders[0])
+        let inside = FolderInside(folders[0], in: store)
+        #expect(inside.documents == 3 && inside.notebooks == 1)
+        #expect(inside.first.map(\.file.name) == ["1 Start", "2 More"])
+        #expect(inside.text == "3 PDFs, 1 notebook")
     }
 
     @Test func theDaysAwayAreThoseWithoutAnswers() {

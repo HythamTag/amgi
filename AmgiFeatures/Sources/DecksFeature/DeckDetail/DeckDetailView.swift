@@ -18,6 +18,7 @@ import Foundation
 struct DeckDetailView: View {
     let deck: DeckInfo
     let title: String?
+    let timing: TimingNote?
 
     @Environment(\.palette) private var palette
     @Environment(\.libraryActions) private var actions
@@ -30,9 +31,10 @@ struct DeckDetailView: View {
     /// A session Custom Study made, to open once its sheet is gone.
     @State private var newSession: DeckID?
 
-    init(deck: DeckInfo, title: String? = nil) {
+    init(deck: DeckInfo, title: String? = nil, timing: TimingNote? = nil) {
         self.deck = deck
         self.title = title
+        self.timing = timing
         _model = State(initialValue: DeckDetailModel(deck: deck))
     }
 
@@ -83,7 +85,7 @@ struct DeckDetailView: View {
             if model.hasLoaded {
                 Group {
                     studySection
-                    if deck.isFiltered { filteredSection }
+                    if deck.isFiltered { filteredSection } else if !model.isEmpty { partsSection }
                     if !model.childDecks.isEmpty { subdeckSection }
                     if !model.isEmpty { cardsSection }
                 }
@@ -136,6 +138,31 @@ struct DeckDetailView: View {
         } footer: {
             if let subtitle = model.subtitle, !model.isEmpty { Text(subtitle) }
         }
+    }
+
+    /// A filtered deck only borrows cards; their times belong to the decks
+    /// they come from.
+    private var partsSection: some View {
+        Section {
+            partRow(.timing, "clock", timing?.text ?? L("When your cards come back"), isLate: timing?.isLate == true)
+            partRow(.progress, "chart.bar", L("How well you know them"))
+        }
+    }
+
+    private func partRow(_ part: DeckPart, _ symbol: String, _ detail: String, isLate: Bool = false) -> some View {
+        NavigationLink(value: DeckPartPage(deck: deck, title: title, part: part)) {
+            Label {
+                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                    Text(part.title).foregroundStyle(palette.textPrimary)
+                    Text(detail)
+                        .amgiFont(.caption)
+                        .foregroundStyle(isLate ? palette.warning : palette.textSecondary)
+                }
+            } icon: {
+                Image(systemName: isLate ? "exclamationmark.triangle" : symbol).foregroundStyle(isLate ? palette.warning : palette.accent)
+            }
+        }
+        .accessibilityIdentifier("deck.\(part)")
     }
 
     private var filteredSection: some View {

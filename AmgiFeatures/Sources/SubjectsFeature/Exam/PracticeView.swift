@@ -87,7 +87,14 @@ struct PracticeView: View {
                         .foregroundStyle(palette.textSecondary)
                 }
                 if deck != nil {
-                    Button(L("Make an Exam…"), systemImage: "play.fill", action: onNew)
+                    Button(action: onNew) {
+                        // A list paints the symbol of a label in the colour
+                        // of the button, and it is gone.
+                        HStack(spacing: AmgiSpacing.sm) {
+                            Image(systemName: "play.fill")
+                            Text("Make an Exam…", bundle: .module)
+                        }
+                    }
                         .buttonStyle(.amgiProminent)
                         .buttonBorderShape(.capsule)
                         .controlSize(.large)
