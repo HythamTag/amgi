@@ -108,6 +108,10 @@ struct ExamTests {
         #expect(whole.last?.query == "deck:\"RL\" -deck:\"RL::*\"")
         let inside = ExamCards.topics(of: deck(1, "KIT", [deck(2, "KIT::RL", [deck(3, "KIT::RL::01"), deck(4, "KIT::RL::02")])]))
         #expect(inside.map(\.name) == ["01", "02", "RL", "KIT"])
+        // The same name twice closed the app when an exam was made.
+        let twice = ExamCards.topics(of: deck(1, "RL", [deck(2, "RL::RL", [deck(3, "RL::RL::RL")])]))
+        #expect(Set(twice.map(\.name)).count == 3)
+        #expect(twice.first?.name == "RL")
     }
 
     @Test func anExamComesFromTheCards() async throws {

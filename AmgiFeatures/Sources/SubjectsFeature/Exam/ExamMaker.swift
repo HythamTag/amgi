@@ -69,7 +69,7 @@ enum ExamMaker {
             }
         }
         // The questions of one lecture stand together, as on a real sheet.
-        let order = Dictionary(uniqueKeysWithValues: pools.enumerated().reversed().map { ($0.element.topic, $0.offset) })
+        let order = Dictionary(pools.enumerated().reversed().map { ($0.element.topic, $0.offset) }) { first, _ in first }
         return chosen.enumerated().sorted { (order[$0.element.topic] ?? 0, $0.offset) < (order[$1.element.topic] ?? 0, $1.offset) }.map(\.element)
     }
 

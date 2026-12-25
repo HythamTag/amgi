@@ -252,7 +252,7 @@ struct MapLevels: View {
     var body: some View {
         HStack(spacing: AmgiSpacing.sm) {
             // More than four would be too much to choose from.
-            ForEach(1..<min(map.map.levels, 5), id: \.self) { level in
+            ForEach(1..<max(min(map.map.levels, 5), 1), id: \.self) { level in
                 button(L("Level \(level)"), level)
             }
             button(L("All"), map.map.levels)

@@ -37,9 +37,24 @@ struct ExamCards: Sendable {
     /// The decks inside, or the deck itself when there are none. A single one
     /// inside says nothing, so its own parts take its place.
     static func topics(of deck: DeckTreeNode) -> [Topic] {
+        // "Robotics" can hold a deck with the name "Robotics" too.
+        var seen: Set<String> = []
+        return parts(of: deck).map { topic in
+            var name = topic.name
+            if seen.contains(name) { name = L("\(name), the rest") }
+            var number = 2
+            while !seen.insert(name).inserted {
+                name = "\(topic.name) \(number)"
+                number += 1
+            }
+            return Topic(name: name, query: topic.query)
+        }
+    }
+
+    private static func parts(of deck: DeckTreeNode) -> [Topic] {
         guard !deck.children.isEmpty else { return [Topic(name: DeckInfo.title(of: deck.fullName), query: DeckSearch.term(deck.fullName))] }
         let own = Topic(name: DeckInfo.title(of: deck.fullName), query: "\(DeckSearch.term(deck.fullName)) -\(DeckSearch.term(deck.fullName + "::").dropLast())*\"")
-        if deck.children.count == 1 { return topics(of: deck.children[0]) + [own] }
+        if deck.children.count == 1 { return parts(of: deck.children[0]) + [own] }
         return deck.children.filter { !$0.isFiltered }.map { Topic(name: DeckInfo.title(of: $0.fullName), query: DeckSearch.term($0.fullName)) } + [own]
     }
 
