@@ -85,6 +85,47 @@ package enum TeXSigns {
         return out
     }
 
+    /// The signs of a text that a reader gave in pieces like `)^{\`. A sign is as
+    /// sure as the least sure of its pieces.
+    static func signs(of pieces: [ReadSign]) -> [ReadSign] {
+        var letters: [Character] = [], owner: [Int] = [], places: [Range<Int>] = []
+        for (number, piece) in pieces.enumerated() {
+            let own = piece.text.filter { !$0.isWhitespace }
+            places.append(letters.count..<(letters.count + own.count))
+            letters += own
+            owner += own.map { _ in number }
+        }
+        var out: [ReadSign] = [], start = 0
+        for sign in split(pieces.map(\.text).joined()) {
+            let area = start..<min(start + sign.count { !$0.isWhitespace }, letters.count)
+            start = area.upperBound
+            // Around the whole formula.
+            if ["\\[", "\\]", "\\(", "\\)", "$"].contains(sign) { continue }
+            var new = ReadSign(sign)
+            for number in Set(owner[area]).sorted() {
+                new.sureness = min(new.sureness, pieces[number].sureness)
+                let place = places[number], inside = place.clamped(to: area)
+                for other in pieces[number].others {
+                    // Another piece says something about this sign only when the
+                    // rest of it is the same.
+                    let other = Array(other.filter { !$0.isWhitespace })
+                    let front = letters[place.lowerBound..<inside.lowerBound], back = letters[inside.upperBound..<place.upperBound]
+                    guard other.count > front.count + back.count, other.starts(with: front), other.reversed().starts(with: back.reversed()) else { continue }
+                    let middle = other.dropFirst(front.count).dropLast(back.count)
+                    let text = String(letters[area.lowerBound..<inside.lowerBound] + middle + letters[inside.upperBound..<area.upperBound])
+                    if text != sign, !new.others.contains(text), isOne(text) { new.others.append(text) }
+                }
+            }
+            out.append(new)
+        }
+        return out
+    }
+
+    /// A single sign that LaTeX knows and that can be seen.
+    private static func isOne(_ text: String) -> Bool {
+        split(text) == [text] && text != "\\" && isVisible(text) && (text.count == 1 || text.hasSuffix("}") || Lookalikes.all.contains(text))
+    }
+
     /// With a space only where LaTeX needs one.
     package static func joined(_ signs: [String]) -> String {
         var tex = ""

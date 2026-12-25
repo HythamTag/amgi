@@ -94,7 +94,7 @@ struct AskSheet: View {
         }
         .background(palette.background)
         // Draws the formulas that go on the page.
-        .background { FormulaWebView(page: formulas).frame(width: 600, height: 200).opacity(0).accessibilityHidden(true).allowsHitTesting(false) }
+        .background { FormulaWebView(page: formulas).frame(width: 600, height: 200).opacity(0.01).accessibilityHidden(true).allowsHitTesting(false) }
         .overlay(alignment: .bottom) {
             FeedbackToast(feedback: hasCopied ? L("Copied") : nil, onDismiss: { hasCopied = false }).padding(.bottom, AmgiSpacing.xxl)
         }

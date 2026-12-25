@@ -78,11 +78,14 @@ struct AssistantTests {
 
     @Test func theOnesWithTheFewestMistakesComeFirst() {
         let all = ReaderSettings.Place.allCases
-        #expect(ReaderSettings.Place.automatic.helpers { _ in true } == [.computer, .gemini, .online])
-        #expect(ReaderSettings.Place.automatic.helpers { $0 == .online } == [.online])
-        #expect(ReaderSettings.Place.gemini.helpers { _ in true } == [.gemini])
-        #expect(ReaderSettings.Place.gemini.helpers { _ in false }.isEmpty)
-        #expect(ReaderSettings.Place.device.helpers { _ in true }.isEmpty)
+        #expect(ReaderSettings.Place.automatic.helpers(beside: .texlet) { _ in true } == [.computer, .gemini, .online])
+        #expect(ReaderSettings.Place.automatic.helpers(beside: .texlet) { $0 == .online } == [.online])
+        // The best reader of the iPad is better than the online reader.
+        let beside = ReaderSettings.Place.automatic.helpers(beside: .texteller) { _ in true }
+        #expect(beside == (FormulaModel.texteller.isHere ? [.computer, .gemini] : [.computer, .gemini, .online]))
+        #expect(ReaderSettings.Place.gemini.helpers(beside: .texteller) { _ in true } == [.gemini])
+        #expect(ReaderSettings.Place.gemini.helpers(beside: .texteller) { _ in false }.isEmpty)
+        #expect(ReaderSettings.Place.device.helpers(beside: .texlet) { _ in true }.isEmpty)
         // What someone chose in an older version still counts.
         #expect(all.map(\.rawValue) == ["automatic", "computer", "gemini", "online", "device"])
     }
@@ -100,7 +103,7 @@ struct AssistantTests {
 
     /// Two lines that this iPad could not read.
     private func reader(_ place: ReaderSettings.Place, _ ask: @escaping @Sendable (ReaderSettings.Place) throws -> [String]) -> WritingReader {
-        var reader = WritingReader(settings: ReaderSettings(place: place, model: .plus), learned: LearnedSigns(), formulas: KnownFormulas([]), names: [])
+        var reader = WritingReader(settings: ReaderSettings(place: place, model: .texlet), learned: LearnedSigns(), formulas: KnownFormulas([]), names: [])
         reader.isSetUp = { _ in true }
         reader.ask = { place, _ in try ask(place) }
         return reader
@@ -113,7 +116,7 @@ struct AssistantTests {
             guard place == .gemini else { throw AssistantError.notThere }
             return ["x^2"]
         }
-        #expect(try await reader.read(line, as: .formula).signs.tex == "x^{2}")
+        #expect(try await reader.read(line, as: .formula).signs.tex == "x^2")
     }
 
     @Test func nobodyElseIsAskedWhenSomeoneChoseOne() async throws {

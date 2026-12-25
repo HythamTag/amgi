@@ -11,7 +11,7 @@ import Theme
 
 /// The readers that work without internet, and a place to compare them.
 struct DeviceReaderView: View {
-    @Shared(.appStorage(ReaderSettings.Keys.model)) private var chosen = FormulaModel.texlet
+    @Shared(.appStorage(ReaderSettings.Keys.model)) private var chosen = FormulaModel.standard
     @State private var strokes: [PKStroke] = []
     @State private var found: [FormulaModel: ReadLine] = [:]
     @State private var problem: String?

@@ -14,17 +14,23 @@ package struct InkPicture: Equatable, Sendable {
     /// 0 is black and 1 is white, row by row.
     package private(set) var pixels: [Float]
 
-    /// The formula readers were made for this size.
-    static let side = 384
+    /// The square that a formula reader was made for.
+    struct Square: Sendable {
+        var side: Int
+        /// What is around the writing in the pictures the reader learned from.
+        var around: Float
+        /// Otherwise the writing is in the upper left corner.
+        var isCentred: Bool
+    }
 
-    /// As large as fits into the square of a formula reader. Around the writing
-    /// it is black, as in the pictures the readers learned from.
-    static func square(_ strokes: [InkStroke], line: CGFloat) -> InkPicture {
-        let area = strokes.bounds, room = CGFloat(side)
+    /// As large as fits into the square of a formula reader.
+    static func square(_ strokes: [InkStroke], line: CGFloat, for square: Square) -> InkPicture {
+        let area = strokes.bounds, side = square.side, room = CGFloat(side)
         let scale = (room - line) / max(area.width, area.height, 1)
         let size = CGSize(width: area.width * scale + line, height: area.height * scale + line)
-        let origin = CGPoint(x: ((room - size.width) / 2).rounded(.down), y: ((room - size.height) / 2).rounded(.down))
-        var picture = InkPicture(width: side, height: side, filled: 0)
+        let origin = square.isCentred
+            ? CGPoint(x: ((room - size.width) / 2).rounded(.down), y: ((room - size.height) / 2).rounded(.down)) : .zero
+        var picture = InkPicture(width: side, height: side, filled: square.around)
         picture.fill(CGRect(origin: origin, size: size))
         picture.draw(strokes, line: line, scale: scale, move: CGPoint(
             x: origin.x + line / 2 - area.minX * scale, y: origin.y + line / 2 - area.minY * scale

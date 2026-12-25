@@ -15,30 +15,33 @@ protocol FormulaReader: Actor {
 /// The readers that come with the app. They are large, so one stays in memory
 /// only while someone turns writing into type.
 package enum FormulaModel: String, CaseIterable, Codable, Identifiable, Sendable {
-    case texlet, plus
+    case texteller, texlet
 
     package var id: String { rawValue }
 
     package var name: String {
         switch self {
+        case .texteller: "TexTeller"
         case .texlet: "TeXlet"
-        case .plus: "PP-FormulaNet plus-S"
         }
     }
 
     package var about: String {
         switch self {
-        case .texlet: L("Best with handwriting. Light and fast.")
-        case .plus: L("Made for printed formulas. Weaker with handwriting.")
+        case .texteller: L("Best with handwriting.")
+        case .texlet: L("Light and fast, but it makes more mistakes.")
         }
     }
 
     private var files: [String] {
         switch self {
+        case .texteller: ["texteller_enc.mlmodelc", "texteller_dec.mlmodelc", "texteller_pieces.json"]
         case .texlet: ["texlet_enc.mlmodelc", "texlet_dec.mlmodelc", "texlet_signs.json"]
-        case .plus: ["pp_formulanet_plus_s_enc.mlmodelc", "pp_formulanet_plus_s_dec.mlmodelc", "vocab_pieces.json", "embedding_q8.bin"]
         }
     }
+
+    /// The best one that this version of the app has.
+    package static let standard = allCases.first(where: \.isHere) ?? .texteller
 
     static let folder = Bundle.main.resourceURL?.appending(path: "Readers")
 
@@ -47,6 +50,9 @@ package enum FormulaModel: String, CaseIterable, Codable, Identifiable, Sendable
         guard let folder = Self.folder else { return false }
         return files.allSatisfy { FileManager.default.fileExists(atPath: folder.appending(path: $0).path) }
     }
+
+    /// With 35 real formulas TexTeller had 23 right, and the online reader 17.
+    package var isBetterThanOnline: Bool { self == .texteller && isHere }
 
     /// In bytes.
     package var size: Int64 {
@@ -66,8 +72,8 @@ package enum FormulaModel: String, CaseIterable, Codable, Identifiable, Sendable
     func load() throws -> any FormulaReader {
         guard isHere, let folder = Self.folder else { throw ReadingError.noModel }
         return switch self {
+        case .texteller: try TexTellerReader(folder: folder)
         case .texlet: try TexletReader(folder: folder)
-        case .plus: try PlusReader(folder: folder)
         }
     }
 }
@@ -136,39 +142,5 @@ extension MLMultiArray {
             let all = unsafe bytes.bindMemory(to: Float16.self)
             for (number, value) in values.enumerated() { unsafe all[place + number] = Float16(value) }
         }
-    }
-}
-
-/// The part that both readers share: one picture in, and what it knows about
-/// it out. The second half asks for that again and again.
-struct PictureEncoder {
-    static let outputs = ["cross_k_0", "cross_v_0", "cross_k_1", "cross_v_1"]
-    /// The mean and spread of the pictures that the readers learned from.
-    private static let mean: Float = 0.7931, spread: Float = 0.1738
-
-    let model: MLModel
-
-    init(_ url: URL) throws {
-        model = try MLModel(contentsOf: url, configuration: Self.settings(.cpuAndNeuralEngine))
-    }
-
-    static func settings(_ units: MLComputeUnits) -> MLModelConfiguration {
-        let settings = MLModelConfiguration()
-        #if targetEnvironment(simulator)
-        settings.computeUnits = .cpuOnly
-        #else
-        settings.computeUnits = units
-        #endif
-        return settings
-    }
-
-    func callAsFunction(_ picture: InkPicture) throws -> [String: MLMultiArray] {
-        let image = try MLMultiArray.zeros([1, 1, InkPicture.side, InkPicture.side])
-        image.set(picture.pixels.lazy.map { ($0 - Self.mean) / Self.spread }, at: 0)
-        let found = try model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": image]))
-        return try Dictionary(uniqueKeysWithValues: Self.outputs.map { name in
-            guard let array = found.featureValue(for: name)?.multiArrayValue else { throw ReadingError.noModel }
-            return (name, array)
-        })
     }
 }

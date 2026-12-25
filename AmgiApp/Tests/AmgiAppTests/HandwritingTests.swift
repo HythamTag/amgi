@@ -100,6 +100,41 @@ struct HandwritingTests {
         #expect(read(0.01, 0.95, learned)?.isUnsure == false)
     }
 
+    @Test func piecesOfLaTeXBecomeSigns() {
+        let pieces = [
+            ReadSign("\\[", sureness: 0.99), ReadSign("v", sureness: 0.6, others: ["V", "\\"]), ReadSign("_{"), ReadSign("n"), ReadSign("}="),
+            ReadSign(" \\", sureness: 0.9), ReadSign("alpha", sureness: 0.5, others: ["beta", "al", "a"]), ReadSign(" \\"), ReadSign("mathbb"),
+            ReadSign("{"), ReadSign("E", sureness: 0.4, others: ["R", "E}"]), ReadSign("}("), ReadSign("st", sureness: 0.3, others: ["sl", "s_"]), ReadSign(")\\]"),
+        ]
+        let signs = TeXSigns.signs(of: pieces)
+        #expect(signs.map(\.text) == ["v", "_", "{", "n", "}", "=", #"\alpha"#, #"\mathbb{E}"#, "(", "s", "t", ")"])
+        #expect(signs[0].sureness == 0.6 && signs[0].others == ["V"])
+        // A sign is as sure as its least sure piece, and only real signs are offered.
+        #expect(signs[6].sureness == 0.5 && signs[6].others == [#"\beta"#])
+        #expect(signs[7].sureness == 0.4 && signs[7].others == [#"\mathbb{R}"#])
+        #expect(signs[9].others.isEmpty && signs[10].others == ["l"])
+        #expect(TeXSigns.signs(of: []).isEmpty)
+    }
+
+    @Test func whatWasLearnedCountsForPiecesToo() {
+        let known = ["", "", "", "", "", " \\", "alpha", "propto", " v", " V"]
+        var learned = LearnedSigns()
+        for _ in 0..<5 {
+            learned.note(read: #"\alpha"#, meant: #"\propto"#)
+            learned.note(read: "v", meant: "V")
+        }
+        func read(_ learned: LearnedSigns) -> [String] {
+            var decoder = SignDecoder(known: known, learned: learned)
+            for chances: [Float] in [[0, 0, 0, 0, 0.9, 0.8, 0.1, 0, 0, 0], [0, 0, 0, 0, 0.9, 0, 0.6, 0.4, 0, 0], [0, 0, 0, 0, 0.9, 0, 0, 0, 0.6, 0.3]] {
+                _ = decoder.add([chances.map { log($0 + 0.001) }])
+            }
+            return TeXSigns.signs(of: decoder.signs).map(\.text)
+        }
+        // An empty piece is never taken, however likely it is.
+        #expect(read(LearnedSigns()) == [#"\alpha"#, "v"])
+        #expect(read(learned) == [#"\propto"#, "V"])
+    }
+
     @Test func somethingElseTeachesNothing() {
         let changes = LearnedStore.changes(from: ["a", "+", "b"], to: Array("wxyzuvst=9876").map(String.init))
         #expect(changes.fixes.isEmpty && changes.kept.isEmpty)
@@ -159,10 +194,13 @@ struct HandwritingTests {
     }
 
     @Test func thePictureHasInkInIt() {
-        let picture = InkPicture.square(sum(), line: 4)
+        let picture = InkPicture.square(sum(), line: 4, for: TexletReader.square)
         #expect(picture.width == 384 && picture.height == 384 && picture.pixels.count == 384 * 384)
         let middle = picture.pixels[(192 * 384)..<(193 * 384)]
         #expect(middle.contains { $0 < 0.1 } && middle.contains { $0 > 0.9 })
+        // The other reader wants the writing in the corner.
+        let corner = InkPicture.square(sum(), line: 5, for: TexTellerReader.square)
+        #expect(corner.width == 448 && corner.pixels[0] == 1 && corner.pixels.last == TexTellerReader.square.around)
     }
 
     // MARK: Online
@@ -259,22 +297,23 @@ struct HandwritingTests {
         #expect(CardAssetPath.resolve(url: font, mediaRoot: nil, bundleRoot: root)?.path == "/app/Fonts/Caveat[wght].ttf")
         let other = try #require(URL(string: "amgi-asset://assets/Fonts/%2E%2E/%2E%2E/secret.ttf"))
         #expect(CardAssetPath.resolve(url: other, mediaRoot: nil, bundleRoot: root) == nil)
-        let readers = try #require(URL(string: "amgi-asset://assets/Readers/texlet_signs.json"))
+        let readers = try #require(URL(string: "amgi-asset://assets/Readers/texteller_pieces.json"))
         #expect(CardAssetPath.resolve(url: readers, mediaRoot: nil, bundleRoot: root) == nil)
     }
 
     // MARK: The real readers
 
-    @Test(.enabled(if: FormulaModel.texlet.isHere)) func theReaderOfTheAppReads() async throws {
+    @Test(arguments: FormulaModel.allCases.filter(\.isHere)) func theReadersOfTheAppRead(_ model: FormulaModel) async throws {
         let line = ReadLine(strokes: sum())
-        let reader = WritingReader(settings: ReaderSettings(place: .device, model: .texlet), learned: LearnedSigns())
-        #expect(try await reader.read(line, as: .formula).signs.tex == "a+b=c")
-    }
-
-    @Test(.enabled(if: FormulaModel.plus.isHere)) func theOtherReaderAnswersToo() async throws {
-        let line = ReadLine(strokes: sum())
-        let reader = WritingReader(settings: ReaderSettings(place: .device, model: .plus), learned: LearnedSigns())
-        #expect(try await reader.read(line, as: .formula).signs.isEmpty == false)
+        let reader = WritingReader(settings: ReaderSettings(place: .device, model: model), learned: LearnedSigns())
+        let clock = ContinuousClock()
+        var found: ReadLine?
+        for turn in ["first", "second"] {
+            let time = try await clock.measure { found = try await reader.read(line, as: .formula) }
+            // For the log of the build.
+            print("READER \(model.name), \(turn) time: \(time), \(found?.signs.tex ?? "")")
+        }
+        #expect(found?.signs.tex == "a+b=c")
     }
 
     @MainActor

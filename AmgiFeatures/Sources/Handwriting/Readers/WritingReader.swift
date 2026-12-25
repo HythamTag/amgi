@@ -80,7 +80,7 @@ package struct WritingReader: Sendable {
         let formulas = lines.indices.filter { lines[$0].kind == .formula && lines[$0].signs.isEmpty }
         guard !formulas.isEmpty else { return await onChange(Reading(lines: lines, source: .words)) }
         var reading = Reading(lines: lines, source: .onDevice(settings.model))
-        let helpers = settings.place.helpers(isSetUp: isSetUp)
+        let helpers = settings.place.helpers(beside: settings.model, isSetUp: isSetUp)
         var noModel: (any Error)?
         do {
             for place in formulas {

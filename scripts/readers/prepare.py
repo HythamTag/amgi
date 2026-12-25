@@ -32,22 +32,22 @@ TEXLET_FILES = {
     "NOTICE": "c26e970191ef31eae77afaa2503a9f71af7d25c0d615a78eb45c83ca27c3d39d",
 }
 
-# Apache-2.0.
-PLUS = "https://huggingface.co/bitsbyteslab/PP-FormulaNet_plus-S-CoreML/resolve/89fe0fbe7554a193e6e6da711bd3774a2a400b08/"
-PLUS_FILES = {
-    "embedding_q8.bin": "5c14b3dbcd8ab775cd2166efcd2484b4c9fb2165f9beddd82fa1f98eb08cde28",
-    "vocab_pieces.json": "067dda667a588e285e36d08c17ebdedf21ff6db895bc25b7ac3f775b0632f163",
-    "mlpackage/pp_formulanet_plus_s_enc.mlpackage/Manifest.json": "e74b4a7761bf9cd75735610b65341eb83c61564fc5e60105ff5b49d9f524d631",
-    "mlpackage/pp_formulanet_plus_s_enc.mlpackage/Data/com.apple.CoreML/model.mlmodel":
-        "0f20294b06f7bb1995df69de03ac198d23b1b88fc162685aff6fb7efda1b1108",
-    "mlpackage/pp_formulanet_plus_s_enc.mlpackage/Data/com.apple.CoreML/weights/weight.bin":
-        "5931434d2082723c4da6dcca3aa8f0c828ba45323fed0c92b6f3fd383d7c45e3",
-    "mlpackage/pp_formulanet_plus_s_dec.mlpackage/Manifest.json": "b1c21c2a37b4115bf2e8fa3a6d14319f59b0a575f8186b2c5803664cf7cb7013",
-    "mlpackage/pp_formulanet_plus_s_dec.mlpackage/Data/com.apple.CoreML/model.mlmodel":
-        "e82dc41a1ab591a101729c892c6d13e784bbf391e72ce85ae8fc5845c476986d",
-    "mlpackage/pp_formulanet_plus_s_dec.mlpackage/Data/com.apple.CoreML/weights/weight.bin":
-        "c76d88b72873d288f22fc52ab0eab94feff406cc794ff46dc5406b8c53d97d56",
+# Apache-2.0. The numbers of TexTeller 3 in 16 bits.
+TEXTELLER = "https://huggingface.co/onnx-community/TexTeller3-ONNX/resolve/ed90c6164810242882ca90863bb85697a76f4841/"
+TEXTELLER_FILES = {
+    "onnx/encoder_model_fp16.onnx": "b90ed96becbc50b43c5c55d636c4aa55dac7227375ee174cb069b694c5c9cf45",
+    "onnx/decoder_model_merged_fp16.onnx": "8738affeb42c64ce33e1c732df27354dc43b8b0bc6dce1f3af76657f317521f8",
+    "tokenizer.json": "ec4ca954798a092faf6fefcfa47fb5f85d76cdf6ab170b624ae1a683d53dae14",
 }
+TEXTELLER_NOTICE = """TexTeller 3, a reader for formulas, by OleehyO
+https://github.com/OleehyO/TexTeller
+
+Licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+
+Changed for this app: turned into Core ML, with its large tables in 8 bits.
+The source of the numbers is https://huggingface.co/onnx-community/TexTeller3-ONNX
+"""
 
 # SIL Open Font License. Git names a file by its checksum.
 LETTERS = "https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/"
@@ -67,8 +67,8 @@ LETTERS_FILES = {
 }
 
 RESULT = [READERS / name for name in (
+    "texteller_enc.mlmodelc", "texteller_dec.mlmodelc", "texteller_pieces.json",
     "texlet_enc.mlmodelc", "texlet_dec.mlmodelc", "texlet_signs.json",
-    "pp_formulanet_plus_s_enc.mlmodelc", "pp_formulanet_plus_s_dec.mlmodelc", "vocab_pieces.json", "embedding_q8.bin",
 )] + [FONTS / Path(name).name for name in LETTERS_FILES if name.endswith(".ttf")]
 
 
@@ -90,6 +90,23 @@ def fetch(base, files, folder, checksum):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         print(f"{name}: {len(data)} bytes", flush=True)
+
+
+def pieces(path):
+    """The LaTeX of every token. What is never part of a formula is empty."""
+    tokenizer = json.loads(path.read_text())
+    # The tokenizer writes every byte as a letter that can be seen.
+    seen = [*range(33, 127), *range(161, 173), *range(174, 256)]
+    byte = {chr(value): value for value in seen}
+    byte |= {chr(256 + number): value for number, value in enumerate(sorted(set(range(256)) - set(seen)))}
+    found = [""] * (max(tokenizer["model"]["vocab"].values()) + 1)
+    added = [token["id"] for token in tokenizer["added_tokens"]]
+    found += [""] * (max(added) + 1 - len(found))
+    for text, number in tokenizer["model"]["vocab"].items():
+        raw = bytes(byte[letter] for letter in text)
+        if number not in added and all(value in (9, 10) or 32 <= value < 127 for value in raw):
+            found[number] = raw.decode("ascii")
+    return found
 
 
 def compiled(package):
@@ -114,11 +131,13 @@ def prepare(work):
     for name in ("LICENSE", "NOTICE"):
         shutil.copyfile(work / "texlet" / name, READERS / f"texlet-{name}.txt")
 
-    fetch(PLUS, PLUS_FILES, work / "plus", sha256)
+    fetch(TEXTELLER, TEXTELLER_FILES, work / "texteller", sha256)
+    converter = Path(__file__).with_name("texteller_to_coreml.py")
+    subprocess.run([sys.executable, converter, work / "texteller/onnx", work / "texteller/coreml"], check=True)
     for part in ("enc", "dec"):
-        compiled(work / f"plus/mlpackage/pp_formulanet_plus_s_{part}.mlpackage")
-    for name in ("embedding_q8.bin", "vocab_pieces.json"):
-        shutil.copyfile(work / "plus" / name, READERS / name)
+        compiled(work / f"texteller/coreml/texteller_{part}.mlpackage")
+    (READERS / "texteller_pieces.json").write_text(json.dumps(pieces(work / "texteller/tokenizer.json")))
+    (READERS / "texteller-NOTICE.txt").write_text(TEXTELLER_NOTICE)
 
 
 if __name__ == "__main__":

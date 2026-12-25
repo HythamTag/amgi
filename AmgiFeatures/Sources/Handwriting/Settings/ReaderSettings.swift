@@ -36,9 +36,10 @@ package struct ReaderSettings: Equatable, Sendable {
 
         /// Who is asked over the network, one after the other until somebody
         /// answers. The ones that make the fewest mistakes come first.
-        package func helpers(isSetUp: (Place) -> Bool = \.isSetUp) -> [Place] {
+        /// - Parameter model: reads on this iPad. Nobody weaker is asked.
+        package func helpers(beside model: FormulaModel, isSetUp: (Place) -> Bool = \.isSetUp) -> [Place] {
             switch self {
-            case .automatic: [.computer, .gemini, .online].filter(isSetUp)
+            case .automatic: (model.isBetterThanOnline ? [.computer, .gemini] : [.computer, .gemini, .online]).filter(isSetUp)
             case .computer, .gemini, .online: [self].filter(isSetUp)
             case .device: []
             }
@@ -79,10 +80,10 @@ package struct ReaderSettings: Equatable, Sendable {
     }
 
     package var place = Place.automatic
-    package var model = FormulaModel.texlet
+    package var model = FormulaModel.standard
     package var languages = Languages.english
 
-    package init(place: Place = .automatic, model: FormulaModel = .texlet, languages: Languages = .english) {
+    package init(place: Place = .automatic, model: FormulaModel = .standard, languages: Languages = .english) {
         self.place = place
         self.model = model
         self.languages = languages
@@ -90,7 +91,7 @@ package struct ReaderSettings: Equatable, Sendable {
 
     package init(_ defaults: UserDefaults) {
         place = defaults.string(forKey: Keys.place).flatMap(Place.init) ?? .automatic
-        model = defaults.string(forKey: Keys.model).flatMap(FormulaModel.init) ?? .texlet
+        model = defaults.string(forKey: Keys.model).flatMap(FormulaModel.init) ?? .standard
         languages = defaults.string(forKey: Keys.languages).flatMap(Languages.init) ?? .english
     }
 

@@ -69,6 +69,8 @@ enum Lookalikes {
 
     private static let table = Dictionary(groups.map { ($0[0], Array($0.dropFirst())) }) { first, _ in first }
 
+    static let all = Set(groups.joined())
+
     static func of(_ sign: String) -> [String] { table[sign] ?? [] }
 
     static func isPair(_ a: String, _ b: String) -> Bool { of(a).contains(b) || of(b).contains(a) }

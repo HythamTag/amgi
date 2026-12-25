@@ -7,7 +7,8 @@ import Foundation
 
 /// Goes from the numbers of a reader to signs, one after the other.
 struct SignDecoder {
-    /// The signs that the reader knows. The first four are not part of a formula.
+    /// The signs that the reader knows, or pieces of LaTeX. The first four are
+    /// not part of a formula, and an empty one is never taken.
     let known: [String]
     var learned = LearnedSigns()
 
@@ -25,15 +26,16 @@ struct SignDecoder {
     /// writing. Returns the token to go on with, or `nil` at the end.
     mutating func add(_ scores: [[Float]]) -> Int? {
         let chances = Self.mean(scores)
-        guard let best = chances.indices.max(by: { chances[$0] < chances[$1] }) else { return nil }
-        let ranked = chances.indices.filter { $0 >= Self.firstSign && $0 != best && chances[$0] > chances[best] - 7 }
+        let usable = known.indices.filter { $0 < Self.firstSign || !known[$0].isEmpty }
+        guard chances.count >= known.count, let best = usable.max(by: { chances[$0] < chances[$1] }) else { return nil }
+        let ranked = usable.filter { $0 >= Self.firstSign && $0 != best && chances[$0] > chances[best] - 7 }
             .sorted { chances[$0] > chances[$1] }.prefix(6)
         var chosen = best
         if best >= Self.firstSign {
             // What someone corrected often enough wins from now on.
             var most = 0.0
             for other in ranked {
-                let better = Double(chances[other] - chances[best]) + learned.bonus(from: known[best], to: known[other])
+                let better = Double(chances[other] - chances[best]) + learned.bonus(from: name(best), to: name(other))
                 if better > most { (most, chosen) = (better, other) }
             }
         }
@@ -49,10 +51,17 @@ struct SignDecoder {
     /// With what was learned: a "v" that is always meant as "V" is no doubt.
     private func sureness(of chosen: Int, best: Int, among ranked: ArraySlice<Int>, _ chances: [Float]) -> Double {
         guard best >= Self.firstSign else { return Double(exp(chances[chosen])) }
-        let bonuses = ranked.map { learned.bonus(from: known[best], to: known[$0]) }
+        let bonuses = ranked.map { learned.bonus(from: name(best), to: name($0)) }
         let more = zip(ranked, bonuses).reduce(0) { $0 + Double(exp(chances[$1.0])) * (exp($1.1) - 1) }
         let own = zip(ranked, bonuses).first { $0.0 == chosen }?.1 ?? 0
         return Double(exp(chances[chosen])) * exp(own) / (1 + more)
+    }
+
+    /// As it stands in the formula: "alpha" after a backslash is `\alpha`.
+    private func name(_ token: Int) -> String {
+        let text = known[token].trimmingCharacters(in: .whitespaces)
+        guard let last = signs.last?.text, last.hasSuffix("\\"), !last.hasSuffix("\\\\"), text.first?.isLetter == true else { return text }
+        return "\\" + text
     }
 
     /// The logarithm of the chance of each sign, the mean of all pictures.

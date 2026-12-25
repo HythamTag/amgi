@@ -11,7 +11,7 @@ import Theme
 /// Who turns handwriting into type, and how.
 struct HandwritingSettingsView: View {
     @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
-    @Shared(.appStorage(ReaderSettings.Keys.model)) private var model = FormulaModel.texlet
+    @Shared(.appStorage(ReaderSettings.Keys.model)) private var model = FormulaModel.standard
     @Shared(.appStorage(ReaderSettings.Keys.languages)) private var languages = ReaderSettings.Languages.english
     @Shared(.appStorage(ReaderSettings.Keys.marksUnsure)) private var marksUnsure = true
     @Shared(.appStorage(ReaderSettings.Keys.whileWriting)) private var whileWriting = false
@@ -56,10 +56,11 @@ struct HandwritingSettingsView: View {
 
     private var advice: String {
         switch place {
-        case .automatic where place.helpers().isEmpty:
+        case .automatic where place.helpers(beside: model).isEmpty:
             L("This iPad reads them. Set up Claude or Gemini, and fewer signs will be wrong. Without internet, this iPad always helps out.")
-        case .automatic: L("The best one that can be reached reads them: first Claude, then Gemini, then the online reader. Without internet it is this iPad.")
+        case .automatic: L("The best one that can be reached reads them: first Claude, then Gemini. Without internet it is this iPad.")
         case .device: L("Your formulas never leave this iPad. Claude and Gemini make fewer mistakes with them.")
+        case .online where model.isBetterThanOnline: L("This iPad makes fewer mistakes than the online reader. Automatic is the better choice.")
         case _ where !ready.contains(place): L("Until you set it up, this iPad reads your formulas.")
         default: L("When it can't be reached, this iPad reads your formulas.")
         }
