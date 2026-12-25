@@ -24,6 +24,12 @@ struct CardMakerSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if model.added > 0 {
+                    Label(L("\(model.added) cards added"), systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(palette.positive)
+                        .accessibilityIdentifier("subjects.card.added")
+                        .groupedRows()
+                }
                 questionSection
                 answerSection
                 deckSection
@@ -33,13 +39,19 @@ struct CardMakerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L("Cancel")) {
+                    Button(model.added > 0 && !model.hasAnswer ? L("Done") : L("Cancel")) {
                         if model.hasAnswer { confirmsDiscard = true } else { dismiss() }
                     }
                     .confirmationDialog(L("Discard this card?"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
                         Button(L("Discard"), role: .destructive) { dismiss() }
                         Button(L("Keep Editing"), role: .cancel) {}
                     }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(L("Add and Next")) { Task { await addAndGoOn() } }
+                        .disabled(!model.canSave)
+                        .keyboardShortcut(.return, modifiers: [.command, .shift])
+                        .accessibilityIdentifier("subjects.card.next")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("Add")) { Task { await add() } }
@@ -50,6 +62,7 @@ struct CardMakerSheet: View {
         }
         // A stroke of the pen near the edge must not throw the answer away.
         .interactiveDismissDisabled(model.hasAnswer || model.isSaving)
+        .sensoryFeedback(.success, trigger: model.added)
         .task { await model.load() }
         .sheet(isPresented: $picksDeck) {
             DeckPickerSheet(title: L("Add Card To")) { model.deck = $0 }
@@ -135,6 +148,12 @@ struct CardMakerSheet: View {
             if model.link != nil { Text("While you study this card, the slide can lie beside it.", bundle: .module) }
         }
         .groupedRows()
+    }
+
+    /// The sheet stays open for the next card.
+    private func addAndGoOn() async {
+        guard await model.save() else { return }
+        model.startNext()
     }
 
     private func add() async {

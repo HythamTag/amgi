@@ -34,22 +34,24 @@ final class CardMakerModel: Identifiable {
     var questionText = ""
     /// Only without a picture: otherwise words are a small extra.
     var questionKind = AnswerKind.typed
-    let questionPen = PenText()
+    private(set) var questionPen = PenText()
     var answerKind = AnswerKind.written
     var answerText = ""
-    let answerPen: PenText
+    private(set) var answerPen: PenText
     /// Comes below the typed answer, such as the pictures in a box of a map.
     var answerPicture: UIImage?
     private(set) var decks: [DeckInfo] = []
     var deck: DeckInfo?
     private(set) var isSaving = false
+    /// In this sheet, one after the other.
+    private(set) var added = 0
     private(set) var hasLoaded = false
     var error: String?
     /// `nil` when there is no page to go back to.
     var link: CardPageLink?
     var isLinked = true
 
-    @ObservationIgnored private let loadPicture: (@MainActor () async -> UIImage?)?
+    @ObservationIgnored private var loadPicture: (@MainActor () async -> UIImage?)?
     @ObservationIgnored private let preferredDeck: DeckID?
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
     @ObservationIgnored @Dependency(\.mediaClient) private var mediaClient
@@ -70,10 +72,22 @@ final class CardMakerModel: Identifiable {
         preferredDeck = deckID
         answerPen = PenText()
         loadPicture = nil
-        let last = UserDefaults.standard.string(forKey: Self.kindKey).flatMap(AnswerKind.init)
-        let kind = last ?? (UIDevice.current.userInterfaceIdiom == .pad ? .written : .typed)
-        questionKind = kind
-        answerKind = kind
+        questionKind = Self.lastKind
+        answerKind = Self.lastKind
+    }
+
+    /// With the pencil on an iPad, until someone types.
+    static var lastKind: AnswerKind {
+        UserDefaults.standard.string(forKey: kindKey).flatMap(AnswerKind.init) ?? (UIDevice.current.userInterfaceIdiom == .pad ? .written : .typed)
+    }
+
+    /// The last one is saved. The next is empty, for the same deck and page.
+    func startNext() {
+        (questionText, answerText, answerPicture) = ("", "", nil)
+        (questionPen, answerPen) = (PenText(), PenText())
+        (loadPicture, picture) = (nil, nil)
+        questionKind = Self.lastKind
+        answerKind = Self.lastKind
     }
 
     /// An empty card starts the same way next time.
@@ -167,6 +181,7 @@ final class CardMakerModel: Identifiable {
             let note = try await cardWriter.add(fields, deck.id)
             if isLinked { await link?.save(note) }
             store.apply(CollectionChanges(card: true, note: true, studyQueues: true))
+            added += 1
             return true
         } catch {
             // These names are new, so only pictures of this card can go.

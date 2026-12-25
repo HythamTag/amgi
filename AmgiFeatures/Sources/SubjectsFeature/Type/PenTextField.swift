@@ -17,6 +17,8 @@ struct PenTextField: View {
 
     var body: some View {
         PaperCanvas(drawing: pen.ink, tools: tools, width: DerivationPanel.paperWidth) { pen.changed($0) }
+            // The paper reads its ink once.
+            .id(ObjectIdentifier(pen))
             .frame(height: height)
             .clipShape(.rect(cornerRadius: AmgiRadius.small))
         if !pen.isEmpty {

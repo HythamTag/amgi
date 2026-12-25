@@ -19,6 +19,26 @@ No module here depends on the app target. Shared modules must not depend on a `*
 | `ReviewCore` | `ReviewSession`, `TemplateRenderOverrides` | Support watchOS. SwiftUI is available. Do not import `AppShared` or `UI`. Guard UIKit with `#if canImport(UIKit)`. |
 | `StatsCharts` | Charts and heatmaps that use `GraphsSnapshot` | The watch target compiles every file, including views that the watch does not display. |
 
+## SubjectsFeature
+
+The largest module: folders with slides, notebooks, boards and maps. One folder of sources for each part.
+
+| Folder | Responsibilities |
+|---|---|
+| `Files`, `Subjects`, `Home` | Files on disk, the page of a folder, the first page |
+| `Document`, `Paper`, `Notebook`, `Board` | Pages with ink. A notebook, a board and a map are the same `DocumentModel` as a PDF |
+| `Items` | Typed words, notes, formulas and pictures on a page |
+| `Map`, `Links` | Maps (`MindMap` → `MapArtist` → `MapPlan`), the pen on maps, names of boxes in the slides |
+| `Type`, `HowTo` | Handwriting that becomes type; short pictures that explain the app |
+| `Cards`, `Highlights`, `Versions`, `Older`, `Video` | What belongs to a slide |
+| `Draft`, `Large` | Draft paper, clock and large writing |
+| `Plan`, `Exam`, `ExamDays`, `Stats` | Days, practice exams, exam days, progress |
+| `Quick`, `Trash`, `Storage`, `Search` | Quick notes, deleted things, space on the device, one search for everything |
+
+- The PDF is never written. Ink and index live in the writing folder (`WritingFolder`).
+- `Handwriting` reads ink. It knows nothing about pages. `PenText` and `TypeMakerModel` connect both.
+- A SwiftUI body with more than about 20 modifiers in one chain does not compile on Xcode. Split it.
+
 ## Collection access on iOS
 
 For work that belongs to a profile:
@@ -82,9 +102,9 @@ The following list omits the `Feature` suffix:
 - `Decks → Browse`
 - `Review → Browse, Templates`
 - `Reader → Browse`
-- `Settings → Browse, Review, Sync, Templates`
+- `Settings → Browse, Decks, Handwriting, Review, Subjects, Sync, Templates`
 - `Intents → Sync`
-- `Subjects → Decks`
+- `Subjects → Decks, Handwriting`
 - `Root → Decks, Reader, Review, Settings, Stats, Subjects, Sync`
 
 `RootFeature` supplies reader views through `AppShared` environment keys.

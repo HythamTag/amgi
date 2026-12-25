@@ -997,6 +997,10 @@ final class ScreenTourUITests: TourCase {
         shot("pencard-3-read", settle: 6)
         app.swipeUp()
         shot("pencard-4-answer", settle: 2)
+        write(on: papers.element(boundBy: papers.count - 1), from: 0.1, to: 0.6)
+        tap(app.buttons["subjects.card.next"].firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)["subjects.card.added"].firstMatch.waitForExistence(timeout: 20))
+        shot("pencard-5-next", settle: 2)
     }
 
     /// A piece of a slide in my own words, as a card and on a map.

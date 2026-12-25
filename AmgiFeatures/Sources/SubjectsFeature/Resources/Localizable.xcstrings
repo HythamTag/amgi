@@ -1034,6 +1034,28 @@
           }
         }
       }
+    },
+    "%lld cards added" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card added"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards added"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

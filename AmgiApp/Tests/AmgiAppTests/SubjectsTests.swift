@@ -489,6 +489,26 @@ struct SubjectsTests {
         #expect(linked == (isLinked ? [NoteID(rawValue: 1)] : []))
     }
 
+    /// Five cards in a row without opening the sheet again.
+    @Test func theNextCardStartsEmptyInTheSameDeck() async {
+        let collection = Collection()
+        let model = maker(collection, answer: ink())
+        await model.load()
+        #expect(await model.save())
+        model.startNext()
+        #expect(model.added == 1)
+        #expect(!model.hasPicture && !model.hasAnswer && !model.canSave)
+        #expect(model.deck?.id == DeckID(7))
+        model.questionKind = .typed
+        model.answerKind = .typed
+        model.questionText = "Why?"
+        model.answerText = "Because"
+        #expect(await model.save())
+        #expect(model.added == 2)
+        #expect(collection.notes.map(\.deck) == [DeckID(7), DeckID(7)])
+        #expect(collection.notes.last?.fields == ["Why?", "Because"])
+    }
+
     @Test func aCardThatFailsLeavesNoPicturesBehind() async throws {
         let collection = Collection()
         let model = maker(collection, fails: true, answer: ink())

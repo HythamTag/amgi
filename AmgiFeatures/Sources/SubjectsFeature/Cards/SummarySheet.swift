@@ -50,8 +50,7 @@ final class SummaryModel: Identifiable {
 
     init(piece: Piece) {
         self.piece = piece
-        side = UserDefaults.standard.string(forKey: CardMakerModel.kindKey).flatMap(CardMakerModel.AnswerKind.init)
-            ?? (UIDevice.current.userInterfaceIdiom == .pad ? .written : .typed)
+        side = CardMakerModel.lastKind
     }
 
     var isEmpty: Bool { side == .written ? pen.isEmpty : text.allSatisfy(\.isWhitespace) }
