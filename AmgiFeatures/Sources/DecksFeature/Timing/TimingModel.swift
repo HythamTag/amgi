@@ -9,6 +9,7 @@ import AppShared
 import Dependencies
 import Foundation
 import Observation
+import Theme
 
 /// The plan of one deck, and who else it belongs to.
 ///
@@ -63,7 +64,7 @@ final class TimingModel {
     }
 
     var hasChanges: Bool {
-        isLoaded && (plan != saved || usesMemory != usedMemory || (includesSubdecks && !subdecksFollow))
+        isLoaded && (plan != saved || fit != nil || usesMemory != usedMemory || (includesSubdecks && !subdecksFollow))
     }
 
     // MARK: Loading
@@ -85,6 +86,7 @@ final class TimingModel {
             if !keepsPlan {
                 plan = draft?.plan ?? saved
                 usesMemory = draft?.usesMemory ?? usedMemory
+                fit = draft?.fit
                 includesSubdecks = draft?.includesSubdecks ?? (!subdecks.isEmpty && subdecksFollow)
             }
             error = nil
@@ -99,7 +101,13 @@ final class TimingModel {
             waiting = graphs.cardCounts.excludingInactive.newCards
             due = graphs.futureDue.futureDue
             total = graphs.cardCounts.total
+            remembered = Self.remembered(graphs.trueRetention.year)
         }
+    }
+
+    static func remembered(_ year: TrueRetentionStats.TrueRetention) -> Int? {
+        let right = year.youngPassed + year.maturePassed, all = right + year.youngFailed + year.matureFailed
+        return all >= 50 ? Int((Double(right) / Double(all) * 100).rounded()) : nil
     }
 
     // MARK: Leaving
@@ -109,6 +117,7 @@ final class TimingModel {
         let plan: TimingPlan
         let usesMemory: Bool
         let includesSubdecks: Bool
+        let fit: Fit?
     }
 
     private struct DraftKey: Hashable {
@@ -121,7 +130,7 @@ final class TimingModel {
 
     func leave() {
         guard hasChanges else { return }
-        Self.drafts[draftKey] = Draft(plan: plan, usesMemory: usesMemory, includesSubdecks: includesSubdecks)
+        Self.drafts[draftKey] = Draft(plan: plan, usesMemory: usesMemory, includesSubdecks: includesSubdecks, fit: fit)
     }
 
     /// "Show All Options" has changed them.
@@ -131,6 +140,84 @@ final class TimingModel {
         plan = saved
         usesMemory = usedMemory
         includesSubdecks = !subdecks.isEmpty && subdecksFollow
+        fit = nil
+    }
+
+    // MARK: My memory
+
+    /// What the engine found in the answers.
+    struct Fit: Equatable {
+        let weights: FsrsWeights
+        /// The answers it looked at.
+        let answers: Int
+    }
+
+    private(set) var isFitting = false
+    /// Goes to the options with the plan.
+    private(set) var fit: Fit?
+    /// How many of 100 cards were right in the last year. `nil` when there
+    /// are too few answers to say.
+    private(set) var remembered: Int?
+
+    /// Finds the times that fit the answers so far. Nothing changes until the
+    /// plan is saved.
+    func fitToAnswers() async {
+        guard let options, !isFitting else { return }
+        isFitting = true
+        defer { isFitting = false }
+        let config = options.config, name = options.name.replacingOccurrences(of: "\"", with: "\\\"")
+        let search = config.paramSearch.isEmpty ? "preset:\"\(name)\" -is:suspended" : config.paramSearch
+        let known = [config.fsrsParams6, config.fsrsParams5, config.fsrsParams4].first { !$0.isEmpty } ?? []
+        do {
+            let result = try await deckClient.computeFsrsParams(FsrsOptimizeRequest(
+                search: search, currentWeights: FsrsWeights(known),
+                relearningStepsPerDay: config.relearnSteps.count { $0 < Float(TimeStep.Unit.days.rawValue) }, runHealthCheck: false
+            ))
+            guard !Task.isCancelled else { return }
+            // With too few answers the engine gives back what it was given, or
+            // nearly that. Neither says anything about this person.
+            guard !result.weights.isEmpty, result.trainingItemCount >= Self.enoughAnswers else {
+                return error = L("There are too few answers yet. Try again in a few weeks.")
+            }
+            let isNew = !Self.isSame(result.weights.values, known)
+            fit = isNew ? Fit(weights: result.weights, answers: result.trainingItemCount) : nil
+            fitNote = isNew ? nil : L("The times fit your answers already.")
+            error = nil
+        } catch is CancellationError {
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private(set) var fitNote: String?
+    private static let enoughAnswers = 100
+
+    private static func isSame(_ a: [Float], _ b: [Float]) -> Bool {
+        a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) < 0.001 }
+    }
+
+    // MARK: Another deck
+
+    struct Other: Identifiable, Equatable {
+        let id: DeckConfigID
+        let name: String
+        let kind: TimingPlan.Kind
+        let decks: Int
+        let plan: TimingPlan
+    }
+
+    /// The times of other decks, for a start.
+    var others: [Other] {
+        context.allConfig.filter { $0.config.id != options?.id }
+            .map { Other(id: $0.config.id, name: $0.config.name, kind: TimingPlan($0.config.config).kind, decks: Int($0.useCount), plan: TimingPlan($0.config.config)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The exam stays: it belongs to this deck.
+    func take(_ other: Other) {
+        let exam = plan.exam
+        plan = other.plan
+        if plan.kind == .exam { plan.exam = exam ?? other.plan.exam }
     }
 
     // MARK: The exam
@@ -162,6 +249,7 @@ final class TimingModel {
         var plan = plan
         if plan.kind == .exam, let way { plan.newPerDay = way.newPerDay }
         new.config = plan.applied(to: new.config)
+        if let fit { new.config.fsrsParams6 = fit.weights.values }
         do {
             if isSharedOutside {
                 try await deckClient.createDeckPreset(deck.id, new, freeName, includesSubdecks)
@@ -176,6 +264,8 @@ final class TimingModel {
             }
             self.plan = plan
             saved = plan
+            fit = nil
+            fitNote = nil
             usedMemory = usesMemory
             error = nil
             store.apply(CollectionChanges(deck: true, studyQueues: true))

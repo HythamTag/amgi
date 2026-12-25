@@ -24,6 +24,7 @@ struct TimingView: View {
     @State private var width: CGFloat = 0
     @State private var showsAllOptions = false
     @State private var saveFailed = false
+    @State private var fitFailed = false
     @State private var asksForLectures = false
 
     init(
@@ -61,6 +62,11 @@ struct TimingView: View {
                 }
             }
             .alert(L("Couldn't Save the Times"), isPresented: $saveFailed) {
+                Button(L("OK"), role: .cancel) {}
+            } message: {
+                Text(model.error ?? "")
+            }
+            .alert(L("No New Times"), isPresented: $fitFailed) {
                 Button(L("OK"), role: .cancel) {}
             } message: {
                 Text(model.error ?? "")
@@ -124,6 +130,7 @@ struct TimingView: View {
             daySection
             if usesWeek { WeekSection(days: $model.plan.days) }
             scopeSection
+            otherSection
             Section {
                 Button(L("Show All Options")) { showsAllOptions = true }
                     .disabled(model.hasChanges)
@@ -133,6 +140,24 @@ struct TimingView: View {
             }
         }
         .groupedRows()
+    }
+
+    @ViewBuilder
+    private var otherSection: some View {
+        let others = model.others
+        if !others.isEmpty {
+            Section {
+                Menu(L("Take the Times From Another Deck")) {
+                    ForEach(others) { other in
+                        Button { model.take(other) } label: {
+                            Text(other.name)
+                            Text("\(other.kind.title), \(L("\(other.decks) decks"))", bundle: .module)
+                        }
+                    }
+                }
+                .accessibilityIdentifier("timing.others")
+            }
+        }
     }
 
     private var ways: some View {
@@ -171,6 +196,40 @@ struct TimingView: View {
             } footer: {
                 Text("More sure means more repeats every day. 90 is good for most people.", bundle: .module)
             }
+            if model.usedMemory { fitSection }
+        }
+    }
+
+    private var fitSection: some View {
+        Section {
+            if let remembered = model.remembered {
+                LabeledContent(L("You remembered")) { Text("\(remembered) of 100", bundle: .module).monospacedDigit() }
+            }
+            if let fit = model.fit {
+                Label(L("Fitted to \(L("\(fit.answers) answers")). Save to use the new times."), systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(palette.positive)
+            } else if let note = model.fitNote {
+                Label(note, systemImage: "checkmark.circle.fill").foregroundStyle(palette.positive)
+            } else {
+                Button {
+                    Task {
+                        await model.fitToAnswers()
+                        fitFailed = model.error != nil
+                    }
+                } label: {
+                    HStack {
+                        Text("Fit the Times to My Answers", bundle: .module)
+                        Spacer(minLength: 0)
+                        if model.isFitting { ProgressView() }
+                    }
+                }
+                .disabled(model.isFitting)
+                .accessibilityIdentifier("timing.fit")
+            }
+        } header: {
+            Text("My Memory", bundle: .module)
+        } footer: {
+            Text("The app looks at your answers: easy cards come later, hard cards sooner. Once a month is enough.", bundle: .module)
         }
     }
 
@@ -260,6 +319,16 @@ struct TimingView: View {
     }
 }
 
+private extension TimingPlan.Kind {
+    var title: String {
+        switch self {
+        case .automatic: L("Automatic")
+        case .exam: L("Until the exam")
+        case .own: L("My own times")
+        }
+    }
+}
+
 private struct WayButton: View {
     let kind: TimingPlan.Kind
     let isSelected: Bool
@@ -270,7 +339,7 @@ private struct WayButton: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
-                Label(title, systemImage: symbol)
+                Label(kind.title, systemImage: symbol)
                     .amgiFont(.bodyEmphasis)
                     .foregroundStyle(isSelected ? palette.accent : palette.textPrimary)
                 Text(detail)
@@ -290,14 +359,6 @@ private struct WayButton: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("timing.way.\(kind.rawValue)")
-    }
-
-    private var title: String {
-        switch kind {
-        case .automatic: L("Automatic")
-        case .exam: L("Until the exam")
-        case .own: L("My own times")
-        }
     }
 
     private var detail: String {
