@@ -22,6 +22,8 @@ struct MindMap: Hashable, Sendable {
     var look = MapLook()
     /// The document it belongs to, such as the slides of a lecture.
     var about: PageItem.Source?
+    /// Every lecture of the folder has a box, with the map of the lecture in it.
+    var isOfFolder = false
 
     init(title: String, center: CGPoint) {
         boxes = [MapBox(title: title)]
@@ -86,6 +88,8 @@ struct MapBox: Codable, Identifiable, Hashable, Sendable {
     var slide: PageItem.Source?
     /// The notes of its cards in Anki.
     var cards: [Int64] = []
+    /// Another map that it holds.
+    var inside: PageItem.Source?
     /// What is written beside it, while it is out of sight.
     var tucked: Tucked?
 
@@ -205,7 +209,7 @@ struct MapLook: Codable, Hashable, Sendable {
 /// A file of a newer version can have things that this one does not know. Only
 /// they are left out.
 extension MindMap: Codable {
-    private enum CodingKeys: String, CodingKey { case boxes, lines, shape, center, isTidy, look, about }
+    private enum CodingKeys: String, CodingKey { case boxes, lines, shape, center, isTidy, look, about, isOfFolder }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -216,6 +220,7 @@ extension MindMap: Codable {
         isTidy = (try? values.decode(Bool.self, forKey: .isTidy)) ?? true
         look = (try? values.decode(MapLook.self, forKey: .look)) ?? MapLook()
         about = try? values.decode(PageItem.Source.self, forKey: .about)
+        isOfFolder = (try? values.decode(Bool.self, forKey: .isOfFolder)) ?? false
         let ids = Set(boxes.map(\.id))
         lines.removeAll { !ids.contains($0.from) || !ids.contains($0.to) || $0.from == $0.to }
     }
@@ -223,7 +228,7 @@ extension MindMap: Codable {
 
 extension MapBox {
     private enum CodingKeys: String, CodingKey {
-        case id, parent, title, parts, colourName, isFolded, isFramed, shape, place, slide, cards, tucked
+        case id, parent, title, parts, colourName, isFolded, isFramed, shape, place, slide, cards, inside, tucked
     }
 
     init(from decoder: any Decoder) throws {
@@ -239,6 +244,7 @@ extension MapBox {
         place = try? values.decode(CGPoint.self, forKey: .place)
         slide = try? values.decode(PageItem.Source.self, forKey: .slide)
         cards = (try? values.decode([Int64].self, forKey: .cards)) ?? []
+        inside = try? values.decode(PageItem.Source.self, forKey: .inside)
         tucked = try? values.decode(Tucked.self, forKey: .tucked)
     }
 }

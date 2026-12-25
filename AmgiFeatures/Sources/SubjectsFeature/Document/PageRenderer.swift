@@ -23,6 +23,9 @@ struct PageLook: Hashable, Sendable {
     var items: [PageItem] = []
     /// The same for the boxes of a map.
     var map: MindMap?
+    /// What a map shows from outside: the cards, and the maps in its boxes.
+    var known: [UUID: MapCards] = [:]
+    var inside: [UUID: MapInside] = [:]
     /// Where the files of the items are.
     var folder: URL?
 
@@ -93,7 +96,7 @@ final class PageArtist {
             PaperPrint(paper, size: look.size, part: visible)
                 .draw(in: context, on: paper.tint, visible: visible ?? CGRect(origin: .zero, size: look.size))
         }
-        if let map = look.map { MapArtist(map).draw(in: context, folder: look.folder, visible: visible) }
+        if let map = look.map { MapArtist(map, known: look.known, inside: look.inside).draw(in: context, folder: look.folder, visible: visible) }
         for item in look.items where visible?.intersects(item.shownRect) != false {
             ItemArtist(item: item, folder: look.folder, paper: look.tint).draw(in: context)
         }

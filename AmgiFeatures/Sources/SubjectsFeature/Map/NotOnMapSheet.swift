@@ -8,21 +8,39 @@ import SwiftUI
 import Theme
 import UI
 
-/// Cards of the lecture that are in no box yet. Each one goes into the box of
-/// its slide.
+/// What is new since the map was made: cards of the lecture that are in no box
+/// yet, and on the map of a folder its new lectures.
 struct NotOnMapSheet: View {
     let map: MapModel
-    let about: PageItem.Source
+    let about: PageItem.Source?
     let cards: [Int: [SlideCard]]
+    let lectures: [FolderLecture]
+    let onLectures: ([FolderLecture]) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
-    private var count: Int { cards.values.reduce(0) { $0 + $1.count } }
+    private var count: Int { cards.values.reduce(lectures.count) { $0 + $1.count } }
 
     var body: some View {
         NavigationStack {
             List {
+                if !lectures.isEmpty {
+                    Section {
+                        ForEach(lectures, id: \.file.id) { lecture in
+                            HStack(spacing: AmgiSpacing.md) {
+                                Label(lecture.file.name, systemImage: "doc.richtext").foregroundStyle(palette.textPrimary)
+                                Spacer(minLength: 0)
+                                Button(L("Put On")) { onLectures([lecture]) }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityLabel(L("Put “\(lecture.file.name)” on the map"))
+                            }
+                        }
+                    } header: {
+                        Text("PDFs", bundle: .module)
+                    }
+                    .groupedRows()
+                }
                 ForEach(cards.keys.sorted(), id: \.self) { page in
                     Section {
                         ForEach(cards[page] ?? []) { row($0, page: page) }
@@ -34,7 +52,7 @@ struct NotOnMapSheet: View {
             }
             .groupedPage()
             .overlay {
-                if cards.isEmpty { ContentUnavailableView(L("All Cards Are on the Map"), systemImage: "checkmark.circle") }
+                if count == 0 { ContentUnavailableView(L("Everything Is on the Map"), systemImage: "checkmark.circle") }
             }
             .navigationTitle(L("Not on the Map"))
             .navigationBarTitleDisplayMode(.inline)
@@ -44,6 +62,7 @@ struct NotOnMapSheet: View {
             .safeAreaInset(edge: .bottom) {
                 if count > 0 {
                     Button {
+                        if !lectures.isEmpty { onLectures(lectures) }
                         put(cards.mapValues { $0.map(\.id.rawValue) })
                         dismiss()
                     } label: {
@@ -80,13 +99,13 @@ struct NotOnMapSheet: View {
     }
 
     private func target(of page: Int) -> String {
-        guard let box = map.map.home(of: page, in: about, title: newTitle) else { return newTitle(page) }
+        guard let about, let box = map.map.home(of: page, in: about, title: newTitle) else { return newTitle(page) }
         return box.title.isEmpty ? L("No Name") : box.title
     }
 
     private func newTitle(_ page: Int) -> String { L("Page \(page + 1)") }
 
     private func put(_ cards: [Int: [Int64]]) {
-        map.change { $0.put(cards, of: about, title: newTitle) }
+        if let about, !cards.isEmpty { map.change { $0.put(cards, of: about, title: newTitle) } }
     }
 }

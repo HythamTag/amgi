@@ -78,6 +78,10 @@ struct MapBar: View {
         let isMiddle = box.id == map.map.middle.id
         MapBarButton(title: L("Open"), symbol: "arrow.up.left.and.arrow.down.right") { map.open(box.id) }
             .accessibilityIdentifier("map.open")
+        if box.inside != nil {
+            MapBarButton(title: L("Go In"), symbol: NotebookKind.map.symbol) { map.enter(box.id) }
+                .accessibilityIdentifier("map.enter")
+        }
         MapBarButton(title: L("New Box"), symbol: "plus") { map.addChild(of: box.id) }
         MapBarButton(title: L("Connect"), symbol: "point.topleft.down.to.point.bottomright.curvepath") { map.connecting = box.id }
             .accessibilityIdentifier("map.connect")
@@ -92,6 +96,9 @@ struct MapBar: View {
             Button(box.isFramed ? L("No Frame") : L("Frame Around It"), systemImage: "rectangle.dashed") { map.toggleFrame([box.id]) }
             if let onStudy, !map.cards(below: [box.id]).isEmpty {
                 Button(L("Study Its Cards"), systemImage: "play") { onStudy([box.id]) }
+            }
+            if !isMiddle, box.inside == nil, model.maps != nil {
+                Button(L("Put a Map Inside…"), systemImage: NotebookKind.map.symbol) { map.fills = box.id }
             }
             if !isMiddle {
                 Section {

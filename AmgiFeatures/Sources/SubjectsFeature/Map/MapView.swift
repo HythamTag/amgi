@@ -465,6 +465,12 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
             map.open(id)
             return
         }
+        // The same for the map in it.
+        if let id, let rect = shown.plan.rects[id], let inside = shown.boxes[id]?.inside, inside.height * scale > 50, !map.isChoosing,
+           shown.connecting == nil, inside.contains(CGPoint(x: point.x - rect.minX, y: point.y - rect.minY)) {
+            map.enter(id)
+            return
+        }
         map.tapped(id)
     }
 

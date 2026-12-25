@@ -41,6 +41,8 @@ package struct SubjectView: View {
     @State private var hasLoadedDeck = false
     @State private var opened: DocumentModel?
     @State private var isAdding = false
+    /// The file chooser is for a map of another app.
+    @State private var isAddingMap = false
     @State private var newNotebook: NotebookKind?
     @State private var picksDeck = false
     @State private var showsSlides = false
@@ -87,7 +89,8 @@ package struct SubjectView: View {
             if phase == .active { load() }
         }
         .fileImporter(
-            isPresented: $isAdding, allowedContentTypes: [.pdf, .folder], allowsMultipleSelection: true, onCompletion: add
+            isPresented: $isAdding, allowedContentTypes: isAddingMap ? [.opml, .xml] : [.pdf, .folder],
+            allowsMultipleSelection: !isAddingMap, onCompletion: isAddingMap ? addMap : add
         )
         .covers(with: $opened, onClose: load, onStudy: actions.study)
         .sheet(isPresented: $picksDeck) {
@@ -161,9 +164,21 @@ package struct SubjectView: View {
 
     private var addMenu: some View {
         Menu {
-            Button(L("PDFs or a Folder…"), systemImage: "doc.badge.plus") { isAdding = true }
-            ForEach(NotebookKind.allCases) { kind in
-                Button(kind.newItem, systemImage: kind.symbol) { newNotebook = kind }
+            Button(L("PDFs or a Folder…"), systemImage: "doc.badge.plus", action: chooseFiles)
+            Section {
+                ForEach(NotebookKind.allCases) { kind in
+                    Button(kind.newItem, systemImage: kind.symbol) { newNotebook = kind }
+                }
+            }
+            Section {
+                if contents.documents.count > 1 {
+                    Button(L("Map of the Whole Folder"), systemImage: "square.grid.3x3.topleft.filled", action: openFolderMap)
+                        .accessibilityIdentifier("subjects.folderMap")
+                }
+                Button(L("Map From Another App…"), systemImage: "square.and.arrow.down") {
+                    isAddingMap = true
+                    isAdding = true
+                }
             }
         } label: {
             Label(L("Add"), systemImage: "plus")
@@ -268,7 +283,7 @@ package struct SubjectView: View {
     private var documentSections: some View {
         if contents.documents.isEmpty {
             Section {
-                Button { isAdding = true } label: {
+                Button(action: chooseFiles) {
                     row(L("Add PDFs or a Folder…"), detail: nil) { symbol("doc.badge.plus") }
                 }
             } header: {
@@ -300,9 +315,9 @@ package struct SubjectView: View {
     private var notebookSection: some View {
         Section {
             ForEach(contents.notebooks) { file in
-                let notebook = files.writing(on: file, of: subject).loadIndex().notebook
+                let index = files.writing(on: file, of: subject).loadIndex(), notebook = index.notebook
                 if let kind = file.kind, kind != .pages {
-                    fileRow(file, detail: kind == .map ? L("Map") : L("Board")) { BoardCover(tint: notebook?.cover ?? .blue, kind: kind) }
+                    fileRow(file, detail: kind == .map ? mapDetail(index.map) : L("Board")) { BoardCover(tint: notebook?.cover ?? .blue, kind: kind) }
                 } else {
                     fileRow(file, detail: notebook.map { L("\($0.pages.count) pages") }) {
                         NotebookCover(tint: notebook?.cover ?? .blue).frame(height: 34)
@@ -331,6 +346,10 @@ package struct SubjectView: View {
                 Button(L("Rename…"), systemImage: "pencil") {
                     newName = file.name
                     renamed = file
+                }
+                if file.isNotebook {
+                    Button(L("Make a Copy"), systemImage: "plus.square.on.square") { perform { _ = try files.copy(file, of: subject) } }
+                        .accessibilityIdentifier("subjects.copy")
                 }
                 Button(L("Delete…"), systemImage: "trash", role: .destructive) { deleted = file }
             }
@@ -380,6 +399,30 @@ package struct SubjectView: View {
 
     private func show(_ file: SubjectFile) {
         perform { opened = try store.open(file, of: subject) }
+    }
+
+    private func chooseFiles() {
+        isAddingMap = false
+        isAdding = true
+    }
+
+    private func addMap(_ result: Result<[URL], any Error>) {
+        perform {
+            guard let url = try result.get().first else { return }
+            opened = try store.open(try files.addMap(from: url, to: subject), of: subject)
+        }
+    }
+
+    private func openFolderMap() {
+        perform {
+            let maps = SubjectMaps(files: files, subject: subject)
+            opened = try store.open(try maps.ofFolder() ?? maps.createOfFolder(), of: subject)
+        }
+    }
+
+    private func mapDetail(_ map: MindMap?) -> String {
+        guard let map else { return L("Map") }
+        return map.isOfFolder ? L("Map of the whole folder") : map.about.map { L("Map of “\($0.name)”") } ?? L("Map")
     }
 
     private func add(_ result: Result<[URL], any Error>) {

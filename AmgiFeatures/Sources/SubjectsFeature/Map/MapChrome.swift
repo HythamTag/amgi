@@ -18,6 +18,7 @@ struct MapChrome: ViewModifier {
         let generation: Int?
         let cards: [UUID: [Int64]]
         let about: UUID?
+        let inside: [UUID: PageItem.Source]
     }
 
     let model: DocumentModel
@@ -30,6 +31,8 @@ struct MapChrome: ViewModifier {
     @State private var wish: MapBoxWish?
     /// All cards of its lecture, by page.
     @State private var lecture: [Int: [SlideCard]] = [:]
+    /// All PDFs of its folder, for the map of a folder.
+    @State private var folder: [FolderLecture] = []
     @State private var showsMissing = false
     @State private var error: String?
     @Environment(\.palette) private var palette
@@ -42,7 +45,12 @@ struct MapChrome: ViewModifier {
                 .overlay(alignment: .bottom) { controls(map) }
                 .overlay(alignment: .bottomLeading) { if sizeClass != .compact { missingButton(map).padding(AmgiSpacing.md) } }
                 .sheet(isPresented: $showsMissing) {
-                    if let about = map.map.about { NotOnMapSheet(map: map, about: about, cards: missing(on: map)) }
+                    NotOnMapSheet(map: map, about: map.map.about, cards: missing(on: map), lectures: map.map.missing(folder)) { put($0, on: map) }
+                }
+                .sheet(item: Binding(get: { map.map[map.fills] }, set: { if $0 == nil { map.fills = nil } })) { box in
+                    if let maps = model.maps {
+                        MapInsideSheet(map: map, maps: maps, own: model.file, box: box) { error = $0.localizedDescription }
+                    }
                 }
                 .sheet(item: Binding(get: { map.map[map.opened] }, set: { if $0 == nil { map.opened = nil } }), onDismiss: { grant(map) }) { box in
                     MapBoxSheet(model: model, map: map, box: box, canStudy: onStudy != nil) { wish = $0 }
@@ -50,7 +58,10 @@ struct MapChrome: ViewModifier {
                 .sheet(item: Binding(get: { map.map.lines.first { $0.id == map.line } }, set: { if $0 == nil { map.line = nil } })) { line in
                     MapLineSheet(map: map, line: line)
                 }
-                .task(id: KnownKey(generation: model.cards?.generation, cards: cards(of: map), about: map.map.about?.document)) { await readKnown(map) }
+                .task(id: KnownKey(
+                    generation: model.cards?.generation, cards: cards(of: map), about: map.map.about?.document,
+                    inside: Dictionary(uniqueKeysWithValues: map.map.boxes.compactMap { box in box.inside.map { (box.id, $0) } })
+                )) { await read(map) }
                 .task(id: map.note) {
                     guard map.note != nil else { return }
                     try? await Task.sleep(for: .seconds(6))
@@ -93,7 +104,7 @@ struct MapChrome: ViewModifier {
     /// Cards that were made on the slides after the map.
     @ViewBuilder
     private func missingButton(_ map: MapModel) -> some View {
-        let count = missing(on: map).values.reduce(0) { $0 + $1.count }
+        let count = missing(on: map).values.reduce(map.map.missing(folder).count) { $0 + $1.count }
         if count > 0, model.mode == .read, !model.isLooping, map.chosen.isEmpty, map.naming == nil, map.question == nil {
             Button { showsMissing = true } label: {
                 HStack(spacing: AmgiSpacing.sm) {
@@ -123,11 +134,39 @@ struct MapChrome: ViewModifier {
         Dictionary(uniqueKeysWithValues: map.map.boxes.filter { !$0.cards.isEmpty }.map { ($0.id, $0.cards) })
     }
 
-    private func readKnown(_ map: MapModel) async {
+    /// - Parameter lectures: those of a folder without their boxes yet.
+    private func put(_ lectures: [FolderLecture], on map: MapModel) {
+        guard let maps = model.maps else { return }
+        do {
+            let lectures = try maps.withIdentities(lectures)
+            map.change { $0.add(lectures) }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func read(_ map: MapModel) async {
         if let about = map.map.about, let cards = model.cards { lecture = await cards.cards(about: about) }
+        if let maps = model.maps, !Task.isCancelled {
+            if map.map.isOfFolder { folder = maps.lectures() }
+            var inside = await maps.readInside(map.map)
+            guard !Task.isCancelled else { return }
+            map.setInside(inside)
+            // On the map of a folder a box stands for all cards of its lecture.
+            if map.map.isOfFolder, let cards = model.cards {
+                for box in map.map.boxes {
+                    guard let slide = box.slide, inside[box.id] != nil else { continue }
+                    let all = await cards.cards(about: slide).values.joined().map(\.id.rawValue)
+                    inside[box.id]?.cards += all
+                }
+                guard !Task.isCancelled else { return }
+                map.setInside(inside)
+            }
+        }
         // Without the collection a map still works, only without its colours.
-        guard let notes = try? await MapNotes.read(Array(Set(cards(of: map).values.joined()))), !Task.isCancelled else { return }
-        map.setKnown(notes.all(of: map.map))
+        let inside = map.inside.mapValues(\.cards), all = Set(cards(of: map).values.joined()).union(inside.values.joined())
+        guard let notes = try? await MapNotes.read(Array(all)), !Task.isCancelled else { return }
+        map.setKnown(notes.all(of: map.map, inside: inside))
     }
 
     // MARK: Wishes
@@ -145,6 +184,8 @@ struct MapChrome: ViewModifier {
             map.connecting = id
         case .takeOff(let id): map.takeOff([id])
         case .line(let id): map.line = id
+        case .enter(let id): map.enter(id)
+        case .fill(let id): map.fills = id
         }
     }
 }

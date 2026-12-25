@@ -84,6 +84,17 @@ extension SubjectFiles {
             ?? all.first { $0.file.name == source.name }
     }
 
+    /// For a document that is not open now: an open one would save over it.
+    func makeIdentity(of file: SubjectFile, in subject: Subject) throws -> UUID {
+        let folder = writing(on: file, of: subject)
+        var index = folder.loadIndex()
+        if let id = index.id { return id }
+        let id = UUID()
+        index.id = id
+        try folder.save(index)
+        return id
+    }
+
     /// `nil` until something points at this document.
     func identity(of file: SubjectFile, in subject: Subject) -> UUID? {
         writing(on: file, of: subject).loadIndex().id

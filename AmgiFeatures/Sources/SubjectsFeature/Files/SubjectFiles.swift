@@ -60,6 +60,7 @@ enum SubjectFileError: LocalizedError {
     case noDocuments(String)
     case notAdded([String])
     case noPicture(String)
+    case noMap(String)
     case gone(String)
 
     var errorDescription: String? {
@@ -69,6 +70,7 @@ enum SubjectFileError: LocalizedError {
         case .unreadable(let name): L("“\(name)” can't be read as a PDF.")
         case .gone(let name): L("“\(name)” isn't in its folder any more.")
         case .noPicture(let name): L("“\(name)” can't be read as a picture.")
+        case .noMap(let name): L("“\(name)” can't be read as a map. Save it as OPML in the other app first.")
         case .locked(let name): L("“\(name)” is protected with a password.")
         case .damaged(let name): L("“\(name)” is damaged. The file stays as it is.")
         case .noDocuments(let name): L("There are no PDFs in “\(name)”.")
@@ -244,6 +246,34 @@ struct SubjectFiles: Sendable {
         index.map = map
         try WritingFolder(url: url).save(index)
         return SubjectFile(url: url, folder: Self.notebooksFolder)
+    }
+
+    /// A notebook, board or map once more, beside the first one.
+    func copy(_ file: SubjectFile, of subject: Subject) throws -> SubjectFile {
+        let file = try upgraded(file), folder = file.url.deletingLastPathComponent()
+        let url = Self.freeURL(L("\(file.name) copy"), file.url.pathExtension, in: folder)
+        try FileManager.default.copyItem(at: file.url, to: url)
+        // Links lead to the first one, and a lecture keeps the map it has.
+        let written = WritingFolder(url: url)
+        var index = written.loadNotebook()
+        index.id = nil
+        index.map?.about = nil
+        index.map?.isOfFolder = false
+        try written.save(index)
+        return SubjectFile(url: url, folder: file.folder)
+    }
+
+    /// Makes a map from the file of another map app.
+    func addMap(from source: URL, to subject: Subject) throws -> SubjectFile {
+        let isScoped = source.startAccessingSecurityScopedResource()
+        defer { if isScoped { source.stopAccessingSecurityScopedResource() } }
+        let name = source.deletingPathExtension().lastPathComponent
+        guard let read = MapReader.map(from: try Data(contentsOf: source), name: name, center: .zero) else { throw SubjectFileError.noMap(name) }
+        return try createMap(name, in: subject) { map in
+            let center = map.center
+            map = read
+            map.center = center
+        }
     }
 
     /// Makes a notebook of a note of an older version. The old file goes only

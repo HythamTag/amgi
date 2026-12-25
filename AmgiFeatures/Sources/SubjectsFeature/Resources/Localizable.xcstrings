@@ -286,6 +286,72 @@
           }
         }
       }
+    },
+    "The %lld Boxes Below It" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The %lld Box Below It"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The %lld Boxes Below It"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld boxes are on a map of their own now" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld box is on a map of its own now"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld boxes are on a map of their own now"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Map with %lld boxes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Map with %lld box"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Map with %lld boxes"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

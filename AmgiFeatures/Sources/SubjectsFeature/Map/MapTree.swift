@@ -174,6 +174,7 @@ extension MindMap {
                 all[number].parts += box.parts
                 all[number].cards += box.cards.filter { !target.cards.contains($0) }
                 all[number].slide = target.slide ?? box.slide
+                all[number].inside = target.inside ?? box.inside
             } else if all[number].parent == id {
                 all[number].parent = isBelow ? box.parent : other
             }

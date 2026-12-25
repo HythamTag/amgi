@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AnkiBackend
 import Foundation
 import Theme
 
@@ -45,7 +46,82 @@ struct SubjectMaps: Sendable {
         try folder.save(index)
     }
 
-    /// What opens a map from another document.
+    // MARK: Maps in maps
+
+    /// The same, but it still finds the map when that gets another name.
+    func lastingSource(of file: SubjectFile) throws -> PageItem.Source {
+        var source = source(of: file)
+        source.document = try files.makeIdentity(of: file, in: subject)
+        return source
+    }
+
+    func copyFiles(_ names: Set<String>, from folder: WritingFolder, to file: SubjectFile) throws {
+        let target = self.folder(of: file).url
+        for name in names { try FileManager.default.copyItem(at: folder.url.appending(path: name), to: target.appending(path: name)) }
+    }
+
+    /// The PDFs of the folder, for a map with all of them.
+    func lectures() -> [FolderLecture] {
+        files.contents(of: subject).documents.map { file in
+            var source = source(of: file)
+            source.document = files.identity(of: file, in: subject)
+            return FolderLecture(file: file, source: source)
+        }
+    }
+
+    /// The map of the whole folder, when there is one.
+    func ofFolder() -> SubjectFile? { all().first { $0.map.isOfFolder }?.file }
+
+    func createOfFolder() throws -> SubjectFile {
+        let lectures = try withIdentities(lectures())
+        return try create(subject.name) { map in
+            map.isOfFolder = true
+            map.add(lectures)
+            if map.children(of: map.middle.id).count > 5 { map.shape = .bothSides }
+        }
+    }
+
+    /// Then a box still finds its lecture when that gets another name.
+    func withIdentities(_ lectures: [FolderLecture]) throws -> [FolderLecture] {
+        try lectures.map { lecture in
+            var lecture = lecture
+            lecture.source.document = try files.makeIdentity(of: lecture.file, in: subject)
+            return lecture
+        }
+    }
+
+    func readInside(_ map: MindMap) async -> [UUID: MapInside] {
+        guard map.boxes.contains(where: map.holdsMap) else { return [:] }
+        return (try? await backendOffload { inside(map) }) ?? [:]
+    }
+
+    /// Reads the maps in the boxes of a map.
+    func inside(_ map: MindMap) -> [UUID: MapInside] {
+        let boxes = map.boxes.filter(map.holdsMap)
+        guard !boxes.isEmpty else { return [:] }
+        let all = all()
+        var found: [UUID: MapInside] = [:]
+        for box in boxes {
+            var closed: Closed?
+            if let source = box.inside {
+                let file = files.find(source, in: [subject])?.file
+                closed = all.first { $0.file.id == file?.id }
+            } else if let document = box.slide?.document {
+                closed = all.first { $0.map.about?.document == document }
+            }
+            guard let closed else {
+                // A lecture without a map can get one. A lost map can't.
+                if box.inside == nil { found[box.id] = MapInside() }
+                continue
+            }
+            found[box.id] = MapInside(
+                source: box.inside ?? source(of: closed.file), preview: MapPreview(closed.map), cards: closed.map.boxes.flatMap(\.cards)
+            )
+        }
+        return found
+    }
+
+    /// What opens a file of the folder from another document.
     func source(of file: SubjectFile, box: UUID? = nil) -> PageItem.Source {
         PageItem.Source(subject: subject.id, file: file.id, name: file.name, page: 0, sheet: nil, rect: .zero, document: nil, box: box)
     }

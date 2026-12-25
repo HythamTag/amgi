@@ -12,7 +12,7 @@ import Theme
 import UIKit
 
 /// The cards of one box.
-struct MapCards: Equatable, Sendable {
+struct MapCards: Hashable, Sendable {
     /// Without those that are gone from the collection.
     var count: Int
     /// `nil` without cards.
@@ -37,8 +37,12 @@ struct MapNotes: Equatable, Sendable {
         return MapCards(count: left.count, known: known)
     }
 
-    func all(of map: MindMap) -> [UUID: MapCards] {
-        Dictionary(uniqueKeysWithValues: map.boxes.filter { !$0.cards.isEmpty }.map { ($0.id, cards($0.cards)) })
+    /// - Parameter inside: the cards of the maps in the boxes.
+    func all(of map: MindMap, inside: [UUID: [Int64]]) -> [UUID: MapCards] {
+        Dictionary(uniqueKeysWithValues: map.boxes.compactMap { box in
+            if let more = inside[box.id], !more.isEmpty { return (box.id, many(Array(Set(box.cards + more)))) }
+            return box.cards.isEmpty ? nil : (box.id, cards(box.cards))
+        })
     }
 
     /// Three weeks between two answers: from there on Anki calls it known.
@@ -54,6 +58,17 @@ struct MapNotes: Equatable, Sendable {
             // A note with two cards is safe when none of them is below that.
             safe: try await find(" prop:ivl>=21").subtracting(try await find(" (is:new or prop:ivl<21)"))
         )
+    }
+}
+
+extension MapNotes {
+    /// Of a whole lecture one weak card says little, so here the share counts.
+    func many(_ notes: [Int64]) -> MapCards {
+        let left = notes.filter(there.contains)
+        guard !left.isEmpty else { return MapCards(count: 0) }
+        func share(_ some: Set<Int64>) -> Double { Double(left.count(where: some.contains)) / Double(left.count) }
+        let known: MapKnown = if share(new) > 0.95 { .new } else if share(safe) >= 0.8 { .safe } else if share(missed) >= 0.2 { .missed } else { .learning }
+        return MapCards(count: left.count, known: known)
     }
 }
 

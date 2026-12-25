@@ -73,6 +73,8 @@ final class DocumentModel: Identifiable {
     /// Off where the pages only lie beside something else: the document opens
     /// again where it was read last.
     @ObservationIgnored var keepsPlace = true
+    /// It was opened to make its map.
+    @ObservationIgnored var asksForMap = false
     /// Where its close button leads, when that is not its folder.
     @ObservationIgnored var closeTitle: String?
     /// Set by the pages on screen: what is in their middle, and what the undo
@@ -148,7 +150,12 @@ final class DocumentModel: Identifiable {
 
     /// With everything that was put on it.
     func fullLook(of page: Int) -> PageLook {
-        index.fullLook(of: page, size: layout.slides[page], document: file.url, folder: folder.url)
+        var look = index.fullLook(of: page, size: layout.slides[page], document: file.url, folder: folder.url)
+        if look.map != nil, let map {
+            look.known = map.known
+            look.inside = map.inside
+        }
+        return look
     }
 
     // MARK: Ink

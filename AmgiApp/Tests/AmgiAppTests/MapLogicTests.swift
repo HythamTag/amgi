@@ -541,6 +541,104 @@ struct MapLogicTests {
         #expect(lines(map) == "Map A -D E -B --C")
     }
 
+    // MARK: Maps in maps
+
+    @Test func aBranchCanBeAMapOfItsOwn() throws {
+        var (map, ids) = outline()
+        let a = try #require(ids["A"]), b = try #require(ids["B"]), c = try #require(ids["C"]), e = try #require(ids["E"])
+        map.connect(b, c)
+        map.connect(c, e)
+        map.change(c) { $0.tucked = MapBox.Tucked(ink: "writing-1.ink") }
+        let own = map.own(a, center: CGPoint(x: 7, y: 8)).untucked
+        #expect(lines(own) == "A B -C D")
+        #expect(own.center == CGPoint(x: 7, y: 8))
+        // Only the line that stays inside comes along.
+        #expect(own.lines.count == 1)
+        #expect(own[c]?.tucked == nil)
+        #expect(own[b]?.colourName == map.tint(of: a).rawValue)
+        #expect(own[c]?.colourName == nil)
+
+        let source = slides(UUID())
+        map.put(source, in: a, withoutBranch: true)
+        #expect(lines(map) == "Map A E")
+        #expect(map.lines.isEmpty)
+        #expect(map[a]?.inside == source)
+        #expect(try JSONDecoder().decode(MindMap.self, from: try JSONEncoder().encode(map)) == map)
+        map.put(nil, in: a, withoutBranch: false)
+        #expect(map[a].map(map.holdsMap) == false)
+    }
+
+    @Test func thePreviewShowsEveryBox() throws {
+        var (map, ids) = outline()
+        let preview = MapPreview(map)
+        #expect(preview.count == 5)
+        #expect(preview.shapes.count == 6)
+        #expect(preview.shapes.count(where: \.isMiddle) == 1)
+        #expect(preview.branches.count >= 2)
+        #expect(preview.shapes.allSatisfy { preview.area.insetBy(dx: -1, dy: -1).intersects($0.rect) })
+        map.setFolded(true, [try #require(ids["A"])])
+        // It still says how many there are.
+        #expect(MapPreview(map).shapes.count == 3)
+        #expect(MapPreview(map).count == 5)
+    }
+
+    @Test func theMapOfAFolderHasAllLectures() {
+        func lecture(_ name: String, _ folder: String = "") -> FolderLecture {
+            var source = slides(UUID())
+            source.file = folder + "/" + name + ".pdf"
+            source.name = name
+            return FolderLecture(file: SubjectFile(url: URL(filePath: "/tmp/\(name).pdf"), folder: folder), source: source)
+        }
+        let first = [lecture("01"), lecture("02"), lecture("Sheet 1", "Exercises/Week 1")]
+        var map = MindMap(title: "RL", center: .zero)
+        map.isOfFolder = true
+        map.add(first)
+        #expect(lines(map) == "RL 01 02 Exercises › Week 1 -Sheet 1")
+        #expect(map.boxes.count(where: map.holdsMap) == 3)
+        #expect(map.missing(first).isEmpty)
+        // One that got another name is not new.
+        var renamed = first[1]
+        renamed.source.file = "/02 b.pdf"
+        #expect(map.missing([renamed]).isEmpty)
+        let more = [lecture("03"), lecture("Sheet 2", "Exercises/Week 1")]
+        #expect(map.missing(first + more).map(\.source.name) == ["03", "Sheet 2"])
+        map.add([more[1]])
+        #expect(lines(map) == "RL 01 02 Exercises › Week 1 -Sheet 1 -Sheet 2")
+        // All in one folder need no box for it.
+        var flat = MindMap(title: "RL", center: .zero)
+        flat.add([lecture("01", "Lectures"), lecture("02", "Lectures")])
+        #expect(lines(flat) == "RL 01 02")
+    }
+
+    // MARK: Other map apps
+
+    @Test func aMapGoesToAnotherAppAndBack() throws {
+        var (map, ids) = outline()
+        let b = try #require(ids["B"])
+        map.change(b) {
+            $0.title = "x < y & \"z\""
+            $0.parts = [MapPart(.words(TypedText(lines: [.init(parts: [.init(text: "one")]), .init(parts: [.init(text: "two")])])))]
+        }
+        let text = MapText.opml(map)
+        #expect(text.contains("<outline text=\"x &lt; y &amp; &quot;z&quot;\" _note=\"one&#10;two\">"))
+        let read = try #require(MapReader.map(from: Data(text.utf8), name: "file", center: CGPoint(x: 1, y: 2)))
+        #expect(lines(read) == lines(map))
+        #expect(read.center == CGPoint(x: 1, y: 2))
+        #expect(read.find("two").map(\.title) == ["x < y & \"z\""])
+    }
+
+    @Test func filesOfOtherAppsBecomeMaps() throws {
+        func read(_ body: String) -> MindMap? {
+            MapReader.map(from: Data("<opml version=\"1.0\"><head><title>My Map</title></head><body>\(body)</body></opml>".utf8), name: "file", center: .zero)
+        }
+        // Several boxes at the top: the name of the file is the middle.
+        let several = try #require(read("<outline text=\"A\"/><outline title=\"B\"><outline text=\"C\nD\"/></outline>"))
+        #expect(lines(several) == "My Map A B -C D")
+        #expect(read("") == nil)
+        #expect(read("<outline text=\"A\">") == nil)
+        #expect(MapReader.map(from: Data("no map".utf8), name: "file", center: .zero) == nil)
+    }
+
     // MARK: Test mode
 
     /// Three boxes with something in them, one line with words.

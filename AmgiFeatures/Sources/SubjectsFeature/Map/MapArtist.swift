@@ -14,12 +14,17 @@ struct MapArtist {
     let boxes: [UUID: MapBoxDrawing]
     let plan: MapPlan
     private let known: [UUID: MapCards]
+    private let inside: [UUID: MapInside]
 
     /// - Parameter known: how well someone knows the cards of each box.
     /// - Parameter covers: in a test, what stands on the closed boxes.
-    init(_ map: MindMap, known: [UUID: MapCards] = [:], covers: [UUID: String] = [:], old: [UUID: MapBoxDrawing] = [:]) {
+    init(
+        _ map: MindMap, known: [UUID: MapCards] = [:], inside: [UUID: MapInside] = [:], covers: [UUID: String] = [:],
+        old: [UUID: MapBoxDrawing] = [:]
+    ) {
         self.map = map
         self.known = known
+        self.inside = inside
         var links: [UUID: Int] = [:]
         for line in map.lines {
             links[line.from, default: 0] += 1
@@ -39,6 +44,7 @@ struct MapArtist {
                 )
             }
             look.cover = look.parts.isEmpty ? nil : covers[box.id]
+            if !map.look.onlyTitles { look.inside = Self.inside(box, on: map, inside[box.id]) }
             let before = old[box.id]
             boxes[box.id] = before?.look == look ? before : MapBoxDrawing(look)
         }
@@ -46,9 +52,16 @@ struct MapArtist {
         plan = MapPlan(map, sizes: boxes.mapValues(\.size))
     }
 
+    private static func inside(_ box: MapBox, on map: MindMap, _ found: MapInside?) -> MapBoxLook.Inside? {
+        guard map.holdsMap(box) else { return nil }
+        if let preview = found?.preview { return .map(preview) }
+        return found == nil || box.inside != nil ? .waiting : .offer
+    }
+
     /// A box with everything in it, also when the map shows less of it.
     func whole(_ box: MapBox) -> MapBoxDrawing {
         var look = MapBoxLook(title: box.title, parts: box.parts, tint: map.tint(of: box.id), isMiddle: false)
+        look.inside = Self.inside(box, on: map, inside[box.id])
         look.numbers = .init(
             page: box.slide.map { $0.page + 1 }, cards: known[box.id]?.count ?? box.cards.count, lines: map.lines(of: box.id).count,
             known: known[box.id]?.known

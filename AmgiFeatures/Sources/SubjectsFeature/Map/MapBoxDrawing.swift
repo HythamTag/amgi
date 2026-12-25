@@ -21,8 +21,17 @@ struct MapBoxLook: Hashable, Sendable {
         var isEmpty: Bool { page == nil && cards == 0 && lines == 0 }
     }
 
+    /// The place for another map in it.
+    enum Inside: Hashable, Sendable {
+        case waiting
+        case map(MapPreview)
+        /// The lecture has none yet.
+        case offer
+    }
+
     var title: String
     var parts: [MapPart] = []
+    var inside: Inside?
     var tint = FolderTint.blue
     var isMiddle = false
     var numbers = Numbers()
@@ -37,12 +46,16 @@ struct MapBoxDrawing: Equatable, Sendable {
     let look: MapBoxLook
     let size: MapSize
     private let parts: [CGRect]
+    /// Where the other map is, with a tap to go there.
+    let inside: CGRect?
 
     static let usualWidth: CGFloat = usual
     private static let narrowest: CGFloat = 150, usual: CGFloat = 330, widest: CGFloat = 480
     private static let side: CGFloat = 14, gap: CGFloat = 10, foot: CGFloat = 30
     static let corner: CGFloat = 14
     private static let coverCorner: CGFloat = 8
+    /// The same with and without a map: nothing moves when it has been read.
+    private static let insideSize = CGSize(width: 300, height: 170)
 
     /// - Parameter least: at least as wide as this, for boxes in a column.
     init(_ look: MapBoxLook, least: CGFloat = 0) {
@@ -61,6 +74,7 @@ struct MapBoxDrawing: Equatable, Sendable {
         }
         let foot = look.numbers
         if !foot.isEmpty { width = max(width, 96) }
+        if look.inside != nil { width = max(width, Self.insideSize.width) }
         width = max(width, max(least, Self.narrowest) - 2 * Self.side).rounded(.up)
         let head = look.isMiddle ? title.height + 34 : max(title.height + 20, 44)
         var top = head, parts: [CGRect] = []
@@ -76,7 +90,14 @@ struct MapBoxDrawing: Equatable, Sendable {
             parts.append(CGRect(x: Self.side, y: top, width: size.width, height: size.height))
             top += size.height + Self.gap
         }
-        if !foot.isEmpty { top += look.parts.isEmpty ? Self.foot + 4 : Self.foot - 4 }
+        if look.inside != nil {
+            if look.parts.isEmpty { top += Self.gap }
+            inside = CGRect(x: Self.side, y: top, width: width, height: Self.insideSize.height)
+            top += Self.insideSize.height + Self.gap
+        } else {
+            inside = nil
+        }
+        if !foot.isEmpty { top += look.parts.isEmpty && look.inside == nil ? Self.foot + 4 : Self.foot - 4 }
         self.parts = parts
         size = MapSize(size: CGSize(width: width + 2 * Self.side, height: top.rounded(.up)), head: head)
     }
@@ -135,7 +156,51 @@ struct MapBoxDrawing: Equatable, Sendable {
         if let cover = look.cover { draw(cover: cover) } else {
             for (part, place) in zip(look.parts, parts) { draw(part, in: place, context, folder) }
         }
+        if let inside { drawInside(in: inside, context) }
         if !look.numbers.isEmpty { drawNumbers() }
+    }
+
+    private func drawInside(in place: CGRect, _ context: CGContext) {
+        PaperTint.white.color(of: PaperInk.line).withAlphaComponent(0.25).setFill()
+        UIBezierPath(roundedRect: place, cornerRadius: Self.coverCorner).fill()
+        switch look.inside {
+        case .map(let preview): draw(preview, in: place.insetBy(dx: 10, dy: 10), context)
+        case .offer: draw(words: L("Make a Map"), in: place)
+        case .waiting, nil: break
+        }
+    }
+
+    private func draw(_ preview: MapPreview, in place: CGRect, _ context: CGContext) {
+        guard preview.count > 0 else { return draw(words: L("Empty Map"), in: place) }
+        guard preview.area.width > 0, preview.area.height > 0 else { return }
+        let scale = min(place.width / preview.area.width, place.height / preview.area.height, 0.5)
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.translateBy(x: place.midX, y: place.midY)
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: -preview.area.midX, y: -preview.area.midY)
+        context.setLineWidth(1.2 / scale)
+        for branch in preview.branches {
+            context.addLines(between: branch.points)
+            context.setStrokeColor(MapArtist.line(branch.tint).cgColor)
+            context.strokePath()
+        }
+        for shape in preview.shapes {
+            let tint = UIColor(shape.tint.color(in: .light)), path = UIBezierPath(roundedRect: shape.rect, cornerRadius: Self.corner)
+            (shape.isMiddle ? tint : .white).setFill()
+            path.fill()
+            guard !shape.isMiddle else { continue }
+            tint.withAlphaComponent(0.25).setFill()
+            path.fill()
+        }
+    }
+
+    private func draw(words: String, in place: CGRect) {
+        let words = NSAttributedString(string: words, attributes: [
+            .font: UIFont.systemFont(ofSize: 18, weight: .semibold), .foregroundColor: UIColor(FolderTint.blue.color(in: .light)),
+        ])
+        let size = words.size()
+        words.draw(at: CGPoint(x: place.midX - size.width / 2, y: place.midY - size.height / 2))
     }
 
     private func draw(_ part: MapPart, in place: CGRect, _ context: CGContext, _ folder: URL?) {
@@ -198,7 +263,8 @@ struct MapBoxDrawing: Equatable, Sendable {
     /// For VoiceOver.
     var spoken: String {
         let inside = look.cover != nil ? [L("Covered")] : look.parts.map(\.words).filter { !$0.isEmpty }
-        return ([look.title.isEmpty ? L("No Name") : look.title] + inside).joined(separator: ", ")
+        let map = if case .map(let preview) = look.inside { [L("Map with \(preview.count) boxes")] } else { [String]() }
+        return ([look.title.isEmpty ? L("No Name") : look.title] + inside + map).joined(separator: ", ")
     }
 }
 

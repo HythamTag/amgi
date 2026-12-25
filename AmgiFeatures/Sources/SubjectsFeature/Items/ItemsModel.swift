@@ -25,6 +25,8 @@ enum ItemWish: Identifiable, Equatable {
     case formulaInWords(PageItem, TypedText.Place, old: TypedText.Formula?)
     case card(PageItem)
     case source(PageItem.Source)
+    /// Goes to the lecture and makes its map.
+    case lectureMap(PageItem.Source)
 
     var id: String {
         switch self {
@@ -32,6 +34,7 @@ enum ItemWish: Identifiable, Equatable {
         case .formulaInWords(let item, let place, _): "words\(item.id)\(place)"
         case .card(let item): "card\(item.id)"
         case .source(let source): "source\(source.file)\(source.page)"
+        case .lectureMap(let source): "lectureMap\(source.file)"
         }
     }
 }

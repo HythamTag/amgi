@@ -57,6 +57,10 @@ final class MapModel {
     private(set) var focus: UUID?
     /// The boxes with the words that someone looks for.
     var found: Set<UUID>?
+    /// The maps in its boxes, once they have been read.
+    private(set) var inside: [UUID: MapInside] = [:]
+    /// The box that gets a map in it.
+    var fills: UUID?
     /// How well someone knows the cards of each box.
     private(set) var known: [UUID: MapCards] = [:]
     /// In a test: what is still covered.
@@ -111,12 +115,12 @@ final class MapModel {
         var new = old
         change(&new.map)
         guard isForced || new.map != old.map else { return false }
-        var plan = MapArtist(new.map, known: known, old: artist.boxes).plan
+        var plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan
         // There is always empty paper around the map.
         let shift = new.page.grow(around: plan.bounds)
         if shift != .zero {
             new.map.center = new.map.center.moved(shift)
-            plan = MapArtist(new.map, known: known, old: artist.boxes).plan
+            plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan
         }
         follow(from: self.plan, to: plan, shift, &new)
         set(new)
@@ -144,10 +148,11 @@ final class MapModel {
         if focus.map(there.contains) == false { focus = nil }
         if opened.map(there.contains) == false { opened = nil }
         if connecting.map(there.contains) == false { connecting = nil }
+        if fills.map(there.contains) == false { fills = nil }
     }
 
     private func draw(_ map: MindMap) {
-        artist = MapArtist(map, known: known, covers: test?.covers(on: map) ?? [:], old: artist.boxes)
+        artist = MapArtist(map, known: known, inside: inside, covers: test?.covers(on: map) ?? [:], old: artist.boxes)
     }
 
     private func allowUndo(to old: State) {
@@ -511,20 +516,73 @@ final class MapModel {
     /// The cards of these boxes and of everything below them.
     func cards(below ids: Set<UUID>) -> [Int64] {
         var seen: Set<Int64> = []
-        return map.tops(of: ids).flatMap { map.branch(of: $0.id) }.flatMap(\.cards).filter { seen.insert($0).inserted }
+        return map.tops(of: ids).flatMap { map.branch(of: $0.id) }.flatMap(allCards).filter { seen.insert($0).inserted }
     }
 
     /// The cards of these boxes only.
     func cards(in ids: Set<UUID>) -> [Int64] {
         var seen: Set<Int64> = []
-        return map.boxes.filter { ids.contains($0.id) }.flatMap(\.cards).filter { seen.insert($0).inserted }
+        return map.boxes.filter { ids.contains($0.id) }.flatMap(allCards).filter { seen.insert($0).inserted }
     }
+
+    /// Also those of the map that it holds.
+    private func allCards(of box: MapBox) -> [Int64] { box.cards + (inside[box.id]?.cards ?? []) }
 
     func setKnown(_ new: [UUID: MapCards]) {
         guard new != known else { return }
         known = new
         draw(map)
     }
+
+    // MARK: Maps in boxes
+
+    /// Everything keeps its place: the room for them is there already.
+    func setInside(_ new: [UUID: MapInside]) {
+        guard new != inside else { return }
+        inside = new
+        draw(map)
+    }
+
+    /// Goes to the map in a box, or makes the one that is missing.
+    func enter(_ id: UUID) {
+        endNaming()
+        if let source = map[id]?.inside ?? inside[id]?.source {
+            model.wish = .source(source)
+        } else if let slide = map[id]?.slide, inside[id] != nil {
+            model.wish = .lectureMap(slide)
+        }
+    }
+
+    /// - Parameter source: `nil` takes the map out. Its file stays.
+    func setInside(_ source: PageItem.Source?, in id: UUID) {
+        change { $0.put(source, in: id, withoutBranch: false) }
+    }
+
+    func addMap(in id: UUID, maps: SubjectMaps) throws {
+        let file = try maps.create(name(for: id)) { _ in }
+        setInside(try maps.lastingSource(of: file), in: id)
+    }
+
+    /// Everything below a box moves to a map of its own.
+    func split(_ id: UUID, maps: SubjectMaps) throws {
+        endNaming()
+        // What is written beside folded boxes comes back to this paper.
+        let branch = map.branch(of: id)
+        let file = try maps.create(name(for: id)) { $0 = map.own(id, center: $0.center).untucked }
+        try maps.copyFiles(Set(branch.dropFirst().flatMap { $0.parts.flatMap(\.files) }), from: model.folder, to: file)
+        let source = try maps.lastingSource(of: file)
+        let before = state
+        apply { map in
+            branch.dropFirst().forEach { map.reveal($0.id) }
+            map.setFolded(false, Set(branch.map(\.id)))
+        }
+        apply { $0.put(source, in: id, withoutBranch: true) }
+        if let before { allowUndo(to: before) }
+        chosen = [id]
+        note = L("\(branch.count - 1) boxes are on a map of their own now")
+    }
+
+    private func name(for id: UUID) -> String { SubjectFiles.cleaned(map[id]?.title ?? "") ?? L("Map") }
 
     // MARK: Testing
 

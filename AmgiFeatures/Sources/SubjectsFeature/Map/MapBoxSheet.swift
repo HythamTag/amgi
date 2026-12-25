@@ -19,6 +19,10 @@ enum MapBoxWish: Equatable {
     case connect(UUID)
     case takeOff(UUID)
     case line(UUID)
+    /// Goes to the map in it.
+    case enter(UUID)
+    /// Puts a map in it.
+    case fill(UUID)
 }
 
 /// Everything in one box. It changes the map once, when the sheet closes.
@@ -62,6 +66,7 @@ struct MapBoxSheet: View {
                 nameSection
                 partsSection
                 if let slide = box.slide { slideSection(slide) }
+                if box.parent != nil, model.maps != nil { insideSection }
                 cardsSection
                 linesSection
                 if box.parent != nil {
@@ -256,6 +261,30 @@ struct MapBoxSheet: View {
             .accessibilityIdentifier("map.box.slide")
         } header: {
             Text("Slide", bundle: .module)
+        }
+        .groupedRows()
+    }
+
+    private var insideSection: some View {
+        Section {
+            if let inside = box.inside {
+                Button { finish(.enter(box.id)) } label: {
+                    LabeledContent {
+                        Image(systemName: "chevron.forward").accessibilityHidden(true)
+                    } label: {
+                        Label(inside.name, systemImage: NotebookKind.map.symbol)
+                    }
+                }
+                .accessibilityIdentifier("map.box.inside")
+                Button(L("Take the Map Out"), systemImage: "minus.circle") { box.inside = nil }
+            } else {
+                Button(L("Put a Map Inside…"), systemImage: NotebookKind.map.symbol) { finish(.fill(box.id)) }
+                    .accessibilityIdentifier("map.box.fill")
+            }
+        } header: {
+            Text("Map Inside", bundle: .module)
+        } footer: {
+            if box.inside != nil { Text("The map stays in the folder when you take it out of this box.", bundle: .module) }
         }
         .groupedRows()
     }

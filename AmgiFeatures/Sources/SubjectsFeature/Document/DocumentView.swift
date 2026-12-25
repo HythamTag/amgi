@@ -81,6 +81,11 @@ struct DocumentView: View {
             if phase != .active { finish() }
         }
         .onDisappear(perform: finish)
+        .task {
+            guard model.asksForMap else { return }
+            model.asksForMap = false
+            makesMap = true
+        }
         .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.notebook?.pages.map(\.id))) {
             await model.cards?.load(for: model)
         }
@@ -268,6 +273,15 @@ struct DocumentView: View {
             if let title = model.closeTitle {
                 Button(title, systemImage: "chevron.backward", action: close)
                     .labelStyle(.titleAndIcon)
+            } else if let origin = model.origin {
+                Button(action: close) {
+                    HStack(spacing: AmgiSpacing.xs) {
+                        Image(systemName: "chevron.backward")
+                        if sizeClass != .compact { Text(origin.file.name).lineLimit(1) }
+                    }
+                }
+                .accessibilityLabel(L("Back to \(origin.file.name)"))
+                .accessibilityIdentifier("subjects.back")
             } else {
                 Button(L("Close"), systemImage: "xmark", action: close)
                     .labelStyle(.iconOnly)
@@ -324,7 +338,7 @@ struct DocumentView: View {
     }
 
     private var subtitle: String {
-        if let map = model.map { return map.map.about.map { L("Map of “\($0.name)”") } ?? L("Map") }
+        if let map = model.map?.map { return map.isOfFolder ? L("Map of the whole folder") : map.about.map { L("Map of “\($0.name)”") } ?? L("Map") }
         return model.isBoard ? L("Board") : L("Page \(model.currentPage + 1) of \(model.pageCount)")
     }
 
@@ -409,10 +423,20 @@ struct DocumentView: View {
                     .accessibilityIdentifier("subjects.liveType")
             }
             Section {
-                Button(model.isNotebook ? L("Save as a PDF…") : L("Share as New PDF…"), systemImage: "square.and.arrow.up") {
-                    Task { await export() }
+                if let map = model.map {
+                    Menu(L("Save or Share"), systemImage: "square.and.arrow.up") {
+                        Button(L("As a PDF…"), systemImage: "doc.richtext") { Task { await export() } }
+                        Button(L("As a Picture…"), systemImage: "photo") { Task { await export(asPicture: true) } }
+                        Button(L("For Another Map App…"), systemImage: "list.bullet.indent") { exportText(of: map) }
+                            .accessibilityIdentifier("map.save.text")
+                    }
+                    .disabled(isExporting)
+                } else {
+                    Button(model.isNotebook ? L("Save as a PDF…") : L("Share as New PDF…"), systemImage: "square.and.arrow.up") {
+                        Task { await export() }
+                    }
+                    .disabled(isExporting)
                 }
-                .disabled(isExporting)
                 if let kind = model.file.kind {
                     Button(kind.colourItem, systemImage: kind == .pages ? "book.closed" : "paintpalette") { changesCover = true }
                 }
@@ -560,6 +584,14 @@ struct DocumentView: View {
                 let new = try open(source, model.openDocuments)
                 if new !== model { onOpen(new) }
             }
+        case .lectureMap(let source):
+            model.save()
+            perform {
+                guard let open = model.openSource else { return }
+                let new = try open(source, model.openDocuments)
+                new.asksForMap = true
+                if new !== model { onOpen(new) }
+            }
         }
     }
 
@@ -647,12 +679,22 @@ struct DocumentView: View {
         showsContents = true
     }
 
-    private func export() async {
+    private func exportText(of map: MapModel) {
+        map.endNaming()
+        perform {
+            let url = URL.temporaryDirectory.appending(path: "\(model.file.name).opml")
+            try Data(MapText.opml(map.map).utf8).write(to: url, options: .atomic)
+            shared = Shared(item: url)
+        }
+    }
+
+    private func export(asPicture: Bool = false) async {
         isExporting = true
         defer { isExporting = false }
         model.save()
         do {
-            shared = Shared(item: try await model.export())
+            let url = try await model.export()
+            shared = Shared(item: asPicture ? try await PagePicture.file(from: url) : url)
         } catch {
             self.error = error.localizedDescription
         }
