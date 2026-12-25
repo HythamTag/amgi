@@ -80,6 +80,26 @@ struct HandwritingTests {
         #expect(store.signs.fixes.isEmpty && store.exampleCount == 0)
     }
 
+    @Test func whatWasLearnedIsNoDoubt() {
+        // The first four are not part of a formula.
+        let known = ["<s>", "<pad>", "</s>", "<unk>", "v", "V", "x"]
+        func read(_ v: Float, _ capital: Float, _ learned: LearnedSigns) -> ReadSign? {
+            var decoder = SignDecoder(known: known, learned: learned)
+            _ = decoder.add([[0.001, 0.001, 0.001, 0.001, v, capital, 0.01].map { log($0) }])
+            return decoder.signs.first
+        }
+        var learned = LearnedSigns()
+        let before = read(0.6, 0.35, learned)
+        #expect(before?.text == "v" && before?.isUnsure == true)
+        for _ in 0..<5 { learned.note(read: "v", meant: "V") }
+        let after = read(0.6, 0.35, learned)
+        #expect(after?.text == "V" && after?.isUnsure == false)
+        // This one can be either, so it is better to ask.
+        #expect(read(0.93, 0.05, learned)?.isUnsure == true)
+        // Nothing was corrected here.
+        #expect(read(0.01, 0.95, learned)?.isUnsure == false)
+    }
+
     @Test func somethingElseTeachesNothing() {
         let changes = LearnedStore.changes(from: ["a", "+", "b"], to: Array("wxyzuvst=9876").map(String.init))
         #expect(changes.fixes.isEmpty && changes.kept.isEmpty)

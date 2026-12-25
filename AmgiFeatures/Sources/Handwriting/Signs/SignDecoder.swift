@@ -40,10 +40,19 @@ struct SignDecoder {
         guard chosen != Self.end, chosen >= Self.firstSign else { return nil }
         tokens.append(chosen)
         signs.append(ReadSign(
-            known[chosen], sureness: Double(exp(chances[chosen])),
+            known[chosen], sureness: sureness(of: chosen, best: best, among: ranked, chances),
             others: ([best] + ranked).filter { $0 != chosen && exp(chances[$0]) > 0.01 }.prefix(4).map { known[$0] }
         ))
         return repeats() ? nil : chosen
+    }
+
+    /// With what was learned: a "v" that is always meant as "V" is no doubt.
+    private func sureness(of chosen: Int, best: Int, among ranked: ArraySlice<Int>, _ chances: [Float]) -> Double {
+        guard best >= Self.firstSign else { return Double(exp(chances[chosen])) }
+        let bonuses = ranked.map { learned.bonus(from: known[best], to: known[$0]) }
+        let more = zip(ranked, bonuses).reduce(0) { $0 + Double(exp(chances[$1.0])) * (exp($1.1) - 1) }
+        let own = zip(ranked, bonuses).first { $0.0 == chosen }?.1 ?? 0
+        return Double(exp(chances[chosen])) * exp(own) / (1 + more)
     }
 
     /// The logarithm of the chance of each sign, the mean of all pictures.
