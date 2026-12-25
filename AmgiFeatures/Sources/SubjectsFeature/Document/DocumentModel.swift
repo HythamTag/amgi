@@ -68,6 +68,10 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored var maps: SubjectMaps?
     /// Opens the document that a piece is from.
     @ObservationIgnored var openSource: ((PageItem.Source, _ open: [DocumentModel]) throws -> DocumentModel)?
+    /// The folder of its subject. The videos of its lecture can be there.
+    @ObservationIgnored var subjectFolder: URL?
+    /// Someone watched its lecture here before.
+    @ObservationIgnored lazy var hasVideo = folder.loadVideo().last != nil
     /// Closing this document goes back to the one with the piece on it.
     @ObservationIgnored var origin: DocumentModel?
     /// Off where the pages only lie beside something else: the document opens

@@ -443,6 +443,37 @@ final class ScreenTourUITests: XCTestCase {
         shot("exam-8-practice", settle: 3)
     }
 
+    /// The recording of a lecture beside its slides.
+    func testLectureVideo() {
+        launch(.landscapeLeft, .light)
+        open("Reinforcement Learning")
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        shot("video-1-menu")
+        tap(app.buttons["subjects.video"].firstMatch)
+        // It looks through the whole video first.
+        _ = app.buttons["video.pageStart"].firstMatch.waitForExistence(timeout: 40)
+        shot("video-2-panel", settle: 3)
+        let line = app.buttons.containing(NSPredicate(format: "label CONTAINS 'log trick'")).firstMatch
+        tap(line)
+        shot("video-3-jumped", settle: 3)
+        tap(app.buttons["video.mark"].firstMatch)
+        tap(app.buttons["Pages"].firstMatch)
+        shot("video-4-pages", settle: 3)
+        tap(app.buttons["Marked"].firstMatch)
+        shot("video-5-marked")
+        tap(app.buttons["video.menu"].firstMatch)
+        shot("video-6-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)).tap()
+        tap(app.buttons["video.card"].firstMatch)
+        shot("video-7-card", settle: 3)
+        tap(app.buttons["Cancel"].firstMatch)
+        XCUIDevice.shared.orientation = .portrait
+        shot("video-8-upright", settle: 3)
+        tap(app.buttons["video.close"].firstMatch)
+        shot("video-9-closed", settle: 2)
+    }
+
     /// An exam with questions from the cards.
     func testCardExam() {
         launch(.landscapeLeft, .light)

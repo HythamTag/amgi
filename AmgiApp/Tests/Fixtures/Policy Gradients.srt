@@ -1,0 +1,31 @@
+1
+00:00:00,500 --> 00:00:03,000
+Welcome back. Today we talk
+
+2
+00:00:03,000 --> 00:00:07,500
+about policy gradients.
+
+3
+00:00:08,200 --> 00:00:12,000
+We want the gradient of the expected return.
+
+4
+00:00:12,000 --> 00:00:17,500
+The problem is that the distribution depends on theta.
+
+5
+00:00:18,000 --> 00:00:23,000
+One moment, the projector is off.
+
+6
+00:00:24,200 --> 00:00:28,000
+Here comes the log trick.
+
+7
+00:00:28,000 --> 00:00:33,000
+It is only the chain rule, so we get the probability back in front.
+
+8
+00:00:34,200 --> 00:00:43,000
+A baseline makes the variance smaller, and it does not change the result.

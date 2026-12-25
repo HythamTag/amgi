@@ -1,0 +1,112 @@
+import Foundation
+import Testing
+@testable import SubjectsFeature
+
+@MainActor
+@Suite("Lecture videos")
+struct VideoTests {
+    private let root = URL.temporaryDirectory.appending(path: "VideoTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+    private func put(_ paths: String...) throws {
+        for path in paths {
+            let url = root.appending(path: path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: url)
+        }
+    }
+
+    private func names(_ document: String, _ subject: String, isSubject: Bool = false, picked: [String] = []) -> [String] {
+        LectureVideos(for: document, of: subject, in: [.init(url: root, isSubject: isSubject)], picked: picked).videos.map(\.name)
+    }
+
+    // MARK: Finding the video
+
+    @Test func aLectureFindsItsVideos() throws {
+        try put(
+            "Reinforcement_Learning/05 - Policy Gradient - Part 2.mp4", "Reinforcement_Learning/05 - Policy Gradient - Part 1.mp4",
+            "Reinforcement_Learning/05 - Policy Gradient - Part 1.srt", "Reinforcement_Learning/06 - Actor Critic.mp4",
+            "02_Robotics_3/Lecture_05 - Tactile Sensors.mp4", "02_Robotics_3/_backup/Lecture_05 - Tactile Sensors old.mp4"
+        )
+        #expect(names("05 - Policy Gradient", "Reinforcement Learning") == ["05 - Policy Gradient - Part 1", "05 - Policy Gradient - Part 2"])
+        #expect(names("05 - Policy Gradient", "RL").count == 2)
+        #expect(names("Robotics-III-Chapter-05-Tactile-Sensors", "Robotics III") == ["Lecture_05 - Tactile Sensors"])
+        #expect(names("Lecture 6", "Robotics III").isEmpty)
+        let found = LectureVideos(for: "05 - Policy Gradient", of: "RL", in: [.init(url: root)])
+        #expect(found.videos.map { $0.captions != nil } == [true, false])
+        #expect(found.others.map(\.name) == ["06 - Actor Critic", "Lecture_05 - Tactile Sensors"])
+    }
+
+    @Test func inItsOwnFolderANumberIsEnough() throws {
+        try put("Week 3/recording.mp4", "Videos/lecture-5.mov")
+        #expect(names("05 Policy Gradient", "RL", isSubject: true) == ["lecture-5"])
+        #expect(names("Week 3 Slides", "RL", isSubject: true) == ["recording"])
+        #expect(names("05 Policy Gradient", "RL").isEmpty)
+        #expect(names("My Thoughts", "RL", picked: ["recording"]) == ["recording"])
+    }
+
+    // MARK: What was said
+
+    @Test func subtitlesBecomeSentences() {
+        let captions = Captions("1\r\n00:00:01,000 --> 00:00:02,000\r\nHere comes\r\n\r\n2\r\n00:00:02,000 --> 00:00:03,500\r\nthe <i>log trick</i>.\r\n\r\n3\r\n00:01:00,000 --> 00:01:02,000\r\nNext slide.\r\n")
+        #expect(captions.lines.map(\.text) == ["Here comes the log trick.", "Next slide."])
+        #expect(captions.lines.map(\.start) == [1, 60])
+        #expect(captions.index(at: 0.5) == nil)
+        #expect(captions.index(at: 30) == 0)
+        #expect(captions.found("TRICK log").map(\.id) == [0])
+        #expect(captions.words(around: 2) == "Here comes the log trick.")
+    }
+
+    // MARK: Pages in the video
+
+    /// The recording is made by `make_video.sh`: page 1 from the start, page 2
+    /// after 8 seconds, a dark room after 18, page 3 after 24, page 4 after 34.
+    @Test func thePagesAreFoundInARecording() async throws {
+        let video = try #require(TestFiles.url("Policy Gradients", "mp4")), document = try #require(TestFiles.url("Policy Gradients", "pdf"))
+        let moments = try #require(await SlideFinder.moments(in: video, of: document) { _ in })
+        #expect(moments.map(\.page) == [0, 1, nil, 2, 3])
+        for (moment, time) in zip(moments, [0.0, 8, 18, 24, 34]) { #expect(abs(moment.time - time) <= 5) }
+    }
+
+    @Test func theSlidesFollowUntilSomeoneLeaves() async throws {
+        let folder = root.appending(path: "RL/Lectures")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for type in ["mp4", "srt", "pdf"] {
+            try FileManager.default.copyItem(at: #require(TestFiles.url("Policy Gradients", type)), to: folder.appending(path: "Policy Gradients.\(type)"))
+        }
+        let files = SubjectFiles(root: root), subject = Subject(url: root.appending(path: "RL")), file = files.contents(of: subject).documents[0]
+        let document = DocumentModel(file: file, folder: files.writing(on: file, of: subject), subject: subject.id)
+        document.subjectFolder = subject.url
+        var notes = VideoNotes()
+        notes.videos["Policy Gradients"] = .init(slides: [.init(time: 0, page: 0), .init(time: 8, page: 1), .init(time: 24, page: 2)], pageCount: document.pageCount)
+        try document.folder.save(notes)
+
+        let model = LectureVideoModel(document: document)
+        await model.load()
+        #expect(model.video?.name == "Policy Gradients")
+        #expect(model.captions.lines.count == 5)
+        #expect(model.start(of: 1)?.time == 8)
+        model.jump(to: 9)
+        #expect(document.target?.page == 1)
+        #expect(model.moment(at: 9).page == 1)
+        model.mark(25)
+        model.mark(25.4)
+        #expect(model.marks == [25])
+        // It was another page after all.
+        document.pageBecameCurrent(3)
+        model.seek(to: 24)
+        model.setPageHere()
+        #expect(model.slides.page(at: 30) == 3)
+        model.close()
+        let kept = document.folder.loadVideo()
+        #expect(kept.last == "Policy Gradients")
+        #expect(kept.videos["Policy Gradients"]?.marks == [25])
+        #expect(kept.videos["Policy Gradients"]?.position == 24)
+    }
+}
+
+/// Files that lie beside the tests.
+enum TestFiles {
+    private final class Here {}
+
+    static func url(_ name: String, _ type: String) -> URL? { Bundle(for: Here.self).url(forResource: name, withExtension: type) }
+}

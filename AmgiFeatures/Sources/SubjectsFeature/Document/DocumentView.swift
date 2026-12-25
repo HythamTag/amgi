@@ -65,6 +65,8 @@ struct DocumentView: View {
     @AppStorage(LiveType.key) private var turnsIntoType = false
     @State private var error: String?
     @State private var isExporting = false
+    /// The recording of the lecture, beside the pages.
+    @State private var video: LectureVideoModel?
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -78,9 +80,14 @@ struct DocumentView: View {
                 .toolbar { toolbar }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { finish() }
+            guard phase != .active else { return }
+            finish()
+            video?.save()
         }
-        .onDisappear(perform: finish)
+        .onDisappear {
+            finish()
+            closeVideo()
+        }
         .task {
             guard model.asksForMap else { return }
             model.asksForMap = false
@@ -181,47 +188,10 @@ struct DocumentView: View {
             ContentUnavailableView(L("This PDF can't be opened"), systemImage: "doc.questionmark")
         } else {
             GeometryReader { space in
-                let isWide = space.size.width > space.size.height
-                let layout = isWide
-                    ? AnyLayout(HStackLayout(spacing: 0))
-                    : AnyLayout(VStackLayout(spacing: 0))
-                layout {
-                    DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent), onLoop: { page, rect, frame in
-                        guard let map = model.map, model.mode == .read else {
-                            loopFrame = frame
-                            model.looped(page: page, rect: rect)
-                            return
-                        }
-                        // While someone arranges a map, a loop chooses boxes.
-                        model.isLooping = false
-                        map.choose(in: rect)
-                    })
-                    .popover(
-                        item: Binding(get: { model.piece }, set: { model.piece = $0 }),
-                        attachmentAnchor: .rect(.rect(loopFrame))
-                    ) { piece in
-                        PieceMenu(isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, hasWriting: !model.writing(in: piece).isEmpty) { choose($0, for: piece) }
-                    }
-                    .modifier(MapChrome(
-                        model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) },
-                        onSlide: { grant(.source($0)) }, onTomorrow: { askTomorrow($0) }
-                    ))
-                    // On an iPhone the pens or the bar of a map lie along the
-                    // lower edge.
-                    .overlay(alignment: isWide || (model.mode != .write && (model.map == nil || sizeClass != .compact)) ? .bottomTrailing : .topTrailing) {
-                        if model.isBoard, !model.isLooping { BoardZoomBar(model: model) }
-                    }
-                    .overlay(alignment: .top) { if model.isLooping { loopHint } }
-                    .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil, model.found == nil { testHint } }
-                    .overlay(alignment: .top) {
-                        if let found = model.found, !model.isLooping { FoundBar(model: model, found: found) { show(.pages) } }
-                    }
-                    if let derivation = model.openDerivation {
-                        Divider()
-                        DerivationPanel(model: model, derivation: derivation) { makeCard(from: derivation) }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                }
+                VideoSplit(
+                    video: video, isHidden: sizeClass == .compact && model.openDerivation != nil, size: space.size,
+                    onCard: { makeCard(from: $0) }, onClose: closeVideo
+                ) { paper(isWide: space.size.width > space.size.height) }
             }
             .ignoresSafeArea(edges: .bottom)
             .accessibilityHidden(styled != nil)
@@ -230,6 +200,50 @@ struct DocumentView: View {
                 if let map = styled {
                     MapStyleView(model: model, map: map, onStudy: onStudy.map { start in { model.study(map.cards(in: $0), start) } })
                 }
+            }
+        }
+    }
+
+    /// Beside a video there is no room for a third column.
+    private func paper(isWide: Bool) -> some View {
+        let layout = isWide && video == nil
+            ? AnyLayout(HStackLayout(spacing: 0))
+            : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent), onLoop: { page, rect, frame in
+                guard let map = model.map, model.mode == .read else {
+                    loopFrame = frame
+                    model.looped(page: page, rect: rect)
+                    return
+                }
+                // While someone arranges a map, a loop chooses boxes.
+                model.isLooping = false
+                map.choose(in: rect)
+            })
+            .popover(
+                item: Binding(get: { model.piece }, set: { model.piece = $0 }),
+                attachmentAnchor: .rect(.rect(loopFrame))
+            ) { piece in
+                PieceMenu(isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, hasWriting: !model.writing(in: piece).isEmpty) { choose($0, for: piece) }
+            }
+            .modifier(MapChrome(
+                model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) },
+                onSlide: { grant(.source($0)) }, onTomorrow: { askTomorrow($0) }
+            ))
+            // On an iPhone the pens or the bar of a map lie along the
+            // lower edge.
+            .overlay(alignment: isWide || (model.mode != .write && (model.map == nil || sizeClass != .compact)) ? .bottomTrailing : .topTrailing) {
+                if model.isBoard, !model.isLooping { BoardZoomBar(model: model) }
+            }
+            .overlay(alignment: .top) { if model.isLooping { loopHint } }
+            .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil, model.found == nil { testHint } }
+            .overlay(alignment: .top) {
+                if let found = model.found, !model.isLooping { FoundBar(model: model, found: found) { show(.pages) } }
+            }
+            if let derivation = model.openDerivation {
+                Divider()
+                DerivationPanel(model: model, derivation: derivation) { makeCard(from: derivation) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -319,6 +333,8 @@ struct DocumentView: View {
             Button(L("Loop"), systemImage: "lasso") { model.isLooping.toggle() }
                 .disabled(styled != nil)
                 .accessibilityIdentifier("subjects.loop")
+            // A lecture that was watched here before is one tap away.
+            if canShowVideo, sizeClass != .compact, video != nil || model.hasVideo { videoButton }
             if canAdd, sizeClass != .compact {
                 Menu { newItems } label: { Label(L("Add"), systemImage: "plus") }
                     .accessibilityIdentifier("notebook.add")
@@ -344,7 +360,35 @@ struct DocumentView: View {
 
     private func close() {
         finish()
+        closeVideo()
         onClose()
+    }
+
+    // MARK: Video
+
+    private var canShowVideo: Bool { model.subjectFolder != nil && !model.isBoard && model.map == nil }
+
+    private var videoButton: some View {
+        Button(video == nil ? L("Lecture Video") : L("Close Video"), systemImage: video == nil ? "play.rectangle" : "play.slash") {
+            if video == nil { video = LectureVideoModel(document: model) } else { closeVideo() }
+        }
+        .accessibilityIdentifier("subjects.video")
+    }
+
+    private func closeVideo() {
+        video?.close()
+        if video?.video != nil { model.hasVideo = true }
+        video = nil
+    }
+
+    /// The slide is the question, and what was said about it the answer.
+    private func makeCard(from moment: LectureVideoModel.Moment) {
+        guard model.layout.slides.indices.contains(moment.page) else { return }
+        let slide = CGRect(origin: .zero, size: model.layout.slides[moment.page])
+        let maker = CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: moment.page, rect: slide) }
+        maker.answerKind = .typed
+        maker.answerText = moment.words
+        present(maker, for: moment.page)
     }
 
     /// Before the document goes away. The timer saves too, but then someone
@@ -408,6 +452,7 @@ struct DocumentView: View {
                     pageItems
                 }
             }
+            if canShowVideo { videoButton }
             if let maps = model.maps { mapItems(maps) }
             Section {
                 if model.isNotebook {

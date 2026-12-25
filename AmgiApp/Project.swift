@@ -117,7 +117,7 @@ let project = Project(
             bundleId: "com.amgiapp.AmgiAppTests",
             deploymentTargets: .iOS("18.0"),
             sources: ["Tests/AmgiAppTests/**"],
-            resources: ["Tests/AmgiAppTests/*.mp3", "Tests/AmgiAppTests/*.zip"],
+            resources: ["Tests/AmgiAppTests/*.mp3", "Tests/AmgiAppTests/*.zip", "Tests/Fixtures/Policy Gradients.*"],
             dependencies: [.target(name: "AmgiApp")],
             settings: .settings(base: cxxSettings)
         ),

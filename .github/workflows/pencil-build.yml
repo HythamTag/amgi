@@ -309,7 +309,7 @@ jobs:
           cp AmgiApp/Tests/Fixtures/demo.anki2 "$PROFILE/collection.anki2"
           LECTURES="$DATA/Documents/Subjects/Reinforcement Learning/Lectures"
           mkdir -p "$LECTURES"
-          cp "AmgiApp/Tests/Fixtures/Policy Gradients.pdf" "$LECTURES/"
+          cp "AmgiApp/Tests/Fixtures/Policy Gradients."* "$LECTURES/"
           mkdir -p "$DATA/Documents/Subjects/Reinforcement Learning/Exams"
           cp AmgiApp/Tests/Fixtures/Exam*.pdf "$DATA/Documents/Subjects/Reinforcement Learning/Exams/"
           mkdir -p shots

@@ -303,7 +303,7 @@ struct CardsAndSlidesView: View {
 }
 
 /// A small picture of one page of a PDF.
-private struct SlidePicture: View {
+struct SlidePicture: View {
     let file: SubjectFile
     let page: Int
 

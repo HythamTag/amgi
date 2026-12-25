@@ -682,6 +682,28 @@
           }
         }
       }
+    },
+    "Look at the %lld Videos That Are There" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Look at the %lld Video That Is There"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Look at the %lld Videos That Are There"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

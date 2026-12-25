@@ -22,6 +22,7 @@ extension FolderStore {
         )
         model.cards = DocumentCards(files: files, subject: subject, settings: settings)
         model.maps = SubjectMaps(files: files, subject: subject)
+        model.subjectFolder = subject.url
         model.openSource = { [weak self] in
             guard let self else { throw SubjectFileError.gone($0.name) }
             return try open($0, besides: $1)
