@@ -38,6 +38,7 @@ struct StartButtons: View {
                     Section(L("In Which Folder?")) {
                         ForEach(store.active) { subject in
                             Button(subject.name, systemImage: "folder") { onNew(kind, subject) }
+                                .accessibilityIdentifier("home.in.\(subject.name)")
                         }
                     }
                 } label: {

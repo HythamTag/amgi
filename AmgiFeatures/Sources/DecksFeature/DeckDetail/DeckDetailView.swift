@@ -143,8 +143,12 @@ struct DeckDetailView: View {
     /// A filtered deck only borrows cards; their times belong to the decks
     /// they come from.
     private var partsSection: some View {
-        Section {
-            partRow(.timing, "clock", timing?.text ?? L("When your cards come back"), isLate: timing?.isLate == true)
+        let isOpen = TimingModel.hasDraft(of: deck.id)
+        return Section {
+            partRow(
+                .timing, "clock", isOpen ? L("Changed, but not saved yet") : timing?.text ?? L("When your cards come back"),
+                isLate: isOpen || timing?.isLate == true
+            )
             partRow(.progress, "chart.bar", L("How well you know them"))
         }
     }

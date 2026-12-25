@@ -49,7 +49,12 @@ class TourCase: XCTestCase {
     /// open already.
     func openPart(_ part: String) {
         let row = app.descendants(matching: .any)["deck.\(part)"].firstMatch
-        if !row.waitForExistence(timeout: 4) { tap(app.navigationBars.buttons["Back"].firstMatch) }
+        if !row.waitForExistence(timeout: 4) {
+            // The way back can have the name of the page before.
+            let names = ["Back", "BackButton", "Machine Learning", "French"]
+            let ways = names.map { app.navigationBars.buttons[$0].firstMatch }
+            tap(ways.first { $0.exists && $0.isHittable } ?? ways[0])
+        }
         tap(row)
     }
 

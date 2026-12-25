@@ -73,8 +73,8 @@ struct TodayPanel: View {
                 .frame(width: 44, height: 44)
                 .accessibilityHidden(true)
             words()
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
     }
 

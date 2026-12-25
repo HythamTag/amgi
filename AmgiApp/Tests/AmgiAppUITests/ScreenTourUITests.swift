@@ -49,14 +49,12 @@ final class ScreenTourUITests: TourCase {
         shot("home-2-lecture", settle: 4)
         tap(app.buttons["Close"].firstMatch)
         shot("home-3-after", settle: 3)
-        for (button, name) in [("home.new.doc.badge.plus", "pdf"), ("home.new.book.closed", "notebook")] {
-            tap(app.buttons[button].firstMatch)
-            shot("home-4-\(name)-folder", settle: 1)
-            tap(app.buttons["Reinforcement Learning"].firstMatch)
-            shot("home-5-\(name)", settle: 3)
-            tap(app.buttons["Cancel"].firstMatch)
-            open("Home")
-        }
+        tap(app.buttons["home.new.book.closed"].firstMatch)
+        shot("home-4-which-folder", settle: 1)
+        tap(app.buttons["home.in.Reinforcement Learning"].firstMatch)
+        shot("home-5-notebook", settle: 3)
+        tap(app.buttons["Cancel"].firstMatch)
+        open("Home")
         tap(app.buttons["home.task"].firstMatch)
         shot("home-6-task", settle: 2)
         tap(app.buttons["Cancel"].firstMatch)
@@ -68,6 +66,11 @@ final class ScreenTourUITests: TourCase {
         shot("home-9-folder-portrait", settle: 4)
         tap(app.segmentedControls.buttons["Cards"].firstMatch)
         shot("home-10-folder-cards-portrait", settle: 3)
+        // Last, because the files belong to another app.
+        open("Home")
+        tap(app.buttons["home.new.doc.badge.plus"].firstMatch)
+        tap(app.buttons["home.in.Reinforcement Learning"].firstMatch)
+        shot("home-11-add-lecture", settle: 4)
     }
 
     /// The sheets and pages behind the main screens.

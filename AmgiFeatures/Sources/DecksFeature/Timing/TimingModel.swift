@@ -84,7 +84,7 @@ final class TimingModel {
             self.options = options.applying(context.currentDeck?.limits)
             saved = self.options.map { TimingPlan($0.config) } ?? TimingPlan()
             usedMemory = context.fsrs
-            let draft = Self.drafts.removeValue(forKey: draftKey)
+            let draft = Self.drafts.all.removeValue(forKey: draftKey)
             if !keepsPlan {
                 plan = draft?.plan ?? saved
                 usesMemory = draft?.usesMemory ?? usedMemory
@@ -116,24 +116,35 @@ final class TimingModel {
     // MARK: Leaving
 
     /// What was changed but not saved, for when the page is opened again.
-    private struct Draft {
+    fileprivate struct Draft {
         let plan: TimingPlan
         let usesMemory: Bool
         let includesSubdecks: Bool
         let fit: Fit?
     }
 
-    private struct DraftKey: Hashable {
+    fileprivate struct DraftKey: Hashable {
         let profile: String
         let deck: DeckID
     }
 
-    private static var drafts: [DraftKey: Draft] = [:]
+    /// The page of the deck says it as long as something waits here.
+    @MainActor @Observable
+    fileprivate final class Drafts {
+        var all: [DraftKey: Draft] = [:]
+    }
+
+    private static let drafts = Drafts()
     private var draftKey: DraftKey { DraftKey(profile: ProfileScope.current(), deck: deck.id) }
+
+    /// Whether someone changed the times of a deck and left without saving.
+    static func hasDraft(of deck: DeckID) -> Bool {
+        drafts.all[DraftKey(profile: ProfileScope.current(), deck: deck)] != nil
+    }
 
     func leave() {
         guard hasChanges else { return }
-        Self.drafts[draftKey] = Draft(plan: plan, usesMemory: usesMemory, includesSubdecks: includesSubdecks, fit: fit)
+        Self.drafts.all[draftKey] = Draft(plan: plan, usesMemory: usesMemory, includesSubdecks: includesSubdecks, fit: fit)
     }
 
     /// "Show All Options" has changed them.
