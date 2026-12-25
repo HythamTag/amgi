@@ -37,6 +37,8 @@ The largest module: folders with slides, notebooks, boards and maps. One folder 
 
 - The PDF is never written. Ink and index live in the writing folder (`WritingFolder`).
 - `Handwriting` reads ink. It knows nothing about pages. `PenText` and `TypeMakerModel` connect both.
+- `KnownFormulaStore` holds the formulas and the special words of all cards. `KnownFormulaLoader` fills it after a
+  change of the collection. A reading that is not sure is compared with them, and `FormulaQuestions` asks when it stays unclear.
 - A SwiftUI body with more than about 20 modifiers in one chain does not compile on Xcode. Split it.
 
 ## Collection access on iOS
