@@ -1056,6 +1056,50 @@
           }
         }
       }
+    },
+    "Make %lld Cards" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Make %lld Card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Make %lld Cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld cards added to %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card added to %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards added to %@"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

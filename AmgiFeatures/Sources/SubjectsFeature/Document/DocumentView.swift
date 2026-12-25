@@ -322,7 +322,8 @@ struct DocumentView: View {
             }
             .modifier(MapChrome(
                 model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) },
-                onSlide: { grant(.source($0)) }, onTomorrow: { askTomorrow($0) }
+                onSlide: { grant(.source($0)) }, onTomorrow: { askTomorrow($0) },
+                onDone: { show(message: $0, undo: $1) }
             ))
             // On an iPhone the pens or the bar of a map lie along the
             // lower edge.
@@ -693,6 +694,10 @@ struct DocumentView: View {
                 if let about = map.map.about {
                     Button(L("Go to “\(about.name)”"), systemImage: "doc.richtext") { grant(.source(about)) }
                         .accessibilityIdentifier("map.lecture")
+                }
+                if model.cards != nil {
+                    Button(L("Make Cards From This Map…"), systemImage: "rectangle.stack.badge.plus") { map.cardsWish = .init() }
+                        .accessibilityIdentifier("map.cards")
                 }
                 Button(L("Tidy Up the Map"), systemImage: "wand.and.stars") { map.change { $0.tidyUp() } }
                     .disabled(map.map.isTidy)

@@ -709,9 +709,7 @@ final class ScreenTourUITests: TourCase {
     func testCardsOfASlide() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
-        tap(app.buttons["subjects.more"].firstMatch)
-        tap(app.buttons["Choose Deck…"].firstMatch)
-        tap(app.buttons["Machine Learning"].firstMatch)
+        chooseDeck()
         tap(app.staticTexts["Policy Gradients"].firstMatch)
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         tap(app.buttons["subjects.cards"].firstMatch)
@@ -866,6 +864,7 @@ final class ScreenTourUITests: TourCase {
     func testMapBox() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
+        chooseDeck()
         tap(app.buttons["subjects.add"].firstMatch)
         tap(app.buttons["New Map…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
@@ -900,6 +899,13 @@ final class ScreenTourUITests: TourCase {
         shot("box-6-more", settle: 1)
         tap(app.buttons["Show Only Its Name"].firstMatch)
         shot("box-7-name", settle: 2)
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        tap(app.buttons["map.cards"].firstMatch)
+        let make = app.buttons["map.cards.make"].firstMatch
+        XCTAssertTrue(make.waitForExistence(timeout: 10))
+        shot("box-8-cards", settle: 2)
+        tap(make)
+        shot("box-9-made", settle: 2)
     }
 
     /// Boxes with nothing but the pen: four lines are a box, letters are
@@ -985,6 +991,7 @@ final class ScreenTourUITests: TourCase {
     func testCardWithThePen() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
+        chooseDeck()
         tap(app.staticTexts["Policy Gradients"].firstMatch)
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         tap(app.buttons["subjects.cards"].firstMatch)

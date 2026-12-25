@@ -59,6 +59,8 @@ final class MapModel {
     var found: Set<UUID>?
     /// The maps in its boxes, once they have been read.
     private(set) var inside: [UUID: MapInside] = [:]
+    /// Boxes that become cards.
+    var cardsWish: MapCardsSheet.Wish?
     /// The box that gets a map in it.
     var fills: UUID?
     /// How well someone knows the cards of each box.

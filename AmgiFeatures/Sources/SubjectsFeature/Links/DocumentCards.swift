@@ -24,6 +24,7 @@ final class DocumentCards {
     let settings: SubjectSettings
     private let files: SubjectFiles
     private let subject: Subject
+    @ObservationIgnored private let saver = CardSaver()
     @ObservationIgnored private var cards: [SlideCard] = []
     @ObservationIgnored private var open: [SlideCard] = []
     @ObservationIgnored private var hasGuesses = false
@@ -142,6 +143,46 @@ final class DocumentCards {
         } catch {
             self.error = error.localizedDescription
         }
+        await sort(for: model)
+    }
+
+    /// Cards that were made of the boxes of a map.
+    func put(_ made: [UUID: NoteID], into map: MapModel, of model: DocumentModel) async {
+        map.change { map in
+            for (box, note) in made { map.change(box) { $0.cards.append(note.rawValue) } }
+        }
+        let plan = map.plan
+        do {
+            model.save()
+            try files.changeLinks(in: subject) { links in
+                for (box, note) in made { links[note] = .slide(model.source(page: 0, rect: plan.rects[box] ?? .null, box: box)) }
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
+        await sort(for: model)
+    }
+
+    /// The way back, also when the map has changed since.
+    func takeBack(_ cards: [SavedCard], from map: MapModel, of model: DocumentModel) async {
+        do {
+            try await saver.takeBack(cards)
+        } catch {
+            self.error = error.localizedDescription
+            return
+        }
+        let notes = Set(cards.map(\.note.rawValue))
+        map.change { map in
+            for box in map.boxes where box.cards.contains(where: notes.contains) {
+                map.change(box.id) { $0.cards.removeAll(where: notes.contains) }
+            }
+        }
+        do {
+            try files.changeLinks(in: subject) { links in cards.forEach { links[$0.note] = nil } }
+        } catch {
+            self.error = error.localizedDescription
+        }
+        store.apply(CollectionChanges(card: true, note: true, studyQueues: true))
         await sort(for: model)
     }
 

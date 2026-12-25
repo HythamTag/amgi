@@ -64,8 +64,13 @@ extension SubjectFiles {
     }
 
     func changeLink(of note: NoteID, in subject: Subject, to choice: CardLinks.Choice?) throws {
+        try changeLinks(in: subject) { $0[note] = choice }
+    }
+
+    /// Many at once, with one look at the disk.
+    func changeLinks(in subject: Subject, _ change: (inout CardLinks) -> Void) throws {
         var links = links(of: subject)
-        links[note] = choice
+        change(&links)
         try save(links, of: subject)
     }
 

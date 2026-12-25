@@ -4,6 +4,7 @@
 //
 
 import AnkiBackend
+import AnkiClients
 import AnkiKit
 import AnkiServices
 import Dependencies
@@ -47,6 +48,50 @@ extension CardWriter: DependencyKey {
     })
 
     static let testValue = CardWriter()
+}
+
+/// A card that is in the collection now, with the pictures it brought along.
+struct SavedCard: Equatable, Sendable {
+    let note: NoteID
+    let pictures: [String]
+}
+
+/// Writes both sides with their pictures.
+@MainActor
+struct CardSaver {
+    @Dependency(\.mediaClient) private var mediaClient
+    @Dependency(\.cardWriter) private var cardWriter
+    @Dependency(\.noteClient) private var noteClient
+
+    func add(_ sides: [CardSide], to deck: DeckID) async throws -> SavedCard {
+        var written: [String] = [], fields: [String] = []
+        do {
+            for side in sides {
+                var name: String?
+                if let picture = side.picture {
+                    let new = CardText.newPictureName()
+                    try await mediaClient.save(picture, new)
+                    written.append(new)
+                    name = new
+                }
+                fields.append(CardText.field(text: side.text, pictureName: name))
+            }
+            return SavedCard(note: try await cardWriter.add(fields, deck), pictures: written)
+        } catch {
+            await drop(written)
+            throw error
+        }
+    }
+
+    func takeBack(_ cards: [SavedCard]) async throws {
+        try await noteClient.deleteMany(cards.map(\.note))
+        await drop(cards.flatMap(\.pictures))
+    }
+
+    /// These names are new, so only pictures of these cards can go.
+    private func drop(_ pictures: [String]) async {
+        for name in pictures { try? await mediaClient.delete(name) }
+    }
 }
 
 extension DependencyValues {

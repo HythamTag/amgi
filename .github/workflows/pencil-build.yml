@@ -27,7 +27,14 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[tests only]')"
     runs-on: macos-26
     timeout-minutes: 90
+    outputs: &mac-outputs
+      mac: ${{ steps.mac.outputs.there }}
     steps: &app-steps
+      # The next try only starts when this one never got a Mac.
+      - name: Remember that a Mac is there
+        id: mac
+        run: echo "there=yes" >> "$GITHUB_OUTPUT"
+
       - name: Select Xcode 26.3
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
         with:
@@ -147,7 +154,6 @@ jobs:
         run: |
           OUT="$RUNNER_TEMP/out"
           BRANCH=build-output
-          if [ "$GITHUB_JOB" != app ]; then BRANCH=build-output-intel; fi
           if [ "$GITHUB_REF_NAME" = feature/pencil-next ]; then BRANCH=$BRANCH-next; fi
           mkdir -p "$OUT"
           if [ -f build.log ]; then gzip -c build.log > "$OUT/build.log.gz"; fi
@@ -165,19 +171,26 @@ jobs:
 
   # GitHub often has no free Apple silicon Mac and gives up after 15 minutes.
   # One Mac only: GitHub pauses forks that use too many.
+  # So the same job asks again, up to four times, one after the other.
   screens:
-    strategy:
+    strategy: &screens-strategy
       fail-fast: false
       matrix:
         mac: [macos-26]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
-    env:
+    outputs: *mac-outputs
+    env: &screens-env
       # The simulator of an Intel Mac needs an engine of its own.
       SIM_TRIPLE: ${{ endsWith(matrix.mac, 'intel') && 'x86_64-apple-ios' || 'aarch64-apple-ios-sim' }}
       SIM_SLICE: ${{ endsWith(matrix.mac, 'intel') && 'ios-x86_64-simulator' || 'ios-arm64-simulator' }}
       ENGINE_KIND: ${{ endsWith(matrix.mac, 'intel') && '-x86_64' || '' }}
-    steps:
+    steps: &screens-steps
+      # The next try only starts when this one never got a Mac.
+      - name: Remember that a Mac is there
+        id: mac
+        run: echo "there=yes" >> "$GITHUB_OUTPUT"
+
       - name: Select Xcode 26.3
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
         with:
@@ -394,3 +407,49 @@ jobs:
           git add -A
           git commit -q -m "Results for $GITHUB_SHA"
           git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" "$BRANCH"
+
+  screens-2:
+    needs: screens
+    if: "!cancelled() && needs.screens.result != 'skipped' && needs.screens.result != 'success' && needs.screens.outputs.mac != 'yes'"
+    strategy: *screens-strategy
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 120
+    outputs: *mac-outputs
+    env: *screens-env
+    steps: *screens-steps
+
+  screens-3:
+    needs: screens-2
+    if: "!cancelled() && needs.screens-2.result != 'skipped' && needs.screens-2.result != 'success' && needs.screens-2.outputs.mac != 'yes'"
+    strategy: *screens-strategy
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 120
+    outputs: *mac-outputs
+    env: *screens-env
+    steps: *screens-steps
+
+  screens-4:
+    needs: screens-3
+    if: "!cancelled() && needs.screens-3.result != 'skipped' && needs.screens-3.result != 'success' && needs.screens-3.outputs.mac != 'yes'"
+    strategy: *screens-strategy
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 120
+    outputs: *mac-outputs
+    env: *screens-env
+    steps: *screens-steps
+
+  app-2:
+    needs: app
+    if: "!cancelled() && needs.app.result != 'skipped' && needs.app.result != 'success' && needs.app.outputs.mac != 'yes'"
+    runs-on: macos-26
+    timeout-minutes: 90
+    outputs: *mac-outputs
+    steps: *app-steps
+
+  app-3:
+    needs: app-2
+    if: "!cancelled() && needs.app-2.result != 'skipped' && needs.app-2.result != 'success' && needs.app-2.outputs.mac != 'yes'"
+    runs-on: macos-26
+    timeout-minutes: 90
+    outputs: *mac-outputs
+    steps: *app-steps

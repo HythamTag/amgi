@@ -36,6 +36,19 @@ class TourCase: XCTestCase {
         }
     }
 
+    /// Cards of the open folder go into this deck. An earlier tour may have
+    /// chosen it already.
+    func chooseDeck(_ deck: String = "Machine Learning") {
+        tap(app.buttons["subjects.more"].firstMatch)
+        let choose = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Choose Deck' OR label BEGINSWITH 'Change Deck'")).firstMatch
+        guard choose.waitForExistence(timeout: 5) else {
+            XCTFail("No way to choose a deck")
+            return
+        }
+        choose.tap()
+        tap(app.buttons[deck].firstMatch)
+    }
+
     func tap(_ element: XCUIElement) {
         guard element.waitForExistence(timeout: 10), element.isHittable else {
             XCTFail("Cannot tap \(element)")

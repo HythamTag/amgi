@@ -53,9 +53,8 @@ final class CardMakerModel: Identifiable {
 
     @ObservationIgnored private var loadPicture: (@MainActor () async -> UIImage?)?
     @ObservationIgnored private let preferredDeck: DeckID?
+    @ObservationIgnored private let saver = CardSaver()
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
-    @ObservationIgnored @Dependency(\.mediaClient) private var mediaClient
-    @ObservationIgnored @Dependency(\.cardWriter) private var cardWriter
     @ObservationIgnored @Dependency(\.collectionStore) private var store
 
     /// - Parameters:
@@ -163,29 +162,15 @@ final class CardMakerModel: Identifiable {
         guard canSave, let deck else { return false }
         isSaving = true
         defer { isSaving = false }
-        var written: [String] = []
         do {
             let question = hasPicture || questionKind == .typed ? CardSide(text: questionText, picture: picture?.pngData()) : await Self.side(questionPen)
             let answer = answerKind == .written ? await Self.side(answerPen) : CardSide(text: answerText, picture: answerPicture?.pngData())
-            var fields: [String] = []
-            for side in [question, answer] {
-                var name: String?
-                if let picture = side.picture {
-                    let new = CardText.newPictureName()
-                    try await mediaClient.save(picture, new)
-                    written.append(new)
-                    name = new
-                }
-                fields.append(CardText.field(text: side.text, pictureName: name))
-            }
-            let note = try await cardWriter.add(fields, deck.id)
+            let note = try await saver.add([question, answer], to: deck.id).note
             if isLinked { await link?.save(note) }
             store.apply(CollectionChanges(card: true, note: true, studyQueues: true))
             added += 1
             return true
         } catch {
-            // These names are new, so only pictures of this card can go.
-            for name in written { try? await mediaClient.delete(name) }
             self.error = error.localizedDescription
             return false
         }
@@ -202,15 +187,18 @@ private extension CardMakerModel {
 
 extension PKDrawing {
     /// Ink on white. On a dark card, ink without paper could not be read.
-    func pictureOnPaper() -> UIImage? {
-        guard let ink = picture() else { return nil }
+    func pictureOnPaper() -> UIImage? { picture()?.onWhite() }
+}
+
+extension UIImage {
+    func onWhite() -> UIImage {
         let format = UIGraphicsImageRendererFormat()
-        format.scale = ink.scale
+        format.scale = scale
         format.opaque = true
-        return UIGraphicsImageRenderer(size: ink.size, format: format).image { context in
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
             UIColor.white.setFill()
-            context.fill(CGRect(origin: .zero, size: ink.size))
-            ink.draw(at: .zero)
+            context.fill(CGRect(origin: .zero, size: size))
+            draw(at: .zero)
         }
     }
 }

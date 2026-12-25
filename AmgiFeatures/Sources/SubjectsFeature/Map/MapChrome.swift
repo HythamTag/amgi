@@ -27,6 +27,8 @@ struct MapChrome: ViewModifier {
     let onCard: (MapBox) -> Void
     let onSlide: (PageItem.Source) -> Void
     let onTomorrow: ([Int64]) -> Void
+    /// What happened, with the way back.
+    let onDone: (String, @escaping () -> Void) -> Void
 
     @State private var wish: MapBoxWish?
     /// All cards of its lecture, by page.
@@ -48,6 +50,9 @@ struct MapChrome: ViewModifier {
                 .overlay(alignment: .bottomLeading) { if sizeClass != .compact { missingButton(map).padding(AmgiSpacing.md) } }
                 .sheet(isPresented: $showsMissing) {
                     NotOnMapSheet(map: map, about: map.map.about, cards: missing(on: map), lectures: map.map.missing(folder)) { put($0, on: map) }
+                }
+                .sheet(item: Binding(get: { map.cardsWish }, set: { map.cardsWish = $0 })) { wish in
+                    MapCardsSheet(map.map.drafts(in: wish.boxes), deckID: model.deckID, folder: model.folder.url) { made($0, in: $1, on: map) }
                 }
                 .sheet(item: Binding(get: { map.map[map.fills] }, set: { if $0 == nil { map.fills = nil } })) { box in
                     if let maps = model.maps {
@@ -137,6 +142,15 @@ struct MapChrome: ViewModifier {
     }
 
     // MARK: Cards
+
+    private func made(_ saved: [UUID: SavedCard], in deck: String, on map: MapModel) {
+        guard let cards = model.cards else { return }
+        map.stopChoosing()
+        Task { await cards.put(saved.mapValues(\.note), into: map, of: model) }
+        onDone(deck.isEmpty ? L("\(saved.count) cards added") : L("\(saved.count) cards added to \(deck)")) {
+            Task { await cards.takeBack(Array(saved.values), from: map, of: model) }
+        }
+    }
 
     private func missing(on map: MapModel) -> [Int: [SlideCard]] {
         let here = Set(map.map.boxes.flatMap(\.cards))
