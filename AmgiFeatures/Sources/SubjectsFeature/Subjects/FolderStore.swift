@@ -1,0 +1,137 @@
+//
+//  FolderStore.swift
+//  SubjectsFeature
+//
+
+import Foundation
+package import Observation
+import Theme
+
+/// The folders with their settings, for every screen that shows them. What
+/// changes a folder goes through here, so that no list shows an old name.
+@Observable @MainActor
+package final class FolderStore {
+    enum Naming: Equatable {
+        case new
+        case rename(Subject)
+    }
+
+    package private(set) var subjects: [Subject] = []
+    private(set) var settings: [Subject.ID: SubjectSettings] = [:]
+    let files: SubjectFiles
+    let recent: RecentFiles
+
+    /// The questions that are open now; `folderQuestions` shows them.
+    var naming: Naming?
+    var nameField = ""
+    var deleting: Subject?
+    var datingExam: Subject?
+    var error: String?
+
+    package convenience init() {
+        self.init(files: SubjectFiles(), recent: RecentFiles())
+    }
+
+    init(files: SubjectFiles, recent: RecentFiles) {
+        self.files = files
+        self.recent = recent
+    }
+
+    /// Also after the Files app may have changed the folders.
+    package func load() {
+        do {
+            let found = try files.subjects()
+            settings = Dictionary(uniqueKeysWithValues: found.map { ($0.id, files.settings(of: $0)) })
+            subjects = found
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func settings(of subject: Subject) -> SubjectSettings { settings[subject.id] ?? SubjectSettings() }
+
+    func change(_ subject: Subject, _ edit: (inout SubjectSettings) -> Void) {
+        var new = settings(of: subject)
+        edit(&new)
+        do {
+            try files.save(new, of: subject)
+            settings[subject.id] = new
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    // MARK: Questions
+
+    package func startNew() {
+        nameField = ""
+        naming = .new
+    }
+
+    func startRenaming(_ subject: Subject) {
+        nameField = subject.name
+        naming = .rename(subject)
+    }
+
+    /// The folder with its new name, or `nil` when that did not work.
+    func saveName(_ naming: Naming) -> Subject? {
+        do {
+            let saved: Subject
+            switch naming {
+            case .new: saved = try files.create(nameField)
+            case .rename(let old):
+                saved = try files.rename(old, to: nameField)
+                recent.rename(folder: old.id, to: saved.id)
+            }
+            load()
+            return subjects.first { $0.id == saved.id }
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
+    }
+
+    func delete(_ subject: Subject) {
+        do {
+            try files.delete(subject)
+            recent.remove(folder: subject.id)
+        } catch {
+            self.error = error.localizedDescription
+        }
+        load()
+    }
+}
+
+/// The files that were opened last, newest first.
+struct RecentFiles: @unchecked Sendable {
+    struct Entry: Codable, Equatable, Sendable {
+        var folder: String
+        var file: String
+    }
+
+    private static let key = "subjects.recentFiles"
+    static let limit = 12
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    var entries: [Entry] {
+        guard let data = defaults.data(forKey: Self.key) else { return [] }
+        return (try? JSONDecoder().decode([Entry].self, from: data)) ?? []
+    }
+
+    func opened(_ file: SubjectFile, in subject: Subject) {
+        let entry = Entry(folder: subject.id, file: file.id)
+        save([entry] + entries.filter { $0 != entry })
+    }
+
+    func rename(folder: String, to new: String) {
+        save(entries.map { $0.folder == folder ? Entry(folder: new, file: $0.file) : $0 })
+    }
+
+    func remove(folder: String) { save(entries.filter { $0.folder != folder }) }
+
+    private func save(_ entries: [Entry]) {
+        defaults.set(try? JSONEncoder().encode(Array(entries.prefix(Self.limit))), forKey: Self.key)
+    }
+}

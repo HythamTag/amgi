@@ -98,12 +98,10 @@ final class NoteEditorModel {
         let newTags = Self.normalized(current?.tags ?? tags).joined(separator: " ")
         let newFlds = values.joined(separator: "\u{1f}")
         let newSfld = values.first ?? ""
-        let newCsum = Int64(newSfld.hashValue & 0xFFFFFFFF)
 
         var updatedNote = note
         updatedNote.flds = newFlds
         updatedNote.sfld = newSfld
-        updatedNote.csum = newCsum
         updatedNote.tags = " \(newTags) "
 
         do {

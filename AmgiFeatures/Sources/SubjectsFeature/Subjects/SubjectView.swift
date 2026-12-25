@@ -3,39 +3,34 @@
 //  SubjectsFeature
 //
 
-import AnkiKit
+import AnkiClients
+package import AnkiKit
 import AppShared
-import SwiftUI
+import DecksFeature
+import Dependencies
+package import SwiftUI
 import Theme
 import UI
 import UniformTypeIdentifiers
 
-/// The PDFs, the notes and the deck of one subject.
-struct SubjectView: View {
-    /// What covers the screen.
-    private enum Opened: Identifiable {
-        case document(DocumentModel)
-        case note(NoteModel)
+/// One folder: its files, and its cards.
+package struct SubjectView: View {
+    private enum Part: Hashable { case files, cards }
 
-        var id: ObjectIdentifier {
-            switch self {
-            case .document(let model): ObjectIdentifier(model)
-            case .note(let model): ObjectIdentifier(model)
-            }
-        }
-    }
-
-    let subject: Subject
-    let files: SubjectFiles
-    let onStudy: (DeckID) -> Void
-    let onRename: () -> Void
-    let onDelete: () -> Void
+    private let subject: Subject
+    private let store: FolderStore
+    private let onStudy: (DeckID) -> Void
+    private let onShowCards: (DeckInfo) -> Void
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
+    @Dependency(\.deckClient) private var deckClient
+    @Dependency(\.collectionStore) private var collection
+    @State private var part = Part.files
     @State private var contents = SubjectContents()
-    @State private var settings = SubjectSettings()
-    @State private var opened: Opened?
+    @State private var deck: DeckTreeNode?
+    @State private var hasLoadedDeck = false
+    @State private var opened: OpenedFile?
     @State private var isAdding = false
     @State private var isNamingNote = false
     @State private var noteName = ""
@@ -43,19 +38,43 @@ struct SubjectView: View {
     @State private var deleted: SubjectFile?
     @State private var error: String?
 
-    var body: some View {
-        List {
-            deckSection
-            documentSections
-            noteSection
-        }
-        .groupedPage()
-        .navigationTitle(subject.name)
+    package init(
+        subject: Subject, store: FolderStore,
+        onStudy: @escaping (DeckID) -> Void, onShowCards: @escaping (DeckInfo) -> Void
+    ) {
+        self.subject = subject
+        self.store = store
+        self.onStudy = onStudy
+        self.onShowCards = onShowCards
+    }
+
+    private var files: SubjectFiles { store.files }
+    private var settings: SubjectSettings { store.settings(of: subject) }
+
+    /// The deck changes with the settings and with every sync.
+    private struct DeckKey: Equatable {
+        let generation: Int
+        let deckID: Int64?
+    }
+
+    package var body: some View {
+        page
+        .safeAreaInset(edge: .top, spacing: 0) { partPicker }
+        .background(palette.background)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { addMenu }
-            ToolbarItem(placement: .topBarTrailing) { moreMenu }
+            if let deck, deck.counts.total > 0 {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { onStudy(deck.id) } label: {
+                        Label(L("Study \(deck.counts.total)"), systemImage: "play.fill")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("subjects.study")
+                }
+            }
         }
         .onAppear(perform: load)
+        .task(id: DeckKey(generation: collection.generation, deckID: settings.deckID)) { await loadDeck() }
         .onChange(of: scenePhase) { _, phase in
             // The Files app can add PDFs too.
             if phase == .active { load() }
@@ -63,16 +82,9 @@ struct SubjectView: View {
         .fileImporter(
             isPresented: $isAdding, allowedContentTypes: [.pdf, .folder], allowsMultipleSelection: true, onCompletion: add
         )
-        .fullScreenCover(item: $opened, onDismiss: load) { item in
-            switch item {
-            case .document(let model): DocumentView(model: model) { opened = nil }
-            case .note(let model): NoteView(model: model) { opened = nil }
-            }
-        }
+        .covers(with: $opened, onClose: load)
         .sheet(isPresented: $picksDeck) {
-            DeckPickerSheet(title: L("Deck of This Subject")) { deck in
-                change { $0 = SubjectSettings(deckID: deck.id.rawValue, deckName: deck.name) }
-            }
+            DeckPickerSheet(title: L("Cards of This Folder")) { connect($0.id, name: $0.name) }
         }
         .alert(L("New Note"), isPresented: $isNamingNote) {
             TextField(L("Name"), text: $noteName)
@@ -92,6 +104,46 @@ struct SubjectView: View {
         .subjectError($error)
     }
 
+    // MARK: Parts
+
+    private var partPicker: some View {
+        Picker(L("Show"), selection: $part) {
+            Text("Files", bundle: .module).tag(Part.files)
+            Text("Cards", bundle: .module).tag(Part.cards)
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 360)
+        .padding(.vertical, AmgiSpacing.sm)
+        .frame(maxWidth: .infinity)
+        .background(palette.background)
+        .accessibilityIdentifier("subjects.part")
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch part {
+        case .files:
+            List {
+                examSection
+                documentSections
+                noteSection
+            }
+            .groupedPage()
+            .navigationTitle(subject.name)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { addMenu }
+                ToolbarItem(placement: .topBarTrailing) { moreMenu }
+            }
+        case .cards:
+            if let deck {
+                DeckPage(deck: deck.asDeckInfo, title: subject.name, onStudy: onStudy, onShowCards: onShowCards)
+                    .id(deck.id)
+            } else {
+                noCards.navigationTitle(subject.name)
+            }
+        }
+    }
+
     // MARK: Toolbar
 
     private var addMenu: some View {
@@ -109,36 +161,85 @@ struct SubjectView: View {
             Section {
                 Button(L("Choose Deck…"), systemImage: "rectangle.stack") { picksDeck = true }
                 if settings.deckID != nil {
-                    Button(L("Remove Deck"), systemImage: "minus.circle") { change { $0 = SubjectSettings() } }
+                    Button(L("Take Deck Out"), systemImage: "minus.circle") {
+                        store.change(subject) {
+                            $0.deckID = nil
+                            $0.deckName = nil
+                        }
+                    }
                 }
             }
-            Section {
-                Button(L("Rename Subject…"), systemImage: "pencil", action: onRename)
-                Button(L("Delete Subject…"), systemImage: "trash", role: .destructive, action: onDelete)
-            }
+            FolderMenuItems(store: store, subject: subject)
         } label: {
             Label(L("More"), systemImage: "ellipsis")
         }
         .accessibilityIdentifier("subjects.more")
     }
 
-    // MARK: Deck
-
-    private var deckSection: some View {
-        Section {
-            if let id = settings.deckID {
-                Button { onStudy(DeckID(id)) } label: {
-                    row(settings.deckName?.components(separatedBy: "::").last ?? L("Deck"), detail: L("Study now"), symbol: "rectangle.stack")
-                }
-            } else {
-                Button { picksDeck = true } label: {
-                    row(L("Choose Deck…"), detail: nil, symbol: "rectangle.stack.badge.plus")
+    @ViewBuilder
+    private var examSection: some View {
+        if let exam = settings.examDate, let short = ExamText.short(exam) {
+            Section {
+                Button { store.datingExam = subject } label: {
+                    LabeledContent(short) {
+                        Text(exam, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
+                    }
+                    .foregroundStyle(palette.textPrimary)
                 }
             }
-        } header: {
-            Text("Cards", bundle: .module)
+            .groupedRows()
         }
-        .groupedRows()
+    }
+
+    // MARK: Cards
+
+    @ViewBuilder
+    private var noCards: some View {
+        if hasLoadedDeck {
+            ContentUnavailableView {
+                Label(L("No Cards Yet"), systemImage: "rectangle.stack")
+            } description: {
+                Text("Open a slide and draw a loop to make a card, or take a deck you already have.", bundle: .module)
+            } actions: {
+                Button(L("Start a New Deck")) { Task { await createDeck() } }
+                    .buttonStyle(.borderedProminent)
+                Button(L("Choose Deck…")) { picksDeck = true }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func loadDeck() async {
+        do {
+            deck = HomeNumbers.deck(of: settings, in: try await collection.tree())
+            hasLoadedDeck = true
+        } catch is CancellationError {
+            return
+        } catch {
+            self.error = error.localizedDescription
+            hasLoadedDeck = true
+        }
+    }
+
+    private func connect(_ id: DeckID, name: String) {
+        store.change(subject) {
+            $0.deckID = id.rawValue
+            $0.deckName = name
+        }
+    }
+
+    /// "::" would make a deck inside another one.
+    private func createDeck() async {
+        let name = subject.name.replacingOccurrences(of: "::", with: "-")
+        do {
+            let created = try await deckClient.create(name)
+            connect(created.id, name: name)
+            collection.apply(created.changes)
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     // MARK: Documents
@@ -225,8 +326,8 @@ struct SubjectView: View {
     // MARK: Actions
 
     private func load() {
+        store.load()
         contents = files.contents(of: subject)
-        settings = files.settings(of: subject)
     }
 
     /// Runs a change on disk, then shows what is there now.
@@ -240,13 +341,7 @@ struct SubjectView: View {
     }
 
     private func show(_ file: SubjectFile) {
-        perform {
-            opened = file.url.pathExtension.lowercased() == SubjectFiles.noteExtension
-                ? .note(try NoteModel(file: file))
-                : .document(DocumentModel(
-                    file: file, folder: files.writing(on: file, of: subject), deckID: settings.deckID.map { DeckID($0) }
-                ))
-        }
+        perform { opened = try store.open(file, of: subject) }
     }
 
     private func add(_ result: Result<[URL], any Error>) {
@@ -265,15 +360,7 @@ struct SubjectView: View {
     }
 
     private func createNote() {
-        perform { opened = .note(try NoteModel(file: try files.createNote(noteName, in: subject))) }
-    }
-
-    private func change(_ edit: (inout SubjectSettings) -> Void) {
-        perform {
-            var new = settings
-            edit(&new)
-            try files.save(new, of: subject)
-        }
+        perform { opened = try store.open(try files.createNote(noteName, in: subject), of: subject) }
     }
 
     private func delete(_ file: SubjectFile) {

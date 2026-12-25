@@ -18,12 +18,13 @@ final class ScreenTourUITests: XCTestCase {
     /// The sheets and pages behind the main screens.
     func testDetails() {
         launch(.landscapeLeft, .light)
+        open("Decks")
         tap(app.staticTexts["Machine Learning"].firstMatch)
         sheet("a-custom-study", menu: "More", item: "Custom Study…")
         sheet("b-deck-options", menu: "More", item: "Deck Options…")
         sheet("c-add-note", menu: "Add Note…", item: nil)
 
-        open("Browse")
+        open("All Cards")
         let note = app.cells.firstMatch
         if note.waitForExistence(timeout: 10), note.isHittable { note.tap() }
         sheet("d-card-info", menu: "Note actions", item: "Card Info…", close: "Done")
@@ -42,6 +43,7 @@ final class ScreenTourUITests: XCTestCase {
     /// going back and in again.
     func testDeckOptionsKeepChanges() {
         launch(.portrait, .light)
+        open("Decks")
         tap(app.staticTexts["Machine Learning"].firstMatch)
         tap(app.buttons["More"].firstMatch)
         tap(app.buttons["Deck Options…"].firstMatch)
@@ -66,25 +68,23 @@ final class ScreenTourUITests: XCTestCase {
     /// Writes on a slide, circles its formula and writes the derivation.
     func testSubjects() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
-        open("Subjects")
-        shot("subjects-1-list")
-        tap(app.staticTexts["Reinforcement Learning"].firstMatch)
-        shot("subjects-2-subject")
+        shot("subjects-1-home", settle: 2)
+        open("Reinforcement Learning")
+        shot("subjects-2-folder")
+        // The folder gets the deck of the demo collection.
+        tap(app.segmentedControls.buttons["Cards"].firstMatch)
+        shot("subjects-2b-no-cards")
+        tap(app.buttons["Choose Deck…"].firstMatch)
+        tap(app.buttons["Machine Learning"].firstMatch)
+        shot("subjects-2c-cards", settle: 2)
+        tap(app.segmentedControls.buttons["Files"].firstMatch)
         tap(app.staticTexts["Policy Gradients"].firstMatch)
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
         write(on: pages, from: 0.62, to: 0.82)
         shot("subjects-3-slides", settle: 2)
 
-        tap(app.buttons["subjects.loop"].firstMatch)
-        shot("subjects-4-circle")
-        let picker = app.otherElements["subjects.formulaPicker"].firstMatch
-        if picker.waitForExistence(timeout: 5) {
-            picker.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.35))
-                .press(forDuration: 0.1, thenDragTo: picker.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
-        } else {
-            XCTFail("No formula picker")
-        }
+        loop(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5), picture: "subjects-4-loop")
         shot("subjects-4b-loop-menu")
         tap(app.buttons["subjects.piece.write"].firstMatch)
         let paper = app.scrollViews["subjects.paper"].firstMatch
@@ -99,11 +99,47 @@ final class ScreenTourUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         shot("subjects-8-portrait", settle: 2)
         tap(app.buttons["subjects.derivation.close"].firstMatch)
+
+        // A loop becomes a card.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        loop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
+        tap(app.buttons["subjects.piece.card"].firstMatch)
+        tap(app.segmentedControls.buttons["Type"].firstMatch)
+        let answer = app.descendants(matching: .any)["subjects.card.answer"].firstMatch
+        tap(answer)
+        answer.typeText("Because of the log trick")
+        shot("subjects-7b-new-card", settle: 2)
+        let add = app.buttons["subjects.card.add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5) && add.isEnabled)
+        tap(add)
+        shot("subjects-7c-card-added", settle: 0.5)
+
+        // A cover hides only in Test.
+        loop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
+        tap(app.buttons["subjects.piece.cover"].firstMatch)
+        tap(app.segmentedControls.buttons["Test"].firstMatch)
+        shot("subjects-7d-covered", settle: 4)
+        tap(app.buttons["subjects.cover"].firstMatch)
+        shot("subjects-7e-shown")
+        tap(app.segmentedControls.buttons["Write"].firstMatch)
+        XCUIDevice.shared.orientation = .portrait
         tap(app.buttons["subjects.document.menu"].firstMatch)
         shot("subjects-9-menu")
         tap(app.buttons["Pages and Search"].firstMatch)
         shot("subjects-10-pages", settle: 2)
         print(app.debugDescription)
+    }
+
+    private func loop(from start: CGVector, to end: CGVector, picture: String? = nil) {
+        tap(app.buttons["subjects.loop"].firstMatch)
+        if let picture { shot(picture) }
+        let picker = app.otherElements["subjects.formulaPicker"].firstMatch
+        guard picker.waitForExistence(timeout: 5) else {
+            XCTFail("Nothing to draw the loop on")
+            return
+        }
+        picker.coordinate(withNormalizedOffset: start)
+            .press(forDuration: 0.1, thenDragTo: picker.coordinate(withNormalizedOffset: end))
     }
 
     private func write(on paper: XCUIElement, from left: CGFloat, to right: CGFloat) {
@@ -122,7 +158,9 @@ final class ScreenTourUITests: XCTestCase {
 
     private func tour(_ name: String, orientation: UIDeviceOrientation, appearance: XCUIDevice.Appearance = .light) {
         launch(orientation, appearance)
-        shot("\(name)-1-library")
+        shot("\(name)-1-home", settle: 2)
+        open("Decks")
+        shot("\(name)-1b-decks")
 
         tap(app.staticTexts["Machine Learning"].firstMatch)
         shot("\(name)-2-deck")
@@ -138,14 +176,14 @@ final class ScreenTourUITests: XCTestCase {
             XCTFail("No card to study")
         }
 
-        open("Browse")
-        shot("\(name)-6-browse", settle: 2)
+        open("All Cards")
+        shot("\(name)-6-all-cards", settle: 2)
         let note = app.cells.firstMatch
         if note.waitForExistence(timeout: 10), note.isHittable {
             note.tap()
             shot("\(name)-7-note", settle: 2)
         }
-        for tab in ["Stats", "Settings", "Library"] {
+        for tab in ["Stats", "Settings", "Decks"] {
             open(tab)
             shot("\(name)-8-\(tab.lowercased())", settle: tab == "Stats" ? 3 : 1)
         }
@@ -162,12 +200,20 @@ final class ScreenTourUITests: XCTestCase {
             "-onboardingCompleted", "<true/>", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ] + extra
         app.launch()
-        XCTAssertTrue(app.staticTexts["Machine Learning"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["home.new"].firstMatch.waitForExistence(timeout: 30))
     }
 
-    private func open(_ tab: String) {
-        let inBar = app.tabBars.buttons[tab].firstMatch
-        tap(inBar.exists ? inBar : app.buttons[tab].firstMatch)
+    /// The places are in the sidebar, or in the bar when that is closed.
+    private func open(_ place: String) {
+        let inBar = app.tabBars.buttons[place].firstMatch
+        let inSidebar = app.cells.containing(.staticText, identifier: place).firstMatch
+        if inBar.exists, inBar.isHittable {
+            inBar.tap()
+        } else if inSidebar.waitForExistence(timeout: 5), inSidebar.isHittable {
+            inSidebar.tap()
+        } else {
+            tap(app.buttons[place].firstMatch)
+        }
     }
 
     private func tap(_ element: XCUIElement) {

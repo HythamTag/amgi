@@ -17,6 +17,7 @@ import Foundation
 
 struct DeckDetailView: View {
     let deck: DeckInfo
+    let title: String?
 
     @Environment(\.palette) private var palette
     @Environment(\.libraryActions) private var actions
@@ -27,8 +28,9 @@ struct DeckDetailView: View {
     /// A session Custom Study made, to open once its sheet is gone.
     @State private var newSession: DeckID?
 
-    init(deck: DeckInfo) {
+    init(deck: DeckInfo, title: String? = nil) {
         self.deck = deck
+        self.title = title
         _model = State(initialValue: DeckDetailModel(deck: deck))
     }
 
@@ -96,7 +98,7 @@ struct DeckDetailView: View {
         }
         .groupedPage()
         .overlay { if !model.hasLoaded { ProgressView() } }
-        .navigationTitle(shortTitle)
+        .navigationTitle(title ?? shortTitle)
         .toolbar { toolbarContent }
     }
 

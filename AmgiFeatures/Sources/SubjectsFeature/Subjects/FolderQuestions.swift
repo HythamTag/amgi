@@ -1,0 +1,152 @@
+//
+//  FolderQuestions.swift
+//  SubjectsFeature
+//
+
+package import SwiftUI
+import Theme
+import UI
+
+extension View {
+    /// The alerts and sheets that change a folder. Once, above all screens
+    /// that show folders.
+    ///
+    /// - Parameter onSaved: a new or renamed folder; `old` is its former id.
+    package func folderQuestions(
+        _ store: FolderStore, onSaved: @escaping (_ folder: Subject, _ old: Subject.ID?) -> Void
+    ) -> some View {
+        modifier(FolderQuestions(store: store, onSaved: onSaved))
+    }
+}
+
+private struct FolderQuestions: ViewModifier {
+    @Bindable var store: FolderStore
+    let onSaved: (Subject, Subject.ID?) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                store.naming == .new ? L("New Folder") : L("Rename Folder"),
+                isPresented: Binding(get: { store.naming != nil }, set: { if !$0 { store.naming = nil } }),
+                presenting: store.naming
+            ) { naming in
+                TextField(L("Name"), text: $store.nameField)
+                Button(L("Cancel"), role: .cancel) {}
+                Button(naming == .new ? L("Create") : L("Rename")) { save(naming) }
+            }
+            .alert(
+                L("Delete “\(store.deleting?.name ?? "")”?"),
+                isPresented: Binding(get: { store.deleting != nil }, set: { if !$0 { store.deleting = nil } }),
+                presenting: store.deleting
+            ) { subject in
+                Button(L("Delete"), role: .destructive) { store.delete(subject) }
+                Button(L("Cancel"), role: .cancel) {}
+            } message: { _ in
+                Text("Its PDFs in Amgi, your notes and everything you wrote on them are deleted. This can't be undone. Your cards stay.", bundle: .module)
+            }
+            .sheet(item: $store.datingExam) { ExamDateSheet(store: store, subject: $0) }
+            .subjectError($store.error)
+    }
+
+    private func save(_ naming: FolderStore.Naming) {
+        guard let saved = store.saveName(naming) else { return }
+        if case .rename(let old) = naming { onSaved(saved, old.id) } else { onSaved(saved, nil) }
+    }
+}
+
+/// Everything that can be done with a folder, the same in every menu.
+package struct FolderMenuItems: View {
+    private let store: FolderStore
+    private let subject: Subject
+
+    package init(store: FolderStore, subject: Subject) {
+        self.store = store
+        self.subject = subject
+    }
+
+    package var body: some View {
+        Section {
+            Button(L("Rename…"), systemImage: "pencil") { store.startRenaming(subject) }
+            Picker(selection: Binding(
+                get: { store.settings(of: subject).tint },
+                set: { tint in store.change(subject) { $0.colorName = tint.rawValue } }
+            )) {
+                ForEach(FolderTint.allCases) { Text($0.label).tag($0) }
+            } label: {
+                Label(L("Colour"), systemImage: "paintpalette")
+            }
+            .pickerStyle(.menu)
+            Button(L("Exam Date…"), systemImage: "calendar") { store.datingExam = subject }
+        }
+        Section {
+            Button(L("Delete…"), systemImage: "trash", role: .destructive) { store.deleting = subject }
+        }
+    }
+}
+
+extension FolderTint {
+    var label: String {
+        switch self {
+        case .blue: L("Blue")
+        case .purple: L("Purple")
+        case .pink: L("Pink")
+        case .red: L("Red")
+        case .orange: L("Orange")
+        case .green: L("Green")
+        case .teal: L("Teal")
+        case .gray: L("Grey")
+        }
+    }
+}
+
+private struct ExamDateSheet: View {
+    let store: FolderStore
+    let subject: Subject
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var date = Date.now
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker(L("Exam"), selection: $date)
+                    .datePickerStyle(.graphical)
+                    .groupedRows()
+                if store.settings(of: subject).examDate != nil {
+                    Button(L("Remove Exam Date"), role: .destructive) {
+                        store.change(subject) { $0.examDate = nil }
+                        dismiss()
+                    }
+                    .groupedRows()
+                }
+            }
+            .groupedPage()
+            .navigationTitle(subject.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Cancel")) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(L("Save")) {
+                        store.change(subject) { $0.examDate = date }
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .onAppear { date = store.settings(of: subject).examDate ?? .now }
+    }
+}
+
+extension View {
+    func subjectError(_ message: Binding<String?>) -> some View {
+        alert(L("That didn't work"), isPresented: Binding(
+            get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } }
+        )) {
+            Button(L("OK"), role: .cancel) {}
+        } message: {
+            Text(message.wrappedValue ?? "")
+        }
+    }
+}

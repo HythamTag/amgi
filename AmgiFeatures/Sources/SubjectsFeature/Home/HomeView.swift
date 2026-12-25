@@ -1,0 +1,252 @@
+//
+//  HomeView.swift
+//  SubjectsFeature
+//
+
+package import AnkiKit
+import AppShared
+package import SwiftUI
+import Theme
+import UI
+
+/// The first screen: what is due today, the folders, and what was open last.
+package struct HomeView: View {
+    private let store: FolderStore
+    private let onStudy: (DeckID) -> Void
+    private let onOpenFolder: (Subject) -> Void
+    private let onImportDeck: () -> Void
+
+    @State private var model = HomeModel()
+    @State private var lastOpened: [LastOpened] = []
+    @State private var opened: OpenedFile?
+    @State private var error: String?
+    @Environment(\.palette) private var palette
+    @Environment(\.scenePhase) private var scenePhase
+
+    package init(
+        store: FolderStore, onStudy: @escaping (DeckID) -> Void,
+        onOpenFolder: @escaping (Subject) -> Void, onImportDeck: @escaping () -> Void
+    ) {
+        self.store = store
+        self.onStudy = onStudy
+        self.onOpenFolder = onOpenFolder
+        self.onImportDeck = onImportDeck
+    }
+
+    /// The numbers depend on the cards and on the settings of the folders.
+    private struct LoadKey: Equatable {
+        let generation: Int
+        let folders: [Subject]
+        let settings: [Subject.ID: SubjectSettings]
+    }
+
+    package var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AmgiSpacing.xl) {
+                today
+                folders
+                if !lastOpened.isEmpty { recentFiles }
+            }
+            .padding(.horizontal, AmgiSpacing.xl)
+            .padding(.vertical, AmgiSpacing.lg)
+            .frame(maxWidth: 1200)
+            .frame(maxWidth: .infinity)
+        }
+        .background(palette.background)
+        .navigationTitle(L("Home"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button(L("New Folder…"), systemImage: "folder.badge.plus") { store.startNew() }
+                    Button(L("Import Cards…"), systemImage: "square.and.arrow.down", action: onImportDeck)
+                } label: {
+                    Label(L("New"), systemImage: "plus")
+                }
+                .accessibilityIdentifier("home.new")
+            }
+        }
+        .onAppear(perform: reload)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reload() }
+        }
+        .task(id: LoadKey(generation: model.generation, folders: store.subjects, settings: store.settings)) {
+            await model.load(folders: store.subjects, settings: store.settings)
+        }
+        .covers(with: $opened, onClose: reload)
+        .subjectError($error)
+    }
+
+    private func reload() {
+        store.load()
+        lastOpened = LastOpened.load(from: store)
+    }
+
+    // MARK: Today
+
+    @ViewBuilder
+    private var today: some View {
+        if let message = model.error {
+            ContentUnavailableView {
+                Label(L("Couldn't Load Your Cards"), systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            } actions: {
+                Button(L("Try Again")) {
+                    Task { await model.load(folders: store.subjects, settings: store.settings) }
+                }
+            }
+        } else if model.hasLoaded {
+            hero
+        } else {
+            RoundedRectangle(cornerRadius: AmgiRadius.hero)
+                .fill(palette.surface)
+                .frame(height: 120)
+                .overlay { ProgressView() }
+        }
+    }
+
+    private var hero: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: AmgiSpacing.xl) {
+                heroText.fixedSize()
+                Spacer(minLength: AmgiSpacing.lg)
+                studyButton.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: AmgiSpacing.lg) {
+                heroText
+                studyButton
+            }
+        }
+        .padding(AmgiSpacing.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.accent, in: .rect(cornerRadius: AmgiRadius.hero))
+    }
+
+    private var heroText: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
+            Text(model.due.isEmpty ? L("All done") : L("\(model.cards) cards today"))
+                .amgiFont(.displayHero)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("home.today")
+            if let detail {
+                Text(detail).amgiFont(.body)
+            }
+        }
+        .foregroundStyle(palette.onAccent)
+    }
+
+    private var detail: String? {
+        if model.due.isEmpty { return L("Nothing is due. New cards come tomorrow.") }
+        return model.minutes.map { L("About \($0) minutes") }
+    }
+
+    /// One tap for the nearest exam; the menu has all the others.
+    @ViewBuilder
+    private var studyButton: some View {
+        if let next = model.due.first {
+            HStack(spacing: AmgiSpacing.sm) {
+                Button { onStudy(next.id) } label: {
+                    Label(L("Study \(next.name)"), systemImage: "play.fill")
+                        .lineLimit(1)
+                        .heroButton()
+                }
+                .accessibilityIdentifier("home.study")
+                if model.due.count > 1 {
+                    Menu {
+                        ForEach(model.due) { due in
+                            Button { onStudy(due.id) } label: {
+                                Text(verbatim: "\(due.name)  \(due.cards)")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .heroButton()
+                            .accessibilityLabel(L("Study something else"))
+                    }
+                    .accessibilityIdentifier("home.study.menu")
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: Folders
+
+    private var folders: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            header(L("Folders"))
+            if store.subjects.isEmpty {
+                ContentUnavailableView {
+                    Label(L("No Folders Yet"), systemImage: "folder")
+                } description: {
+                    Text("A folder keeps the slides, the notes and the cards of one subject together.", bundle: .module)
+                } actions: {
+                    Button(L("New Folder…")) { store.startNew() }
+                        .buttonStyle(.borderedProminent)
+                }
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: AmgiSpacing.lg, alignment: .top)], spacing: AmgiSpacing.lg) {
+                    ForEach(store.subjects) { subject in
+                        Button { onOpenFolder(subject) } label: {
+                            FolderTile(
+                                subject: subject, settings: store.settings(of: subject),
+                                due: model.dueByFolder[subject.id] ?? 0,
+                                hasDeck: model.hasDeck.contains(subject.id), progress: model.progress[subject.id]
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { FolderMenuItems(store: store, subject: subject) }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Last opened
+
+    private var recentFiles: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            header(L("Last Opened"))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: AmgiSpacing.lg, alignment: .top)], spacing: AmgiSpacing.lg) {
+                ForEach(lastOpened) { item in
+                    Button {
+                        do {
+                            opened = try store.open(item.file, of: item.subject)
+                        } catch {
+                            self.error = error.localizedDescription
+                        }
+                    } label: {
+                        LastOpenedTile(item: item)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func header(_ title: String) -> some View {
+        Text(title)
+            .amgiFont(.cardTitle)
+            .foregroundStyle(palette.textPrimary)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private extension View {
+    /// White on the accent colour of the hero.
+    func heroButton() -> some View { modifier(HeroButton()) }
+}
+
+private struct HeroButton: ViewModifier {
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View {
+        content
+            .amgiFont(.bodyEmphasis)
+            .foregroundStyle(palette.accent)
+            .padding(.horizontal, AmgiSpacing.lg)
+            .frame(minHeight: 48)
+            .background(palette.onAccent, in: .capsule)
+            .contentShape(.capsule)
+    }
+}

@@ -8,11 +8,11 @@ import PDFKit
 import Theme
 
 /// One subject: a folder that holds its PDFs and handwritten notes.
-struct Subject: Identifiable, Hashable, Sendable {
+package struct Subject: Identifiable, Hashable, Sendable {
     let url: URL
 
-    var id: String { url.lastPathComponent }
-    var name: String { url.lastPathComponent }
+    package var id: String { url.lastPathComponent }
+    package var name: String { url.lastPathComponent }
 }
 
 /// A PDF or a handwritten note inside a subject.
@@ -23,6 +23,7 @@ struct SubjectFile: Identifiable, Hashable, Sendable {
 
     var id: String { folder + "/" + url.lastPathComponent }
     var name: String { url.deletingPathExtension().lastPathComponent }
+    var isNote: Bool { url.pathExtension.lowercased() == SubjectFiles.noteExtension }
 }
 
 struct SubjectContents: Equatable, Sendable {
@@ -35,10 +36,16 @@ struct SubjectContents: Equatable, Sendable {
     }
 }
 
-/// Which deck belongs to a subject.
+/// What belongs to a subject besides its files. All optional: files of older
+/// versions lack the newer ones.
 struct SubjectSettings: Codable, Equatable, Sendable {
     var deckID: Int64?
     var deckName: String?
+    var colorName: String?
+    var examDate: Date?
+
+    /// A colour of a newer version that this one does not know is blue.
+    var tint: FolderTint { colorName.flatMap(FolderTint.init(rawValue:)) ?? .blue }
 }
 
 enum SubjectFileError: LocalizedError {
