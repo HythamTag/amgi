@@ -203,6 +203,12 @@ public final class ReviewSession {
         }
     }
 
+    /// The time of a break doesn't count for the card that waited.
+    public func restartTimer() {
+        cardShownAt = .now
+        reviewStartTime = .now
+    }
+
     /// Flips to the answer side immediately. For typed-answer cards the diff
     /// is computed off the main actor and substituted when it lands — the
     /// `compareAnswer` FFI call used to run inline here, blocking the main

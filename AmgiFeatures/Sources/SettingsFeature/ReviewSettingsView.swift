@@ -31,6 +31,9 @@ struct ReviewSettingsView: View {
     @Shared(.appStorage(ReviewPreferences.Keys.simpleCardStyle))
     private var simpleCardStyle: Bool = true
 
+    @Shared(.appStorage(ReviewPreferences.Keys.breakAfter))
+    private var breakAfter = ReviewPreferences.breakAfter
+
     @Shared(.appStorage(ReviewPreferences.Keys.playAudioInSilentMode))
     private var playAudioInSilentMode: Bool = false
 
@@ -38,6 +41,7 @@ struct ReviewSettingsView: View {
         SettingsPage {
             cardDisplaySection
             answerButtonsSection
+            breakSection
             audioSection
         }
         .navigationTitle(L("Review"))
@@ -66,6 +70,22 @@ struct ReviewSettingsView: View {
             Toggle(L("Show next review time"), isOn: Binding($showNextReviewTime))
         } header: {
             Text(L("Answer Buttons"))
+        }
+    }
+
+    private var breakSection: some View {
+        Section {
+            Picker(L("Offer a break"), selection: Binding($breakAfter)) {
+                Text("Never", bundle: .module).tag(0)
+                ForEach([25, 45, 60, 90], id: \.self) { minutes in
+                    Text("After \(minutes) minutes", bundle: .module).tag(minutes)
+                }
+            }
+            .accessibilityIdentifier("settings.break")
+        } header: {
+            Text("Breaks", bundle: .module)
+        } footer: {
+            Text("It comes between two cards, never while you answer.", bundle: .module)
         }
     }
 

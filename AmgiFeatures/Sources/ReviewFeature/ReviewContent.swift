@@ -55,15 +55,19 @@ struct ReviewContent: View {
     @State private var showsSlideSheet = false
     @State private var isReadingDocument = false
     @State private var isWide = true
+    @Shared(.appStorage(ReviewPreferences.Keys.breakAfter)) private var breakAfter = ReviewPreferences.breakAfter
+    @State private var clock = BreakClock()
+    @State private var isOnBreak = false
 
+    private var showsCard: Bool { !session.isFinished && !isOnBreak }
     private var showsSlide: Bool { hasSlides && keepsSlide && sizeClass != .compact }
 
     private var keyboardActive: Bool {
-        !isReadingDocument && !showsSlideSheet && destination == nil && !confirmDeleteNote && !cardActions.isPresenting
+        !isOnBreak && !isReadingDocument && !showsSlideSheet && destination == nil && !confirmDeleteNote && !cardActions.isPresenting
     }
 
     private var matchesCard: Bool {
-        guard autoMatchCardBackground, session.startError == nil, !session.isFinished,
+        guard autoMatchCardBackground, session.startError == nil, showsCard,
               session.currentCardId != nil else { return false }
         if ink.placement != .card, case .native = session.resolvedMode { return false }
         return session.cardChromeColor != .clear
@@ -80,11 +84,20 @@ struct ReviewContent: View {
                     ReviewStartFailureView(message: startError) { session.start() }
                 } else if session.isFinished {
                     ReviewFinishedView(session: session, onDone: onDismiss)
+                } else if isOnBreak {
+                    BreakView(clock: clock, onGoOn: endBreak, onStop: onDismiss)
                 } else {
                     cardAndSlide
                 }
             }
             .background(matchesCard ? session.cardChromeColor : palette.background)
+            .onChange(of: session.sessionStats.reviewed) { old, new in
+                guard new > old else { return }
+                clock.answered()
+                isOnBreak = clock.isDue(after: breakAfter)
+            }
+            // The card before the break is wanted back.
+            .onChange(of: session.undoneCount) { if isOnBreak { endBreak() } }
             .reviewHaptics(session: session)
             .reviewStudyNotice(session.studyNotice)
             .navigationBarTitleDisplayMode(.inline)
@@ -98,16 +111,18 @@ struct ReviewContent: View {
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     ReviewUndoButton(session: session, shortcutEnabled: keyboardActive)
-                    if hasSlides, !session.isFinished, sizeClass != .compact { slideButton }
-                    if !session.isFinished { InkMenu(ink: ink) }
-                    CardActionsMenu(
-                        session: session,
-                        cardActions: cardActions,
-                        showsLookup: hasDictionary,
-                        onShowSlide: hasSlides && sizeClass == .compact ? { showsSlideSheet = true } : nil,
-                        destination: $destination,
-                        confirmDeleteNote: $confirmDeleteNote
-                    )
+                    if hasSlides, showsCard, sizeClass != .compact { slideButton }
+                    if showsCard { InkMenu(ink: ink) }
+                    if !isOnBreak {
+                        CardActionsMenu(
+                            session: session,
+                            cardActions: cardActions,
+                            showsLookup: hasDictionary,
+                            onShowSlide: hasSlides && sizeClass == .compact ? { showsSlideSheet = true } : nil,
+                            destination: $destination,
+                            confirmDeleteNote: $confirmDeleteNote
+                        )
+                    }
                 }
             }
             .cardActionPresentations(
@@ -152,6 +167,14 @@ struct ReviewContent: View {
                 }
             }
         }
+    }
+}
+
+private extension ReviewContent {
+    func endBreak() {
+        isOnBreak = false
+        clock = BreakClock()
+        session.restartTimer()
     }
 }
 

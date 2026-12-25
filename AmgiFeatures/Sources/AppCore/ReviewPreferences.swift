@@ -31,7 +31,11 @@ public enum ReviewPreferences {
         public static let inkAllowsFinger = "review_pref_ink_allows_finger"
         public static let inkShowsPalette = "review_pref_ink_shows_palette"
         public static let showsSlide = "review_pref_shows_slide"
+        public static let breakAfter = "review_pref_break_after"
     }
+
+    /// Minutes of study before a break is offered; 0 is never.
+    public static let breakAfter = 25
 }
 
 public enum ReaderPreferences {
