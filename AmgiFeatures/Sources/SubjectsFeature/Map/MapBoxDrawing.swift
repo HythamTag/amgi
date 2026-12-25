@@ -1,0 +1,264 @@
+//
+//  MapBoxDrawing.swift
+//  SubjectsFeature
+//
+
+import PencilKit
+import SwiftUI
+import Theme
+import UIKit
+
+/// How well someone knows the cards of a box.
+enum MapKnown: String, CaseIterable, Hashable, Sendable { case missed, learning, safe, new }
+
+/// What a box shows. Two that are equal look the same.
+struct MapBoxLook: Hashable, Sendable {
+    /// The small numbers at its lower edge.
+    struct Numbers: Hashable, Sendable {
+        /// Counted from one.
+        var page: Int?
+        var cards = 0
+        var lines = 0
+        var known: MapKnown?
+
+        var isEmpty: Bool { page == nil && cards == 0 && lines == 0 }
+    }
+
+    var title: String
+    var parts: [MapPart] = []
+    var tint = FolderTint.blue
+    var isMiddle = false
+    var numbers = Numbers()
+    /// In a test, until it is opened: what stands on the cover.
+    var cover: String?
+}
+
+/// A box with the place of everything in it, in the coordinates of
+/// `PaperLayout` from its own corner. The same on the screen, in a picture and
+/// in a PDF.
+struct MapBoxDrawing: Equatable, Sendable {
+    let look: MapBoxLook
+    let size: MapSize
+    private let parts: [CGRect]
+
+    private static let narrowest: CGFloat = 150, usual: CGFloat = 330, widest: CGFloat = 480
+    private static let side: CGFloat = 14, gap: CGFloat = 10, foot: CGFloat = 30
+    static let corner: CGFloat = 14
+    private static let coverCorner: CGFloat = 8
+
+    init(_ look: MapBoxLook) {
+        self.look = look
+        let most = Self.usual - 2 * Self.side
+        let opener = look.isMiddle ? 0 : Self.opener
+        let title = Self.title(look).size(within: most - opener)
+        var width = title.width + opener
+        for part in look.parts {
+            switch part.content {
+            case .words(let text): width = max(width, min(text.width, most))
+            // A long formula in small letters could not be read.
+            case .formula: width = max(width, min(part.size.width, Self.widest - 2 * Self.side))
+            case .picture, .writing: width = max(width, min(part.size.width, most))
+            }
+        }
+        let foot = look.numbers
+        if !foot.isEmpty { width = max(width, 96) }
+        width = max(width, Self.narrowest - 2 * Self.side).rounded(.up)
+        let head = look.isMiddle ? title.height + 34 : max(title.height + 20, 44)
+        var top = head, parts: [CGRect] = []
+        if !look.parts.isEmpty { top += Self.gap }
+        for part in look.parts {
+            var size = part.size
+            if case .words(let text) = part.content {
+                size = CGSize(width: width, height: text.height(width: width))
+            } else {
+                let factor = size.width > 0 ? min(width / size.width, 1) : 0
+                size = CGSize(width: size.width * factor, height: size.height * factor)
+            }
+            parts.append(CGRect(x: Self.side, y: top, width: size.width, height: size.height))
+            top += size.height + Self.gap
+        }
+        if !foot.isEmpty { top += look.parts.isEmpty ? Self.foot + 4 : Self.foot - 4 }
+        self.parts = parts
+        size = MapSize(size: CGSize(width: width + 2 * Self.side, height: top.rounded(.up)), head: head)
+    }
+
+    var rect: CGRect { CGRect(origin: .zero, size: size.size) }
+
+    private var hasBody: Bool { size.size.height > size.head }
+
+    /// The end of the title bar opens the box.
+    static let opener: CGFloat = 26
+
+    /// Where a touch opens it, larger than the arrow there.
+    var openerRect: CGRect? {
+        look.isMiddle ? nil : CGRect(x: rect.maxX - 52, y: 0, width: 52, height: size.head)
+    }
+
+    // MARK: Words
+
+    static func font(_ look: MapBoxLook) -> UIFont { .systemFont(ofSize: look.isMiddle ? 24 : 20, weight: .semibold) }
+
+    private static func title(_ look: MapBoxLook) -> NSAttributedString {
+        let words = look.title.isEmpty ? L("No Name") : look.title, black = PaperTint.white.color(of: WordTint.black)
+        return NSAttributedString(string: words, attributes: [
+            .font: font(look), .foregroundColor: look.isMiddle ? UIColor.white : look.title.isEmpty ? black.withAlphaComponent(0.45) : black,
+        ])
+    }
+
+    // MARK: Drawing
+
+    /// Needs a current UIKit context with the corner of the box at zero.
+    func draw(in context: CGContext, folder: URL?) {
+        let tint = UIColor(look.tint.color(in: .light)), shape = UIBezierPath(roundedRect: rect, cornerRadius: Self.corner)
+        context.saveGState()
+        context.setShadow(offset: CGSize(width: 0, height: 1), blur: 5, color: UIColor.black.withAlphaComponent(0.2).cgColor)
+        UIColor.white.setFill()
+        shape.fill()
+        context.restoreGState()
+
+        context.saveGState()
+        shape.addClip()
+        (look.isMiddle ? tint : tint.withAlphaComponent(0.17)).setFill()
+        context.fill(CGRect(x: 0, y: 0, width: rect.width, height: hasBody ? size.head : rect.height))
+        context.restoreGState()
+        tint.withAlphaComponent(0.45).setStroke()
+        shape.lineWidth = 1
+        shape.stroke()
+
+        let title = Self.title(look), most = rect.width - 2 * Self.side - (look.isMiddle ? 0 : Self.opener), high = title.size(within: most).height
+        title.draw(
+            with: CGRect(x: Self.side, y: (size.head - high) / 2, width: most, height: high),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
+        )
+        if !look.isMiddle {
+            draw("chevron.right", at: CGPoint(x: rect.maxX - Self.side - 9, y: size.head / 2), PaperTint.white.color(of: PaperInk.word))
+        }
+        if let cover = look.cover { draw(cover: cover) } else {
+            for (part, place) in zip(look.parts, parts) { draw(part, in: place, context, folder) }
+        }
+        if !look.numbers.isEmpty { drawNumbers() }
+    }
+
+    private func draw(_ part: MapPart, in place: CGRect, _ context: CGContext, _ folder: URL?) {
+        let item: PageItem
+        switch part.content {
+        case .words(let text):
+            item = PageItem(page: 0, rect: place.insetBy(dx: -PageItem.padding, dy: -PageItem.padding), content: .text(text))
+        case .formula(let tex, let file): item = PageItem(page: 0, rect: place, content: .formula(tex: tex, file: file))
+        // The number of its page stands below.
+        case .picture(let file, _): item = PageItem(page: 0, rect: place, content: .picture(file: file, source: nil))
+        case .writing(let file):
+            guard let folder else { return }
+            let pixels: CGFloat = abs(context.ctm.a) > 2.5 ? 4 : 2
+            WritingPictures.shared.picture(at: folder.appending(path: file), pixels: pixels)?.draw(in: place)
+            return
+        }
+        ItemArtist(item: item, folder: folder, paper: .white).draw(in: context)
+    }
+
+    private func draw(cover: String) {
+        guard let first = parts.first, let last = parts.last else { return }
+        let area = CGRect(x: Self.side / 2, y: first.minY - 3, width: rect.width - Self.side, height: last.maxY - first.minY + 6)
+        PaperTint.yellowNote.color.setFill()
+        UIBezierPath(roundedRect: area, cornerRadius: Self.coverCorner).fill()
+        let words = NSAttributedString(string: cover, attributes: [
+            .font: UIFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: PaperTint.yellowNote.color(of: WordTint.black),
+        ])
+        let size = words.size(), wide = min(size.width, area.width - 12)
+        words.draw(
+            with: CGRect(x: area.midX - wide / 2, y: area.midY - size.height / 2, width: wide, height: size.height),
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil
+        )
+    }
+
+    private func drawNumbers() {
+        let numbers = look.numbers, middle = rect.maxY - Self.foot / 2 - 1
+        var left = Self.side
+        let grey = PaperTint.white.color(of: PaperInk.word)
+        for (symbol, number) in [("doc.text", numbers.page ?? 0), ("rectangle.stack", numbers.cards), ("link", numbers.lines)] where number > 0 {
+            left += draw(symbol, at: CGPoint(x: left, y: middle), grey) + 4
+            let words = NSAttributedString(string: number.formatted(), attributes: [
+                .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: grey,
+            ])
+            let size = words.size()
+            words.draw(at: CGPoint(x: left, y: middle - size.height / 2))
+            left += size.width + 12
+        }
+        if let known = numbers.known { draw(known.symbol, at: CGPoint(x: rect.maxX - Self.side - 16, y: middle), known.color) }
+    }
+
+    /// Returns how wide it is.
+    @discardableResult
+    private func draw(_ symbol: String, at place: CGPoint, _ color: UIColor) -> CGFloat {
+        let look = UIImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+        guard let picture = UIImage(systemName: symbol, withConfiguration: look)?.withTintColor(color, renderingMode: .alwaysOriginal) else { return 0 }
+        picture.draw(at: CGPoint(x: place.x, y: place.y - picture.size.height / 2))
+        return picture.size.width
+    }
+
+    /// For VoiceOver.
+    var spoken: String {
+        let inside = look.cover != nil ? [L("Covered")] : look.parts.map(\.words).filter { !$0.isEmpty }
+        return ([look.title.isEmpty ? L("No Name") : look.title] + inside).joined(separator: ", ")
+    }
+}
+
+extension MapKnown {
+    /// A picture and not only a colour.
+    var symbol: String {
+        switch self {
+        case .missed: "xmark.circle.fill"
+        case .learning: "circle.lefthalf.filled"
+        case .safe: "checkmark.circle.fill"
+        case .new: "circle.dashed"
+        }
+    }
+
+    var tint: FolderTint {
+        switch self {
+        case .missed: .red
+        case .learning: .orange
+        case .safe: .green
+        case .new: .gray
+        }
+    }
+
+    var color: UIColor { UIColor(tint.color(in: .light)) }
+
+    var label: String {
+        switch self {
+        case .missed: L("Often Missed")
+        case .learning: L("Learning")
+        case .safe: L("Safe")
+        case .new: L("Not Started")
+        }
+    }
+}
+
+private extension NSAttributedString {
+    func size(within width: CGFloat) -> CGSize {
+        let size = boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
+        ).size
+        return CGSize(width: size.width.rounded(.up) + 1, height: size.height.rounded(.up))
+    }
+}
+
+/// Handwriting in boxes. It is drawn many times, and a file never changes.
+final class WritingPictures: Sendable {
+    static let shared = WritingPictures()
+
+    /// Safe to use from every thread.
+    private nonisolated(unsafe) let pictures = NSCache<NSString, UIImage>()
+
+    private init() { pictures.totalCostLimit = 40_000_000 }
+
+    func picture(at url: URL, pixels: CGFloat) -> UIImage? {
+        let name = "\(url.path)|\(pixels)" as NSString
+        if let picture = pictures.object(forKey: name) { return picture }
+        guard let data = try? Data(contentsOf: url), let drawing = try? PKDrawing(data: data), !drawing.strokes.isEmpty else { return nil }
+        let picture = drawing.picture(of: drawing.bounds, scale: pixels)
+        pictures.setObject(picture, forKey: name, cost: Int(picture.size.width * picture.size.height * pixels * pixels) * 4)
+        return picture
+    }
+}

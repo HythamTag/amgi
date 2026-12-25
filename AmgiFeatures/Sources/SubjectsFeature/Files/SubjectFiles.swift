@@ -23,9 +23,10 @@ struct SubjectFile: Identifiable, Hashable, Sendable {
 
     var id: String { folder + "/" + url.lastPathComponent }
     var name: String { url.deletingPathExtension().lastPathComponent }
-    /// Own paper: the pages of a notebook, or a board.
+    /// Own paper: the pages of a notebook, a board or a map.
     var isNotebook: Bool { SubjectFiles.notebookExtensions.contains(url.pathExtension.lowercased()) }
     var isBoard: Bool { url.pathExtension.lowercased() == SubjectFiles.boardExtension }
+    var isMap: Bool { url.pathExtension.lowercased() == SubjectFiles.mapExtension }
 }
 
 struct SubjectContents: Equatable, Sendable {
@@ -84,9 +85,10 @@ struct SubjectFiles: Sendable {
     /// A notebook is a folder. The Files app shows it as one file.
     static let notebookExtension = "amginotebook"
     static let boardExtension = "amgiboard"
-    static let notebookExtensions = [notebookExtension, boardExtension, OldNote.fileExtension]
+    static let mapExtension = "amgimap"
+    static let notebookExtensions = [notebookExtension, boardExtension, mapExtension, OldNote.fileExtension]
     /// Each of them is a folder that looks like one file.
-    private static let packages = [notebookExtension, boardExtension]
+    private static let packages = [notebookExtension, boardExtension, mapExtension]
     private static let settingsFile = "subject.json"
 
     let root: URL
@@ -225,6 +227,17 @@ struct SubjectFiles: Sendable {
         let folder = subject.url.appending(path: Self.notebooksFolder, directoryHint: .isDirectory)
         let url = Self.freeURL(name, notebook.isBoard ? Self.boardExtension : Self.notebookExtension, in: folder)
         try WritingFolder(url: url).save(WritingIndex(notebook: notebook))
+        return SubjectFile(url: url, folder: Self.notebooksFolder)
+    }
+
+    /// A map lies on the free page of a board, with its first box in the middle.
+    func createMap(_ name: String, on board: Notebook = .board(), in subject: Subject) throws -> SubjectFile {
+        guard let name = Self.cleaned(name) else { throw SubjectFileError.emptyName }
+        let folder = subject.url.appending(path: Self.notebooksFolder, directoryHint: .isDirectory)
+        let url = Self.freeURL(name, Self.mapExtension, in: folder)
+        var index = WritingIndex(notebook: board)
+        index.map = MindMap(title: name, on: board)
+        try WritingFolder(url: url).save(index)
         return SubjectFile(url: url, folder: Self.notebooksFolder)
     }
 

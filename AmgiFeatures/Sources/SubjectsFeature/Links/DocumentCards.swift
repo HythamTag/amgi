@@ -91,7 +91,25 @@ final class DocumentCards {
         if !Task.isCancelled { guesses = found ?? [:] }
     }
 
+    /// On a map also the cards that lie in its boxes.
+    func linked(to page: Int, in model: DocumentModel) -> [NoteID] {
+        let own = pages[page] ?? []
+        guard let map = model.map else { return own }
+        var seen = Set(own)
+        return own + map.map.boxes.flatMap(\.cards).map { NoteID($0) }.filter { seen.insert($0).inserted }
+    }
+
     // MARK: Changes
+
+    /// Off the page, and out of every box of a map.
+    func takeOff(_ note: NoteID, page: Int, in model: DocumentModel) async {
+        model.map?.change { map in
+            for box in map.boxes where box.cards.contains(note.rawValue) {
+                map.change(box.id) { $0.cards.removeAll { $0 == note.rawValue } }
+            }
+        }
+        if pages[page]?.contains(note) == true { await link(note, to: nil, in: model) }
+    }
 
     /// - Parameter page: `nil` for a card that belongs to no slide.
     func link(_ note: NoteID, to page: Int?, rect: CGRect = .null, in model: DocumentModel) async {
@@ -106,10 +124,10 @@ final class DocumentCards {
         await sort(for: model)
     }
 
-    /// A deck with only the cards of a page, for one round.
-    func study(_ page: Int) async -> DeckID? {
+    /// A deck with only these cards, for one round.
+    func study(_ notes: [NoteID]) async -> DeckID? {
         do {
-            let deck = try await deckClient.startRound(try await cardClient.cardIDsOfNotes(pages[page] ?? []))
+            let deck = try await deckClient.startRound(try await cardClient.cardIDsOfNotes(notes))
             store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
             return deck
         } catch {

@@ -8,9 +8,11 @@ import PencilKit
 
 extension WritingIndex {
     /// Everything that is on a page, or `nil` when it is empty.
-    func contentRect(of page: Int, ink: PKDrawing?) -> CGRect? {
+    /// - Parameter map: where its boxes lie.
+    func contentRect(of page: Int, ink: PKDrawing?, map: CGRect? = nil) -> CGRect? {
         var rects = items.filter { $0.page == page }.map(\.shownRect) + covers.filter { $0.page == page }.map(\.rect)
         if let ink, !ink.strokes.isEmpty { rects.append(ink.bounds) }
+        if let map { rects.append(map) }
         return rects.dropFirst().reduce(rects.first) { $0?.union($1) }
     }
 }
@@ -20,7 +22,7 @@ extension WritingIndex {
 extension DocumentModel {
     var isBoard: Bool { layout.isBoard }
 
-    var contentRect: CGRect? { index.contentRect(of: 0, ink: drawing(for: key(of: 0))) }
+    var contentRect: CGRect? { index.contentRect(of: 0, ink: drawing(for: key(of: 0)), map: map?.plan.bounds) }
 
     /// Where it opens: as it was left, or else in the middle.
     var boardView: BoardView {

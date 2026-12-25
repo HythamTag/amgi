@@ -1,0 +1,140 @@
+//
+//  MapTestViews.swift
+//  SubjectsFeature
+//
+
+import SwiftUI
+import Theme
+import UI
+
+/// While someone tests themselves on a map.
+struct MapTestBar: View {
+    let map: MapModel
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if let test = map.test {
+            Group {
+                if test.asked.isEmpty {
+                    Text("There is nothing in the boxes yet. A test covers what is in them.", bundle: .module)
+                        .amgiFont(.body)
+                        .foregroundStyle(palette.textPrimary)
+                        .padding(AmgiSpacing.lg)
+                } else if test.isOver {
+                    MapTestResult(map: map, test: test)
+                } else if let open = map.map[test.open] {
+                    question(open)
+                } else {
+                    progress(test)
+                }
+            }
+            .amgiMaterial(.regular, in: .rect(cornerRadius: AmgiRadius.card))
+            .animation(AmgiMotion.quick, value: test.open)
+        }
+    }
+
+    private func progress(_ test: MapTest) -> some View {
+        HStack(spacing: AmgiSpacing.lg) {
+            Text("\(test.opened) of \(test.asked.count) opened", bundle: .module)
+                .amgiFont(.body, .monospacedDigits)
+                .foregroundStyle(palette.textPrimary)
+            Button(test.showsHints ? L("Hide First Words") : L("Show First Words")) { map.changeTest { $0.showsHints.toggle() } }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("map.test.hints")
+            Button(L("End")) { map.changeTest { $0.isOver = true } }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("map.test.end")
+        }
+        .padding(.horizontal, AmgiSpacing.lg)
+        .frame(minHeight: 60)
+    }
+
+    private func question(_ box: MapBox) -> some View {
+        HStack(spacing: AmgiSpacing.md) {
+            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                Text(box.title.isEmpty ? L("No Name") : box.title)
+                    .amgiFont(.bodyEmphasis)
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                Text("Did you know it?", bundle: .module)
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.textSecondary)
+            }
+            Button(L("Not Yet")) { map.changeTest { $0.answer(false) } }
+                .buttonStyle(.bordered)
+                .tint(palette.danger)
+                .accessibilityIdentifier("map.test.no")
+            Button(L("I Knew It")) { map.changeTest { $0.answer(true) } }
+                .buttonStyle(.bordered)
+                .tint(palette.positive)
+                .accessibilityIdentifier("map.test.yes")
+        }
+        .controlSize(.large)
+        .padding(AmgiSpacing.md)
+        .padding(.leading, AmgiSpacing.xs)
+    }
+}
+
+private struct MapTestResult: View {
+    let map: MapModel
+    let test: MapTest
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let missed = test.missed(on: map.map)
+        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            Text("\(test.known) of \(test.asked.count) known", bundle: .module)
+                .amgiFont(.sectionHeading)
+                .foregroundStyle(palette.textPrimary)
+            ProgressView(value: Double(test.known), total: Double(test.asked.count))
+                .tint(palette.positive)
+                .accessibilityHidden(true)
+            if missed.isEmpty {
+                Text("You knew all of it.", bundle: .module)
+                    .amgiFont(.body)
+                    .foregroundStyle(palette.textSecondary)
+            } else {
+                Text("Not yet", bundle: .module)
+                    .amgiFont(.captionBold)
+                    .foregroundStyle(palette.textSecondary)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(missed) { box in row(box) }
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: min(CGFloat(missed.count) * 44, 220))
+                Button { map.setTest(MapTest(of: map.map, only: Set(missed.map(\.id)))) } label: {
+                    Text(missed.count == 1 ? L("Test This One Again") : L("Test These \(missed.count) Again")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(AmgiPrimaryButtonStyle())
+                .accessibilityIdentifier("map.test.again")
+            }
+            Button { map.setTest(MapTest(of: map.map)) } label: {
+                Text("Test All Again", bundle: .module).frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .padding(AmgiSpacing.xl)
+        .frame(width: 340)
+    }
+
+    private func row(_ box: MapBox) -> some View {
+        Button { map.show([box.id]) } label: {
+            HStack {
+                Text(box.title.isEmpty ? L("No Name") : box.title)
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: AmgiSpacing.md)
+                if let slide = box.slide {
+                    Text("page \(slide.page + 1)", bundle: .module).foregroundStyle(palette.textSecondary)
+                }
+            }
+            .amgiFont(.body)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}

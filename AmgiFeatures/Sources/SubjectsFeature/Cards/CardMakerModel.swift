@@ -32,6 +32,8 @@ final class CardMakerModel: Identifiable {
     var answerKind = AnswerKind.written
     var answerText = ""
     var answerInk: PKDrawing
+    /// Comes below the typed answer, such as the pictures in a box of a map.
+    var answerPicture: UIImage?
     private(set) var decks: [DeckInfo] = []
     var deck: DeckInfo?
     private(set) var isSaving = false
@@ -70,6 +72,17 @@ final class CardMakerModel: Identifiable {
         }
     }
 
+    /// Of a box on a map.
+    init(deckID: DeckID?, box: MapBox, folder: URL) {
+        preferredDeck = deckID
+        answerInk = PKDrawing()
+        loadPicture = nil
+        answerKind = .typed
+        questionText = box.title
+        answerText = box.words.forCard
+        answerPicture = box.picture(folder: folder)
+    }
+
     var hasPicture: Bool { loadPicture != nil }
 
     private var hasQuestion: Bool {
@@ -79,7 +92,7 @@ final class CardMakerModel: Identifiable {
     var hasAnswer: Bool {
         switch answerKind {
         case .written: !answerInk.strokes.isEmpty
-        case .typed: !answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .typed: answerPicture != nil || !answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
 
@@ -108,7 +121,7 @@ final class CardMakerModel: Identifiable {
             let question = CardSide(text: questionText, picture: picture?.pngData())
             let answer = switch answerKind {
             case .written: CardSide(picture: answerInk.pictureOnPaper()?.pngData())
-            case .typed: CardSide(text: answerText)
+            case .typed: CardSide(text: answerText, picture: answerPicture?.pngData())
             }
             var fields: [String] = []
             for side in [question, answer] {

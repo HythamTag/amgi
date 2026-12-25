@@ -44,9 +44,10 @@ struct NotebookCover: View {
     }
 }
 
-/// A board in a folder: wide, without a back.
+/// A board or a map in a folder: wide, without a back.
 struct BoardCover: View {
     let tint: FolderTint
+    var kind = NotebookKind.board
 
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
@@ -54,7 +55,7 @@ struct BoardCover: View {
     var body: some View {
         tint.color(in: scheme)
             .overlay {
-                Image(systemName: "scribble.variable")
+                Image(systemName: kind.symbol)
                     .resizable()
                     .scaledToFit()
                     .foregroundStyle(palette.textPrimary)
@@ -66,7 +67,7 @@ struct BoardCover: View {
     }
 }
 
-/// Makes a notebook or a board, or changes the cover of one.
+/// Makes a notebook, a board or a map, or changes the cover of one.
 struct NotebookSheet: View {
     enum Purpose {
         /// `folder` is where it will be.
@@ -74,6 +75,7 @@ struct NotebookSheet: View {
         case cover(name: String)
     }
 
+    let kind: NotebookKind
     let purpose: Purpose
     let onDone: (_ name: String, Notebook) -> Void
 
@@ -89,14 +91,14 @@ struct NotebookSheet: View {
 
     /// The four that most notebooks have. The others are one tap away.
     private var usual: [PaperPattern] { isBoard ? PaperPattern.forBoards : [.empty, .lines, .squares, .dots] }
-    private let isBoard: Bool
+    private var isBoard: Bool { kind != .pages }
 
-    init(purpose: Purpose, notebook: Notebook = .new(), onDone: @escaping (_ name: String, Notebook) -> Void) {
+    init(kind: NotebookKind, purpose: Purpose, notebook: Notebook = .new(), onDone: @escaping (_ name: String, Notebook) -> Void) {
+        self.kind = kind
         self.purpose = purpose
         self.onDone = onDone
-        isBoard = notebook.isBoard
         _notebook = State(initialValue: notebook)
-        _lastPaper = AppStorage(notebook.isBoard ? "subjects.newBoardPaper" : "subjects.newPaper")
+        _lastPaper = AppStorage(kind != .pages ? "subjects.newBoardPaper" : "subjects.newPaper")
     }
 
     private var isNew: Bool { if case .new = purpose { true } else { false } }
@@ -113,7 +115,7 @@ struct NotebookSheet: View {
                 Section {
                     Group {
                         if isBoard {
-                            BoardCover(tint: notebook.cover).frame(maxHeight: 110)
+                            BoardCover(tint: notebook.cover, kind: kind).frame(maxHeight: 110)
                         } else {
                             NotebookCover(tint: notebook.cover, name: shownName).frame(maxHeight: 190)
                         }
@@ -142,9 +144,7 @@ struct NotebookSheet: View {
                     } header: {
                         Text("Paper", bundle: .module)
                     } footer: {
-                        Text(isBoard
-                            ? L("A board has no pages. It is one large free paper for ideas, drawings and pieces of slides.")
-                            : L("You can change the paper of every page later."))
+                        Text(kind.about)
                     }
                     .groupedRows()
                 }
@@ -158,25 +158,20 @@ struct NotebookSheet: View {
                 }
             }
             .groupedPage()
-            .navigationTitle(title)
+            .navigationTitle(isNew ? kind.newTitle : kind.colourTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isNew ? (isBoard ? L("Make Board") : L("Make Notebook")) : L("Save"), action: save)
+                    Button(isNew ? kind.makeTitle : L("Save"), action: save)
                         .disabled(!canSave)
                         .accessibilityIdentifier("notebook.save")
                 }
             }
         }
         .onAppear(perform: start)
-    }
-
-    private var title: String {
-        guard isNew else { return isBoard ? L("Colour of the Board") : L("Cover and Colour") }
-        return isBoard ? L("New Board") : L("New Notebook")
     }
 
     private func start() {
@@ -224,7 +219,8 @@ struct NotebookSheet: View {
     }
 }
 
-private struct TintButton: View {
+/// One colour to choose.
+struct TintButton: View {
     let tint: FolderTint
     @Binding var chosen: String
 

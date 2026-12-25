@@ -1,0 +1,559 @@
+//
+//  MapModel.swift
+//  SubjectsFeature
+//
+
+import Foundation
+import Observation
+import PencilKit
+import Theme
+import UIKit
+
+/// The map on an open page: its boxes on the paper, and what someone does with
+/// them. What is written on the paper is still the page's.
+@Observable @MainActor
+final class MapModel {
+    /// Someone types the name of a box.
+    struct Naming: Equatable {
+        var box: UUID
+        /// It goes away again when it gets no name.
+        var isNew: Bool
+    }
+
+    /// Dropped on another box: that can mean three things.
+    struct Question: Identifiable, Equatable {
+        let id = UUID()
+        var boxes: Set<UUID>
+        var target: UUID
+    }
+
+    /// What “Undo” brings back.
+    private struct State {
+        var map: MindMap
+        var page: NotebookPage
+        var items: [PageItem]
+        var covers: [Cover]
+        var ink: PKDrawing
+    }
+
+    private(set) var artist: MapArtist
+    var chosen: Set<UUID> = []
+    /// Every tap adds a box to the chosen ones, or takes it away.
+    var isChoosing = false
+    /// The next tap on a box draws a line to it from here.
+    var connecting: UUID?
+    private(set) var naming: Naming?
+    var question: Question?
+    /// What was just done, with the way back.
+    var note: String?
+    /// The line whose words are being changed.
+    var line: UUID?
+    /// The box that is open, with everything in it.
+    var opened: UUID?
+    /// All others are pale.
+    private(set) var focus: UUID?
+    /// How well someone knows the cards of each box.
+    private(set) var known: [UUID: MapCards] = [:]
+    /// In a test: what is still covered.
+    private(set) var test: MapTest?
+
+    @ObservationIgnored private var beforeNaming: State?
+    @ObservationIgnored private unowned let model: DocumentModel
+
+    init?(model: DocumentModel) {
+        guard let map = model.index.map else { return nil }
+        self.model = model
+        artist = MapArtist(map)
+    }
+
+    var map: MindMap { artist.map }
+    var plan: MapPlan { artist.plan }
+    private var key: InkKey { model.key(of: 0) }
+
+    /// The only chosen one.
+    var one: MapBox? { chosen.count == 1 ? map[chosen.first] : nil }
+
+    /// What is not pale, or `nil` when nothing is.
+    var bright: Set<UUID>? { focus.map { Set(map.branch(of: $0).map(\.id)) } }
+
+    // MARK: Changes
+
+    private var state: State? {
+        guard let page = model.index.notebook?.pages.first else { return nil }
+        return State(map: map, page: page, items: model.index.items, covers: model.index.covers, ink: model.drawing(for: key))
+    }
+
+    /// All changes go through here: the boxes find their places again, the
+    /// writing beside them comes along, and one “Undo” takes back everything.
+    func change(_ change: (inout MindMap) -> Void) {
+        endNaming()
+        guard let before = state, apply(change) else { return }
+        allowUndo(to: before)
+    }
+
+    /// Returns whether there was something to change.
+    @discardableResult
+    private func apply(_ change: (inout MindMap) -> Void) -> Bool {
+        guard let old = state else { return false }
+        var new = old
+        change(&new.map)
+        guard new.map != old.map else { return false }
+        var plan = MapArtist(new.map, known: known, old: artist.boxes).plan
+        // There is always empty paper around the map.
+        let shift = new.page.grow(around: plan.bounds)
+        if shift != .zero {
+            new.map.center = new.map.center.moved(shift)
+            plan = MapArtist(new.map, known: known, old: artist.boxes).plan
+        }
+        follow(from: self.plan, to: plan, shift, &new)
+        set(new)
+        return true
+    }
+
+    private func set(_ new: State) {
+        draw(new.map)
+        let old = model.index.notebook?.pages.first?.added ?? .zero, now = new.page.added ?? .zero
+        let move = CGSize(width: now.width - old.width, height: now.height - old.height)
+        model.changePages { index in
+            index.map = new.map
+            index.notebook?.pages[0] = new.page
+            index.items = new.items
+            index.covers = new.covers
+            if let center = index.boardView?.center { index.boardView?.center = center.moved(move) }
+        }
+        if new.ink != model.drawing(for: key) {
+            model.record(new.ink, for: key)
+            model.showInk?(key, new.ink)
+        }
+        let there = Set(map.boxes.map(\.id))
+        chosen.formIntersection(there)
+        if chosen.isEmpty { isChoosing = false }
+        if focus.map(there.contains) == false { focus = nil }
+        if opened.map(there.contains) == false { opened = nil }
+        if connecting.map(there.contains) == false { connecting = nil }
+    }
+
+    private func draw(_ map: MindMap) {
+        artist = MapArtist(map, known: known, covers: test?.covers(on: map) ?? [:], old: artist.boxes)
+    }
+
+    private func allowUndo(to old: State) {
+        model.history?(key)?.registerUndo(withTarget: self) { map in
+            MainActor.assumeIsolated {
+                map.dropNaming()
+                guard let now = map.state else { return }
+                map.set(old)
+                map.allowUndo(to: now)
+            }
+        }
+    }
+
+    // MARK: Writing beside the boxes
+
+    /// What is written beside a box moves with it. When the box goes out of
+    /// sight the writing does too, and it comes back with the box.
+    private func follow(from old: MapPlan, to new: MapPlan, _ shift: CGSize, _ state: inout State) {
+        let strokes = state.ink.strokes
+        let things = strokes.map(\.renderBounds) + state.items.map(\.shownRect) + state.covers.map(\.rect)
+        let hidden = Set(state.map.boxes.map(\.id)).subtracting(new.rects.keys)
+        let back = state.map.boxes.filter { $0.tucked != nil && new.rects[$0.id] != nil }
+        var moves: [UUID: CGSize] = [:]
+        for (id, rect) in old.rects {
+            guard let place = new.rects[id] else { continue }
+            moves[id] = CGSize(width: place.minX - rect.minX, height: place.minY - rect.minY)
+        }
+        let isStill = shift == .zero && moves.values.allSatisfy { abs($0.width) < 0.01 && abs($0.height) < 0.01 }
+        guard !back.isEmpty || (!things.isEmpty && (!isStill || !hidden.isDisjoint(with: old.rects.keys))) else { return }
+
+        let owners = MapNeighbours.owners(of: things, boxes: old.rects)
+        var tucked: [UUID: (ink: [PKStroke], items: [PageItem], covers: [Cover])] = [:]
+        func move(of number: Int) -> CGSize { owners[number].flatMap { moves[$0] } ?? shift }
+        /// The box that takes this thing out of sight, and where it lay.
+        func hiding(_ number: Int) -> (id: UUID, corner: CGSize)? {
+            guard let id = owners[number], hidden.contains(id), let rect = old.rects[id] else { return nil }
+            return (id, CGSize(width: -rect.minX, height: -rect.minY))
+        }
+
+        var ink: [PKStroke] = [], items: [PageItem] = [], covers: [Cover] = []
+        for (number, stroke) in strokes.enumerated() {
+            if let (id, corner) = hiding(number) { tucked[id, default: ([], [], [])].ink.append(stroke.moved(corner)) } else { ink.append(stroke.moved(move(of: number))) }
+        }
+        for (place, item) in state.items.enumerated() {
+            let number = strokes.count + place
+            if let (id, corner) = hiding(number) { tucked[id, default: ([], [], [])].items.append(item.moved(corner)) } else { items.append(item.moved(move(of: number))) }
+        }
+        for (place, cover) in state.covers.enumerated() {
+            let number = strokes.count + state.items.count + place
+            if let (id, corner) = hiding(number) { tucked[id, default: ([], [], [])].covers.append(cover.moved(corner)) } else { covers.append(cover.moved(move(of: number))) }
+        }
+
+        for (id, things) in tucked {
+            let file = things.ink.isEmpty ? nil : try? model.folder.addItemFile(
+                PKDrawing(strokes: things.ink).dataRepresentation(), kind: "writing", type: "ink"
+            )
+            if file == nil, !things.ink.isEmpty {
+                // It could not be kept elsewhere, so it stays in sight.
+                let corner = old.rects[id]?.origin ?? .zero
+                ink += things.ink.map { $0.moved(CGSize(width: corner.x + shift.width, height: corner.y + shift.height)) }
+            }
+            state.map.change(id) { $0.tucked = MapBox.Tucked(ink: file, items: things.items, covers: things.covers) }
+        }
+        for box in back {
+            guard let tucked = box.tucked, let rect = new.rects[box.id] else { continue }
+            let corner = CGSize(width: rect.minX, height: rect.minY)
+            if let file = tucked.ink {
+                // What can't be read stays with the box for another time.
+                guard let data = try? Data(contentsOf: model.folder.url.appending(path: file)), let drawing = try? PKDrawing(data: data) else { continue }
+                ink += drawing.strokes.map { $0.moved(corner) }
+            }
+            items += tucked.items.map { $0.moved(corner) }
+            covers += tucked.covers.map { $0.moved(corner) }
+            state.map.change(box.id) { $0.tucked = nil }
+        }
+        state.ink = PKDrawing(strokes: ink)
+        state.items = items
+        state.covers = covers
+    }
+
+    // MARK: Choosing
+
+    func tapped(_ id: UUID?) {
+        let wasNaming = naming != nil
+        endNaming()
+        guard let id, map[id] != nil else {
+            connecting = nil
+            if !isChoosing { chosen = [] }
+            return
+        }
+        if let from = connecting {
+            connecting = nil
+            guard from != id else { return }
+            connect(from, id)
+        } else if isChoosing {
+            if chosen.remove(id) == nil { chosen.insert(id) }
+        } else if chosen == [id], !wasNaming {
+            rename(id)
+        } else {
+            chosen = [id]
+        }
+    }
+
+    /// With a loop around them.
+    func choose(in rect: CGRect) {
+        endNaming()
+        let found = plan.rects.filter { $0.value.intersects(rect) }
+        // Those that are inside, or else the ones it touches.
+        let inside = found.filter { rect.contains(CGPoint(x: $0.value.midX, y: $0.value.midY)) }
+        chosen.formUnion((inside.isEmpty ? found : inside).keys)
+        isChoosing = !chosen.isEmpty
+    }
+
+    /// Goes to a box from a list.
+    func choose(_ id: UUID) {
+        stopChoosing()
+        chosen = [id]
+        show([id])
+    }
+
+    func stopChoosing() {
+        endNaming()
+        isChoosing = false
+        connecting = nil
+        chosen = []
+    }
+
+    /// The arrow keys: to the nearest box on that side.
+    func step(_ x: CGFloat, _ y: CGFloat) {
+        guard let from = chosen.first ?? Optional(map.middle.id), let rect = plan.rects[from] else { return }
+        if chosen.isEmpty {
+            chosen = [from]
+            return
+        }
+        let start = CGPoint(x: rect.midX, y: rect.midY)
+        let near = plan.rects.filter { $0.key != from }.compactMap { id, rect -> (id: UUID, distance: CGFloat)? in
+            let way = CGPoint(x: rect.midX - start.x, y: rect.midY - start.y)
+            let ahead = way.x * x + way.y * y, aside = abs(way.x * y) + abs(way.y * x)
+            return ahead > 1 && aside < ahead * 2.5 ? (id, ahead + aside * 1.5) : nil
+        }
+        if let next = near.min(by: { $0.distance < $1.distance }) { chosen = [next.id] }
+    }
+
+    // MARK: New boxes and names
+
+    func addChild(of id: UUID? = nil) {
+        let parent = id ?? one?.id ?? map.middle.id
+        begin { $0.add(MapBox(title: ""), under: parent) }
+    }
+
+    /// The middle has nobody beside it, so it gets a branch.
+    func addNeighbour(of id: UUID) { begin { $0.add(MapBox(title: ""), beside: id) } }
+
+    private func begin(_ add: (inout MindMap) -> UUID) {
+        endNaming()
+        let before = state
+        var new: UUID?
+        apply { new = add(&$0) }
+        guard let new else { return }
+        beforeNaming = before
+        naming = Naming(box: new, isNew: true)
+        chosen = [new]
+    }
+
+    func rename(_ id: UUID) {
+        endNaming()
+        guard map[id] != nil else { return }
+        beforeNaming = state
+        naming = Naming(box: id, isNew: false)
+        chosen = [id]
+    }
+
+    /// What is in the field now.
+    @ObservationIgnored var typed: String?
+
+    func endNaming() {
+        guard let naming, let before = beforeNaming else { return }
+        self.naming = nil
+        beforeNaming = nil
+        let title = typed?.trimmingCharacters(in: .whitespacesAndNewlines)
+        typed = nil
+        if naming.isNew, title?.isEmpty != false {
+            set(before)
+            return
+        }
+        apply { $0.change(naming.box) { $0.title = title ?? $0.title } }
+        if map != before.map { allowUndo(to: before) }
+    }
+
+    /// Without the name that someone has just typed.
+    private func dropNaming() {
+        guard naming != nil, let before = beforeNaming else { return }
+        naming = nil
+        typed = nil
+        beforeNaming = nil
+        set(before)
+    }
+
+    // MARK: Moving
+
+    /// - Parameter move: how far, for a map that someone arranges by hand.
+    func drop(_ ids: Set<UUID>, _ drop: MapDrop?, by move: CGSize) {
+        note = nil
+        if case .onto(let target)? = drop {
+            question = Question(boxes: ids, target: target)
+        } else if !map.isTidy {
+            change { $0.shift(ids, by: move) }
+        } else if let drop {
+            change { $0.drop(ids, drop) }
+        }
+    }
+
+    func canAnswer(_ question: Question, _ answer: MapDropAnswer) -> Bool {
+        switch answer {
+        case .under: map.canMove(question.boxes, under: question.target)
+        // What it is dropped on takes it in, so it can also be below it.
+        case .into: !question.boxes.contains(map.middle.id)
+        case .line: map.tops(of: question.boxes).count == 1
+        }
+    }
+
+    func answer(_ question: Question, _ answer: MapDropAnswer) {
+        self.question = nil
+        switch answer {
+        case .under: change { $0.move(question.boxes, under: question.target) }
+        case .into:
+            let boxes = map.tops(of: question.boxes).map(\.id)
+            change { map in boxes.forEach { map.join($0, into: question.target) } }
+            chosen = [question.target]
+        case .line: if let first = map.tops(of: question.boxes).first { connect(first.id, question.target) }
+        }
+    }
+
+    func connect(_ from: UUID, _ to: UUID) {
+        change { $0.connect(from, to) }
+        line = map.lines.first { Set([$0.from, $0.to]) == [from, to] }?.id
+    }
+
+    /// The first one takes in all the others.
+    func joinChosen() {
+        let boxes = map.rows(all: true).map(\.box.id).filter(chosen.contains)
+        guard let first = boxes.first, boxes.count > 1 else { return }
+        change { map in boxes.dropFirst().forEach { map.join($0, into: first) } }
+        isChoosing = false
+        chosen = [first]
+        note = L("\(boxes.count) boxes are one now")
+    }
+
+    /// With everything below them. What is written beside them stays on the
+    /// paper.
+    func takeOff(_ ids: Set<UUID>) {
+        endNaming()
+        let ids = ids.subtracting([map.middle.id])
+        guard !ids.isEmpty, let before = state else { return }
+        let gone = map.tops(of: ids).flatMap { map.branch(of: $0.id) }
+        // Beside a folded box it is out of sight: that comes back first.
+        if gone.contains(where: { $0.tucked != nil }) {
+            apply { map in
+                ids.forEach { map.reveal($0) }
+                map.setFolded(false, Set(gone.map(\.id)))
+            }
+        }
+        apply { $0.remove(ids) }
+        allowUndo(to: before)
+        note = L("\(gone.count) boxes taken off the map")
+    }
+
+    /// Also the way back from the note at the lower edge.
+    func undo() {
+        note = nil
+        endNaming()
+        _ = model.history?(key)
+        model.undo()
+    }
+
+    func redo() {
+        note = nil
+        _ = model.history?(key)
+        model.redo()
+    }
+
+    // MARK: How it looks
+
+    /// - Parameter tint: `nil` for the colour of the box above.
+    func setColour(_ tint: FolderTint?) {
+        let ids = chosen
+        change { map in ids.forEach { map.change($0) { $0.colourName = tint?.rawValue } } }
+    }
+
+    /// - Parameter id: `nil` for the whole map.
+    func setShape(_ shape: MapShape?, below id: UUID?) {
+        change { map in
+            if let id { map.change(id) { $0.shape = shape } } else if let shape { map.shape = shape }
+            // Otherwise the middle would keep one that nobody can see any more.
+            if id == nil { map.change(map.middle.id) { $0.shape = nil } }
+        }
+    }
+
+    func setTidy(_ isTidy: Bool) {
+        let plan = plan
+        change { if isTidy { $0.tidyUp() } else { $0.keepPlaces(plan) } }
+    }
+
+    /// All of them get one, or none.
+    func toggleFrame(_ ids: Set<UUID>) {
+        let isOn = !ids.allSatisfy { map[$0]?.isFramed == true }
+        change { map in ids.forEach { map.change($0) { $0.isFramed = isOn } } }
+    }
+
+    // MARK: Looking
+
+    func toggleFold(_ id: UUID) {
+        let isFolded = map[id]?.isFolded == true
+        change { $0.setFolded(!isFolded, [id]) }
+    }
+
+    func setFocus(_ id: UUID?) {
+        focus = id
+        guard let id else { return }
+        if map[id]?.isFolded == true { change { $0.setFolded(false, [id]) } }
+        show(Set(map.branch(of: id).map(\.id)))
+    }
+
+    /// Scrolls to boxes, also when they are folded away now.
+    func show(_ ids: Set<UUID>) {
+        if ids.contains(where: { plan.rects[$0] == nil }) { change { map in ids.forEach { map.reveal($0) } } }
+        let rects = ids.compactMap { plan.rects[$0] }
+        guard let first = rects.first else { return }
+        model.show(page: 0, rect: rects.dropFirst().reduce(first) { $0.union($1) })
+    }
+
+    func open(_ id: UUID) {
+        endNaming()
+        guard map[id] != nil else { return }
+        chosen = [id]
+        opened = id
+    }
+
+    /// The cards of these boxes and of everything below them.
+    func cards(below ids: Set<UUID>) -> [Int64] {
+        var seen: Set<Int64> = []
+        return map.tops(of: ids).flatMap { map.branch(of: $0.id) }.flatMap(\.cards).filter { seen.insert($0).inserted }
+    }
+
+    func setKnown(_ new: [UUID: MapCards]) {
+        guard new != known else { return }
+        known = new
+        draw(map)
+    }
+
+    // MARK: Testing
+
+    /// Everything in the boxes is covered, and only the names are there.
+    func setTest(_ new: MapTest?) {
+        endNaming()
+        chosen = []
+        isChoosing = false
+        connecting = nil
+        focus = nil
+        note = nil
+        test = new
+        draw(map)
+    }
+
+    func changeTest(_ change: (inout MapTest) -> Void) {
+        guard var new = test else { return }
+        change(&new)
+        test = new
+        draw(map)
+    }
+}
+
+enum MapDropAnswer: CaseIterable, Identifiable {
+    case under, into, line
+
+    var id: Self { self }
+}
+
+// MARK: Moving things
+
+extension CGPoint {
+    func moved(_ by: CGSize) -> CGPoint { CGPoint(x: x + by.width, y: y + by.height) }
+}
+
+private extension PKStroke {
+    func moved(_ by: CGSize) -> PKStroke {
+        guard by != .zero else { return self }
+        var new = self
+        new.transform = transform.concatenating(CGAffineTransform(translationX: by.width, y: by.height))
+        return new
+    }
+}
+
+private extension PageItem {
+    func moved(_ by: CGSize) -> PageItem {
+        var new = self
+        new.rect = rect.offsetBy(dx: by.width, dy: by.height)
+        return new
+    }
+}
+
+private extension Cover {
+    func moved(_ by: CGSize) -> Cover { Cover(id: id, page: page, rect: rect.offsetBy(dx: by.width, dy: by.height)) }
+}
+
+extension NotebookPage {
+    /// Room for a map on a free page. Returns how far everything on it has to
+    /// move, when the new paper comes above or to the left.
+    mutating func grow(around bounds: CGRect?) -> CGSize {
+        guard let bounds, let wide = width else { return .zero }
+        let near: CGFloat = 1500, more: CGFloat = 4000
+        var move = CGSize.zero
+        if bounds.minX < near { move.width = more + (near - bounds.minX).rounded(.up) }
+        if bounds.minY < near { move.height = more + (near - bounds.minY).rounded(.up) }
+        added = CGSize(width: (added?.width ?? 0) + move.width, height: (added?.height ?? 0) + move.height)
+        let end = CGPoint(x: bounds.maxX, y: bounds.maxY).moved(move)
+        let size = CGSize(width: wide + move.width, height: height + move.height)
+        width = end.x + near > size.width ? (end.x + more).rounded(.up) : size.width
+        height = end.y + near > size.height ? (end.y + more).rounded(.up) : size.height
+        return move
+    }
+}

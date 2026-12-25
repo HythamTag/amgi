@@ -1,0 +1,177 @@
+//
+//  MapChrome.swift
+//  SubjectsFeature
+//
+
+import AnkiKit
+import AppShared
+import SwiftUI
+import Theme
+import UI
+
+/// Everything around the boxes of a map: the bar below them, hints above them,
+/// and the sheets of a box and of a line.
+struct MapChrome: ViewModifier {
+    /// The colours are read again after every change of the collection, and
+    /// when a box gets other cards.
+    private struct KnownKey: Equatable {
+        let generation: Int?
+        let cards: [UUID: [Int64]]
+    }
+
+    let model: DocumentModel
+    let onStudy: ((DeckID) -> Void)?
+    let onPaper: () -> Void
+    let onCard: (MapBox) -> Void
+    let onSlide: (PageItem.Source) -> Void
+
+    @State private var wish: MapBoxWish?
+    @State private var error: String?
+
+    func body(content: Content) -> some View {
+        if let map = model.map {
+            content
+                .overlay(alignment: .top) { if !model.isLooping { hint(map) } }
+                .overlay(alignment: .bottom) { controls(map) }
+                .sheet(item: Binding(get: { map.map[map.opened] }, set: { if $0 == nil { map.opened = nil } }), onDismiss: { grant(map) }) { box in
+                    MapBoxSheet(model: model, map: map, box: box, canStudy: onStudy != nil) { wish = $0 }
+                }
+                .sheet(item: Binding(get: { map.map.lines.first { $0.id == map.line } }, set: { if $0 == nil { map.line = nil } })) { line in
+                    MapLineSheet(map: map, line: line)
+                }
+                .task(id: KnownKey(generation: model.cards?.generation, cards: cards(of: map))) { await readKnown(map) }
+                .task(id: map.note) {
+                    guard map.note != nil else { return }
+                    try? await Task.sleep(for: .seconds(6))
+                    if !Task.isCancelled { map.note = nil }
+                }
+                .subjectError($error)
+        } else {
+            content
+        }
+    }
+
+    // MARK: Around the map
+
+    @ViewBuilder
+    private func hint(_ map: MapModel) -> some View {
+        if map.connecting != nil {
+            DocumentHint(L("Tap the box to connect it with")) {
+                Button(L("Cancel")) { map.connecting = nil }
+            }
+        } else if let focus = map.map[map.focus] {
+            DocumentHint(L("Only “\(focus.title)”")) {
+                Button(L("Show All")) { map.setFocus(nil) }
+            }
+        }
+    }
+
+    private func controls(_ map: MapModel) -> some View {
+        VStack(spacing: 0) {
+            FeedbackToast(feedback: map.note, onUndo: { map.undo() }, onDismiss: { map.note = nil })
+                .padding(.bottom, AmgiSpacing.md)
+            if model.mode != .write, !model.isLooping, map.naming == nil {
+                MapBar(model: model, map: map, onStudy: onStudy.map { start in { ids in study(map.cards(below: ids), start) } }, onPaper: onPaper)
+            }
+        }
+        .animation(AmgiMotion.momentum, value: map.note)
+    }
+
+    // MARK: Cards
+
+    private func cards(of map: MapModel) -> [UUID: [Int64]] {
+        Dictionary(uniqueKeysWithValues: map.map.boxes.filter { !$0.cards.isEmpty }.map { ($0.id, $0.cards) })
+    }
+
+    private func readKnown(_ map: MapModel) async {
+        // Without the collection a map still works, only without its colours.
+        guard let notes = try? await MapNotes.read(Array(Set(cards(of: map).values.joined()))), !Task.isCancelled else { return }
+        map.setKnown(notes.all(of: map.map))
+    }
+
+    private func study(_ notes: [Int64], _ start: @escaping (DeckID) -> Void) {
+        Task {
+            if let deck = await model.cards?.study(notes.map { NoteID($0) }) { start(deck) }
+        }
+    }
+
+    // MARK: Wishes
+
+    /// Only once the sheet is gone: nothing else can come before that.
+    private func grant(_ map: MapModel) {
+        guard let wish else { return }
+        self.wish = nil
+        switch wish {
+        case .slide(let source): onSlide(source)
+        case .card(let box): onCard(map.map[box.id] ?? box)
+        case .study(let id): if let onStudy, let box = map.map[id] { study(box.cards, onStudy) }
+        case .connect(let id): map.connecting = id
+        case .takeOff(let id): map.takeOff([id])
+        case .line(let id): map.line = id
+        }
+    }
+}
+
+/// A sentence at the upper edge with one button.
+struct DocumentHint<Action: View>: View {
+    private let text: String
+    private let action: Action
+
+    @Environment(\.palette) private var palette
+
+    init(_ text: String, @ViewBuilder action: () -> Action) {
+        self.text = text
+        self.action = action()
+    }
+
+    var body: some View {
+        HStack(spacing: AmgiSpacing.md) {
+            Text(text)
+                .amgiFont(.bodyEmphasis)
+                .foregroundStyle(palette.textPrimary)
+            action
+                .amgiFont(.body)
+                .frame(minHeight: 44)
+        }
+        .padding(.horizontal, AmgiSpacing.xl)
+        .amgiMaterial(.regular, in: .capsule)
+        .padding(.top, AmgiSpacing.md)
+    }
+}
+
+/// The boxes of a map below each other, to go straight to one.
+struct MapOutline: View {
+    let map: MapModel
+    let onChoose: (MapBox) -> Void
+
+    @Environment(\.palette) private var palette
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        List {
+            ForEach(map.map.rows(all: true), id: \.box.id) { row in
+                Button { onChoose(row.box) } label: {
+                    HStack(spacing: AmgiSpacing.md) {
+                        Circle().fill(map.map.tint(of: row.box.id).color(in: scheme)).frame(width: 10, height: 10).accessibilityHidden(true)
+                        Text(row.box.title.isEmpty ? L("No Name") : row.box.title)
+                            .amgiFont(row.level == 0 ? .bodyEmphasis : .body)
+                            .foregroundStyle(palette.textPrimary)
+                            .lineLimit(2)
+                        Spacer(minLength: 0)
+                        if let slide = row.box.slide {
+                            Text("page \(slide.page + 1)", bundle: .module)
+                                .amgiFont(.caption)
+                                .foregroundStyle(palette.textSecondary)
+                        }
+                    }
+                    // Deeper ones would leave no room for the words.
+                    .padding(.leading, CGFloat(min(row.level, 6)) * AmgiSpacing.lg)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+            .groupedRows()
+        }
+        .groupedPage()
+    }
+}

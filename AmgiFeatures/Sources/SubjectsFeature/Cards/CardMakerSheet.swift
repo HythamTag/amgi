@@ -96,6 +96,14 @@ struct CardMakerSheet: View {
                 TextField(L("Type the answer"), text: $model.answerText, axis: .vertical)
                     .lineLimit(5...)
                     .accessibilityIdentifier("subjects.card.answer")
+                if let picture = model.answerPicture {
+                    Image(uiImage: picture)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 220)
+                        .accessibilityLabel(L("Picture"))
+                    Button(L("Without the Picture"), systemImage: "minus.circle") { model.answerPicture = nil }
+                }
             }
         } header: {
             Text("Answer", bundle: .module)

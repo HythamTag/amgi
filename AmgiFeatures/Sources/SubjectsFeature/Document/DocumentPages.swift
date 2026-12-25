@@ -19,6 +19,7 @@ struct DocumentPages: UIViewRepresentable {
         var chosenItem: UUID?
         var typing: TypingState?
         var target: PageTarget?
+        var map: MapShown?
         var allowsFinger: Bool
         var accent: Color
 
@@ -29,6 +30,8 @@ struct DocumentPages: UIViewRepresentable {
             new.index.boardView = nil
             return new
         }
+
+        fileprivate var added: CGSize { index.notebook?.pages.first?.added ?? .zero }
     }
 
     let model: DocumentModel
@@ -64,6 +67,9 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     private var laidOutWidth: CGFloat = 0
     private var shownTarget: PageTarget?
     private var isSettling = false
+    private var shownBox: Set<UUID> = []
+    /// Paper that came to the left and above on a map.
+    private var added: CGSize
 
     /// Points on screen for one point on paper, without a pinch in progress.
     private var scale: CGFloat { max(bounds.width, 1) / PaperLayout.screenWidth * zoom }
@@ -81,6 +87,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         self.model = model
         self.content = content.withoutPlace
         layout = content.layout
+        added = content.added
         super.init(frame: .zero)
         clipsToBounds = true
         scrollView.delegate = self
@@ -126,6 +133,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         updateLayout()
         for page in pages.values { showMarks(on: page) }
         goToTarget()
+        showChosenBox()
         makeRoomForTyping()
         if content.openDerivation == nil, content.typing == nil { returnPalette() }
     }
@@ -153,9 +161,13 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     /// The keyboard covers the lower half. The line that someone types in goes
     /// up.
     private func makeRoomForTyping() {
-        let isTyping = content.typing != nil
+        let naming = content.map?.naming, isTyping = content.typing != nil || naming != nil
         if layout.isBoard, laidOutWidth > 0, zoom < 0.7, let item = model.item(content.typing?.item) {
             show(BoardView(center: CGPoint(x: item.rect.midX, y: item.rect.midY), zoom: 1))
+            noteBoardView()
+        }
+        if let rect = naming.flatMap({ content.map?.plan.rects[$0.box] }), laidOutWidth > 0, zoom < 0.45 {
+            show(BoardView(center: CGPoint(x: rect.midX, y: rect.midY), zoom: 0.7))
             noteBoardView()
         }
         let room = isTyping ? max(bounds.height * 0.6, WritingTools.paletteHeight) : WritingTools.paletteHeight
@@ -163,9 +175,29 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         guard let page = pages.values.first(where: { $0.typingFrame != nil }), let frame = page.typingFrame else { return }
         let line = convert(frame, from: page), top: CGFloat = 60, end = bounds.height * 0.42
         let move = line.minY < top ? line.minY - top : max(line.maxY - end, 0)
-        guard move != 0 else { return }
+        // On a map the next box can also be beside the screen.
+        let aside = naming == nil ? 0 : line.minX < top ? line.minX - top : max(line.maxX - bounds.width + top, 0)
+        guard move != 0 || aside != 0 else { return }
         let offset = scrollView.contentOffset
-        scrollView.setContentOffset(allowed(CGPoint(x: offset.x, y: offset.y + move)), animated: true)
+        scrollView.setContentOffset(allowed(CGPoint(x: offset.x + aside, y: offset.y + move)), animated: true)
+    }
+
+    /// The arrow keys can lead to a box out of sight.
+    private func showChosenBox() {
+        guard let map = content.map, map.naming == nil, map.chosen.count == 1, map.chosen != shownBox else { return }
+        shownBox = map.chosen
+        guard let rect = map.chosen.first.flatMap({ map.plan.rects[$0] }), laidOutWidth > 0, scrollView.zoomScale == 1 else { return }
+        let middle = CGPoint(x: rect.midX * scale, y: rect.midY * scale), offset = scrollView.contentOffset
+        guard !CGRect(origin: offset, size: bounds.size).insetBy(dx: 30, dy: 90).contains(middle) else { return }
+        scrollView.setContentOffset(allowed(CGPoint(x: middle.x - bounds.width / 2, y: middle.y - bounds.height / 2)), animated: true)
+    }
+
+    /// Under a box that someone drags to the edge of the screen. Returns how
+    /// far it went.
+    private func scrollMap(_ by: CGPoint) -> CGPoint {
+        let old = scrollView.contentOffset
+        scrollView.contentOffset = allowed(CGPoint(x: old.x + by.x, y: old.y + by.y))
+        return CGPoint(x: scrollView.contentOffset.x - old.x, y: scrollView.contentOffset.y - old.y)
     }
 
     /// New paper waits until the pencil is up. A page of a notebook that came
@@ -179,9 +211,11 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             pages[number] = nil
         }
         for page in pages.values { page.show(model.look(of: page.number)) }
-        guard layout != content.layout || !moved.isEmpty else { return }
-        let top = topOnPaper
+        let move = CGSize(width: content.added.width - added.width, height: content.added.height - added.height)
+        guard layout != content.layout || !moved.isEmpty || move != .zero else { return }
+        let top = topOnPaper.moved(move)
         layout = content.layout
+        added = content.added
         if laidOutWidth > 0 { settle(at: top) }
     }
 
@@ -199,6 +233,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             items: content.index.items.filter { $0.page == page.number }, chosen: content.chosenItem,
             typing: content.typing, accent: tintColor
         )
+        if let map = content.map { page.show(map: map, isWriting: content.mode == .write) }
         page.canvas.isUserInteractionEnabled = content.mode == .write
         page.highlight(shownTarget?.page == page.number ? shownTarget?.rect : nil)
     }
@@ -377,6 +412,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             self?.updateLayout()
             self?.showInk()
         }
+        page.onScroll = { [weak self] in self?.scrollMap($0) ?? .zero }
         pages[number] = page
         return page
     }

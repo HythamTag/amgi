@@ -59,6 +59,13 @@ final class ItemTextView: UITextView, UITextViewDelegate {
         draw(value, cursor: selectedRange.location)
     }
 
+    /// Words that were changed outside, such as by a new formula.
+    func show(_ new: TypedText, cursor: TypedText.Place) {
+        guard new != value else { return }
+        history.note(now, .other)
+        draw(new, cursor: new.offset(of: cursor))
+    }
+
     func change(size: Double? = nil, font: Letters? = nil) {
         var new = value
         new.size = size ?? value.size

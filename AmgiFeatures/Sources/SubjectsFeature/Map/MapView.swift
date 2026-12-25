@@ -1,0 +1,647 @@
+//
+//  MapView.swift
+//  SubjectsFeature
+//
+
+import Theme
+import UIKit
+
+/// What the page shows of its map.
+struct MapShown: Equatable {
+    var plan: MapPlan
+    var boxes: [UUID: MapBoxDrawing]
+    var lines: [MapLine]
+    /// How many boxes are out of sight below a folded one.
+    var hidden: [UUID: Int]
+    var chosen: Set<UUID>
+    var naming: MapModel.Naming?
+    var bright: Set<UUID>?
+    var connecting: UUID?
+    var isTest: Bool
+}
+
+extension MapModel {
+    var shown: MapShown {
+        let map = map
+        return MapShown(
+            plan: plan, boxes: artist.boxes, lines: map.look.showsLines ? map.lines.map { test?.shown($0) ?? $0 } : [],
+            hidden: Dictionary(uniqueKeysWithValues: map.boxes.filter(\.isFolded).map { ($0.id, map.hidden(below: $0.id)) }),
+            chosen: chosen, naming: naming, bright: bright, connecting: connecting, isTest: test != nil
+        )
+    }
+}
+
+/// The boxes and lines of a map on a page, below the ink. In a test and while
+/// someone arranges the map, touches come here.
+final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
+    private let model: DocumentModel
+    private let map: MapModel
+    private var shown: MapShown?
+    private var scale: CGFloat = 0
+    private var visible: CGRect?
+    private var boxes: [UUID: MapBoxView] = [:]
+    private var branches: [UUID: CAShapeLayer] = [:]
+    private var frames: [UUID: CAShapeLayer] = [:]
+    private var curves: [UUID: (line: CAShapeLayer, arrows: CAShapeLayer, words: UIButton)] = [:]
+    private var folds: [UUID: MapRoundButton] = [:]
+    private let rules = CAShapeLayer()
+    private let lines = UIView()
+    private let addChild = MapRoundButton()
+    private let addNeighbour = MapRoundButton()
+    private let mark = UIView()
+    private var field: MapNameField?
+    private var fieldBox: UUID?
+    private var drag: Drag?
+    /// Scrolls by this much and returns how far it went.
+    var scroll: ((CGPoint) -> CGPoint)?
+
+    private struct Drag {
+        var ids: Set<UUID>
+        /// With everything below them.
+        var all: Set<UUID>
+        var start: CGPoint
+        var now: CGPoint
+        var drop: MapDrop?
+        var link: CADisplayLink?
+    }
+
+    init(model: DocumentModel, map: MapModel) {
+        self.model = model
+        self.map = map
+        super.init(frame: .zero)
+        accessibilityIdentifier = "map"
+        lines.isUserInteractionEnabled = false
+        lines.layer.addSublayer(rules)
+        rules.fillColor = nil
+        rules.lineWidth = 1
+        rules.strokeColor = PaperTint.white.color(of: PaperInk.line).cgColor
+        addSubview(lines)
+        mark.isUserInteractionEnabled = false
+        mark.isHidden = true
+        addSubview(mark)
+        for (button, name, key) in [(addChild, L("New Box Below"), "map.addChild"), (addNeighbour, L("New Box Beside"), "map.addNeighbour")] {
+            button.accessibilityLabel = name
+            button.accessibilityIdentifier = key
+            button.isHidden = true
+            addSubview(button)
+        }
+        addChild.addAction(UIAction { [weak self] _ in self?.map.addChild() }, for: .touchUpInside)
+        addNeighbour.addAction(UIAction { [weak self] _ in
+            if let id = self?.map.one?.id { self?.map.addNeighbour(of: id) }
+        }, for: .touchUpInside)
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+        // A chosen box follows at once, all others after a short press: a map
+        // is scrolled far more often than it is changed.
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(dragged))
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = self
+        addGestureRecognizer(pan)
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(dragged))
+        press.minimumPressDuration = 0.25
+        press.delegate = self
+        addGestureRecognizer(press)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func tintColorDidChange() {
+        super.tintColorDidChange()
+        if let shown { show(shown) }
+    }
+
+    // MARK: Showing
+
+    func show(_ new: MapShown) {
+        let old = shown
+        shown = new
+        guard scale > 0 else { return }
+        for (id, view) in boxes where new.plan.rects[id] == nil {
+            view.removeFromSuperview()
+            boxes[id] = nil
+        }
+        // Only a change moves the boxes softly. A zoom puts them in place.
+        let isSoft = old != nil && old?.plan != new.plan && window != nil && !UIAccessibility.isReduceMotionEnabled
+        var fresh: Set<UUID> = []
+        for (id, drawing) in new.boxes {
+            guard let rect = new.plan.rects[id] else { continue }
+            var view = boxes[id]
+            if view == nil {
+                let made = MapBoxView(id: id, folder: model.folder.url)
+                insertSubview(made, belowSubview: mark)
+                made.place(in: rect, scale: scale)
+                boxes[id] = made
+                fresh.insert(id)
+                view = made
+            }
+            view?.setChosen(new.chosen.contains(id) || new.connecting == id, accent: tintColor)
+            view?.alpha = new.bright?.contains(id) == false ? 0.2 : 1
+            if view.map(isFar) != true { view?.show(drawing, scale: scale) }
+        }
+        let move = { [self] in
+            for (id, view) in boxes { if let rect = new.plan.rects[id] { view.place(in: rect, scale: scale) } }
+        }
+        if isSoft, drag == nil {
+            for id in fresh { boxes[id]?.alpha = 0 }
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction, .curveEaseOut]) { [self] in
+                move()
+                for id in fresh { boxes[id]?.alpha = new.bright?.contains(id) == false ? 0.2 : 1 }
+            }
+        } else {
+            move()
+        }
+        showLines(new, isSoft: isSoft)
+        showFolds(new)
+        showHandles(new)
+        showField(new)
+        hideFar()
+    }
+
+    func place(scale: CGFloat) {
+        guard scale != self.scale || frame != superview?.bounds else { return }
+        if let bounds = superview?.bounds { frame = bounds }
+        lines.frame = bounds
+        self.scale = scale
+        if let shown { show(shown) }
+    }
+
+    /// `visible` is the screen in the coordinates of the page.
+    func show(visible: CGRect) {
+        self.visible = visible
+        hideFar()
+    }
+
+    private func isFar(_ view: UIView) -> Bool {
+        guard let visible else { return false }
+        return !visible.insetBy(dx: -visible.width / 2, dy: -visible.height / 2).intersects(view.frame)
+    }
+
+    /// What is far out of sight is not drawn.
+    private func hideFar() {
+        for (id, view) in boxes {
+            let isFar = isFar(view)
+            if view.isHidden != isFar { view.isHidden = isFar }
+            if !isFar, let drawing = shown?.boxes[id] { view.show(drawing, scale: scale) }
+        }
+    }
+
+    private func onScreen(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x * scale, y: point.y * scale) }
+
+    private func onPaper(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x / scale, y: point.y / scale) }
+
+    private func onScreen(_ rect: CGRect) -> CGRect {
+        CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+    }
+
+    // MARK: Lines
+
+    private func showLines(_ new: MapShown, isSoft: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let size = CGAffineTransform(scaleX: scale, y: scale)
+        func scaled(_ path: CGPath) -> CGPath {
+            let new = CGMutablePath()
+            new.addPath(path, transform: size)
+            return new
+        }
+        func pale(_ id: UUID) -> Float { new.bright?.contains(id) == false ? 0.2 : 1 }
+
+        let children = Set(new.plan.branches.map(\.child))
+        for (id, layer) in branches where !children.contains(id) {
+            layer.removeFromSuperlayer()
+            branches[id] = nil
+        }
+        for (place, branch) in new.plan.branches.enumerated() {
+            let id = branch.child
+            let layer = branches[id] ?? CAShapeLayer()
+            let path = scaled(MapArtist.path(branch.points))
+            if branches[id] == nil {
+                layer.fillColor = nil
+                layer.lineCap = .round
+                lines.layer.addSublayer(layer)
+                branches[id] = layer
+            } else if isSoft, let old = layer.path {
+                let move = CABasicAnimation(keyPath: "path")
+                move.fromValue = old
+                move.toValue = path
+                move.duration = 0.25
+                move.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.add(move, forKey: "path")
+            }
+            layer.path = path
+            layer.zPosition = CGFloat(place)
+            layer.lineWidth = max(MapArtist.lineWidth * scale, 1)
+            layer.strokeColor = MapArtist.line(new.boxes[id]?.look.tint ?? .blue).cgColor
+            layer.opacity = pale(id)
+            layer.isHidden = drag?.ids.contains(id) == true
+        }
+
+        for (id, layer) in frames where new.plan.frames[id] == nil {
+            layer.removeFromSuperlayer()
+            frames[id] = nil
+        }
+        for (id, frame) in new.plan.frames {
+            let layer = frames[id] ?? CAShapeLayer()
+            if frames[id] == nil {
+                layer.zPosition = -1
+                lines.layer.addSublayer(layer)
+                frames[id] = layer
+            }
+            let color = MapArtist.line(new.boxes[id]?.look.tint ?? .blue)
+            layer.path = UIBezierPath(roundedRect: onScreen(frame), cornerRadius: MapArtist.frameCorner * scale).cgPath
+            layer.fillColor = color.withAlphaComponent(0.07).cgColor
+            layer.strokeColor = color.cgColor
+            layer.lineWidth = 1.5
+            layer.opacity = pale(id)
+        }
+
+        let table = CGMutablePath()
+        for rule in new.plan.rules { table.addLines(between: rule.map(onScreen)) }
+        rules.path = table
+        showCurves(new, scaled: scaled)
+    }
+
+    private func showCurves(_ new: MapShown, scaled: (CGPath) -> CGPath) {
+        let all = new.lines.compactMap { line in new.plan.curves[line.id].map { (line, $0) } }
+        let ids = Set(all.map(\.0.id))
+        for (id, old) in curves where !ids.contains(id) {
+            old.line.removeFromSuperlayer()
+            old.arrows.removeFromSuperlayer()
+            old.words.removeFromSuperview()
+            curves[id] = nil
+        }
+        for (line, curve) in all {
+            let one = curves[line.id] ?? newCurve(line.id)
+            let isPale = new.bright.map { !$0.contains(line.from) || !$0.contains(line.to) } == true
+            for layer in [one.line, one.arrows] {
+                layer.strokeColor = MapArtist.grey.cgColor
+                layer.lineWidth = max(2 * scale, 1)
+                layer.opacity = isPale ? 0.2 : 1
+            }
+            one.line.lineDashPattern = [7, 6].map { NSNumber(value: Double(max($0 * scale, 3))) }
+            one.line.path = scaled(MapArtist.path(curve))
+            one.arrows.path = scaled(MapArtist.arrows(curve, line.arrow))
+            one.words.alpha = isPale ? 0.2 : 1
+            // A line without words still has a place to touch.
+            let height = max(26 * scale, 14)
+            var look = UIButton.Configuration.filled()
+            look.cornerStyle = .capsule
+            look.baseBackgroundColor = .white
+            look.baseForegroundColor = PaperTint.white.color(of: WordTint.black)
+            look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: height * 0.35, bottom: 0, trailing: height * 0.35)
+            look.background.strokeColor = MapArtist.grey.withAlphaComponent(0.4)
+            look.background.strokeWidth = 1
+            look.attributedTitle = AttributedString(line.words.isEmpty ? "…" : line.words, attributes: AttributeContainer([
+                .font: UIFont.systemFont(ofSize: height * 0.6, weight: .medium),
+            ]))
+            one.words.configuration = look
+            one.words.accessibilityLabel = L("Line from \(new.boxes[line.from]?.look.title ?? "") to \(new.boxes[line.to]?.look.title ?? ""): \(line.words)")
+            let width = one.words.sizeThatFits(CGSize(width: 1000, height: height)).width
+            let middle = onScreen(curve.middle)
+            one.words.frame = CGRect(x: middle.x - width / 2, y: middle.y - height / 2, width: width, height: height)
+        }
+    }
+
+    private func newCurve(_ id: UUID) -> (line: CAShapeLayer, arrows: CAShapeLayer, words: UIButton) {
+        let one = (line: CAShapeLayer(), arrows: CAShapeLayer(), words: MapRoundButton())
+        for layer in [one.line, one.arrows] {
+            layer.fillColor = nil
+            layer.lineCap = .round
+            layer.lineJoin = .round
+            layer.zPosition = 100_000
+            lines.layer.addSublayer(layer)
+        }
+        one.words.addAction(UIAction { [weak self] _ in
+            if self?.shown?.isTest == true {
+                self?.map.changeTest { $0.covered.remove(id) }
+                return
+            }
+            self?.map.endNaming()
+            self?.map.line = id
+        }, for: .touchUpInside)
+        one.words.accessibilityIdentifier = "map.line"
+        insertSubview(one.words, belowSubview: mark)
+        curves[id] = one
+        return one
+    }
+
+    // MARK: Buttons
+
+    private func showFolds(_ new: MapShown) {
+        for (id, button) in folds where new.plan.folds[id] == nil {
+            button.removeFromSuperview()
+            folds[id] = nil
+        }
+        for (id, place) in new.plan.folds {
+            let button = folds[id] ?? MapRoundButton()
+            if folds[id] == nil {
+                button.addAction(UIAction { [weak self] _ in self?.map.toggleFold(id) }, for: .touchUpInside)
+                button.accessibilityIdentifier = "map.fold"
+                addSubview(button)
+                folds[id] = button
+            }
+            let count = new.hidden[id], height = 26 * scale
+            button.show(
+                count.map { $0.formatted() }, symbol: count == nil ? "minus" : nil,
+                color: MapArtist.line(new.boxes[id]?.look.tint ?? .blue), isFilled: false, height: height
+            )
+            let name = new.boxes[id]?.look.title ?? ""
+            button.accessibilityLabel = count == nil ? L("Fold \(name)") : L("Unfold \(name)")
+            let width = count == nil ? height : max(button.sizeThatFits(CGSize(width: 400, height: height)).width, height)
+            let center = onScreen(place)
+            button.frame = CGRect(x: center.x - width / 2, y: center.y - height / 2, width: width, height: height)
+            button.alpha = new.bright?.contains(id) == false ? 0.2 : 1
+            button.isHidden = drag?.all.contains(id) == true
+        }
+    }
+
+    /// "+" at the only chosen box: one for a box below it, one for a box
+    /// beside it.
+    private func showHandles(_ new: MapShown) {
+        let one = new.chosen.count == 1 ? new.chosen.first : nil
+        let isOn = one != nil && new.naming == nil && !new.isTest && new.connecting == nil && drag == nil && !map.isChoosing
+        guard isOn, let one, let rect = new.plan.rects[one], let head = new.boxes[one]?.size.head else {
+            addChild.isHidden = true
+            addNeighbour.isHidden = true
+            return
+        }
+        let side = min(max(28 * scale, 24), 34), isMiddle = new.boxes[one]?.look.isMiddle == true
+        let isLeft = !isMiddle && rect.midX < (new.plan.rects[map.map.middle.id]?.midX ?? 0)
+        let away = side / 2 + 6, area = onScreen(rect)
+        // Below the button that folds, when there is one.
+        var place = CGPoint(x: isLeft ? area.minX - away : area.maxX + away, y: area.minY + min(head, rect.height) / 2 * scale)
+        if let fold = new.plan.folds[one], abs(onScreen(fold).x - place.x) < side + 8 { place.y += 13 * scale + side }
+        for (button, center) in [(addChild, place), (addNeighbour, CGPoint(x: area.midX, y: area.maxY + away))] {
+            button.show(nil, symbol: "plus", color: tintColor, isFilled: true, height: side)
+            button.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+            button.center = center
+            button.isHidden = false
+            bringSubviewToFront(button)
+        }
+        if isMiddle { addNeighbour.isHidden = true }
+    }
+
+    // MARK: Names
+
+    private func showField(_ new: MapShown) {
+        guard let naming = new.naming, let rect = new.plan.rects[naming.box], let drawing = new.boxes[naming.box] else {
+            guard let old = field else { return }
+            field = nil
+            fieldBox = nil
+            old.resignFirstResponder()
+            old.removeFromSuperview()
+            if !new.isTest, !new.chosen.isEmpty { becomeFirstResponder() }
+            return
+        }
+        if field == nil || fieldBox != naming.box {
+            let old = field
+            field = nil
+            let made = MapNameField()
+            fieldBox = naming.box
+            made.text = drawing.look.title
+            made.placeholder = L("Name")
+            made.returnKeyType = .done
+            made.delegate = self
+            made.backgroundColor = .white
+            made.textColor = PaperTint.white.color(of: WordTint.black)
+            made.overrideUserInterfaceStyle = .light
+            made.accessibilityIdentifier = "map.name"
+            made.addAction(UIAction { [weak self, weak made] _ in self?.map.typed = made?.text }, for: .editingChanged)
+            made.onTab = { [weak self] in
+                guard let self else { return }
+                map.endNaming()
+                // Without a name it is gone.
+                if map.map[naming.box] != nil { map.addChild(of: naming.box) }
+            }
+            addSubview(made)
+            field = made
+            map.typed = made.text
+            made.becomeFirstResponder()
+            if !naming.isNew { made.selectAll(nil) }
+            old?.removeFromSuperview()
+        }
+        let area = onScreen(rect)
+        field?.font = MapBoxDrawing.font(drawing.look).withSize(MapBoxDrawing.font(drawing.look).pointSize * scale)
+        field?.frame = CGRect(x: area.minX, y: area.minY, width: max(area.width, 330 * scale), height: drawing.size.head * scale)
+        field?.layer.cornerRadius = MapBoxDrawing.corner * scale
+        field?.layer.borderWidth = 2.5
+        field?.layer.borderColor = tintColor.cgColor
+    }
+
+    /// Where someone types, in the coordinates of the page on screen.
+    var typingFrame: CGRect? { field?.frame }
+
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        map.endNaming()
+        return false
+    }
+
+    func textFieldDidEndEditing(_ textField: UITextField) {
+        if textField === field { map.endNaming() }
+    }
+
+    // MARK: Touches
+
+    /// Only what can be touched. Everything else is for scrolling.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { true }
+
+    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        guard scale > 0, let shown else { return }
+        let place = gesture.location(in: self), point = onPaper(place)
+        let id = shown.plan.box(at: point)
+        if shown.isTest {
+            if let id { map.changeTest { $0.open(id) } }
+            return
+        }
+        becomeFirstResponder()
+        // On a small map the arrow is too small to touch, so it is only a part
+        // of the box there.
+        if let id, let rect = shown.plan.rects[id], let opener = shown.boxes[id]?.openerRect, opener.width * scale > 30, !map.isChoosing,
+           shown.connecting == nil, opener.contains(CGPoint(x: point.x - rect.minX, y: point.y - rect.minY)) {
+            map.open(id)
+            return
+        }
+        map.tapped(id)
+    }
+
+    private func start(_ gesture: UIGestureRecognizer) -> UUID? {
+        shown?.plan.box(at: onPaper(gesture.location(in: self)))
+    }
+
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        // The page asks here too before it scrolls.
+        guard gesture.view === self else { return true }
+        guard gesture is UIPanGestureRecognizer || gesture is UILongPressGestureRecognizer else { return true }
+        guard scale > 0, let shown, !shown.isTest, shown.naming == nil, shown.connecting == nil, drag == nil else { return false }
+        guard let pan = gesture as? UIPanGestureRecognizer else { return start(gesture).map(canDrag) == true }
+        let moved = pan.translation(in: self), now = pan.location(in: self)
+        // Where the finger came down, not where the drag was noticed.
+        let id = shown.plan.box(at: onPaper(CGPoint(x: now.x - moved.x, y: now.y - moved.y)))
+        return id.map { shown.chosen.contains($0) && canDrag($0) } == true
+    }
+
+    /// The middle holds the map: only by hand it can go elsewhere.
+    private func canDrag(_ id: UUID) -> Bool { id != map.map.middle.id || !map.map.isTidy }
+
+    /// Scrolling waits until it is clear that nothing is dragged.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        gesture is UIPanGestureRecognizer && other is UIPanGestureRecognizer
+    }
+
+    // MARK: Dragging
+
+    @objc private func dragged(_ gesture: UIGestureRecognizer) {
+        let place = gesture.location(in: self)
+        switch gesture.state {
+        case .began:
+            var from = place
+            if let pan = gesture as? UIPanGestureRecognizer {
+                let moved = pan.translation(in: self)
+                from = CGPoint(x: place.x - moved.x, y: place.y - moved.y)
+            }
+            guard let id = shown?.plan.box(at: onPaper(from)) else { return }
+            begin(id, at: from, now: place)
+        case .changed: move(to: place)
+        case .ended: end(isDropped: true)
+        case .cancelled, .failed: end(isDropped: false)
+        default: break
+        }
+    }
+
+    private func begin(_ id: UUID, at start: CGPoint, now: CGPoint) {
+        let tree = map.map
+        if !map.chosen.contains(id) { map.chosen = map.isChoosing ? map.chosen.union([id]) : [id] }
+        let ids = Set(tree.tops(of: map.chosen).map(\.id)).subtracting(tree.isTidy ? [tree.middle.id] : [])
+        drag = Drag(ids: ids, all: Set(ids.flatMap { tree.branch(of: $0).map(\.id) }), start: start, now: now)
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        let link = CADisplayLink(target: self, selector: #selector(scrollAtTheEdge))
+        link.add(to: .main, forMode: .common)
+        drag?.link = link
+        for id in drag?.all ?? [] { if let view = boxes[id] { bringSubviewToFront(view) } }
+        bringSubviewToFront(mark)
+        if let shown { showLines(shown, isSoft: false); showFolds(shown); showHandles(shown) }
+        move(to: now)
+    }
+
+    private func move(to place: CGPoint) {
+        guard var drag, let shown else { return }
+        drag.now = place
+        let move = CGAffineTransform(translationX: place.x - drag.start.x, y: place.y - drag.start.y)
+        for id in drag.all {
+            boxes[id]?.transform = move
+            boxes[id]?.alpha = 0.8
+        }
+        let drop = MapDrop.at(onPaper(place), on: map.map, shown.plan, dragging: drag.ids)
+        // By hand there is no order, only a place.
+        if map.map.isTidy { drag.drop = drop } else if case .onto? = drop, shown.plan.box(at: onPaper(place)) != nil { drag.drop = drop } else { drag.drop = nil }
+        self.drag = drag
+        showMark(drag.drop, shown)
+    }
+
+    /// Where it would go: a frame around a box, or a line beside one.
+    private func showMark(_ drop: MapDrop?, _ shown: MapShown) {
+        guard let drop, let rect = shown.plan.rects[drop.box] else {
+            mark.isHidden = true
+            return
+        }
+        mark.isHidden = false
+        mark.layer.borderColor = tintColor.cgColor
+        let area = onScreen(rect), gap = MapPlan.between / 2 * scale
+        if case .onto = drop {
+            mark.backgroundColor = .clear
+            mark.layer.borderWidth = 3
+            mark.layer.cornerRadius = MapBoxDrawing.corner * scale + 5
+            mark.frame = area.insetBy(dx: -5, dy: -5)
+            return
+        }
+        mark.backgroundColor = tintColor
+        mark.layer.borderWidth = 0
+        mark.layer.cornerRadius = 2
+        let isBefore = if case .before = drop { true } else { false }
+        let shape = map.map[drop.box]?.parent.map { map.map.shape(below: $0) } ?? .right
+        switch shape {
+        case .down, .timeLine, .frame:
+            mark.frame = CGRect(x: (isBefore ? area.minX - gap : area.maxX + gap) - 2, y: area.minY, width: 4, height: area.height)
+        case .right, .bothSides, .star, .list, .table:
+            mark.frame = CGRect(x: area.minX, y: (isBefore ? area.minY - gap : area.maxY + gap) - 2, width: area.width, height: 4)
+        }
+    }
+
+    @objc private func scrollAtTheEdge() {
+        guard let drag, let visible, let scroll else { return }
+        let edge: CGFloat = 60, most: CGFloat = 12
+        func speed(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
+            if value < low + edge { return -min((low + edge - value) / edge, 1) * most }
+            if value > high - edge { return min((value - high + edge) / edge, 1) * most }
+            return 0
+        }
+        let by = CGPoint(x: speed(drag.now.x, visible.minX, visible.maxX), y: speed(drag.now.y, visible.minY, visible.maxY))
+        guard by != .zero else { return }
+        let went = scroll(by)
+        if went != .zero { move(to: CGPoint(x: drag.now.x + went.x, y: drag.now.y + went.y)) }
+    }
+
+    private func end(isDropped: Bool) {
+        guard let drag else { return }
+        drag.link?.invalidate()
+        self.drag = nil
+        mark.isHidden = true
+        let move = CGSize(width: (drag.now.x - drag.start.x) / scale, height: (drag.now.y - drag.start.y) / scale)
+        for id in drag.all { boxes[id]?.transform = .identity }
+        if let shown { show(shown) }
+        // A press without a move only chooses the box.
+        guard isDropped, hypot(move.width, move.height) * scale > 8 else { return }
+        map.drop(drag.ids, drag.drop, by: move)
+    }
+
+    // MARK: Keyboard
+
+    override var canBecomeFirstResponder: Bool { shown?.isTest == false }
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard shown?.isTest == false, shown?.naming == nil else { return nil }
+        let keys: [(String, Selector, String)] = [
+            ("\t", #selector(keyChild), L("New Box Below")), ("\r", #selector(keyNeighbour), L("New Box Beside")),
+            (" ", #selector(keyRename), L("Rename")), (UIKeyCommand.inputDelete, #selector(keyRemove), L("Take Off")),
+            ("\u{8}", #selector(keyRemove), L("Take Off")),
+            (UIKeyCommand.inputUpArrow, #selector(keyUp), ""), (UIKeyCommand.inputDownArrow, #selector(keyDown), ""),
+            (UIKeyCommand.inputLeftArrow, #selector(keyLeft), ""), (UIKeyCommand.inputRightArrow, #selector(keyRight), ""),
+            (UIKeyCommand.inputEscape, #selector(keyEscape), ""),
+        ]
+        return keys.map { input, action, title in
+            let command = UIKeyCommand(input: input, modifierFlags: [], action: action)
+            command.title = title
+            command.wantsPriorityOverSystemBehavior = true
+            return command
+        }
+    }
+
+    @objc private func keyChild() { map.addChild() }
+    @objc private func keyNeighbour() { if let id = map.one?.id { map.addNeighbour(of: id) } else { map.addChild() } }
+    @objc private func keyRename() { if let id = map.one?.id { map.rename(id) } }
+    @objc private func keyRemove() { map.takeOff(map.chosen) }
+    @objc private func keyUp() { map.step(0, -1) }
+    @objc private func keyDown() { map.step(0, 1) }
+    @objc private func keyLeft() { map.step(-1, 0) }
+    @objc private func keyRight() { map.step(1, 0) }
+    @objc private func keyEscape() { map.stopChoosing() }
+
+    // MARK: VoiceOver
+
+    override var accessibilityElements: [Any]? {
+        get {
+            // In reading order, each box with its button.
+            var all: [Any] = []
+            for row in map.map.rows() {
+                if let box = boxes[row.box.id] { all.append(box) }
+                if let fold = folds[row.box.id] { all.append(fold) }
+            }
+            for button in [addChild, addNeighbour] where !button.isHidden { all.append(button) }
+            for curve in curves.values { all.append(curve.words) }
+            if let field { all.append(field) }
+            return all
+        }
+        set {}
+    }
+}

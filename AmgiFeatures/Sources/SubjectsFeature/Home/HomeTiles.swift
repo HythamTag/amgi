@@ -107,7 +107,7 @@ struct LastOpenedTile: View {
                 if let picture {
                     Image(uiImage: picture).resizable().scaledToFill()
                 } else {
-                    Image(systemName: item.file.isBoard ? "scribble.variable" : item.file.isNotebook ? "book.closed" : "doc.richtext")
+                    Image(systemName: item.file.symbol)
                         .amgiFont(.displayHero)
                         .foregroundStyle(palette.accent)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -140,6 +140,10 @@ struct LastOpenedTile: View {
     }
 
     private var detail: String {
-        item.file.isBoard ? L("\(item.subject.name), board") : L("\(item.subject.name), page \(item.page + 1)")
+        switch item.file.kind {
+        case .board: L("\(item.subject.name), board")
+        case .map: L("\(item.subject.name), map")
+        case .pages, nil: L("\(item.subject.name), page \(item.page + 1)")
+        }
     }
 }

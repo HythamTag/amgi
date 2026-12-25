@@ -41,7 +41,7 @@ package struct SubjectView: View {
     @State private var hasLoadedDeck = false
     @State private var opened: DocumentModel?
     @State private var isAdding = false
-    @State private var newNotebook: NewNotebook?
+    @State private var newNotebook: NotebookKind?
     @State private var picksDeck = false
     @State private var showsSlides = false
     @State private var renamed: SubjectFile?
@@ -57,11 +57,6 @@ package struct SubjectView: View {
 
     private var files: SubjectFiles { store.files }
     private var settings: SubjectSettings { store.settings(of: subject) }
-
-    private enum NewNotebook: Identifiable {
-        case pages, board
-        var id: Self { self }
-    }
 
     /// The deck changes with the settings and with every sync.
     private struct DeckKey: Equatable {
@@ -100,8 +95,12 @@ package struct SubjectView: View {
         }
         .sheet(isPresented: $showsSlides) { CardsAndSlidesView(subject: subject, store: store) }
         .sheet(item: $newNotebook) { kind in
-            NotebookSheet(purpose: .new(folder: subject.name), notebook: kind == .board ? .board() : .new()) { name, notebook in
-                perform { opened = try store.open(try files.createNotebook(name, notebook, in: subject), of: subject) }
+            NotebookSheet(kind: kind, purpose: .new(folder: subject.name), notebook: kind.paper) { name, notebook in
+                perform {
+                    let file = kind == .map
+                        ? try files.createMap(name, on: notebook, in: subject) : try files.createNotebook(name, notebook, in: subject)
+                    opened = try store.open(file, of: subject)
+                }
             }
         }
         .alert(
@@ -163,8 +162,9 @@ package struct SubjectView: View {
     private var addMenu: some View {
         Menu {
             Button(L("PDFs or a Folder…"), systemImage: "doc.badge.plus") { isAdding = true }
-            Button(L("New Notebook…"), systemImage: "book.closed") { newNotebook = .pages }
-            Button(L("New Board…"), systemImage: "scribble.variable") { newNotebook = .board }
+            ForEach(NotebookKind.allCases) { kind in
+                Button(kind.newItem, systemImage: kind.symbol) { newNotebook = kind }
+            }
         } label: {
             Label(L("Add"), systemImage: "plus")
         }
@@ -301,8 +301,8 @@ package struct SubjectView: View {
         Section {
             ForEach(contents.notebooks) { file in
                 let notebook = files.writing(on: file, of: subject).loadIndex().notebook
-                if file.isBoard {
-                    fileRow(file, detail: L("Board")) { BoardCover(tint: notebook?.cover ?? .blue) }
+                if let kind = file.kind, kind != .pages {
+                    fileRow(file, detail: kind == .map ? L("Map") : L("Board")) { BoardCover(tint: notebook?.cover ?? .blue, kind: kind) }
                 } else {
                     fileRow(file, detail: notebook.map { L("\($0.pages.count) pages") }) {
                         NotebookCover(tint: notebook?.cover ?? .blue).frame(height: 34)
@@ -310,11 +310,12 @@ package struct SubjectView: View {
                 }
             }
             if contents.notebooks.isEmpty {
-                Button { newNotebook = .pages } label: { row(L("New Notebook…"), detail: nil) { symbol("plus") } }
-                Button { newNotebook = .board } label: { row(L("New Board…"), detail: nil) { symbol("plus") } }
+                ForEach(NotebookKind.allCases) { kind in
+                    Button { newNotebook = kind } label: { row(kind.newItem, detail: nil) { symbol(kind.symbol) } }
+                }
             }
         } header: {
-            Text("Notebooks and Boards", bundle: .module)
+            Text("Notebooks, Boards and Maps", bundle: .module)
         }
         .groupedRows()
     }

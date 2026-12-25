@@ -29,7 +29,7 @@ extension DocumentPages.Content {
         self.init(
             layout: model.layout, index: model.index, openDerivation: model.openDerivation?.id, isLooping: model.isLooping,
             mode: model.mode, liftedCovers: model.liftedCovers, chosenItem: model.chosenItem, typing: model.typing,
-            target: model.target, allowsFinger: model.tools.allowsFinger, accent: accent
+            target: model.target, map: model.map?.shown, allowsFinger: model.tools.allowsFinger, accent: accent
         )
     }
 }

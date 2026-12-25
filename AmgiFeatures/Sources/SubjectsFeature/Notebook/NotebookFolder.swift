@@ -10,11 +10,19 @@ import UIKit
 /// What a notebook needs besides the ink: its list of pages, and the PDFs that
 /// are printed on some of them.
 extension WritingFolder {
+    func loadNotebook() -> WritingIndex {
+        var index = loadPages()
+        if url.pathExtension.lowercased() == SubjectFiles.mapExtension, index.map == nil, let board = index.notebook {
+            index.map = MindMap(title: url.deletingPathExtension().lastPathComponent, on: board)
+        }
+        return index
+    }
+
     /// Without a readable list the ink is still there: one page for each file,
     /// the oldest first.
-    func loadNotebook() -> WritingIndex {
+    private func loadPages() -> WritingIndex {
         var index = loadIndex()
-        let isBoard = url.pathExtension.lowercased() == SubjectFiles.boardExtension
+        let isBoard = [SubjectFiles.boardExtension, SubjectFiles.mapExtension].contains(url.pathExtension.lowercased())
         guard index.notebook?.pages.isEmpty != false else { return index }
         let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.creationDateKey])) ?? []
         let pages = files

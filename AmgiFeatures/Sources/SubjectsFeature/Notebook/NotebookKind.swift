@@ -1,0 +1,92 @@
+//
+//  NotebookKind.swift
+//  SubjectsFeature
+//
+
+import Foundation
+import Theme
+
+/// The three kinds of own paper in a folder.
+enum NotebookKind: CaseIterable, Identifiable {
+    /// Pages below each other.
+    case pages
+    /// One large free paper.
+    case board
+    /// A board with boxes that hang together.
+    case map
+
+    var id: Self { self }
+
+    var symbol: String {
+        switch self {
+        case .pages: "book.closed"
+        case .board: "scribble.variable"
+        case .map: "point.3.connected.trianglepath.dotted"
+        }
+    }
+
+    var newTitle: String {
+        switch self {
+        case .pages: L("New Notebook")
+        case .board: L("New Board")
+        case .map: L("New Map")
+        }
+    }
+
+    /// In a menu: something opens before it is there.
+    var newItem: String {
+        switch self {
+        case .pages: L("New Notebook…")
+        case .board: L("New Board…")
+        case .map: L("New Map…")
+        }
+    }
+
+    var makeTitle: String {
+        switch self {
+        case .pages: L("Make Notebook")
+        case .board: L("Make Board")
+        case .map: L("Make Map")
+        }
+    }
+
+    var colourTitle: String {
+        switch self {
+        case .pages: L("Cover and Colour")
+        case .board: L("Colour of the Board")
+        case .map: L("Colour of the Map")
+        }
+    }
+
+    var colourItem: String {
+        switch self {
+        case .pages: L("Cover and Colour…")
+        case .board: L("Colour of the Board…")
+        case .map: L("Colour of the Map…")
+        }
+    }
+
+    var about: String {
+        switch self {
+        case .pages: L("You can change the paper of every page later.")
+        case .board: L("A board has no pages. It is one large free paper for ideas, drawings and pieces of slides.")
+        case .map: L("A map starts with one box in the middle. Everything else branches off from it.")
+        }
+    }
+
+    var paper: Notebook { self == .pages ? .new() : .board() }
+}
+
+extension SubjectFile {
+    /// `nil` for a PDF.
+    var kind: NotebookKind? { isMap ? .map : isBoard ? .board : isNotebook ? .pages : nil }
+    var symbol: String { kind?.symbol ?? "doc.richtext" }
+}
+
+extension DocumentModel {
+    /// Says whose cards they are.
+    func cardsTitle(page: Int) -> String {
+        if map != nil { return L("Cards of This Map") }
+        return isBoard ? L("Cards of This Board") : L("Cards of Page \(page + 1)")
+    }
+}

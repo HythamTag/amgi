@@ -28,6 +28,13 @@ struct DocumentContentsSheet: View {
                     results
                 } else {
                     switch tab {
+                    case .pages where model.map != nil:
+                        if let map = model.map {
+                            MapOutline(map: map) { box in
+                                map.choose(box.id)
+                                dismiss()
+                            }
+                        }
                     case .pages where model.isBoard: BoardContents(model: model) { item in
                         model.show(page: item.page, rect: item.rect)
                         dismiss()
@@ -112,7 +119,7 @@ struct DocumentContentsSheet: View {
             List {
                 ForEach(hits) { hit in
                     Button {
-                        model.show(page: hit.page, rect: hit.rect)
+                        if let box = hit.box { model.map?.choose(box) } else { model.show(page: hit.page, rect: hit.rect) }
                         dismiss()
                     } label: {
                         VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
@@ -120,9 +127,12 @@ struct DocumentContentsSheet: View {
                                 .amgiFont(.body)
                                 .foregroundStyle(palette.textPrimary)
                                 .lineLimit(2)
-                            Text("Page \(hit.page + 1)", bundle: .module)
-                                .amgiFont(.caption)
-                                .foregroundStyle(palette.textSecondary)
+                            // A board and a map have only one.
+                            if !model.isBoard {
+                                Text("Page \(hit.page + 1)", bundle: .module)
+                                    .amgiFont(.caption)
+                                    .foregroundStyle(palette.textSecondary)
+                            }
                         }
                     }
                 }

@@ -23,6 +23,8 @@ struct SearchHit: Identifiable, Equatable {
     let page: Int
     let rect: CGRect?
     let text: String
+    /// On a map. It can be folded away, so it has no place of its own.
+    var box: UUID?
 }
 
 /// An open document or notebook: its pages, everything written on them and the
@@ -56,6 +58,8 @@ final class DocumentModel: Identifiable {
     var saveError: String?
     /// Where new cards go first.
     let deckID: DeckID?
+    /// The boxes of a map.
+    private(set) var map: MapModel?
     /// The cards of its pages, when it is in a folder.
     var cards: DocumentCards?
     /// Opens the document that a piece is from.
@@ -114,6 +118,11 @@ final class DocumentModel: Identifiable {
             currentPage = index.lastPage
             target = PageTarget(id: 0, page: index.lastPage)
         }
+        guard index.map != nil, layout.isBoard else { return }
+        map = MapModel(model: self)
+        // On a map the boxes come first, and then the pen.
+        mode = .read
+        updateTools()
     }
 
     private static func layout(of index: WritingIndex, slides: [CGSize]) -> PaperLayout {
@@ -124,7 +133,7 @@ final class DocumentModel: Identifiable {
     var pageCount: Int { layout.pages.count }
     var isNotebook: Bool { index.notebook != nil }
     /// The text of a PDF and typed words. Handwriting has none.
-    var canSearch: Bool { document != nil || index.items.contains { $0.text != nil } }
+    var canSearch: Bool { document != nil || map != nil || index.items.contains { $0.text != nil } }
 
     func key(of page: Int) -> InkKey { index.key(of: page) }
 
@@ -252,6 +261,7 @@ final class DocumentModel: Identifiable {
         chosenItem = nil
         // Every test starts with everything hidden.
         liftedCovers = []
+        map?.setTest(new == .test ? MapTest(of: index.map) : nil)
         updateTools()
     }
 
@@ -441,9 +451,12 @@ final class DocumentModel: Identifiable {
         let typed = index.items.sorted { ($0.page, $0.rect.minY) < ($1.page, $1.rect.minY) }.filter {
             $0.text?.plain.range(of: text, options: [.caseInsensitive, .diacriticInsensitive]) != nil
         }
-        let own = typed.enumerated().map { number, item in
+        let boxes = index.map?.find(text) ?? []
+        let own = boxes.enumerated().map { number, box in
+            SearchHit(id: number, page: 0, rect: nil, text: box.title.isEmpty ? L("No Name") : box.title, box: box.id)
+        } + typed.enumerated().map { number, item in
             let words = (item.text?.plain ?? "").replacingOccurrences(of: "\n", with: " ")
-            return SearchHit(id: number, page: item.page, rect: item.rect, text: words)
+            return SearchHit(id: boxes.count + number, page: item.page, rect: item.rect, text: words)
         }
         guard let document else { return own }
         return own + document.findString(text, withOptions: [.caseInsensitive, .diacriticInsensitive])

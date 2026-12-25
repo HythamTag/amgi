@@ -64,6 +64,9 @@ struct NotebookPage: Codable, Identifiable, Hashable, Sendable {
     /// Only a board has one. A sheet is always as wide as `PaperLayout` says.
     var width: CGFloat?
     var height: CGFloat
+    /// Of a map: the paper that came to the left and above since it was new.
+    /// Everything on it moved by as much.
+    var added: CGSize?
 
     /// Six screens to every side from the middle, where it starts. To the
     /// right and down it grows.

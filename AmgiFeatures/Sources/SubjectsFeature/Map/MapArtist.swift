@@ -1,0 +1,170 @@
+//
+//  MapArtist.swift
+//  SubjectsFeature
+//
+
+import CoreGraphics
+import SwiftUI
+import Theme
+import UIKit
+
+/// A whole map: its boxes as they look, and where they lie.
+struct MapArtist {
+    let map: MindMap
+    let boxes: [UUID: MapBoxDrawing]
+    let plan: MapPlan
+
+    /// - Parameter known: how well someone knows the cards of each box.
+    /// - Parameter covers: in a test, what stands on the closed boxes.
+    init(_ map: MindMap, known: [UUID: MapCards] = [:], covers: [UUID: String] = [:], old: [UUID: MapBoxDrawing] = [:]) {
+        self.map = map
+        var links: [UUID: Int] = [:]
+        for line in map.lines {
+            links[line.from, default: 0] += 1
+            links[line.to, default: 0] += 1
+        }
+        var boxes: [UUID: MapBoxDrawing] = [:], tints: [UUID: FolderTint] = [:]
+        for box in map.rows().map(\.box) {
+            // In reading order the parent has its colour already.
+            let own = box.colourName.flatMap(FolderTint.init(rawValue:)) ?? box.parent.flatMap { tints[$0] } ?? .blue
+            tints[box.id] = own
+            var look = MapBoxLook(title: box.title, parts: map.look.onlyTitles ? [] : box.parts, tint: own, isMiddle: box.parent == nil)
+            if map.look.colours == .known, box.parent != nil { look.tint = (known[box.id]?.known ?? .new).tint }
+            if map.look.showsNumbers {
+                look.numbers = .init(
+                    page: box.slide.map { $0.page + 1 }, cards: known[box.id]?.count ?? box.cards.count, lines: links[box.id] ?? 0,
+                    known: known[box.id]?.known
+                )
+            }
+            look.cover = look.parts.isEmpty ? nil : covers[box.id]
+            let before = old[box.id]
+            boxes[box.id] = before?.look == look ? before : MapBoxDrawing(look)
+        }
+        self.boxes = boxes
+        plan = MapPlan(map, sizes: boxes.mapValues(\.size))
+    }
+
+    /// Below the boxes, in the coordinates of `PaperLayout`.
+    /// - Parameter visible: leaves out what nobody would see.
+    func draw(in context: CGContext, folder: URL?, visible: CGRect? = nil) {
+        context.saveGState()
+        defer { context.restoreGState() }
+        for (id, frame) in plan.frames { drawFrame(frame, tint(of: id)) }
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        for rule in plan.rules {
+            context.addLines(between: rule)
+            context.setStrokeColor(PaperTint.white.color(of: PaperInk.line).cgColor)
+            context.setLineWidth(1)
+            context.strokePath()
+        }
+        for branch in plan.branches {
+            context.addPath(Self.path(branch.points))
+            context.setStrokeColor(Self.line(tint(of: branch.child)).cgColor)
+            context.setLineWidth(Self.lineWidth)
+            context.strokePath()
+        }
+        if map.look.showsLines { for line in map.lines { draw(line, in: context) } }
+        for (id, rect) in plan.rects where visible?.intersects(rect.insetBy(dx: -8, dy: -8)) != false {
+            context.saveGState()
+            context.translateBy(x: rect.minX, y: rect.minY)
+            boxes[id]?.draw(in: context, folder: folder)
+            context.restoreGState()
+        }
+        for (id, place) in plan.folds where map[id]?.isFolded == true { drawCount(map.hidden(below: id), at: place, tint(of: id)) }
+    }
+
+    private func tint(of id: UUID) -> FolderTint { boxes[id]?.look.tint ?? .blue }
+
+    // MARK: Lines
+
+    static let frameCorner: CGFloat = 20
+    private static let wordsCorner: CGFloat = 13
+    static let lineWidth: CGFloat = 2.5
+
+    static func line(_ tint: FolderTint) -> UIColor { UIColor(tint.color(in: .light)).withAlphaComponent(0.7) }
+
+    /// Lines between boxes are grey: they belong to no branch.
+    static var grey: UIColor { UIColor(FolderTint.gray.color(in: .light)) }
+
+    /// With round corners.
+    static func path(_ points: [CGPoint]) -> CGPath {
+        let path = CGMutablePath()
+        guard let first = points.first, let last = points.last else { return path }
+        path.move(to: first)
+        for (number, corner) in points.enumerated().dropFirst().dropLast() {
+            let before = points[number - 1], after = points[number + 1]
+            let room = min(hypot(corner.x - before.x, corner.y - before.y), hypot(after.x - corner.x, after.y - corner.y)) / 2
+            path.addArc(tangent1End: corner, tangent2End: after, radius: min(room, 14))
+        }
+        path.addLine(to: last)
+        return path
+    }
+
+    static func path(_ curve: MapCurve) -> CGPath {
+        let path = CGMutablePath()
+        path.move(to: curve.start)
+        path.addCurve(to: curve.end, control1: curve.first, control2: curve.second)
+        return path
+    }
+
+    static func arrows(_ curve: MapCurve, _ arrow: MapLine.Arrow) -> CGPath {
+        let path = CGMutablePath()
+        let ends: [Bool] = switch arrow {
+        case .none: []
+        case .oneWay: [false]
+        case .bothWays: [false, true]
+        }
+        for atStart in ends {
+            let (one, tip, other) = curve.arrow(atStart: atStart)
+            path.addLines(between: [one, tip, other])
+        }
+        return path
+    }
+
+    private func draw(_ line: MapLine, in context: CGContext) {
+        guard let curve = plan.curves[line.id] else { return }
+        context.saveGState()
+        context.setStrokeColor(Self.grey.cgColor)
+        context.setLineWidth(2)
+        context.addPath(Self.arrows(curve, line.arrow))
+        context.strokePath()
+        context.setLineDash(phase: 0, lengths: [7, 6])
+        context.addPath(Self.path(curve))
+        context.strokePath()
+        context.restoreGState()
+        guard !line.words.isEmpty else { return }
+        let words = NSAttributedString(string: line.words, attributes: [
+            .font: UIFont.systemFont(ofSize: 16, weight: .medium), .foregroundColor: PaperTint.white.color(of: WordTint.black),
+        ])
+        let size = words.size(), area = CGRect(
+            x: curve.middle.x - size.width / 2 - 8, y: curve.middle.y - size.height / 2 - 3, width: size.width + 16, height: size.height + 6
+        )
+        UIColor.white.setFill()
+        UIBezierPath(roundedRect: area, cornerRadius: area.height / 2).fill()
+        words.draw(at: CGPoint(x: area.minX + 8, y: area.minY + 3))
+    }
+
+    // MARK: Frames and numbers
+
+    private func drawFrame(_ frame: CGRect, _ tint: FolderTint) {
+        let color = UIColor(tint.color(in: .light)), shape = UIBezierPath(roundedRect: frame, cornerRadius: Self.frameCorner)
+        color.withAlphaComponent(0.06).setFill()
+        shape.fill()
+        color.withAlphaComponent(0.5).setStroke()
+        shape.lineWidth = 1.5
+        shape.stroke()
+    }
+
+    private func drawCount(_ count: Int, at place: CGPoint, _ tint: FolderTint) {
+        let words = NSAttributedString(string: count.formatted(), attributes: [
+            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .semibold), .foregroundColor: UIColor(tint.color(in: .light)),
+        ])
+        let size = words.size(), side = max(size.width + 12, 26)
+        UIColor.white.setFill()
+        UIBezierPath(
+            roundedRect: CGRect(x: place.x - side / 2, y: place.y - 13, width: side, height: 26), cornerRadius: Self.wordsCorner
+        ).fill()
+        words.draw(at: CGPoint(x: place.x - size.width / 2, y: place.y - size.height / 2))
+    }
+}

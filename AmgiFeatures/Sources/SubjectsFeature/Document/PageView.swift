@@ -19,6 +19,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private(set) var showsInk = false
     var onWritingEnd: (() -> Void)?
     var onOpen: ((Derivation) -> Void)?
+    /// Moves the paper under the finger, and returns how far it went.
+    var onScroll: ((CGPoint) -> CGPoint)?
 
     private let model: DocumentModel
     private let slideView = UIImageView()
@@ -27,6 +29,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private let detailView = UIImageView()
     /// The pattern of a board, instead of a picture of the slide.
     private let boardPaper: BoardPaperView?
+    /// The boxes of a map.
+    private let mapView: MapView?
     /// All the ink of a board in low quality, for a pinch: the canvas covers
     /// little more than the screen.
     private let farInk = UIImageView()
@@ -58,6 +62,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         key = model.key(of: number)
         look = model.look(of: number)
         boardPaper = model.isBoard ? BoardPaperView() : nil
+        mapView = model.map.map { MapView(model: model, map: $0) }
         super.init(frame: .zero)
         clipsToBounds = true
         farInk.isHidden = true
@@ -68,6 +73,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
         for view in [slideView, detailView, boardPaper, farInk, edge, outline].compactMap(\.self) {
             view.isUserInteractionEnabled = false
             addSubview(view)
+        }
+        if let mapView {
+            insertSubview(mapView, belowSubview: farInk)
+            mapView.scroll = { [weak self] in self?.onScroll?($0) ?? .zero }
         }
         canvas.isScrollEnabled = false
         canvas.accessibilityIdentifier = "subjects.page.\(number + 1)"
@@ -125,6 +134,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             canvas.frame = CGRect(x: 0, y: 0, width: min(bounds.width, 100), height: min(bounds.height, 100))
         }
         canvas.setPaper(size: CGSize(width: frame.width / scale, height: frame.height / scale), scale: scale)
+        mapView?.place(scale: scale)
         layoutMarks()
         layoutCovers()
         layoutItems()
@@ -146,6 +156,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         guard let boardPaper, case .paper(let paper) = look.base, scale > 0 else { return }
         boardVisible = visible
         boardPaper.show(paper, scale: scale, pinch: pinch, visible: visible)
+        mapView?.show(visible: visible)
         for (id, view) in items { view.isHidden = id == typedItem || isFar(view) }
         farInk.isHidden = pinch > 0.95
     }
@@ -295,6 +306,14 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
     }
 
+    // MARK: Boxes
+
+    /// Someone who writes can write over them.
+    func show(map: MapShown, isWriting: Bool) {
+        mapView?.isUserInteractionEnabled = !isWriting
+        mapView?.show(map)
+    }
+
     // MARK: Items
 
     /// They lie between the paper and the ink. The chosen one has its frame,
@@ -400,7 +419,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     /// Where someone types, in the coordinates of this page on screen.
     var typingFrame: CGRect? {
-        guard let textView else { return nil }
+        guard let textView else { return mapView?.typingFrame }
         guard let end = textView.selectedTextRange?.end else { return textView.frame }
         let line = textView.caretRect(for: end)
         guard !line.isNull, !line.isInfinite else { return textView.frame }

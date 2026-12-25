@@ -23,15 +23,15 @@ struct PageCardsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
-    private var linked: [NoteID] { cards.pages[page] ?? [] }
+    private var linked: [NoteID] { cards.linked(to: page, in: model) }
     private var guesses: [SlideCard] { cards.guesses[page] ?? [] }
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    CardRows(ids: linked, opened: $opened, removeTitle: L("Take Off This Page")) { note in
-                        Task { await cards.link(note, to: nil, in: model) }
+                    CardRows(ids: linked, opened: $opened, removeTitle: model.map == nil ? L("Take Off This Page") : L("Take Off the Map")) { note in
+                        Task { await cards.takeOff(note, page: page, in: model) }
                     }
                     if linked.isEmpty {
                         Text("No cards yet", bundle: .module)
@@ -47,7 +47,7 @@ struct PageCardsView: View {
                 if !guesses.isEmpty { guessSection }
             }
             .groupedPage()
-            .navigationTitle(model.isBoard ? L("Cards of This Board") : L("Cards of Page \(page + 1)"))
+            .navigationTitle(model.cardsTitle(page: page))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Done")) { dismiss() } }
@@ -66,7 +66,7 @@ struct PageCardsView: View {
         Button {
             isStarting = true
             Task {
-                let deck = await cards.study(page)
+                let deck = await cards.study(linked)
                 isStarting = false
                 guard let deck else { return }
                 dismiss()

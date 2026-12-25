@@ -29,6 +29,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var items: [PageItem] = []
     /// The pages of a notebook. A PDF brings its own.
     var notebook: Notebook?
+    /// The boxes and lines on the free page of a map.
+    var map: MindMap?
     /// What was on screen last on a board.
     var boardView: BoardView?
     /// For links to this document. They still work when it has another name.
@@ -58,6 +60,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
         bookmarks = try values.decodeIfPresent(Set<Int>.self, forKey: .bookmarks) ?? []
         items = try values.decodeIfPresent(Readable<PageItem>.self, forKey: .items)?.elements ?? []
         notebook = try values.decodeIfPresent(Notebook.self, forKey: .notebook)
+        // As with the pages: a map that can't be read is set aside as a whole.
+        map = try values.decodeIfPresent(MindMap.self, forKey: .map)
         boardView = try? values.decode(BoardView.self, forKey: .boardView)
         id = try? values.decode(UUID.self, forKey: .id)
     }
@@ -67,7 +71,7 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var usedFiles: Set<String> {
         let deleted = notebook?.deleted ?? []
         let prints = ((notebook?.pages ?? []) + deleted.map(\.page)).compactMap(\.print?.file)
-        return Set(prints + (items + deleted.flatMap(\.items)).flatMap(\.files))
+        return Set(prints + (items + deleted.flatMap(\.items)).flatMap(\.files) + (map?.boxes.flatMap(\.files) ?? []))
     }
 
     /// In reading order.

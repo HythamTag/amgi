@@ -75,9 +75,9 @@ struct DocumentView: View {
                 .toolbar { toolbar }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active { model.save() }
+            if phase != .active { finish() }
         }
-        .onDisappear { model.save() }
+        .onDisappear(perform: finish)
         .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.notebook?.pages.map(\.id))) {
             await model.cards?.load(for: model)
         }
@@ -92,7 +92,7 @@ struct DocumentView: View {
             }
         }
         .sheet(isPresented: $changesCover) {
-            NotebookSheet(purpose: .cover(name: model.file.name), notebook: model.index.notebook ?? .new()) { _, new in
+            NotebookSheet(kind: model.file.kind ?? .pages, purpose: .cover(name: model.file.name), notebook: model.index.notebook ?? .new()) { _, new in
                 model.changeNotebook {
                     $0.coverName = new.coverName
                     $0.growsByItself = new.growsByItself
@@ -132,7 +132,8 @@ struct DocumentView: View {
         .subjectError(Binding(get: { model.cards?.error }, set: { model.cards?.error = $0 }))
         .overlay(alignment: .bottom) {
             FeedbackToast(feedback: message, onUndo: deletedPages.isEmpty ? nil : { undoDelete() }, onDismiss: { message = nil })
-                .padding(.bottom, AmgiSpacing.xxl)
+                // Above the bar of a map.
+                .padding(.bottom, model.map == nil ? AmgiSpacing.xxl : 88)
         }
         .animation(AmgiMotion.momentum, value: message)
         .task(id: messageID) {
@@ -164,8 +165,14 @@ struct DocumentView: View {
                     : AnyLayout(VStackLayout(spacing: 0))
                 layout {
                     DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent), onLoop: { page, rect, frame in
-                        loopFrame = frame
-                        model.looped(page: page, rect: rect)
+                        guard let map = model.map, model.mode == .read else {
+                            loopFrame = frame
+                            model.looped(page: page, rect: rect)
+                            return
+                        }
+                        // While someone arranges a map, a loop chooses boxes.
+                        model.isLooping = false
+                        map.choose(in: rect)
                     })
                     .popover(
                         item: Binding(get: { model.piece }, set: { model.piece = $0 }),
@@ -173,12 +180,16 @@ struct DocumentView: View {
                     ) { piece in
                         PieceMenu(isOnBoard: model.isBoard, hasWriting: !model.writing(in: piece).isEmpty) { choose($0, for: piece) }
                     }
-                    // On an iPhone the pens lie along the lower edge.
-                    .overlay(alignment: isWide || model.mode != .write ? .bottomTrailing : .topTrailing) {
+                    .modifier(MapChrome(model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) }) {
+                        grant(.source($0))
+                    })
+                    // On an iPhone the pens or the bar of a map lie along the
+                    // lower edge.
+                    .overlay(alignment: isWide || (model.mode != .write && (model.map == nil || sizeClass != .compact)) ? .bottomTrailing : .topTrailing) {
                         if model.isBoard, !model.isLooping { BoardZoomBar(model: model) }
                     }
                     .overlay(alignment: .top) { if model.isLooping { loopHint } }
-                    .overlay(alignment: .top) { if model.mode == .test, !model.isLooping { testHint } }
+                    .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil { testHint } }
                     if let derivation = model.openDerivation {
                         Divider()
                         DerivationPanel(model: model, derivation: derivation) { makeCard(from: derivation) }
@@ -191,7 +202,7 @@ struct DocumentView: View {
     }
 
     private var loopHint: some View {
-        hint(L("Draw a loop around a piece")) {
+        DocumentHint(model.map != nil && model.mode == .read ? L("Draw a loop around the boxes you want") : L("Draw a loop around a piece")) {
             Button(L("Cancel")) { model.isLooping = false }
         }
     }
@@ -200,28 +211,14 @@ struct DocumentView: View {
     @ViewBuilder
     private var testHint: some View {
         if model.index.covers.isEmpty {
-            hint(L("Nothing is covered yet")) {
+            DocumentHint(L("Nothing is covered yet")) {
                 Button(L("Cover a Piece")) { model.isLooping = true }
             }
         } else if !model.liftedCovers.isEmpty {
-            hint(L("\(model.liftedCovers.count) of \(model.index.covers.count) shown")) {
+            DocumentHint(L("\(model.liftedCovers.count) of \(model.index.covers.count) shown")) {
                 Button(L("Hide All Again")) { model.hideAllAgain() }
             }
         }
-    }
-
-    private func hint(_ text: String, @ViewBuilder button: () -> some View) -> some View {
-        HStack(spacing: AmgiSpacing.md) {
-            Text(text)
-                .amgiFont(.bodyEmphasis)
-                .foregroundStyle(palette.textPrimary)
-            button()
-                .amgiFont(.body)
-                .frame(minHeight: 44)
-        }
-        .padding(.horizontal, AmgiSpacing.xl)
-        .amgiMaterial(.regular, in: .capsule)
-        .padding(.top, AmgiSpacing.md)
     }
 
     // MARK: Toolbar
@@ -244,13 +241,13 @@ struct DocumentView: View {
                         .amgiFont(.bodyEmphasis)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
-                    Text(model.isBoard ? L("Board") : L("Page \(model.currentPage + 1) of \(model.pageCount)"))
+                    Text(model.map != nil ? L("Map") : model.isBoard ? L("Board") : L("Page \(model.currentPage + 1) of \(model.pageCount)"))
                         .amgiFont(.micro, .monospacedDigits)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityHint(model.isBoard ? L("Shows what is on this board") : L("Shows all pages"))
+            .accessibilityHint(model.map != nil ? L("Shows all boxes") : model.isBoard ? L("Shows what is on this board") : L("Shows all pages"))
         }
         if sizeClass != .compact {
             ToolbarItem(placement: .principal) {
@@ -287,18 +284,25 @@ struct DocumentView: View {
     }
 
     private func close() {
-        model.save()
+        finish()
         onClose()
     }
 
+    /// Before the document goes away. The timer saves too, but then someone
+    /// may still be typing.
+    private func finish() {
+        model.map?.endNaming()
+        model.save()
+    }
+
     private func cardsLabel(_ cards: DocumentCards) -> some View {
-        let count = cards.pages[model.currentPage]?.count ?? 0
+        let count = cards.linked(to: model.currentPage, in: model).count
         return HStack(spacing: AmgiSpacing.xs) {
             Image(systemName: "rectangle.stack")
             if count > 0 { Text(count, format: .number).monospacedDigit() }
         }
         .accessibilityElement()
-        .accessibilityLabel(model.isBoard ? L("Cards of This Board") : L("Cards of Page \(model.currentPage + 1)"))
+        .accessibilityLabel(model.cardsTitle(page: model.currentPage))
         .accessibilityValue(Text(count, format: .number))
     }
 
@@ -318,7 +322,7 @@ struct DocumentView: View {
 
     private var modePicker: some View {
         Picker(L("Mode"), selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
-            Text("Read", bundle: .module).tag(DocumentMode.read)
+            Text(model.map == nil ? L("Read") : L("Arrange")).tag(DocumentMode.read)
             Text("Write", bundle: .module).tag(DocumentMode.write)
             Text("Test", bundle: .module).tag(DocumentMode.test)
         }
@@ -331,7 +335,7 @@ struct DocumentView: View {
                 modePicker
                 if canAdd { Menu(L("Add"), systemImage: "plus") { newItems } }
                 if model.cards != nil {
-                    Button(model.isBoard ? L("Cards of This Board") : L("Cards of Page \(model.currentPage + 1)"), systemImage: "rectangle.stack") {
+                    Button(model.cardsTitle(page: model.currentPage), systemImage: "rectangle.stack") {
                         showCards()
                     }
                 }
@@ -363,10 +367,8 @@ struct DocumentView: View {
                     Task { await export() }
                 }
                 .disabled(isExporting)
-                if model.isNotebook {
-                    Button(model.isBoard ? L("Colour of the Board…") : L("Cover and Colour…"), systemImage: model.isBoard ? "paintpalette" : "book.closed") {
-                        changesCover = true
-                    }
+                if let kind = model.file.kind {
+                    Button(kind.colourItem, systemImage: kind == .pages ? "book.closed" : "paintpalette") { changesCover = true }
                 }
             }
             if model.isNotebook, !model.isBoard {
@@ -407,7 +409,7 @@ struct DocumentView: View {
     @ViewBuilder
     private var newItems: some View {
         if model.mode == .write {
-            Section(model.isBoard ? L("On This Board") : L("On This Page")) {
+            Section(model.map != nil ? L("On This Map") : model.isBoard ? L("On This Board") : L("On This Page")) {
                 Button(L("Text"), systemImage: "character.textbox") { model.addText() }
                     .accessibilityIdentifier("subjects.add.text")
                 Button(L("Sticky Note"), systemImage: "note.text") { model.addNote() }
@@ -534,10 +536,22 @@ struct DocumentView: View {
         }, for: derivation.page, rect: derivation.rect)
     }
 
+    /// The name of a box is the question, and what is in it the answer.
+    private func makeCard(of box: MapBox) {
+        let maker = CardMakerModel(deckID: model.deckID, box: box, folder: model.folder.url)
+        present(maker, for: 0)
+        guard let cards = model.cards else { return }
+        maker.link = CardPageLink(title: L("Put It in This Box")) { [model] note in
+            guard let map = model.map else { return }
+            map.change { $0.change(box.id) { $0.cards.append(note.rawValue) } }
+            await cards.link(note, to: 0, rect: map.plan.rects[box.id] ?? .null, in: model)
+        }
+    }
+
     /// A sheet can only come once the menu at the loop is gone.
     private func present(_ maker: CardMakerModel, for page: Int, rect: CGRect = .null) {
         if let cards = model.cards {
-            maker.link = CardPageLink(title: model.isBoard ? L("Link to This Board") : L("Link to Page \(page + 1)")) { [model] in
+            maker.link = CardPageLink(title: model.map != nil ? L("Link to This Map") : model.isBoard ? L("Link to This Board") : L("Link to Page \(page + 1)")) { [model] in
                 await cards.link($0, to: page, rect: rect, in: model)
             }
         }
