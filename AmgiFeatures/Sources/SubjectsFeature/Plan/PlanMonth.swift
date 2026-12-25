@@ -41,7 +41,7 @@ struct PlanMonth<Detail: View>: View {
     private func cell(_ day: StudyDay) -> some View {
         let offset = today.days(to: day), isFree = plan.days.free.contains(day)
         let cards = isFree ? nil : numbers.cards(on: offset), tasks = plan.tasks(on: day)
-        let exams = store.subjects.filter { store.settings(of: $0).examDate.map { StudyDay($0) } == day }
+        let exams = store.active.filter { store.settings(of: $0).examDate.map { StudyDay($0) } == day }
         return Button { chosen = day } label: {
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
                 HStack(spacing: AmgiSpacing.xxs) {

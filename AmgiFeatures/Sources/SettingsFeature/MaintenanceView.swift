@@ -62,7 +62,7 @@ struct MaintenanceView: View {
                 }
             }
         }
-        .navigationTitle(L("Maintenance"))
+        .navigationTitle(L("Tidy Up"))
         .navigationBarTitleDisplayMode(.inline)
         .alert(
             L("Reset Everything?"),

@@ -182,6 +182,11 @@ package struct BrowseView: View {
                 .disabled(!model.canUndo)
             }
             Section {
+                Button(L("Check One by One…"), systemImage: "checklist") { destination = .check(model.shownIDs) }
+                    .disabled(model.noteIDs.isEmpty)
+                    .accessibilityIdentifier("browse.check")
+            }
+            Section {
                 Toggle(L("Group by Deck"), systemImage: "rectangle.stack", isOn: $model.isGrouped)
                 Picker(L("Sort By"), selection: $model.sortOrder) {
                     ForEach(NoteSortOrder.allCases, id: \.self) { order in

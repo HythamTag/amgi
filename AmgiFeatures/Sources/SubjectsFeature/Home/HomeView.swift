@@ -19,9 +19,11 @@ package struct HomeView: View {
     private let onImportDeck: () -> Void
     private let onPlan: () -> Void
     private let onUnsorted: () -> Void
+    private let onStorage: () -> Void
     /// Where Settings and the Trash have no place of their own.
     private let onSettings: (() -> Void)?
     private let onTrash: (() -> Void)?
+    private let onPutAway: () -> Void
 
     @State private var model = HomeModel()
     @State private var lastOpened: [LastOpened] = []
@@ -30,6 +32,7 @@ package struct HomeView: View {
     @State private var newTask: PlanTaskDraft?
     @State private var writes = false
     @State private var numbers = PlanNumbers()
+    @State private var isAlmostFull = false
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
 
@@ -37,6 +40,7 @@ package struct HomeView: View {
         store: FolderStore, onStudy: @escaping (DeckID) -> Void,
         onOpenFolder: @escaping (Subject) -> Void, onImportDeck: @escaping () -> Void,
         onPlan: @escaping () -> Void, onUnsorted: @escaping () -> Void,
+        onStorage: @escaping () -> Void, onPutAway: @escaping () -> Void,
         onSettings: (() -> Void)? = nil, onTrash: (() -> Void)? = nil
     ) {
         self.store = store
@@ -45,6 +49,8 @@ package struct HomeView: View {
         self.onImportDeck = onImportDeck
         self.onPlan = onPlan
         self.onUnsorted = onUnsorted
+        self.onStorage = onStorage
+        self.onPutAway = onPutAway
         self.onSettings = onSettings
         self.onTrash = onTrash
     }
@@ -59,7 +65,13 @@ package struct HomeView: View {
     package var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AmgiSpacing.xl) {
-                StorageHint(store: store)
+                if isAlmostFull { StorageHint(onOpen: onStorage) }
+                ForEach(ExamMoment.all(store.active.map { ($0, store.settings(of: $0)) })) { moment in
+                    ExamMomentCard(
+                        moment: moment, store: store, onStudy: onStudy, onOpenFolder: onOpenFolder,
+                        onOpen: { file, subject in perform { opened = try store.open(file, of: subject) } }
+                    )
+                }
                 today
                 if let away = model.away {
                     WelcomeBack(away: away, free: store.plan.days.freeOffsets(), exam: nextExam, store: store)
@@ -67,6 +79,12 @@ package struct HomeView: View {
                 TodayTasks(store: store, onOpen: open, onPlan: onPlan)
                 folders
                 if !lastOpened.isEmpty { recentFiles }
+                if !store.putAway.isEmpty {
+                    Button(L("Put Away: \(L("\(store.putAway.count) folders"))"), systemImage: "archivebox", action: onPutAway)
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("home.putAway")
+                }
                 if let onTrash, store.trashCount > 0 {
                     Button(L("Trash"), systemImage: "trash", action: onTrash)
                         .foregroundStyle(palette.textSecondary)
@@ -108,8 +126,8 @@ package struct HomeView: View {
             if phase == .active { reload() }
         }
         .onChange(of: store.moves) { lastOpened = LastOpened.load(from: store) }
-        .task(id: LoadKey(generation: model.generation, folders: store.subjects, settings: store.settings)) {
-            await model.load(folders: store.subjects, settings: store.settings)
+        .task(id: LoadKey(generation: model.generation, folders: store.active, settings: store.settings)) {
+            await model.load(folders: store.active, settings: store.settings)
         }
         .covers(with: $opened, onClose: reload, onStudy: onStudy)
         .sheet(isPresented: $writes, onDismiss: reload) { QuickNoteSheet(store: store) }
@@ -118,18 +136,17 @@ package struct HomeView: View {
         .planError(store.plan)
     }
 
-    private func open(_ task: PlanTask) {
-        do {
-            opened = try store.open(task)
-        } catch {
-            self.error = error.localizedDescription
-        }
+    private func open(_ task: PlanTask) { perform { opened = try store.open(task) } }
+
+    private func perform(_ work: () throws -> Void) {
+        do { try work() } catch { self.error = error.localizedDescription }
     }
 
     /// Counted from today.
     private var nextExam: Int? { store.examDays.map { StudyDay.today().days(to: $0) }.filter { $0 > 0 }.min() }
 
     private func reload() {
+        isAlmostFull = StorageUse.freeSpace().map { $0 < StorageUse.tight } ?? false
         store.load()
         lastOpened = LastOpened.load(from: store)
     }
@@ -145,7 +162,7 @@ package struct HomeView: View {
                 Text(message)
             } actions: {
                 Button(L("Try Again")) {
-                    Task { await model.load(folders: store.subjects, settings: store.settings) }
+                    Task { await model.load(folders: store.active, settings: store.settings) }
                 }
             }
         } else if model.hasLoaded {
@@ -229,7 +246,7 @@ package struct HomeView: View {
     private var folders: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
             header(L("Folders"))
-            if store.subjects.isEmpty {
+            if store.active.isEmpty {
                 ContentUnavailableView {
                     Label(L("No Folders Yet"), systemImage: "folder")
                 } description: {
@@ -240,7 +257,7 @@ package struct HomeView: View {
                 }
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: AmgiSpacing.lg, alignment: .top)], spacing: AmgiSpacing.lg) {
-                    ForEach(store.subjects) { subject in
+                    ForEach(store.active) { subject in
                         Button { onOpenFolder(subject) } label: {
                             FolderTile(
                                 subject: subject, settings: store.settings(of: subject),

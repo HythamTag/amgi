@@ -19,7 +19,10 @@ package final class FolderStore {
         case rename(Subject)
     }
 
+    /// All folders, also those that were put away.
     package private(set) var subjects: [Subject] = []
+    package var active: [Subject] { subjects.filter { settings[$0.id]?.putAway == nil } }
+    package var putAway: [Subject] { subjects.filter { settings[$0.id]?.putAway != nil } }
     /// Quick notes that wait for a folder, the newest first.
     private(set) var unsorted: [SubjectFile] = []
     package var unsortedCount: Int { unsorted.count }
@@ -204,7 +207,12 @@ package final class FolderStore {
     /// Changes when a folder gets another deck or exam.
     package var examPlansKey: [Subject.ID: Date] { settings.compactMapValues { $0.deckID == nil ? nil : $0.examDate } }
 
-    package var examDays: [StudyDay] { settings.values.compactMap(\.examDate).map { StudyDay($0) } }
+    package var reminderExams: [ReminderExam] {
+        subjects.compactMap { subject in
+            settings[subject.id].flatMap { $0.putAway == nil ? $0.examDate : nil }.map { ReminderExam(subject: subject.name, day: StudyDay($0)) }
+        }
+    }
+    package var examDays: [StudyDay] { active.compactMap { settings[$0.id]?.examDate }.map { StudyDay($0) } }
 
     // MARK: Questions
 

@@ -14,7 +14,7 @@ final class WordSpotlightNotifications: NSObject, UNUserNotificationCenterDelega
     private var generation = 0
     private var notificationTask: Task<Void, Never>?
     private static let notificationIDs = (0..<14).map { "word-spotlight.\($0)" }
-    @ObservationIgnored @Dependency(\.wordSpotlightNotificationClient) private var client
+    @ObservationIgnored @Dependency(\.notificationClient) private var client
 
     func installDelegate() {
         UNUserNotificationCenter.current().delegate = self

@@ -44,7 +44,7 @@ struct ReviewSettingsView: View {
             breakSection
             audioSection
         }
-        .navigationTitle(L("Review"))
+        .navigationTitle(L("While I Study"))
         .navigationBarTitleDisplayMode(.inline)
     }
 

@@ -55,6 +55,10 @@ struct SubjectSettings: Codable, Equatable, Sendable {
     var lectures: ComingLectures?
     /// Pairs of files that look like two versions, but both are wanted.
     var apart: Set<NewVersion.ID>?
+    /// Since when no cards come from this folder. `nil` for one in use.
+    var putAway: Date?
+    /// The exam that someone has already said something about.
+    var lastExam: Date?
 
     /// A colour of a newer version that this one does not know is blue.
     var tint: FolderTint { colorName.flatMap(FolderTint.init(rawValue:)) ?? .blue }

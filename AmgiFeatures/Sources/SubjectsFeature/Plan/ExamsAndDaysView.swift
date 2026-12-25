@@ -70,7 +70,7 @@ struct ExamsAndDaysView: View {
 
     private var exams: some View {
         Section {
-            ForEach(store.subjects.sorted { HomeNumbers.order(store.settings(of: $0).examDate, before: store.settings(of: $1).examDate) }) { subject in
+            ForEach(store.active.sorted { HomeNumbers.order(store.settings(of: $0).examDate, before: store.settings(of: $1).examDate) }) { subject in
                 let settings = store.settings(of: subject)
                 Button { dated = subject } label: {
                     HStack(spacing: AmgiSpacing.md) {
@@ -98,7 +98,7 @@ struct ExamsAndDaysView: View {
         } header: {
             Text("Exams", bundle: .module)
         } footer: {
-            if store.subjects.isEmpty { Text("An exam belongs to a folder. Make a folder first.", bundle: .module) }
+            if store.active.isEmpty { Text("An exam belongs to a folder. Make a folder first.", bundle: .module) }
         }
     }
 

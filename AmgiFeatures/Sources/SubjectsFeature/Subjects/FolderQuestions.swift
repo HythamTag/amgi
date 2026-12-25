@@ -93,6 +93,14 @@ package struct FolderMenuItems: View {
             Button(L("Exam Date…"), systemImage: "calendar") { store.datingExam = subject }
         }
         Section {
+            if store.settings(of: subject).putAway == nil {
+                Button(L("Put Away"), systemImage: "archivebox") { Task { await store.putAway(subject) } }
+                    .accessibilityIdentifier("folder.putAway")
+            } else {
+                Button(L("Bring Back"), systemImage: "arrow.uturn.backward") { Task { await store.bringBack(subject) } }
+            }
+        }
+        Section {
             Button(L("Delete…"), systemImage: "trash", role: .destructive) { store.deleting = subject }
         }
     }
@@ -149,7 +157,10 @@ struct ExamDateSheet: View {
                 }
             }
         }
-        .onAppear { date = store.settings(of: subject).examDate ?? .now }
+        .onAppear {
+            // An exam does not start at 15:43.
+            date = store.settings(of: subject).examDate ?? Calendar.current.dateInterval(of: .hour, for: .now)?.start ?? .now
+        }
     }
 }
 

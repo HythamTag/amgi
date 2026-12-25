@@ -112,7 +112,7 @@ package struct PlanView: View {
             if phase == .active { store.load() }
         }
         .task(id: LoadKey(generation: numbers.generation, settings: store.settings, free: plan.days.free, today: today)) {
-            await numbers.load(folders: store.subjects, settings: store.settings, days: plan.days, today: today)
+            await numbers.load(folders: store.active, settings: store.settings, days: plan.days, today: today)
         }
         .sheet(item: $editing) { TaskSheet(store: store, numbers: numbers, draft: $0) }
         .sheet(isPresented: $showsExams) { ExamsAndDaysView(store: store) }
@@ -202,7 +202,7 @@ struct PlanExamStrip: View {
     @Environment(\.colorScheme) private var scheme
 
     private var exams: [(subject: Subject, date: Date)] {
-        store.subjects.compactMap { subject in
+        store.active.compactMap { subject in
             guard let date = store.settings(of: subject).examDate, HomeNumbers.days(until: date) >= 0 else { return nil }
             return (subject, date)
         }

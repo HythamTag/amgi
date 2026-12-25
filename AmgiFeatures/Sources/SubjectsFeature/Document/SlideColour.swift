@@ -9,16 +9,16 @@ import UIKit
 
 /// What someone chose for the pages of all PDFs. The files stay as they are:
 /// only the screen shows them like this.
-enum SlideColour: String, CaseIterable, Identifiable, Sendable {
+package enum SlideColour: String, CaseIterable, Identifiable, Sendable {
     case white, warm, night
     /// White by day, and night when the iPad is dark.
     case automatic
 
-    static let key = "subjects.slideColour"
+    package static let key = "subjects.slideColour"
 
-    var id: String { rawValue }
+    package var id: String { rawValue }
 
-    var label: String {
+    package var label: String {
         switch self {
         case .white: L("White")
         case .warm: L("Warm")

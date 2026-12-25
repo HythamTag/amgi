@@ -29,6 +29,8 @@ enum BrowseDestination {
     /// An empty set means the whole collection.
     case findReplace(Set<NoteID>)
     case dueDate(Set<NoteID>)
+    /// The list as it is now, one card after the other.
+    case check([NoteID])
     case forget(Set<NoteID>)
     case delete(Set<NoteID>)
 }
@@ -95,6 +97,9 @@ struct BrowsePresentations: ViewModifier {
             .sheet(isPresented: Binding($destination.dueDate)) {
                 let ids = destination?.dueDate ?? []
                 ChangeDateSheet(count: ids.count) { run(.cards(.setDueDate($0)), on: ids) }
+            }
+            .fullScreenCover(isPresented: Binding($destination.check)) {
+                CardCheckView(destination?.check ?? [], model: BrowseModel(), title: model.listTitle)
             }
             .sheet(isPresented: Binding($destination.info)) {
                 if let id = destination?.info { CardInfoSheet(.note(id)) }

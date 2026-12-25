@@ -26,6 +26,7 @@ struct DeckDetailView: View {
     @State private var destination: DeckDetailDestination?
     @State private var newSubdeckName = ""
     @State private var openedCard: NoteID?
+    @State private var checksCards = false
     /// A session Custom Study made, to open once its sheet is gone.
     @State private var newSession: DeckID?
 
@@ -92,6 +93,7 @@ struct DeckDetailView: View {
         .groupedPage()
         .overlay { if !model.hasLoaded { ProgressView() } }
         .navigationDestination(item: $openedCard) { CardPage(id: $0, deck: deck) }
+        .fullScreenCover(isPresented: $checksCards) { CardCheckView(deck: deck) }
         .navigationTitle(title ?? deck.title)
         .toolbar { toolbarContent }
     }
@@ -200,6 +202,12 @@ struct DeckDetailView: View {
                     }
                     Section {
                         Button(L("Custom Study…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
+                    }
+                }
+                if !model.isEmpty {
+                    Section {
+                        Button(L("Check Cards One by One…"), systemImage: "checklist") { checksCards = true }
+                            .accessibilityIdentifier("deck.check")
                     }
                 }
                 Section {

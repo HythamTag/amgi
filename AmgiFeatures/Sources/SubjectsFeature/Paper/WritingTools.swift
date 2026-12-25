@@ -11,10 +11,10 @@ import UIKit
 /// One palette for all paper on screen, so the pen stays the same when the
 /// writing moves from a slide to its derivation.
 @Observable @MainActor
-final class WritingTools {
-    private enum Keys {
+package final class WritingTools {
+    package enum Keys {
         static let showsPalette = "subjects.showsPalette"
-        static let allowsFinger = "subjects.allowsFinger"
+        package static let allowsFinger = "subjects.allowsFinger"
     }
 
     /// Room for the palette below the last line.

@@ -367,47 +367,34 @@ private struct SizeRow: View {
 /// On Home, only when there is hardly any space left: then writing could get
 /// lost.
 struct StorageHint: View {
-    let store: FolderStore
+    let onOpen: () -> Void
 
     @Environment(\.palette) private var palette
-    @State private var free: Int64?
-    @State private var isOpen = false
 
     var body: some View {
-        Group {
-            if let free, free < StorageUse.tight {
-                Button { isOpen = true } label: {
-                    HStack(spacing: AmgiSpacing.md) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(palette.warning)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                            Text("This iPad Is Almost Full", bundle: .module)
-                                .amgiFont(.bodyEmphasis)
-                                .foregroundStyle(palette.textPrimary)
-                            Text("See what takes space, and make room.", bundle: .module)
-                                .amgiFont(.caption)
-                                .foregroundStyle(palette.textSecondary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.forward")
-                            .foregroundStyle(palette.textTertiary)
-                            .accessibilityHidden(true)
-                    }
-                    .padding(AmgiSpacing.md)
-                    .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.card))
-                    .contentShape(.rect)
+        Button(action: onOpen) {
+            HStack(spacing: AmgiSpacing.md) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(palette.warning)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                    Text("This iPad Is Almost Full", bundle: .module)
+                        .amgiFont(.bodyEmphasis)
+                        .foregroundStyle(palette.textPrimary)
+                    Text("See what takes space, and make room.", bundle: .module)
+                        .amgiFont(.caption)
+                        .foregroundStyle(palette.textSecondary)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("home.storage")
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward")
+                    .foregroundStyle(palette.textTertiary)
+                    .accessibilityHidden(true)
             }
+            .padding(AmgiSpacing.md)
+            .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.card))
+            .contentShape(.rect)
         }
-        .onAppear { free = StorageUse.freeSpace() }
-        .sheet(isPresented: $isOpen, onDismiss: { free = StorageUse.freeSpace() }) {
-            NavigationStack {
-                StorageView(store: store) { EmptyView() }
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { isOpen = false } } }
-            }
-        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.storage")
     }
 }

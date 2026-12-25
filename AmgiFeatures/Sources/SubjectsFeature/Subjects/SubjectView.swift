@@ -208,6 +208,7 @@ package struct SubjectView: View {
         switch part {
         case .files:
             List {
+                if settings.putAway != nil { PutAwayRow(store: store, subject: subject) }
                 examSection
                 documentSections
                 marksSection

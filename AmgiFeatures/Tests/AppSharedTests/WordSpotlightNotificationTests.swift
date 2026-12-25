@@ -23,11 +23,11 @@ struct WordSpotlightNotificationTests {
             release.continuation.finish()
         }
         await withDependencies {
-            $0.wordSpotlightNotificationClient.authorizationStatus = { .authorized }
-            $0.wordSpotlightNotificationClient.removeRequests = { ids in
+            $0.notificationClient.authorizationStatus = { .authorized }
+            $0.notificationClient.removeRequests = { ids in
                 pending.withValue { $0.removeAll { ids.contains($0) } }
             }
-            $0.wordSpotlightNotificationClient.addRequest = { request in
+            $0.notificationClient.addRequest = { request in
                 started.continuation.yield()
                 var iterator = release.stream.makeAsyncIterator()
                 await iterator.next()
@@ -53,8 +53,8 @@ struct WordSpotlightNotificationTests {
     func authorizationControlsDelivery(status: UNAuthorizationStatus) async {
         let pending = LockIsolated<[String]>([])
         await withDependencies {
-            $0.wordSpotlightNotificationClient.authorizationStatus = { status }
-            $0.wordSpotlightNotificationClient.addRequest = { request in
+            $0.notificationClient.authorizationStatus = { status }
+            $0.notificationClient.addRequest = { request in
                 let id = request.identifier
                 pending.withValue { $0.append(id) }
                 #expect(request.content.body == "Take a moment for vocabulary.")
@@ -77,7 +77,7 @@ struct WordSpotlightNotificationTests {
 
     @Test func deniedPermissionIsReportedWithoutScheduling() async throws {
         let notifications = withDependencies {
-            $0.wordSpotlightNotificationClient.requestPermission = { false }
+            $0.notificationClient.requestPermission = { false }
         } operation: {
             WordSpotlightNotifications()
         }

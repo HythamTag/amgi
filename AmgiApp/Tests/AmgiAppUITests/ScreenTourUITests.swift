@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 
 /// Walks through the main screens and keeps a picture of each, so that a
@@ -32,7 +33,7 @@ final class ScreenTourUITests: XCTestCase {
         sheet("g-filter", menu: "Filter", item: nil, close: "Done")
 
         open("Settings")
-        for page in ["Sync", "Review", "Card Templates", "Language Learning", "Maintenance", "About Amgi"] {
+        for page in ["Sync", "While I Study", "Card Templates", "Language Learning", "Pencil and Slides", "Backups", "Tidy Up", "Appearance", "About Amgi"] {
             tap(app.buttons[page].firstMatch)
             shot("details-h-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))")
         }
@@ -745,6 +746,107 @@ final class ScreenTourUITests: XCTestCase {
         tap(app.buttons["subjects.more"].firstMatch)
         tap(app.buttons["subjects.slides"].firstMatch)
         shot("cards-8-all", settle: 4)
+    }
+
+    /// The reminder, what takes space, and the pages behind them.
+    func testReminderAndSpace() {
+        launch(.landscapeLeft, .light)
+        open("Settings")
+        tap(app.buttons["settings.reminder"].firstMatch)
+        shot("space-1-reminder-off")
+        let isOn = app.switches["reminder.on"].firstMatch
+        tap(isOn.switches.firstMatch.exists ? isOn.switches.firstMatch : isOn)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        shot("space-2-reminder-on", settle: 3)
+        XCTAssertTrue(app.descendants(matching: .any)["reminder.next"].firstMatch.waitForExistence(timeout: 5))
+        tap(app.buttons["settings.storage"].firstMatch)
+        shot("space-3-overview", settle: 4)
+        tap(app.buttons["storage.videos"].firstMatch)
+        shot("space-4-videos", settle: 2)
+        tap(app.navigationBars.buttons["Files and Space"].firstMatch)
+        tap(app.buttons["storage.oldVersions"].firstMatch)
+        shot("space-5-old-versions", settle: 2)
+    }
+
+    /// Reads cards one after the other: good, later, fix, delete and undo.
+    func testCheckCards() {
+        launch(.landscapeLeft, .light)
+        open("All Cards")
+        tap(app.buttons["More"].firstMatch)
+        tap(app.buttons["browse.check"].firstMatch)
+        shot("check-1-first", settle: 4)
+        tap(app.buttons["check.good"].firstMatch)
+        tap(app.buttons["check.later"].firstMatch)
+        shot("check-2-third", settle: 3)
+        tap(app.buttons["check.fix"].firstMatch)
+        shot("check-3-fix", settle: 3)
+        tapLast("Cancel")
+        tap(app.buttons["check.delete"].firstMatch)
+        shot("check-4-deleted", settle: 2)
+        tap(app.buttons["toast.undo"].firstMatch)
+        shot("check-5-undone", settle: 3)
+        XCUIDevice.shared.orientation = .portrait
+        shot("check-6-portrait", settle: 3)
+        tap(app.buttons["check.close"].firstMatch)
+    }
+
+    /// The day before an exam, the question after it, and a folder that is put
+    /// away and comes back.
+    func testExamDays() {
+        launch(.landscapeLeft, .light)
+        open("Statistics")
+        tap(app.buttons["subjects.more"].firstMatch)
+        tap(app.buttons["Choose Deck…"].firstMatch)
+        tap(app.buttons["Robotics"].firstMatch)
+        setExam(daysFromNow: 1)
+        open("Home")
+        shot("exam-days-1-tomorrow", settle: 4)
+        if app.buttons["exam.lastLook"].firstMatch.waitForExistence(timeout: 5) {
+            tap(app.buttons["exam.lastLook"].firstMatch)
+            shot("exam-days-2-last-look", settle: 5)
+            tap(app.buttons["Close"].firstMatch)
+        } else {
+            XCTFail("No cards for a last look")
+        }
+        open("Statistics")
+        setExam(daysFromNow: 0)
+        open("Home")
+        shot("exam-days-3-over", settle: 3)
+        tap(app.buttons["exam.answer"].firstMatch)
+        shot("exam-days-4-question", settle: 2)
+        tap(app.buttons["afterExam.write"].firstMatch)
+        shot("exam-days-5-asked", settle: 4)
+        tap(app.buttons["Close"].firstMatch)
+        tap(app.buttons["exam.answer"].firstMatch)
+        tap(app.buttons["afterExam.done"].firstMatch)
+        shot("exam-days-6-put-away", settle: 3)
+        tap(app.buttons["home.putAway"].firstMatch)
+        shot("exam-days-7-list", settle: 2)
+        tap(app.buttons["putAway.back"].firstMatch)
+        shot("exam-days-8-back", settle: 3)
+        open("Statistics")
+        tap(app.buttons["subjects.more"].firstMatch)
+        tap(app.buttons["Exam Date…"].firstMatch)
+        tap(app.buttons["Remove Exam Date"].firstMatch)
+        tap(app.buttons["subjects.more"].firstMatch)
+        tap(app.buttons["Take Deck Out"].firstMatch)
+        shot("exam-days-9-folder", settle: 2)
+    }
+
+    /// In the calendar of the open folder. The time is the one of now.
+    private func setExam(daysFromNow days: Int) {
+        tap(app.buttons["subjects.more"].firstMatch)
+        tap(app.buttons["Exam Date…"].firstMatch)
+        let date = Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US")
+        format.dateFormat = "MMMM d"
+        // The next month is behind an arrow.
+        if Calendar.current.component(.day, from: date) == 1, days > 0 { tap(app.buttons["Next Month"].firstMatch) }
+        let day = app.datePickers.buttons.matching(NSPredicate(format: "label ENDSWITH %@", format.string(from: date))).firstMatch
+        if day.waitForExistence(timeout: 5) { day.tap() } else { XCTFail("No day \(format.string(from: date))") }
+        tap(app.buttons["Save"].firstMatch)
     }
 
     private func loop(from start: CGVector, to end: CGVector, picture: String? = nil) {

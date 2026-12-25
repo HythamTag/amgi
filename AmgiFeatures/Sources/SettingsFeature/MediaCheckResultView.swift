@@ -5,21 +5,23 @@
 //  Created by Vladimir Gusev on 29.04.2026.
 //
 
-import SwiftUI
+package import SwiftUI
 import Theme
 import UI
 import AnkiClients
 import AnkiKit
 import Dependencies
 
-struct MediaCheckResultView: View {
+package struct MediaCheckResultView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
     @State private var model = MediaCheckModel()
     @State private var showEmptyTrashConfirm = false
 
-    var body: some View {
+    package init() {}
+
+    package var body: some View {
         Group {
             if model.isLoading {
                 ProgressView()

@@ -9,6 +9,7 @@ package import SwiftUI
 import Theme
 package import AppCore
 import AppShared
+package import SubjectsFeature
 import TemplatesFeature
 import UI
 
@@ -17,6 +18,8 @@ import UI
 package struct SettingsView: View {
     private let onSwitchProfile: (AmgiAccount) async -> Void
     private let onDone: (() -> Void)?
+    private let store: FolderStore
+    @Binding private var request: SettingsRequest?
 
     /// - Parameters:
     ///   - onSwitchProfile: profile switching closes/reopens the collection,
@@ -24,7 +27,13 @@ package struct SettingsView: View {
     ///     that lives in `RootFeature/ProfileSwitching.swift`. Same shape as
     ///     `LibraryView.onSwitchProfile`.
     ///   - onDone: closes the settings where they are a sheet.
-    package init(onSwitchProfile: @escaping (AmgiAccount) async -> Void, onDone: (() -> Void)? = nil) {
+    ///   - request: a page that another place of the app asked to open.
+    package init(
+        store: FolderStore, request: Binding<SettingsRequest?> = .constant(nil),
+        onSwitchProfile: @escaping (AmgiAccount) async -> Void, onDone: (() -> Void)? = nil
+    ) {
+        self.store = store
+        _request = request
         self.onSwitchProfile = onSwitchProfile
         self.onDone = onDone
     }
@@ -42,7 +51,14 @@ package struct SettingsView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .onAppear {
-            if sizeClass == .regular, selection == nil { selection = .appearance }
+            if sizeClass == .regular, selection == nil { selection = .review }
+        }
+        .onChange(of: request, initial: true) { _, new in
+            guard let new else { return }
+            switch new {
+            case .storage: selection = .storage
+            }
+            request = nil
         }
     }
 
@@ -55,20 +71,23 @@ package struct SettingsView: View {
                     row(.profiles, detail: AccountStore.shared.current.displayName)
                     row(.sync)
                 }
-                Section {
-                    row(.appearance, detail: themeName)
+                Section(L("Learning")) {
                     row(.review)
-                    row(.handwriting)
-                        .accessibilityIdentifier("settings.handwriting")
+                    row(.reminder)
                     row(.templates)
                     row(.language)
-                        .accessibilityIdentifier("settings.language")
                 }
-                Section {
+                Section(L("Slides and Writing")) {
+                    row(.paper)
+                    row(.handwriting)
+                }
+                Section(L("Keep It Safe and Tidy")) {
                     row(.backups)
+                    row(.storage)
                     row(.maintenance)
                 }
-                Section {
+                Section(L("App")) {
+                    row(.appearance, detail: themeName)
                     row(.about, detail: appVersion)
                 }
             }
@@ -100,22 +119,26 @@ package struct SettingsView: View {
             }
             .accessibilityElement(children: .combine)
         }
+        .accessibilityIdentifier("settings.\(category)")
     }
 
     // MARK: - Page
 
     @ViewBuilder
     private var page: some View {
-        switch selection ?? .appearance {
+        switch selection ?? .review {
         case .profiles: AccountsSettingsView(onSwitchProfile: onSwitchProfile)
         case .sync: SyncSettingsView()
-        case .appearance: AppearanceSettingsView(manager: .shared)
         case .review: ReviewSettingsView()
-        case .handwriting: HandwritingSettingsView()
+        case .reminder: ReminderSettingsView(store: store)
         case .templates: DeckTemplateListView()
         case .language: LanguageSettingsView()
+        case .paper: PaperSettingsView()
+        case .handwriting: HandwritingSettingsView()
         case .backups: BackupView(username: AccountStore.shared.current.displayName)
+        case .storage: StorageView(store: store) { MediaCheckResultView() }
         case .maintenance: MaintenanceView()
+        case .appearance: AppearanceSettingsView(manager: .shared)
         case .about: AboutView()
         }
     }
@@ -132,23 +155,32 @@ package struct SettingsView: View {
     }
 }
 
+/// A page of the settings that another place of the app opens.
+package enum SettingsRequest: Equatable {
+    case storage
+}
+
 private enum SettingsCategory: Hashable {
     case profiles, sync
-    case appearance, review, handwriting, templates, language
-    case backups, maintenance
-    case about
+    case review, reminder, templates, language
+    case paper, handwriting
+    case backups, storage, maintenance
+    case appearance, about
 
     var title: String {
         switch self {
         case .profiles: L("Profiles")
         case .sync: L("Sync")
-        case .appearance: L("Appearance")
-        case .review: L("Review")
-        case .handwriting: L("Turn Into Type")
+        case .review: L("While I Study")
+        case .reminder: L("Reminder")
         case .templates: L("Card Templates")
         case .language: L("Language Learning")
+        case .paper: L("Pencil and Slides")
+        case .handwriting: L("Turn Into Type")
         case .backups: L("Backups")
-        case .maintenance: L("Maintenance")
+        case .storage: L("Files and Space")
+        case .maintenance: L("Tidy Up")
+        case .appearance: L("Appearance")
         case .about: L("About Amgi")
         }
     }
@@ -157,13 +189,16 @@ private enum SettingsCategory: Hashable {
         switch self {
         case .profiles: "person.crop.circle"
         case .sync: "arrow.triangle.2.circlepath"
-        case .appearance: "paintpalette"
         case .review: "rectangle.on.rectangle"
-        case .handwriting: "pencil.and.scribble"
+        case .reminder: "bell"
         case .templates: "doc.text"
         case .language: "character.book.closed"
+        case .paper: "pencil.tip"
+        case .handwriting: "function"
         case .backups: "clock.arrow.circlepath"
+        case .storage: "internaldrive"
         case .maintenance: "wrench.and.screwdriver"
+        case .appearance: "paintpalette"
         case .about: "info"
         }
     }
@@ -171,10 +206,10 @@ private enum SettingsCategory: Hashable {
     var tone: SettingsTone {
         switch self {
         case .profiles, .about: .accent
-        case .sync, .maintenance, .handwriting: .info
+        case .sync, .maintenance, .handwriting, .storage: .info
         case .appearance, .backups: .mature
-        case .review: .review
-        case .templates: .learning
+        case .review, .paper: .review
+        case .templates, .reminder: .learning
         case .language: .danger
         }
     }
@@ -182,6 +217,6 @@ private enum SettingsCategory: Hashable {
 
 #if DEBUG
 #Preview {
-    SettingsView(onSwitchProfile: { _ in })
+    SettingsView(store: FolderStore(), onSwitchProfile: { _ in })
 }
 #endif

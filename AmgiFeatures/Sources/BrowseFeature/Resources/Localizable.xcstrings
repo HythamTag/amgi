@@ -4442,6 +4442,28 @@
           }
         }
       }
+    },
+    "%lld cards are still open." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card is still open."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards are still open."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -319,6 +319,12 @@ final class BrowseModel {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    /// What the list shows, as a title.
+    var listTitle: String { activeDeck.map { DeckInfo.title(of: $0.name) } ?? activeTag ?? activeState?.title ?? L("All Cards") }
+
+    /// The cards in the order they are on screen.
+    var shownIDs: [NoteID] { isGrouped && !groups.isEmpty ? groups.flatMap(\.noteIDs) : noteIDs }
+
     // MARK: - Query
 
     var searchQuery: String { query(state: activeState) }

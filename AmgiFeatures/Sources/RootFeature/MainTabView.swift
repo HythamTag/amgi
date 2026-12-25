@@ -41,7 +41,7 @@ struct MainTabView: View {
         case home, plan, decks, cards, read, stats, settings
         case folder(Subject.ID)
         /// Quick notes without a folder.
-        case unsorted, trash
+        case unsorted, putAway, trash
     }
 
     @State private var selection: Place = .home
@@ -52,6 +52,8 @@ struct MainTabView: View {
     @State private var homePath = NavigationPath()
     @State private var lastHomeFolder: Subject?
     @State private var showsSettings = false
+    @State private var settingsRequest: SettingsRequest?
+    @AppStorage(StudyReminder.key) private var reminder = Data()
     /// What the exam plans were made with last.
     @State private var plannedLectures: [Subject.ID: ComingLectures]?
 
@@ -93,6 +95,7 @@ struct MainTabView: View {
         .tabViewStyle(.sidebarAdaptable)
         .defaultAdaptableTabBarPlacement(.sidebar)
         .folderQuestions(folders) { folder, old in
+            if sizeClass == .compact, !homePath.isEmpty, folders.putAway.contains(folder) { return openExtra(.putAway) }
             // A new folder opens; a renamed one stays open.
             if old == nil || selection == .folder(old ?? "") || homeFolder?.id == old { open(folder) }
         }
@@ -111,15 +114,20 @@ struct MainTabView: View {
             )
             plannedLectures = lectures
         }
-        .onChange(of: folders.subjects) { _, now in leaveMissingFolders(now) }
+        .task(id: RemindersKey(
+            reminder: reminder, generation: collection.generation, days: folders.plan.days, exams: folders.reminderExams,
+            isActive: scenePhase == .active
+        )) {
+            await StudyReminders().plan(StudyReminder(data: reminder), days: folders.plan.days, exams: folders.reminderExams)
+        }
+        .onChange(of: folders.active) { _, now in leaveMissingFolders(now) }
         .onChange(of: sizeClass) { _, new in
             // The sidebar with the folders is gone, but not the open folder.
             guard new == .compact else { return }
             if case .folder(let id) = selection {
                 selection = .home
                 if let folder = folders.subjects.first(where: { $0.id == id }) { showOnHome(folder) }
-            } else if selection == .unsorted || selection == .trash {
-                let extra = selection == .trash ? Extra.trash : .unsorted
+            } else if let extra = Extra.allCases.first(where: { $0.place == selection }) {
                 selection = .home
                 openExtra(extra)
             } else if selection == .settings {
@@ -140,6 +148,11 @@ struct MainTabView: View {
             HomeView(
                 store: folders, onStudy: onStudy, onOpenFolder: open, onImportDeck: onImport,
                 onPlan: { selection = .plan }, onUnsorted: { openExtra(.unsorted) },
+                onStorage: {
+                    settingsRequest = .storage
+                    openSettings()
+                },
+                onPutAway: { openExtra(.putAway) },
                 onSettings: sizeClass == .compact ? { openSettings() } : nil,
                 onTrash: sizeClass == .compact ? { openExtra(.trash) } : nil
             )
@@ -149,16 +162,23 @@ struct MainTabView: View {
     }
 
     /// On iPhone they open on top of Home, as the folders do.
-    private enum Extra: Hashable {
-        case unsorted, trash
+    private enum Extra: Hashable, CaseIterable {
+        case unsorted, putAway, trash
 
-        var place: Place { self == .unsorted ? .unsorted : .trash }
+        var place: Place {
+            switch self {
+            case .unsorted: .unsorted
+            case .putAway: .putAway
+            case .trash: .trash
+            }
+        }
     }
 
     @ViewBuilder
     private func extraPage(_ extra: Extra) -> some View {
         switch extra {
         case .unsorted: UnsortedView(store: folders, onStudy: onStudy)
+        case .putAway: PutAwayView(store: folders)
         case .trash: TrashView(store: folders)
         }
     }
@@ -170,7 +190,7 @@ struct MainTabView: View {
     }
 
     private func settings(onDone: (() -> Void)?) -> some View {
-        SettingsView(onSwitchProfile: { await switchProfile(to: $0) }, onDone: onDone)
+        SettingsView(store: folders, request: $settingsRequest, onSwitchProfile: { await switchProfile(to: $0) }, onDone: onDone)
     }
 
     private func openSettings() {
@@ -180,7 +200,7 @@ struct MainTabView: View {
     @TabContentBuilder<Place>
     private var folderSection: some TabContent<Place> {
         TabSection {
-            ForEach(folders.subjects) { subject in
+            ForEach(folders.active) { subject in
                 Tab(subject.name, systemImage: "folder", value: Place.folder(subject.id)) {
                     NavigationStack { folderPage(subject) }
                 }
@@ -190,6 +210,15 @@ struct MainTabView: View {
                 NavigationStack { extraPage(.unsorted) }
             }
             .badge(folders.unsortedCount)
+            if !folders.putAway.isEmpty {
+                Tab(L("Put Away"), systemImage: "archivebox", value: Place.putAway) {
+                    NavigationStack {
+                        extraPage(.putAway).navigationDestination(for: Subject.self) { folderPage($0) }
+                    }
+                    // A folder that is open here can come back, or get another name.
+                    .id(folders.putAway.map(\.id))
+                }
+            }
             Tab(L("Trash"), systemImage: "trash", value: Place.trash) {
                 NavigationStack { extraPage(.trash) }
             }
@@ -226,6 +255,15 @@ struct MainTabView: View {
         let isActive: Bool
     }
 
+    /// The number of cards in a reminder is only right until the next round.
+    private struct RemindersKey: Equatable {
+        let reminder: Data
+        let generation: Int
+        let days: StudyDays
+        let exams: [ReminderExam]
+        let isActive: Bool
+    }
+
     private func open(_ subject: Subject) {
         if sizeClass == .compact {
             selection = .home
@@ -251,5 +289,6 @@ struct MainTabView: View {
     private func leaveMissingFolders(_ now: [Subject]) {
         if let homeFolder, !now.contains(homeFolder) { homePath = NavigationPath() }
         if case .folder(let id) = selection, !now.contains(where: { $0.id == id }) { selection = .home }
+        if selection == .putAway, folders.putAway.isEmpty { selection = .home }
     }
 }

@@ -26,12 +26,14 @@ package struct CatchUp {
 
     /// The cards that should have come before today; those that will be
     /// forgotten first come first.
-    package func cards() async throws -> [CardID] {
-        let all = try await cardClient.search(Self.waiting)
+    /// - Parameter deck: only those in this deck.
+    package func cards(of deck: DeckInfo? = nil) async throws -> [CardID] {
+        let waiting = [deck.map { DeckSearch.term($0.name) }, Self.waiting].compactMap(\.self).joined(separator: " ")
+        let all = try await cardClient.search(waiting)
         guard all.count > 1 else { return all }
         var result: [CardID] = [], taken: Set<CardID> = []
         for part in Self.remembered.map({ "prop:r<\($0)" }) + Self.intervals.map({ "prop:ivl<\($0)" }) {
-            for card in try await cardClient.search("\(Self.waiting) \(part)") where taken.insert(card).inserted { result.append(card) }
+            for card in try await cardClient.search("\(waiting) \(part)") where taken.insert(card).inserted { result.append(card) }
             if result.count >= all.count { break }
         }
         return result + all.filter { !taken.contains($0) }

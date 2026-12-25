@@ -6606,6 +6606,72 @@
           }
         }
       }
+    },
+    "%lld cards are left for today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card is left for today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards are left for today"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "At least %lld cards wait for you" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "At least %lld card waits for you"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "At least %lld cards wait for you"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "exam in %lld days" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "exam tomorrow"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "exam in %lld days"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
