@@ -17,7 +17,12 @@ public protocol CardSlideProviding {
     /// - Parameters:
     ///   - isRevealed: a slide can give the answer away, so it waits.
     ///   - isCovering: set while the whole document covers the study screen.
-    func panel(note: NoteID, isRevealed: Bool, isCovering: Binding<Bool>, onClose: @escaping () -> Void) -> AnyView
+    ///   - isMissing: set while a card has no slide. The panel is only a line
+    ///     then, and the card can have its room. `nil` where there is no card
+    ///     beside it.
+    func panel(
+        note: NoteID, isRevealed: Bool, isCovering: Binding<Bool>, isMissing: Binding<Bool>?, onClose: @escaping () -> Void
+    ) -> AnyView
 }
 
 public extension EnvironmentValues {

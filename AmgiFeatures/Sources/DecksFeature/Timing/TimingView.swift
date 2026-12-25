@@ -312,7 +312,7 @@ struct TimingView: View {
             } label: {
                 if model.isSaving { ProgressView() } else { Text("Save", bundle: .module) }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.amgiProminent)
             .disabled(model.isSaving)
             .accessibilityIdentifier("timing.save")
         }

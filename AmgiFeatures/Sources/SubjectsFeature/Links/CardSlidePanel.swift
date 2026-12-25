@@ -21,9 +21,9 @@ package struct SubjectCardSlides: CardSlideProviding {
     }
 
     package func panel(
-        note: NoteID, isRevealed: Bool, isCovering: Binding<Bool>, onClose: @escaping () -> Void
+        note: NoteID, isRevealed: Bool, isCovering: Binding<Bool>, isMissing: Binding<Bool>?, onClose: @escaping () -> Void
     ) -> AnyView {
-        AnyView(CardSlidePanel(note: note, isRevealed: isRevealed, isCovering: isCovering, onClose: onClose))
+        AnyView(CardSlidePanel(note: note, isRevealed: isRevealed, isCovering: isCovering, isMissing: isMissing, onClose: onClose))
     }
 }
 
@@ -146,6 +146,7 @@ private struct CardSlidePanel: View {
     let note: NoteID
     let isRevealed: Bool
     @Binding var isCovering: Bool
+    let isMissing: Binding<Bool>?
     let onClose: () -> Void
 
     @State private var model = CardSlideModel()
@@ -158,25 +159,59 @@ private struct CardSlidePanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            bar
-            Divider()
-            ZStack {
-                pages
-                if isShown { state } else { waiting }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if isShown, case .guesses(let places) = model.slide { question(places.count) }
+            if isMissing?.wrappedValue == true {
+                missingLine
+            } else {
+                bar
+                Divider()
+                ZStack {
+                    pages
+                    if isShown { state } else { waiting }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if isShown, case .guesses(let places) = model.slide { question(places.count) }
+                }
             }
         }
         .background(palette.background)
         .task(id: note) { await model.load(note) }
         .onDisappear { model.document?.save() }
         .onChange(of: opened == nil) { _, isClosed in isCovering = !isClosed }
+        .onChange(of: hasSlide) { _, new in
+            // While the next one is looked for, the room stays as it is.
+            if let new { isMissing?.wrappedValue = !new }
+        }
         .covers(with: $opened, onClose: returnFromDocument)
         .subjectError($model.error)
     }
 
     // MARK: Bar
+
+    private var hasSlide: Bool? {
+        switch model.slide {
+        case nil: nil
+        case .page, .guesses: true
+        case .noSlide, .unknown, .noFolder: false
+        }
+    }
+
+    /// One line instead of half a screen with nothing in it.
+    private var missingLine: some View {
+        HStack(spacing: AmgiSpacing.lg) {
+            Text("No slide for this card", bundle: .module)
+                .amgiFont(.caption)
+                .foregroundStyle(palette.textSecondary)
+            Spacer(minLength: 0)
+            documentsMenu
+            Button(L("Close"), systemImage: "xmark", action: onClose)
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .padding(.horizontal, AmgiSpacing.lg)
+        .background(palette.surface)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("slide.missing")
+    }
 
     private var bar: some View {
         HStack(spacing: AmgiSpacing.md) {
@@ -310,7 +345,7 @@ private struct CardSlidePanel: View {
                     .accessibilityIdentifier("slide.another")
             }
             Button(L("Link to Page \((model.document?.currentPage ?? 0) + 1)")) { model.linkShownPage() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("slide.link")
         }
         .padding(AmgiSpacing.md)

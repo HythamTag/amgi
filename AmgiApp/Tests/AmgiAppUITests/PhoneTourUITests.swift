@@ -9,7 +9,7 @@ final class PhoneTourUITests: TourCase {
         shot("phone-1-home", settle: 3)
         app.swipeUp()
         shot("phone-2-home-below")
-        for place in ["Plan", "All Cards", "Stats", "Decks"] where app.tabBars.buttons[place].firstMatch.exists {
+        for place in ["Plan", "Stats", "Decks", "All Cards"] {
             open(place)
             shot("phone-3-\(place.lowercased())", settle: 3)
         }

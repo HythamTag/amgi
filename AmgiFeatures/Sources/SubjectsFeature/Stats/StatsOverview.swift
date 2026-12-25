@@ -59,9 +59,9 @@ package struct StatsOverview<Charts: View>: View {
         .refreshable { await load() }
         .navigationDestination(for: Place.self) { place in
             switch place {
-            case .charts: charts()
+            case .charts: charts().sideMenuButton()
             case .deck(let deck, let name, let part):
-                DeckPartView(deck: deck, title: name, part: part).deckPages(actions)
+                DeckPartView(deck: deck, title: name, part: part).deckPages(actions).sideMenuButton()
             }
         }
         .sheet(item: $day, onDismiss: runAfterSheet) { day in

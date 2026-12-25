@@ -64,7 +64,7 @@ struct TemplatePicker: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("paper.template.change")
                 Button(L("Add as a New Page")) { use { add($0) } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .accessibilityIdentifier("paper.template.add")
             }
             .disabled(choice == nil)

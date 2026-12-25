@@ -151,11 +151,11 @@ private struct CardExamWriting: View {
             .accessibilityIdentifier("exam.mark")
             if run.open + 1 < run.exam.questions.count {
                 Button(L("Next")) { run.go(to: run.open + 1) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .accessibilityIdentifier("exam.next")
             } else {
                 Button(L("Hand In")) { asksToHandIn = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
             }
         }
         .buttonBorderShape(.capsule)
@@ -210,7 +210,7 @@ private struct QuestionRail: View {
                 .amgiFont(.bodyEmphasis, .monospacedDigits)
                 .foregroundStyle(isOpen ? palette.onAccent : isAnswered ? palette.positive : palette.textPrimary)
                 .frame(width: 44, height: 44)
-                .background(isOpen ? palette.accent : isAnswered ? palette.positive.opacity(0.15) : palette.surfaceElevated, in: .circle)
+                .background(isOpen ? palette.accentFill : isAnswered ? palette.positive.opacity(0.15) : palette.surfaceElevated, in: .circle)
                 .overlay(alignment: .topTrailing) {
                     if question.isMarked { Circle().fill(palette.warning).frame(width: 10, height: 10) }
                 }
@@ -256,7 +256,7 @@ private struct HandInSheet: View {
                 Button(L("Go Back")) { dismiss() }
                     .buttonStyle(.bordered)
                 Button(L("Hand In")) { end(isStopped: false) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .accessibilityIdentifier("exam.handIn.yes")
             }
             .controlSize(.large)

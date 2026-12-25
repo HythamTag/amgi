@@ -194,7 +194,7 @@ struct TypeSheet: View {
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("type.keep")
             Button(L("Replace My Writing")) { finish(keeps: false) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("type.replace")
         }
         .controlSize(.large)

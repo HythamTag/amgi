@@ -30,6 +30,7 @@ struct CardMakerSheet: View {
                         .accessibilityIdentifier("subjects.card.added")
                         .groupedRows()
                 }
+                if !model.hasPicture { Section { kinds }.groupedRows() }
                 questionSection
                 answerSection
                 deckSection
@@ -85,7 +86,6 @@ struct CardMakerSheet: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 80, maxHeight: 240)
             }
-            if !model.hasPicture { kinds(L("Question"), \.questionKind).accessibilityIdentifier("subjects.card.question.kind") }
             if model.hasPicture || model.questionKind == .typed {
                 TextField(model.hasPicture ? L("Add words to the question") : L("What should be asked?"), text: $model.questionText, axis: .vertical)
                     .accessibilityIdentifier("subjects.card.question")
@@ -98,17 +98,19 @@ struct CardMakerSheet: View {
         .groupedRows()
     }
 
-    private func kinds(_ title: String, _ side: ReferenceWritableKeyPath<CardMakerModel, CardMakerModel.AnswerKind>) -> some View {
-        Picker(title, selection: Binding(get: { model[keyPath: side] }, set: { model.choose($0, for: side) })) {
+    /// One choice for the whole card.
+    private var kinds: some View {
+        Picker(L("Pen or Keyboard"), selection: Binding(get: { model.answerKind }, set: { model.choose($0) })) {
             Text("Write", bundle: .module).tag(CardMakerModel.AnswerKind.written)
             Text("Type", bundle: .module).tag(CardMakerModel.AnswerKind.typed)
         }
         .pickerStyle(.segmented)
+        .accessibilityIdentifier("subjects.card.kind")
     }
 
     private var answerSection: some View {
         Section {
-            kinds(L("Answer"), \.answerKind).accessibilityIdentifier("subjects.card.answer.kind")
+            if model.hasPicture { kinds }
             switch model.answerKind {
             case .written:
                 PenTextField(pen: model.answerPen, tools: tools, height: 320)

@@ -10,17 +10,24 @@ import AppShared
 import Theme
 import UI
 
-/// The decks as an outline, with the selected deck beside it. On iPhone the
-/// deck opens on top of the list.
-package struct LibraryView: View {
+/// What the list of decks can open.
+package enum LibraryPlace: Hashable {
+    case allCards
+    case deck(DeckID)
+}
+
+/// Everything about cards in one place: all of them, and below the decks as
+/// an outline. What is selected stands beside the list; on iPhone it opens on
+/// top of it.
+package struct LibraryView<AllCards: View>: View {
     private let actions: LibraryActions
+    private let allCards: AllCards
     private let onSwitchProfile: (AmgiAccount) async -> Void
     private let onSync: () -> Void
     private let onImport: () -> Void
 
     @State private var model = LibraryModel()
-    @State private var selection: DeckID?
-    @State private var searchText = ""
+    @Binding private var selection: LibraryPlace?
     @State private var isCreating = false
     @State private var renaming: DeckTreeNode?
     @State private var deleting: DeckTreeNode?
@@ -28,12 +35,17 @@ package struct LibraryView: View {
     @SceneStorage("library.expandedDecks") private var expandedDecks = ""
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    /// - Parameter allCards: the page with every card. It has its own navigation.
     package init(
+        selection: Binding<LibraryPlace?>,
         onSwitchProfile: @escaping (AmgiAccount) async -> Void,
         onSync: @escaping () -> Void,
         onImport: @escaping () -> Void,
-        actions: LibraryActions
+        actions: LibraryActions,
+        @ViewBuilder allCards: () -> AllCards
     ) {
+        _selection = selection
+        self.allCards = allCards()
         self.onSwitchProfile = onSwitchProfile
         self.onSync = onSync
         self.onImport = onImport
@@ -41,23 +53,23 @@ package struct LibraryView: View {
     }
 
     package var body: some View {
-        NavigationSplitView {
+        // The list always stands beside the deck; the only button for a side
+        // is the one of the menu.
+        NavigationSplitView(columnVisibility: .constant(.all)) {
             sidebar
         } detail: {
-            NavigationStack {
-                detail.deckPages(actions)
-            }
-                // A new selection starts at its own page, not inside the
-                // subdeck that was open before.
-                .id(selection)
+            // The list beside it has the button for the menu.
+            detail.environment(\.sideMenu, nil)
         }
         .navigationSplitViewStyle(.balanced)
         .environment(\.libraryActions, actions)
         .task(id: model.generation) {
             await model.load()
-            // Beside the list there is always a deck; on its own the list
+            // Beside the list there is always something; on its own the list
             // comes first.
-            if sizeClass == .regular, selection.flatMap(model.deck) == nil { selection = model.decks.first?.id }
+            if sizeClass == .regular, model.phase == .loaded, chosenDeck == nil, selection != .allCards {
+                selection = model.decks.first.map { .deck($0.id) }
+            }
         }
         .sheet(isPresented: $isCreating) {
             CreateDeckSheet { isCreating = false }
@@ -72,23 +84,26 @@ package struct LibraryView: View {
 
     private var sidebar: some View {
         List(selection: $selection) {
-            if searchText.isEmpty {
+            if !model.decks.isEmpty {
+                NavigationLink(value: LibraryPlace.allCards) {
+                    Label(L("All Cards"), systemImage: "rectangle.and.text.magnifyingglass")
+                }
+                .accessibilityIdentifier("library.all")
+            }
+            Section(L("Decks")) {
                 ForEach(model.decks) { deck in
                     DeckOutline(deck: deck, expanded: expanded, rename: { renaming = $0 }, delete: { deleting = $0 })
-                }
-            } else {
-                ForEach(model.matches(searchText)) { deck in
-                    DeckLink(deck: deck, showsPath: true, rename: { renaming = $0 }, delete: { deleting = $0 })
                 }
             }
         }
         .listStyle(.sidebar)
         .overlay { listState }
         .refreshable { await model.load() }
-        .searchable(text: $searchText, prompt: L("Search decks"))
-        .navigationTitle(L("Decks"))
+        .navigationTitle(L("Cards"))
         .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 420)
+        .toolbar(removing: .sidebarToggle)
         .toolbar { toolbarContent }
+        .sideMenuButton()
     }
 
     /// Why the list is empty, and what to do about it.
@@ -111,11 +126,9 @@ package struct LibraryView: View {
             } description: {
                 Text("Import a deck file, or make your own deck and add cards to it.", bundle: .module)
             } actions: {
-                Button(L("Import Deck…"), action: onImport).buttonStyle(.borderedProminent)
+                Button(L("Import Deck…"), action: onImport).buttonStyle(.amgiProminent)
                 Button(L("New Deck…")) { isCreating = true }
             }
-        case .loaded where !searchText.isEmpty && model.matches(searchText).isEmpty:
-            ContentUnavailableView.search(text: searchText)
         case .loaded:
             EmptyView()
         }
@@ -135,9 +148,11 @@ package struct LibraryView: View {
                 ProfilePickerMenu(onSwitch: onSwitchProfile)
             }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button(L("Sync"), systemImage: "arrow.triangle.2.circlepath", action: onSync)
-                .keyboardShortcut("r", modifiers: .command)
+        // On iPad the menu at the side has it.
+        if sizeClass == .compact {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(L("Sync"), systemImage: "arrow.triangle.2.circlepath", action: onSync)
+            }
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
@@ -151,13 +166,28 @@ package struct LibraryView: View {
 
     // MARK: - Page
 
+    private var chosenDeck: DeckTreeNode? {
+        if case .deck(let id) = selection { model.deck(id) } else { nil }
+    }
+
     @ViewBuilder
     private var detail: some View {
-        if let deck = selection.flatMap(model.deck) {
-            DeckPage(deck: deck.asDeckInfo)
-                .id(deck.fullName)
-        } else if model.phase == .loaded, !model.decks.isEmpty {
-            ContentUnavailableView(L("Choose a Deck"), systemImage: "rectangle.stack")
+        if selection == .allCards {
+            allCards
+        } else {
+            NavigationStack {
+                Group {
+                    if let deck = chosenDeck {
+                        DeckPage(deck: deck.asDeckInfo).id(deck.fullName)
+                    } else if model.phase == .loaded, !model.decks.isEmpty {
+                        ContentUnavailableView(L("Choose a Deck"), systemImage: "rectangle.stack")
+                    }
+                }
+                .deckPages(actions)
+            }
+            // A new selection starts at its own page, not inside the subdeck
+            // that was open before.
+            .id(selection)
         }
     }
 }
@@ -194,25 +224,15 @@ private struct DeckOutline: View {
 }
 
 private struct DeckLink: View {
-    @Environment(\.palette) private var palette
     @Environment(\.libraryActions) private var actions
     let deck: DeckTreeNode
-    var showsPath = false
     let rename: (DeckTreeNode) -> Void
     let delete: (DeckTreeNode) -> Void
 
     var body: some View {
-        NavigationLink(value: deck.id) {
+        NavigationLink(value: LibraryPlace.deck(deck.id)) {
             Label {
-                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                    Text(deck.name).lineLimit(2)
-                    if showsPath, let path {
-                        Text(path)
-                            .amgiFont(.caption)
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(1)
-                    }
-                }
+                Text(deck.name).lineLimit(2)
             } icon: {
                 Image(systemName: deck.isFiltered ? "line.3.horizontal.decrease.circle" : "rectangle.stack")
             }
@@ -233,11 +253,6 @@ private struct DeckLink: View {
                 Button(L("Delete…"), systemImage: "trash", role: .destructive) { delete(deck) }
             }
         }
-    }
-
-    private var path: String? {
-        let parents = deck.fullName.components(separatedBy: "::").dropLast()
-        return parents.isEmpty ? nil : parents.joined(separator: " › ")
     }
 }
 

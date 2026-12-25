@@ -49,7 +49,7 @@ struct ExamMomentCard: View {
         ) {
             if !weakest.isEmpty {
                 Button(L("Look at \(weakest.count) Cards"), systemImage: "play.fill") { study() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .disabled(isStarting)
                     .accessibilityIdentifier("exam.lastLook")
             }
@@ -68,7 +68,7 @@ struct ExamMomentCard: View {
             L("Write down what was asked while you still know it. Then choose what happens with the subject.")
         ) {
             Button(L("Answer…")) { asks = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("exam.answer")
             Button(L("Not Now")) { later = moment.id + today }
                 .buttonStyle(.bordered)

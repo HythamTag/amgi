@@ -43,7 +43,7 @@ package struct FeedbackToast: View {
             .foregroundStyle(palette.onAccent)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(palette.accent, in: Capsule())
+            .background(palette.accentFill, in: Capsule())
             .buttonStyle(.pressScale)
             .padding(.bottom, 24)
             .transition(AmgiMotion.slide(from: .bottom))

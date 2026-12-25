@@ -161,6 +161,7 @@ struct ReviewCardArea: View {
                             .frame(maxWidth: .infinity, minHeight: ReviewControl.labelHeight)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(palette.accentFill)
                     .buttonBorderShape(.roundedRectangle(radius: AmgiRadius.control))
                     .keyboardShortcut(keyboardActive ? KeyboardShortcut(.space, modifiers: []) : nil)
                 }

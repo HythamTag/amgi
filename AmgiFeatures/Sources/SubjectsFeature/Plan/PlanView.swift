@@ -295,7 +295,7 @@ struct LeftOverBanner: View {
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("plan.leaveOut")
             Button(L("Move to Today")) { plan.move(left, to: today) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("plan.moveToToday")
         }
         .buttonBorderShape(.capsule)

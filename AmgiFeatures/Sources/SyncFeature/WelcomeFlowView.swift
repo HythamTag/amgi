@@ -336,7 +336,7 @@ private struct IntervalVisual: View {
 
     private func dot(diameter: CGFloat) -> some View {
         Circle()
-            .fill(palette.accent)
+            .fill(palette.accentFill)
             .frame(width: diameter, height: diameter)
     }
 

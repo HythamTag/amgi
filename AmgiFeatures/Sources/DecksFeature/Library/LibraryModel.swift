@@ -55,15 +55,6 @@ final class LibraryModel {
         decks.find(id)
     }
 
-    func matches(_ text: String) -> [DeckTreeNode] {
-        func search(_ nodes: [DeckTreeNode]) -> [DeckTreeNode] {
-            nodes.flatMap { node in
-                (node.fullName.localizedStandardContains(text) ? [node] : []) + search(node.children)
-            }
-        }
-        return search(decks)
-    }
-
     func delete(_ id: DeckID) async {
         do {
             store.apply(try await deckClient.delete(id))

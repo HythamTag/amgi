@@ -182,6 +182,7 @@ package struct CardCheckView: View {
                 Label(L("Good"), systemImage: "checkmark").frame(maxWidth: sizeClass == .compact ? nil : 200)
             }
             .buttonStyle(.borderedProminent)
+            .tint(palette.accentFill)
             .keyboardShortcut(.return, modifiers: [])
             .accessibilityIdentifier("check.good")
         }

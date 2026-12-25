@@ -18,6 +18,10 @@ final class InkCanvasView: PKCanvasView {
 
     override var undoManager: UndoManager? { history }
 
+    // The canvas is the first responder for the pens only.
+    private let noKeyboard = UIView()
+    override var inputView: UIView? { noKeyboard }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         onWindowChange?()
@@ -85,7 +89,10 @@ final class InkCanvasDriver: NSObject {
         canvas.overrideUserInterfaceStyle = state.style
         canvas.isHidden = !state.isVisible
         if old?.generation != state.generation { reload() }
-        if old?.showsPalette != state.showsPalette || old?.style != state.style { updatePalette() }
+        guard old?.showsPalette != state.showsPalette || old?.style != state.style else { return }
+        // SwiftUI is in the middle of an update here. Who gets the keyboard can
+        // only change after it: before, both would wait for each other.
+        Task { [weak self] in self?.updatePalette() }
     }
 
     private func reload() {

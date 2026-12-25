@@ -50,7 +50,7 @@ struct ImageOcclusionMaskSummaryCard: View {
                 Button(action: action) {
                     Text("Edit", bundle: .module)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .controlSize(.small)
             }
         }

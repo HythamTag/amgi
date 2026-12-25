@@ -62,7 +62,6 @@ struct PaletteContrastTests {
         for (label, scheme) in [("light", theme.light), ("dark", theme.dark)] {
             let palette = scheme.toPalette()
             let chips = [
-                ("selected", palette.onAccent, scheme.accentHex),
                 ("browse", palette.textPrimary, scheme.surfaceHex),
                 ("imageOcclusion", palette.textPrimary, scheme.surfaceElevatedHex),
             ]
@@ -74,6 +73,11 @@ struct PaletteContrastTests {
                 )
                 #expect(ratio >= 4.5, "\(theme.id).\(label).\(chip) on \(fill) is \(ratio):1")
             }
+            // White letters, also at night, as on every other blue button.
+            let ground = palette.accentFill.resolve(in: EnvironmentValues())
+            let light = 0.2126 * ground.linearRed + 0.7152 * ground.linearGreen + 0.0722 * ground.linearBlue
+            #expect(palette.onAccent == .white)
+            #expect(1.05 / (light + 0.05) >= 4.5, "\(theme.id).\(label): white on the accent")
         }
     }
 

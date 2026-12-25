@@ -25,8 +25,11 @@ private struct ThemedRootModifier: ViewModifier {
     @Environment(\.colorScheme) private var systemScheme
 
     func body(content: Content) -> some View {
+        let palette = manager.palette(for: systemScheme)
         content
-            .environment(\.palette, manager.palette(for: systemScheme))
+            .environment(\.palette, palette)
+            // One blue: without this, buttons would have the one of the system.
+            .tint(palette.accent)
             .preferredColorScheme(preferredScheme)
     }
 

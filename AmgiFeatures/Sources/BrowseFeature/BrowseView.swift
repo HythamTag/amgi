@@ -13,9 +13,8 @@ package import AnkiKit
 import Theme
 import SwiftUINavigation
 
-/// Every card in the collection: the list on the left, the selected card on
-/// the right. As a table the list has the whole width, and the card opens on
-/// top of it, as on iPhone.
+/// Every card in the collection, as a list or as a table. The card opens on
+/// top of it: beside it stand the decks.
 package struct BrowseView: View {
     @State private var model: BrowseModel
     @State private var selection: Set<NoteID> = []
@@ -70,25 +69,15 @@ package struct BrowseView: View {
     private var canShowTable: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
     private var isTable: Bool { canShowTable && prefersTable }
 
-    @ViewBuilder
     private var columns: some View {
-        if isTable {
-            NavigationStack {
-                listColumn.navigationDestination(item: openedCard) { id in
-                    CardDetail(model: model, id: id) { destination = $0 }
-                }
+        NavigationStack {
+            listColumn.navigationDestination(item: openedCard) { id in
+                CardDetail(model: model, id: id) { destination = $0 }
             }
-        } else {
-            NavigationSplitView {
-                listColumn
-            } detail: {
-                NavigationStack { detailColumn }
-            }
-            .navigationSplitViewStyle(.balanced)
         }
     }
 
-    /// In the table a tap opens the card; going back lets it go.
+    /// A tap opens the card; going back lets it go.
     private var openedCard: Binding<NoteID?> {
         Binding {
             !isSelecting && selection.count == 1 ? selection.first : nil
@@ -113,11 +102,11 @@ package struct BrowseView: View {
             .searchable(text: $model.searchText, prompt: L("Search all cards"))
             .searchFocused($searchFocused)
             .navigationTitle(isSelecting ? L("\(selection.count) Selected") : L("All Cards"))
-            .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 460)
             .toolbar { listToolbar }
             .onChange(of: isSelecting) { if !isSelecting { selection = [] } }
-            // The selection's actions take the tab bar's place, as in Files.
-            .toolbarVisibility(isSelecting && sizeClass == .compact ? .hidden : .automatic, for: .tabBar)
+            // The selection's actions take the tab bar's place, as in Files. On
+            // iPad there is none.
+            .toolbarVisibility(isSelecting || sizeClass != .compact ? .hidden : .automatic, for: .tabBar)
             .onChange(of: model.revision) { selection.formIntersection(model.noteIDs) }
     }
 
@@ -206,24 +195,6 @@ package struct BrowseView: View {
             }
         } label: {
             Label(L("More"), systemImage: "ellipsis")
-        }
-    }
-
-    // MARK: - Detail
-
-    @ViewBuilder
-    private var detailColumn: some View {
-        if !isSelecting, selection.count == 1, let id = selection.first {
-            CardDetail(model: model, id: id) { destination = $0 }
-                .id(id)
-        } else if selection.isEmpty {
-            ContentUnavailableView(
-                L("No Card Selected"),
-                systemImage: "note.text",
-                description: Text("Choose a card from the list to read or change it.", bundle: .module)
-            )
-        } else {
-            ContentUnavailableView(L("\(selection.count) Cards Selected"), systemImage: "square.stack")
         }
     }
 }

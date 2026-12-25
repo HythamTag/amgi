@@ -1203,34 +1203,6 @@
         }
       }
     },
-    "Clean Up" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリーンアップ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "정리"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清理"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清理"
-          }
-        }
-      }
-    },
     "Collapse dictionaries" : {
       "localizations" : {
         "ja" : {
@@ -3037,34 +3009,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案已移到垃圾桶"
-          }
-        }
-      }
-    },
-    "Finds cards without content, and missing or unused images and sounds." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "内容のないカードと、不足または未使用の画像や音声を探します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내용이 없는 카드와 누락되거나 사용하지 않는 이미지 및 소리를 찾습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查找没有内容的卡片，以及缺失或未使用的图片和声音。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尋找沒有內容的卡片，以及缺少或未使用的圖片和聲音。"
           }
         }
       }

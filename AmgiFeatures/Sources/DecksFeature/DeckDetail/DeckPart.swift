@@ -118,7 +118,7 @@ extension View {
     package func deckPages(_ actions: LibraryActions) -> some View {
         environment(\.libraryActions, actions)
             .navigationDestination(for: DeckInfo.self) {
-                DeckPage(deck: $0).environment(\.libraryActions, actions)
+                DeckPage(deck: $0).environment(\.libraryActions, actions).sideMenuButton()
             }
     }
 }

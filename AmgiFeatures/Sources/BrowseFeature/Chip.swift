@@ -24,7 +24,7 @@ struct Chip: View {
             .foregroundStyle(isOn ? palette.onAccent : palette.textPrimary)
             .padding(.horizontal, AmgiSpacing.md)
             .frame(minHeight: 36)
-            .background(isOn ? palette.accent : palette.surface, in: .capsule)
+            .background(isOn ? palette.accentFill : palette.surface, in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)

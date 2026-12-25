@@ -5,6 +5,7 @@
 //  Created by Vladimir Gusev on 14.07.2026.
 //
 
+import Foundation
 import Testing
 import SwiftUI
 @testable import Theme
@@ -30,10 +31,10 @@ struct MinimalThemeTests {
     }
 
     @MainActor
-    @Test func managerDefaultsToMinimalWhenNothingStored() {
+    @Test func managerDefaultsToVividWhenNothingStored() {
         let suite = UserDefaults(suiteName: "MinimalThemeTests-\(UUID().uuidString)")!
         let manager = ThemeManager(defaults: suite)
-        #expect(manager.themeID == .minimal)
+        #expect(manager.themeID == .vivid)
     }
 
     @Test func minimalShadowsAreZeroed() {

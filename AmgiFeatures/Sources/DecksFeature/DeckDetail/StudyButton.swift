@@ -22,7 +22,7 @@ struct StudyButton: View {
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
-        .tint(palette.accent)
+        .tint(palette.accentFill)
         .controlSize(.large)
     }
 }

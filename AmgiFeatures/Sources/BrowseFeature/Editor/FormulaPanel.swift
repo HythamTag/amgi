@@ -223,7 +223,7 @@ struct FormulaPanel: View {
                     .labelStyle(.iconOnly)
                     .frame(minWidth: 44, minHeight: 44)
                 Button(L("Done")) { page.closeFormula() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .accessibilityIdentifier("formula.done")
             }
             if let error = page.formulaError { FormulaProblem(error) }

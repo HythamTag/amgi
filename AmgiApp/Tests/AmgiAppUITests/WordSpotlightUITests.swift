@@ -7,7 +7,10 @@ final class WordSpotlightUITests: XCTestCase {
         let app = launchApp()
         // On iPhone Settings is a button on Home.
         let onHome = app.buttons["home.settings"].firstMatch
-        let settings = onHome.waitForExistence(timeout: 10) ? onHome : app.tabBars.buttons["Settings"]
+        let isPhone = onHome.waitForExistence(timeout: 10)
+        let show = app.buttons["menu.show"].firstMatch
+        if !isPhone, show.exists { show.tap() }
+        let settings = isPhone ? onHome : app.buttons["menu.Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
         let language = app.buttons["settings.language"]

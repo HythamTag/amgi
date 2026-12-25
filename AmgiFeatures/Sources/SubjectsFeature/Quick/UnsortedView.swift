@@ -49,7 +49,7 @@ package struct UnsortedView: View {
                 } description: {
                     Text("Quick notes wait here until you give them a folder.", bundle: .module)
                 } actions: {
-                    Button(L("Quick Note")) { writes = true }.buttonStyle(.borderedProminent)
+                    Button(L("Quick Note")) { writes = true }.buttonStyle(.amgiProminent)
                 }
             }
         }

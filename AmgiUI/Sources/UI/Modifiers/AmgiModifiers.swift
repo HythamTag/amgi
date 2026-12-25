@@ -21,7 +21,7 @@ public struct AmgiPrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(palette.onAccent)
             .padding(.horizontal, AmgiSpacing.cardInset)
             .frame(minHeight: 44)
-            .background(palette.accent, in: Capsule())
+            .background(palette.accentFill, in: Capsule())
             .amgiPressFeedback(configuration.isPressed)
     }
 }

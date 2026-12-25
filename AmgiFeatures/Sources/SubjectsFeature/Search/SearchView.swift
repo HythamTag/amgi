@@ -68,7 +68,7 @@ package struct SearchView: View {
         .task(id: Key(text: model.text, folder: model.folder, revision: model.revision, generation: model.generation)) {
             await model.search(deck: model.folder.flatMap { store.settings[$0]?.deckName })
         }
-        .navigationDestination(item: $card) { CardPage(id: $0) }
+        .navigationDestination(item: $card) { CardPage(id: $0).sideMenuButton() }
         .covers(with: $opened, onClose: closed, onStudy: onStudy)
         .subjectError($error)
     }
@@ -170,7 +170,7 @@ package struct SearchView: View {
                         .foregroundStyle(isChosen ? palette.onAccent : palette.textPrimary)
                         .padding(.horizontal, AmgiSpacing.lg)
                         .frame(minHeight: 44)
-                        .background(isChosen ? palette.accent : palette.surface, in: .capsule)
+                        .background(isChosen ? palette.accentFill : palette.surface, in: .capsule)
                         .contentShape(.capsule)
                     }
                     .buttonStyle(.plain)
@@ -195,7 +195,7 @@ package struct SearchView: View {
         } actions: {
             if let suggestion = model.found.suggestion {
                 Button(L("Search for “\(suggestion)”")) { model.text = suggestion }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .accessibilityIdentifier("search.suggestion")
             }
             if model.folder != nil { Button(L("Look in All Folders")) { model.folder = nil } }

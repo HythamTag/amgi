@@ -210,7 +210,7 @@ package struct HomeView: View {
         }
         .padding(AmgiSpacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.accent, in: .rect(cornerRadius: AmgiRadius.hero))
+        .background(palette.accentFill, in: .rect(cornerRadius: AmgiRadius.hero))
     }
 
     private var heroText: some View {
@@ -274,7 +274,7 @@ package struct HomeView: View {
                     Text("A folder keeps the slides, the notes and the cards of one subject together.", bundle: .module)
                 } actions: {
                     Button(L("New Folder…")) { store.startNew() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.amgiProminent)
                     Button(L("How Things Work")) { showsHowTo = true }
                         .accessibilityIdentifier("home.howto")
                 }
@@ -351,7 +351,7 @@ private struct HeroButton: ViewModifier {
     func body(content: Content) -> some View {
         content
             .amgiFont(.bodyEmphasis)
-            .foregroundStyle(palette.accent)
+            .foregroundStyle(palette.accentFill)
             .padding(.horizontal, AmgiSpacing.lg)
             .frame(minHeight: 48)
             .background(palette.onAccent, in: .capsule)

@@ -8,7 +8,7 @@ package import AppCore
 package import DecksFeature
 package import Foundation
 package import Observation
-import Theme
+package import Theme
 
 /// The folders with their settings, for every screen that shows them. What
 /// changes a folder goes through here, so that no list shows an old name.
@@ -81,6 +81,7 @@ package final class FolderStore {
     }
 
     func settings(of subject: Subject) -> SubjectSettings { settings[subject.id] ?? SubjectSettings() }
+    package func tint(of subject: Subject) -> FolderTint { settings(of: subject).tint }
 
     func change(_ subject: Subject, _ edit: (inout SubjectSettings) -> Void) {
         var new = settings(of: subject)

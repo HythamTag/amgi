@@ -37,7 +37,7 @@ struct OwnTimesSection: View {
                                 .foregroundStyle(selected == index ? palette.onAccent : palette.accent)
                                 .padding(.horizontal, AmgiSpacing.md)
                                 .frame(minHeight: 44)
-                                .background(selected == index ? palette.accent : palette.accentSoft, in: .rect(cornerRadius: AmgiRadius.control))
+                                .background(selected == index ? palette.accentFill : palette.accentSoft, in: .rect(cornerRadius: AmgiRadius.control))
                         }
                         .accessibilityLabel(L("Time \(index + 1): \(time.text)"))
                         .accessibilityAddTraits(selected == index ? .isSelected : [])
@@ -276,7 +276,7 @@ package struct WeekSection: View {
 
     private func tileColor(_ load: DayLoad) -> Color {
         switch load {
-        case .full: palette.accent
+        case .full: palette.accentFill
         case .half: palette.accentSoft
         case .little: palette.surface
         }

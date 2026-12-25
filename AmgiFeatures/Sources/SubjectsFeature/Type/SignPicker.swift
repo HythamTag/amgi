@@ -101,7 +101,7 @@ struct SignPicker: View {
                         isReading = false
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .disabled(again.isEmpty || isReading)
             }
             .frame(minHeight: 44)
@@ -124,7 +124,7 @@ struct SignPicker: View {
             Button(L("This Is a Formula")) { Task { await model.read(line: touched.line, as: .formula) } }
             Spacer()
             Button(L("Done")) { model.setWords(words) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .disabled(words.allSatisfy(\.isWhitespace))
         }
         .frame(minHeight: 44)

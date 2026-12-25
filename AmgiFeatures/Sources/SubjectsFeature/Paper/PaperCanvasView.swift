@@ -14,8 +14,15 @@ final class PaperCanvasView: PKCanvasView {
 
     override var undoManager: UndoManager? { history }
 
+    // The canvas is the first responder for the pens only. Without this the
+    // system brings up a keyboard while a menu covers the pens.
+    private let noKeyboard = UIView()
+    override var inputView: UIView? { noKeyboard }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
+        inputAssistantItem.leadingBarButtonGroups = []
+        inputAssistantItem.trailingBarButtonGroups = []
         backgroundColor = .clear
         isOpaque = false
         contentInsetAdjustmentBehavior = .never

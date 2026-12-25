@@ -62,7 +62,7 @@ struct StartupErrorView: View {
                 Button(L("Reset This Profile's Collection"), role: .destructive) {
                     showResetConfirm = true
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .disabled(isResetting)
             }
         }

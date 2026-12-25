@@ -44,7 +44,7 @@ package struct SettingsView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     package var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: .constant(.all)) {
             list
         } detail: {
             NavigationStack { page }
@@ -86,7 +86,6 @@ package struct SettingsView: View {
                 Section(L("Keep It Safe and Tidy")) {
                     row(.backups)
                     row(.storage)
-                    row(.maintenance)
                 }
                 Section(L("App")) {
                     row(.appearance, detail: themeName)
@@ -98,6 +97,8 @@ package struct SettingsView: View {
         }
         .groupedPage()
         .navigationTitle(L("Settings"))
+        .toolbar(removing: .sidebarToggle)
+        .sideMenuButton()
         .toolbar {
             if let onDone {
                 ToolbarItem(placement: .confirmationAction) {
@@ -140,8 +141,8 @@ package struct SettingsView: View {
         case .handwriting: HandwritingSettingsView()
         case .assistant: AssistantSettingsList()
         case .backups: BackupView(username: AccountStore.shared.current.displayName)
-        case .storage: StorageView(store: store) { MediaCheckResultView() }
-        case .maintenance: MaintenanceView()
+        case .storage:
+            StorageView(store: store) { MediaCheckResultView() } emptyCards: { EmptyCardsView() } repair: { MaintenanceView() }
         case .appearance: AppearanceSettingsView(manager: .shared)
         case .howTo: HowThingsWorkView()
         case .about: AboutView()
@@ -169,7 +170,7 @@ private enum SettingsCategory: Hashable {
     case profiles, sync
     case review, reminder, templates, language
     case paper, handwriting, assistant
-    case backups, storage, maintenance
+    case backups, storage
     case appearance, howTo, about
 
     var title: String {
@@ -185,7 +186,6 @@ private enum SettingsCategory: Hashable {
         case .assistant: L("Explain and Solve")
         case .backups: L("Backups")
         case .storage: L("Files and Space")
-        case .maintenance: L("Tidy Up")
         case .appearance: L("Appearance")
         case .howTo: L("How Things Work")
         case .about: L("About Amgi")
@@ -205,7 +205,6 @@ private enum SettingsCategory: Hashable {
         case .assistant: "lightbulb"
         case .backups: "clock.arrow.circlepath"
         case .storage: "internaldrive"
-        case .maintenance: "wrench.and.screwdriver"
         case .appearance: "paintpalette"
         case .howTo: "play.rectangle"
         case .about: "info"
@@ -215,7 +214,7 @@ private enum SettingsCategory: Hashable {
     var tone: SettingsTone {
         switch self {
         case .profiles, .about: .accent
-        case .sync, .maintenance, .handwriting, .storage: .info
+        case .sync, .handwriting, .storage: .info
         case .appearance, .backups: .mature
         case .review, .paper, .howTo, .assistant: .review
         case .templates, .reminder: .learning

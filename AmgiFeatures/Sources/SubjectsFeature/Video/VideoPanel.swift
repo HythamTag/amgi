@@ -363,7 +363,7 @@ private struct VideoWords: View {
                                 isReading = false
                                 withAnimation(AmgiMotion.standard) { place.scrollTo(now, anchor: .center) }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.amgiProminent)
                             .buttonBorderShape(.capsule)
                             .amgiFont(.captionBold)
                             .padding(AmgiSpacing.md)

@@ -89,10 +89,12 @@ final class CardMakerModel: Identifiable {
         answerKind = Self.lastKind
     }
 
-    /// An empty card starts the same way next time.
-    func choose(_ kind: AnswerKind, for side: ReferenceWritableKeyPath<CardMakerModel, AnswerKind>) {
-        self[keyPath: side] = kind
-        if !hasPicture { UserDefaults.standard.set(kind.rawValue, forKey: Self.kindKey) }
+    /// For both sides. An empty card starts the same way next time.
+    func choose(_ kind: AnswerKind) {
+        answerKind = kind
+        guard !hasPicture else { return }
+        questionKind = kind
+        UserDefaults.standard.set(kind.rawValue, forKey: Self.kindKey)
     }
 
     /// Of typed words. Below a heading is the answer to it.
@@ -110,11 +112,13 @@ final class CardMakerModel: Identifiable {
         }
     }
 
-    /// Of something written: it is the answer, and the question is typed.
+    /// Of something written: it is the answer, and the question gets the pen
+    /// too.
     init(deckID: DeckID?, ink: PKDrawing) {
         preferredDeck = deckID
         answerPen = PenText(ink: ink)
         loadPicture = nil
+        questionKind = .written
     }
 
     /// Of a box on a map.

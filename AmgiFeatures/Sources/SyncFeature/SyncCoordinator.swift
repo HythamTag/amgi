@@ -38,6 +38,13 @@ package final class SyncCoordinator {
     /// unless it needs an answer.
     private(set) var isAutomatic = false
 
+    package var isSyncing: Bool {
+        switch state {
+        case .syncing, .syncingMedia: true
+        case .idle, .success, .error, .needsFullSync, .noServer: false
+        }
+    }
+
     package var lastSuccessfulSync: Date? {
         lastSyncedAtUnix > 0 ? Date(timeIntervalSince1970: lastSyncedAtUnix) : nil
     }

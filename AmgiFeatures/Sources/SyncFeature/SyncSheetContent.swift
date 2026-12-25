@@ -88,7 +88,7 @@ struct SyncSheetContent: View {
                 Label(lastSyncedLabel, systemImage: "arrow.triangle.2.circlepath")
             } actions: {
                 Button(L("Sync Now")) { onStartSync() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
             }
         case .syncing(let message):
             ContentUnavailableView {
@@ -116,7 +116,7 @@ struct SyncSheetContent: View {
                     .textSelection(.enabled)
             } actions: {
                 Button(L("Retry")) { onStartSync() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
             }
         case .needsFullSync(let requirement):
             ContentUnavailableView {
@@ -134,7 +134,7 @@ struct SyncSheetContent: View {
                 )
             } actions: {
                 Button(L("Set Up Server")) { onChangeServer() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
             }
         }
     }

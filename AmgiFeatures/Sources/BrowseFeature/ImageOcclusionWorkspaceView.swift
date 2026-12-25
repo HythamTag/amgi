@@ -512,7 +512,7 @@ private struct IOPaletteChip: View {
         .frame(maxWidth: .infinity, minHeight: 48)
         .padding(.horizontal, 2)
         .background(
-            isSelected ? palette.accent : palette.surfaceElevated,
+            isSelected ? palette.accentFill : palette.surfaceElevated,
             in: RoundedRectangle(cornerRadius: AmgiRadius.inset, style: .continuous)
         )
     }

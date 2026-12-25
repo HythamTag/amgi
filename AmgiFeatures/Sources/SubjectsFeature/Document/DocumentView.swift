@@ -414,14 +414,17 @@ struct DocumentView: View {
         ToolbarItem(placement: sizeClass == .compact ? .principal : .topBarLeading) {
             Button { show(.pages) } label: {
                 VStack(alignment: sizeClass == .compact ? .center : .leading, spacing: 0) {
-                    Text(model.file.name)
+                    Text(shortName)
                         .amgiFont(.bodyEmphasis)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
                     Text(subtitle)
                         .amgiFont(.micro, .monospacedDigits)
                         .foregroundStyle(palette.textSecondary)
+                        .lineLimit(1)
                 }
+                // The bar would leave only a few letters of it.
+                .fixedSize(horizontal: sizeClass != .compact, vertical: false)
             }
             .buttonStyle(.plain)
             .disabled(model.isLocked)
@@ -442,12 +445,14 @@ struct DocumentView: View {
     private var tools: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if model.mode == .write {
-                Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.undo() }
+                if hasUndoInBar {
+                    Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.undo() }
+                }
                 Button(L("Pens"), systemImage: model.tools.showsPalette ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle") {
                     model.tools.togglePalette()
                 }
             }
-            Button(L("Loop"), systemImage: "lasso") { model.isLooping.toggle() }
+            Button(L("Loop"), systemImage: "lasso.and.sparkles") { model.isLooping.toggle() }
                 .disabled(styled != nil)
                 .accessibilityIdentifier("subjects.loop")
             // A lecture that was watched here before is one tap away.
@@ -468,6 +473,17 @@ struct DocumentView: View {
                         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 }
         }
+    }
+
+    /// The pens have their own buttons for it, but not while someone types and
+    /// not on iPhone. What changes on a map is not in their hands.
+    private var hasUndoInBar: Bool {
+        !model.tools.showsPalette || sizeClass == .compact || model.typing != nil || model.map != nil
+    }
+
+    private var shortName: String {
+        let name = model.file.name
+        return sizeClass == .compact || name.count <= 30 ? name : name.prefix(28).trimmingCharacters(in: .whitespaces) + "…"
     }
 
     private var subtitle: String {
@@ -588,7 +604,8 @@ struct DocumentView: View {
                     pageItems
                 }
             }
-            if canShowVideo { videoButton }
+            // Otherwise it has its button in the bar.
+            if canShowVideo, sizeClass == .compact || !(video != nil || model.hasVideo) { videoButton }
             if let maps = model.maps { mapItems(maps) }
             Section {
                 if model.isNotebook {
@@ -655,7 +672,7 @@ struct DocumentView: View {
                 .accessibilityIdentifier("subjects.clock")
         }
         Section {
-            Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() }
+            if hasUndoInBar { Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() } }
             if model.map == nil {
                 Toggle(isOn: $turnsIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
                     .accessibilityIdentifier("subjects.liveType")
@@ -727,10 +744,9 @@ struct DocumentView: View {
             isBookmarked ? L("Remove Bookmark") : L("Bookmark This Page"),
             systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
         ) { model.toggleBookmark(model.currentPage) }
-        Button(L("Pages and Search"), systemImage: "square.grid.2x2") { show(.pages) }
+        Button(L("Pages, Highlights and Search"), systemImage: "square.grid.2x2") { show(.pages) }
             .keyboardShortcut("f", modifiers: .command)
-        Button(L("Highlights and Derivations"), systemImage: "highlighter") { show(.marks) }
-            .accessibilityIdentifier("subjects.marks")
+            .accessibilityIdentifier("subjects.pages")
     }
 
     @ViewBuilder

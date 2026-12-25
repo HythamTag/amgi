@@ -66,7 +66,7 @@ private extension ReaderLibraryContent {
             }
         } actions: {
             Button(action: onImport) { Label(L("Import EPUB"), systemImage: "square.and.arrow.down") }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
             Button(reason == .noBooksConfigured ? L("Reconfigure Reader") : L("Set Up Anki Library"),
                    action: onConfigure)
         }

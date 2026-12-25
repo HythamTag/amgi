@@ -80,7 +80,7 @@ struct DerivationPanel: View {
             .amgiFont(.captionBold)
             .foregroundStyle(palette.onAccent)
             .frame(width: 30, height: 30)
-            .background(palette.accent, in: .circle)
+            .background(palette.accentFill, in: .circle)
             .accessibilityHidden(true)
             Text(title)
                 .amgiFont(.bodyEmphasis)
@@ -144,11 +144,11 @@ struct DerivationPanel: View {
             .accessibilityIdentifier("subjects.derivation.test")
         case .writing:
             Button(L("Show Steps")) { test = .comparing }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("subjects.derivation.compare")
         case .comparing:
             Button(L("Done")) { test = .off }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
         }
     }
 

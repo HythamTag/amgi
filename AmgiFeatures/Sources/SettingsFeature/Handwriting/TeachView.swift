@@ -50,7 +50,7 @@ struct TeachView: View {
                 Button(L("Skip")) { next() }
                 Spacer()
                 Button(L("Next Formula")) { Task { await save() } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .disabled(strokes.isEmpty || isSaving)
                     .accessibilityIdentifier("handwriting.teach.next")
             }

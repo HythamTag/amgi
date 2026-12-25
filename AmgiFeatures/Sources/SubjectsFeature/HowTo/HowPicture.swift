@@ -207,7 +207,7 @@ private struct HowScene {
             let rect = CGRect(x: 10 + CGFloat(number) * 77, y: 58, width: 69, height: 34)
             box(rect, context, radius: 10, fill: palette.surfaceElevated, line: palette.border)
             let on = faded(come, context)
-            box(rect, on, radius: 10, fill: palette.accent)
+            box(rect, on, radius: 10, fill: palette.accentFill)
             text(step, at: CGPoint(x: rect.midX, y: rect.midY), size: 13, palette.textSecondary, faded(1 - come, context))
             text(step, at: CGPoint(x: rect.midX, y: rect.midY), size: 13, palette.onAccent, on)
         }

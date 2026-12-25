@@ -92,7 +92,7 @@ struct LectureRows: View {
                 .foregroundStyle(palette.textPrimary)
             HStack(spacing: AmgiSpacing.sm) {
                 Button(L("Yes, It Is")) { onArrived(file) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .accessibilityIdentifier("lectures.yes")
                 Button(L("No")) { store.know([file], in: subject) }
                     .buttonStyle(.bordered)
@@ -114,7 +114,7 @@ struct LectureRows: View {
                     .foregroundStyle(palette.textSecondary)
                 HStack(spacing: AmgiSpacing.sm) {
                     Button(L("Yes…"), action: onSet)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.amgiProminent)
                         .accessibilityIdentifier("lectures.set")
                     Button(L("No, All Are Here")) { store.setLectures(ComingLectures(), of: subject) }
                         .buttonStyle(.bordered)

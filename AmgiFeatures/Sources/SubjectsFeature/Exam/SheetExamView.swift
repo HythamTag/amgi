@@ -232,7 +232,7 @@ private struct SheetExamCheck: View {
                 Text("Choose the document with the answers, or give yourself points without it.", bundle: .module)
             } actions: {
                 Button(L("Choose the Solution…")) { choosesSolution = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
             }
         }
     }

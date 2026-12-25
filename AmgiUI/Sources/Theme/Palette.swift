@@ -34,12 +34,24 @@ public struct Palette: Sendable, Equatable {
     public let deckGlyph: DeckGlyphStyle
     public let shadows: ShadowSet
 
-    public var onAccent: Color {
+    /// The accent as a ground for writing. At night the accent itself is light,
+    /// to be read on black; a button in it would need black letters.
+    public var accentFill: Color {
         let color = accent.resolve(in: EnvironmentValues())
-        let luminance = 0.2126 * color.linearRed + 0.7152 * color.linearGreen + 0.0722 * color.linearBlue
-        let whiteContrast = 1.05 / (luminance + 0.05)
-        return whiteContrast >= 4.5 ? .white : .black
+        var parts = [color.linearRed, color.linearGreen, color.linearBlue].map(Double.init)
+        func light() -> Double { 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2] }
+        // White on it has a contrast of a bit more than 4.5 to 1.
+        let most = 0.18
+        guard light() > most else { return accent }
+        // First the white goes out of it, so that it stays a strong colour.
+        let white = min(light() - most, parts.min() ?? 0)
+        parts = parts.map { $0 - white }
+        let scale = min(1, most / light())
+        return Color(.sRGBLinear, red: parts[0] * scale, green: parts[1] * scale, blue: parts[2] * scale)
     }
+
+    /// Letters and signs on ``accentFill``.
+    public var onAccent: Color { .white }
 
     public init(
         background: Color,

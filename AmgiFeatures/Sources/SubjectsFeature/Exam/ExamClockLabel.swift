@@ -49,7 +49,7 @@ struct ExamBreak: View {
             Text("The clock stands still. Your writing is saved.", bundle: .module)
         } actions: {
             Button(L("Go On"), action: onGoOn)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("exam.goOn")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

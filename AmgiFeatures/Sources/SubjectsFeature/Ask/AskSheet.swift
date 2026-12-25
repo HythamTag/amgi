@@ -216,7 +216,7 @@ struct AskSheet: View {
             .accessibilityIdentifier("ask.side")
             Spacer()
             Button(L("Ask")) { model.ask() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .disabled(!model.canAsk)
                 .accessibilityIdentifier("ask.send")
         }

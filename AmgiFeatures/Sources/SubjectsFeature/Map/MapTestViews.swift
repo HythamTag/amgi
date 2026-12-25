@@ -45,7 +45,7 @@ struct MapTestBar: View {
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("map.test.hints")
             Button(L("End")) { map.changeTest { $0.isOver = true } }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("map.test.end")
         }
         .padding(.horizontal, AmgiSpacing.lg)

@@ -19,13 +19,14 @@ import SwiftUI
 import Theme
 import SyncFeature
 
-/// The app's top level: on iPad a sidebar with the folders, on iPhone a tab
-/// bar. Each place owns its navigation. Side effects go to the host through
-/// closures and `\.startSync`, so this view holds no I/O or sync state.
+/// The app's top level: on iPad a menu at the side with the folders, on
+/// iPhone a bar at the bottom. Each place owns its navigation. Side effects go
+/// to the host through closures and `\.startSync`, so this view holds no I/O or
+/// sync state.
 ///
 /// `refreshID` is *handed to* the places that reload from it, not applied as
 /// an `.id()`: that would discard each one's scroll position, search text and
-/// pushed pages. Home, Decks and All Cards reload from `CollectionStore`.
+/// pushed pages. Home and Cards reload from `CollectionStore`.
 struct MainTabView: View {
     let refreshID: UUID
     let showReaderTab: Bool
@@ -35,19 +36,26 @@ struct MainTabView: View {
     @Environment(\.startSync) private var startSync
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.palette) private var palette
+    @Environment(\.colorScheme) private var scheme
     @Dependency(\.collectionStore) private var collection
 
     private enum Place: Hashable {
-        case search, home, plan, decks, cards, read, stats, settings
+        case search, home, plan, cards, read, stats, settings
         case folder(Subject.ID)
         /// Quick notes without a folder.
         case unsorted, putAway, trash
+
+        var tab: Place { if case .folder = self { .folder("") } else { self } }
     }
 
     @State private var selection: Place = .home
+    @State private var cardsPlace: LibraryPlace?
     /// A deck whose cards another screen asked to show.
     @State private var browseRequest: DeckInfo?
     @State private var folders = FolderStore()
+    @State private var menu = SideMenu()
+    @State private var lastFolder: Subject.ID?
     /// On iPhone folders open on top of Home, and decks on top of those.
     @State private var homePath = NavigationPath()
     @State private var lastHomeFolder: Subject?
@@ -58,48 +66,7 @@ struct MainTabView: View {
     @State private var plannedLectures: [Subject.ID: ComingLectures]?
 
     var body: some View {
-        TabView(selection: $selection) {
-            // On iPhone it is a button on Home.
-            if sizeClass != .compact {
-                Tab(L("Search"), systemImage: "magnifyingglass", value: Place.search) {
-                    NavigationStack { extraPage(.search) }
-                }
-            }
-            Tab(L("Home"), systemImage: "house", value: Place.home) { home }
-            Tab(L("Plan"), systemImage: "calendar", value: Place.plan) {
-                NavigationStack { PlanView(store: folders, onStudy: onStudy) }
-            }
-            Tab(L("Decks"), systemImage: "rectangle.stack", value: Place.decks) {
-                LibraryView(
-                    onSwitchProfile: { await switchProfile(to: $0) },
-                    onSync: { startSync() },
-                    onImport: onImport,
-                    actions: deckActions
-                )
-            }
-            Tab(L("All Cards"), systemImage: "rectangle.and.text.magnifyingglass", value: Place.cards) {
-                BrowseView(deckRequest: $browseRequest, onStudy: onStudy)
-            }
-            if showReaderTab {
-                Tab(L("Read"), systemImage: "book", value: Place.read) {
-                    NavigationStack {
-                        ReaderLibraryView(refreshID: refreshID)
-                    }
-                }
-            }
-            Tab(L("Stats"), systemImage: "chart.bar", value: Place.stats) {
-                NavigationStack {
-                    StatsOverview(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }
-                }
-            }
-            // On iPhone five places fit; Settings is a button on Home there.
-            if sizeClass != .compact {
-                Tab(L("Settings"), systemImage: "gearshape", value: Place.settings) { settings(onDone: nil) }
-                folderSection
-            }
-        }
-        .tabViewStyle(.sidebarAdaptable)
-        .defaultAdaptableTabBarPlacement(.sidebar)
+        SideMenuLayout(menu: menu, hasMenu: hasMenu) { menuRows } page: { places }
         .folderQuestions(folders) { folder, old in
             if sizeClass == .compact, !homePath.isEmpty, folders.putAway.contains(folder) { return openExtra(.putAway) }
             // A new folder opens; a renamed one stays open.
@@ -127,6 +94,7 @@ struct MainTabView: View {
             await StudyReminders().plan(StudyReminder(data: reminder), days: folders.plan.days, exams: folders.reminderExams)
         }
         .onChange(of: folders.active) { _, now in leaveMissingFolders(now) }
+        .onChange(of: selection) { _, new in if case .folder(let id) = new { lastFolder = id } }
         .onChange(of: sizeClass) { _, new in
             // The sidebar with the folders is gone, but not the open folder.
             guard new == .compact else { return }
@@ -150,6 +118,16 @@ struct MainTabView: View {
                 .keyboardShortcut("f", modifiers: [.command, .shift])
                 .opacity(0)
                 .accessibilityHidden(true)
+            Button(L("Sync")) { startSync() }
+                .keyboardShortcut("r", modifiers: .command)
+                .opacity(0)
+                .accessibilityHidden(true)
+            if hasMenu {
+                Button(L("Show Menu")) { menu.toggle() }
+                    .keyboardShortcut("s", modifiers: [.command, .control])
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -167,6 +145,7 @@ struct MainTabView: View {
                 onSearch: sizeClass == .compact ? { openExtra(.search) } : nil,
                 onTrash: sizeClass == .compact ? { openExtra(.trash) } : nil
             )
+            .sideMenuButton()
             .navigationDestination(for: Subject.self) { folderPage($0) }
             .navigationDestination(for: Extra.self) { extraPage($0) }
         }
@@ -211,38 +190,178 @@ struct MainTabView: View {
         if sizeClass == .compact { showsSettings = true } else { selection = .settings }
     }
 
-    @TabContentBuilder<Place>
-    private var folderSection: some TabContent<Place> {
-        TabSection {
-            ForEach(folders.active) { subject in
-                Tab(subject.name, systemImage: "folder", value: Place.folder(subject.id)) {
-                    NavigationStack { folderPage(subject) }
+    // MARK: - Places
+
+    private var hasMenu: Bool { sizeClass != .compact }
+
+    /// All folders share one tab, so that a new one needs none of its own.
+    private var tab: Binding<Place> {
+        Binding(get: { selection.tab }, set: { if $0 != selection.tab { selection = $0 } })
+    }
+
+    /// The tabs keep each place as it was left. On iPad nobody sees their bar.
+    private var places: some View {
+        TabView(selection: tab) {
+            // On iPhone Search is a button on Home.
+            if hasMenu {
+                Tab(L("Search"), systemImage: "magnifyingglass", value: Place.search) {
+                    place { NavigationStack { extraPage(.search).sideMenuButton() } }
                 }
-                .contextMenu { FolderMenuItems(store: folders, subject: subject) }
             }
-            Tab(L("Not Sorted"), systemImage: "tray", value: Place.unsorted) {
-                NavigationStack { extraPage(.unsorted) }
+            Tab(L("Home"), systemImage: "house", value: Place.home) { place { home } }
+            Tab(L("Plan"), systemImage: "calendar", value: Place.plan) {
+                place { NavigationStack { PlanView(store: folders, onStudy: onStudy).sideMenuButton() } }
             }
-            .badge(folders.unsortedCount)
-            if !folders.putAway.isEmpty {
-                Tab(L("Put Away"), systemImage: "archivebox", value: Place.putAway) {
-                    NavigationStack {
-                        extraPage(.putAway).navigationDestination(for: Subject.self) { folderPage($0) }
+            Tab(L("Cards"), systemImage: "rectangle.stack", value: Place.cards) {
+                place {
+                    LibraryView(
+                        selection: $cardsPlace,
+                        onSwitchProfile: { await switchProfile(to: $0) },
+                        onSync: { startSync() },
+                        onImport: onImport,
+                        actions: deckActions
+                    ) {
+                        BrowseView(deckRequest: $browseRequest, onStudy: onStudy)
                     }
-                    // A folder that is open here can come back, or get another name.
-                    .id(folders.putAway.map(\.id))
                 }
             }
-            Tab(L("Trash"), systemImage: "trash", value: Place.trash) {
-                NavigationStack { extraPage(.trash) }
+            if showReaderTab {
+                Tab(L("Read"), systemImage: "book", value: Place.read) {
+                    place { NavigationStack { ReaderLibraryView(refreshID: refreshID).sideMenuButton() } }
+                }
             }
-        } header: {
+            Tab(L("Stats"), systemImage: "chart.bar", value: Place.stats) {
+                place {
+                    NavigationStack {
+                        StatsOverview(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }
+                            .sideMenuButton()
+                    }
+                }
+            }
+            // On iPhone five places fit; Settings is a button on Home there.
+            if hasMenu { menuPlaces }
+        }
+        .tabViewStyle(.tabBarOnly)
+    }
+
+    /// What only the menu at the side leads to.
+    @TabContentBuilder<Place>
+    private var menuPlaces: some TabContent<Place> {
+        Tab(L("Settings"), systemImage: "gearshape", value: Place.settings) { place { settings(onDone: nil) } }
+        Tab(L("Folders"), systemImage: "folder", value: Place.folder("")) {
+            place {
+                if let openFolder {
+                    NavigationStack { folderPage(openFolder).sideMenuButton() }.id(openFolder.id)
+                }
+            }
+        }
+        Tab(L("Not Sorted"), systemImage: "tray", value: Place.unsorted) {
+            place { NavigationStack { extraPage(.unsorted).sideMenuButton() } }
+        }
+        Tab(L("Put Away"), systemImage: "archivebox", value: Place.putAway) {
+            place {
+                NavigationStack {
+                    extraPage(.putAway).sideMenuButton()
+                        .navigationDestination(for: Subject.self) { folderPage($0).sideMenuButton() }
+                }
+                // A folder that is open here can come back, or get another name.
+                .id(folders.putAway.map(\.id))
+            }
+        }
+        Tab(L("Trash"), systemImage: "trash", value: Place.trash) {
+            place { NavigationStack { extraPage(.trash).sideMenuButton() } }
+        }
+    }
+
+    /// The menu has all places, so a bar with some of them would only confuse.
+    private func place(@ViewBuilder _ page: () -> some View) -> some View {
+        page().toolbarVisibility(hasMenu ? .hidden : .automatic, for: .tabBar)
+    }
+
+    /// The folder that is open, or was open last.
+    private var openFolder: Subject? {
+        let id = if case .folder(let id) = selection { id } else { lastFolder }
+        return folders.active.first { $0.id == id }
+    }
+
+    // MARK: - Menu
+
+    private var menuRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Button(L("Hide Menu"), systemImage: "sidebar.leading") { menu.toggle() }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(palette.accent)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+                    .hoverEffect(.highlight)
+                    .accessibilityIdentifier("menu.hide")
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, AmgiSpacing.md)
+            ScrollView {
+                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                    row(L("Search"), "magnifyingglass", .search)
+                    row(L("Home"), "house", .home)
+                    row(L("Plan"), "calendar", .plan)
+                    row(L("Cards"), "rectangle.stack", .cards)
+                    if showReaderTab { row(L("Read"), "book", .read) }
+                    row(L("Stats"), "chart.bar", .stats)
+                    folderRows
+                }
+                .padding(.horizontal, AmgiSpacing.md)
+                .padding(.bottom, AmgiSpacing.lg)
+            }
+            Divider()
+            VStack(spacing: AmgiSpacing.xxs) {
+                row(L("Trash"), "trash", .trash)
+                row(L("Settings"), "gearshape", .settings)
+                SyncMenuRow()
+            }
+            .padding(.horizontal, AmgiSpacing.md)
+            .padding(.vertical, AmgiSpacing.sm)
+        }
+    }
+
+    @ViewBuilder
+    private var folderRows: some View {
+        HStack {
             Text("Folders", bundle: .module)
+                .amgiFont(.captionBold)
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            Button(L("New Folder…"), systemImage: "plus") {
+                menu.close()
+                folders.startNew()
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+            .foregroundStyle(palette.accent)
+            .frame(width: 44, height: 44)
+            .contentShape(.rect)
+            .hoverEffect(.highlight)
+            .accessibilityIdentifier("menu.newFolder")
         }
-        .sectionActions {
-            Button(L("New Folder…"), systemImage: "plus") { folders.startNew() }
+        .padding(.leading, AmgiSpacing.md)
+        .padding(.top, AmgiSpacing.md)
+        ForEach(folders.active) { subject in
+            row(subject.name, "folder.fill", .folder(subject.id), tint: folders.tint(of: subject).color(in: scheme))
+                .contextMenu { FolderMenuItems(store: folders, subject: subject) }
         }
-        .defaultVisibility(.hidden, for: .tabBar)
+        // Only while there is something in it.
+        if folders.unsortedCount > 0 || selection == .unsorted {
+            row(L("Not Sorted"), "tray", .unsorted, count: folders.unsortedCount)
+        }
+        if !folders.putAway.isEmpty { row(L("Put Away"), "archivebox", .putAway) }
+    }
+
+    private func row(_ title: String, _ symbol: String, _ place: Place, tint: Color? = nil, count: Int = 0) -> some View {
+        SideMenuRow(title: title, symbol: symbol, tint: tint, count: count, isChosen: selection == place) {
+            selection = place
+            menu.close()
+        }
     }
 
     private func folderPage(_ subject: Subject) -> some View {
@@ -296,6 +415,7 @@ struct MainTabView: View {
 
     private func showCards(_ deck: DeckInfo) {
         browseRequest = deck
+        cardsPlace = .allCards
         selection = .cards
     }
 

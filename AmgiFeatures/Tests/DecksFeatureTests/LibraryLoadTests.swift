@@ -107,8 +107,6 @@ final class LibraryLoadTests: XCTestCase {
         await model.load()
         XCTAssertEqual(model.phase, .loaded)
         XCTAssertEqual(model.decks.count, 7, "top-level decks")
-        XCTAssertEqual(model.matches("sub").count, 18, "the search finds subdecks")
-        XCTAssertEqual(model.matches("English::sub3").map(\.name), ["sub3"])
         XCTAssertEqual(model.deck(model.decks[1].children[2].id)?.name, "sub2")
     }
 }

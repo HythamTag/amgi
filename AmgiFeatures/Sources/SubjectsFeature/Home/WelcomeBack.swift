@@ -64,7 +64,7 @@ struct WelcomeBack: View {
             }
             HStack(spacing: AmgiSpacing.sm) {
                 Button(L("Catch Up Slowly…")) { choosesDays = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .accessibilityIdentifier("home.catchUp")
                 Button(L("Keep All for Today")) { answered = today }
                     .buttonStyle(.bordered)

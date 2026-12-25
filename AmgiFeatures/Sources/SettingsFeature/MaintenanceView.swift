@@ -34,15 +34,6 @@ struct MaintenanceView: View {
             }
 
             Section {
-                NavigationLink(L("Empty Cards")) { EmptyCardsView() }
-                NavigationLink(L("Media Check")) { MediaCheckResultView() }
-            } header: {
-                Text(L("Clean Up"))
-            } footer: {
-                Text(L("Finds cards without content, and missing or unused images and sounds."))
-            }
-
-            Section {
                 Button(L("Reset Everything…"), role: .destructive) {
                     resetProfileID = AccountStore.shared.selectedID
                     showResetConfirm = true
@@ -62,7 +53,7 @@ struct MaintenanceView: View {
                 }
             }
         }
-        .navigationTitle(L("Tidy Up"))
+        .navigationTitle(L("Check and Reset"))
         .navigationBarTitleDisplayMode(.inline)
         .alert(
             L("Reset Everything?"),

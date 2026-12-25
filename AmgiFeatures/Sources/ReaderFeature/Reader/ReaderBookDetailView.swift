@@ -122,7 +122,7 @@ private struct ReaderBookDetailContent: View {
                 }
                 .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.amgiProminent)
             .controlSize(.large)
 
             if fraction > 0 {

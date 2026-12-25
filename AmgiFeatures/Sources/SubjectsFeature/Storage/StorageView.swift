@@ -10,9 +10,11 @@ import UI
 import UniformTypeIdentifiers
 
 /// What takes space on the iPad, and what can go. Nothing goes by itself.
-package struct StorageView<PictureCheck: View>: View {
+package struct StorageView<PictureCheck: View, EmptyCards: View, Repair: View>: View {
     private let store: FolderStore
     private let pictureCheck: PictureCheck
+    private let emptyCards: EmptyCards
+    private let repair: Repair
 
     @Environment(\.palette) private var palette
     @State private var use: StorageUse?
@@ -21,10 +23,18 @@ package struct StorageView<PictureCheck: View>: View {
     @State private var passwordCount = 0
     @State private var error: String?
 
-    /// - Parameter pictureCheck: the page with pictures that no card shows.
-    package init(store: FolderStore, @ViewBuilder pictureCheck: () -> PictureCheck) {
+    /// - Parameters:
+    ///   - pictureCheck: the page with pictures that no card shows.
+    ///   - emptyCards: the page with cards that show nothing.
+    ///   - repair: the page that checks the cards, or starts over.
+    package init(
+        store: FolderStore, @ViewBuilder pictureCheck: () -> PictureCheck, @ViewBuilder emptyCards: () -> EmptyCards,
+        @ViewBuilder repair: () -> Repair
+    ) {
         self.store = store
         self.pictureCheck = pictureCheck()
+        self.emptyCards = emptyCards()
+        self.repair = repair()
     }
 
     package var body: some View {
@@ -39,6 +49,7 @@ package struct StorageView<PictureCheck: View>: View {
                 roomSection
                 folderSection
                 if passwordCount > 0 { passwordSection }
+                Section { NavigationLink(L("Check and Reset")) { repair }.accessibilityIdentifier("storage.repair") }
             }
             .groupedRows()
         }
@@ -120,6 +131,7 @@ package struct StorageView<PictureCheck: View>: View {
             NavigationLink(L("Old Versions of Slides")) { OldVersionsView(store: store) }
                 .accessibilityIdentifier("storage.oldVersions")
             NavigationLink(L("Pictures and Sounds Nobody Uses")) { pictureCheck }
+            NavigationLink(L("Cards Without Content")) { emptyCards }
             NavigationLink { TrashView(store: store) } label: {
                 LabeledContent(L("Trash"), value: store.trashCount == 0 ? L("Empty") : L("\(store.trashCount) things"))
             }

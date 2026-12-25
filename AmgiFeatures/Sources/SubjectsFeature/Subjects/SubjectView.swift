@@ -171,10 +171,13 @@ package struct SubjectView: View {
             if let deck, deck.counts.total > 0 {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { actions.study(deck.id) } label: {
-                        Label(L("Study \(deck.counts.total)"), systemImage: "play.fill")
-                            .labelStyle(.titleAndIcon)
+                        // The bar would show only the symbol of a label.
+                        HStack(spacing: AmgiSpacing.xs) {
+                            Image(systemName: "play.fill")
+                            Text("Study \(deck.counts.total)", bundle: .module)
+                        }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                     .accessibilityIdentifier("subjects.study")
                 }
             }
@@ -358,7 +361,7 @@ package struct SubjectView: View {
                 Text("Open a slide and draw a loop to make a card, or take a deck you already have.", bundle: .module)
             } actions: {
                 Button(L("Start a New Deck")) { Task { await createDeck() } }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.amgiProminent)
                 Button(L("Choose Deck…")) { picksDeck = true }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -88,7 +88,7 @@ struct PracticeView: View {
                 }
                 if deck != nil {
                     Button(L("Make an Exam…"), systemImage: "play.fill", action: onNew)
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.amgiProminent)
                         .buttonBorderShape(.capsule)
                         .controlSize(.large)
                         .accessibilityIdentifier("practice.new")

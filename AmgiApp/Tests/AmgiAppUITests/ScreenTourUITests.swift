@@ -10,6 +10,36 @@ final class ScreenTourUITests: TourCase {
     func testPortrait() { tour("portrait", orientation: .portrait) }
     func testDark() { tour("dark", orientation: .landscapeLeft, appearance: .dark) }
 
+    /// The menu at the side: beside the page, put away, and over an upright
+    /// page. There is no bar on top, and one button for the menu.
+    func testAMenu() {
+        launch(.landscapeLeft, .light)
+        shot("menu-1-beside", settle: 2)
+        for place in ["Cards", "All Cards", "Plan", "Stats", "Settings", "Reinforcement Learning", "Search"] {
+            open(place)
+            shot("menu-2-\(place.lowercased())", settle: 2)
+            XCTAssertFalse(app.tabBars.buttons["Home"].firstMatch.isHittable, "The bar on top shows on \(place)")
+            XCTAssertEqual(app.buttons.matching(identifier: "menu.show").count, 0, "A second menu button on \(place)")
+        }
+        tap(app.buttons["menu.hide"].firstMatch)
+        shot("menu-3-put-away", settle: 2)
+        for place in ["Cards", "Settings", "Home"] {
+            open(place)
+            shot("menu-4-away-\(place.lowercased())", settle: 2)
+        }
+        tap(app.buttons["menu.show"].firstMatch)
+        XCUIDevice.shared.orientation = .portrait
+        shot("menu-5-portrait", settle: 3)
+        tap(app.buttons["menu.show"].firstMatch)
+        shot("menu-6-over-the-page", settle: 2)
+        tap(app.descendants(matching: .any)["menu.close"].firstMatch)
+        shot("menu-7-closed", settle: 1)
+        for place in ["Cards", "All Cards", "Reinforcement Learning"] {
+            open(place)
+            shot("menu-8-portrait-\(place.lowercased())", settle: 2)
+        }
+    }
+
     /// The sheets and pages behind the main screens.
     func testDetails() {
         launch(.landscapeLeft, .light)
@@ -23,11 +53,12 @@ final class ScreenTourUITests: TourCase {
         sheet("d-card-info", menu: "Card Actions", item: "Card Info…", close: "Done")
         sheet("e-change-deck", menu: "Card Actions", item: "Move to Deck…")
         editor()
+        goBack()
         sheet("f-tags", menu: "More", item: "Tags…", close: "Done")
         sheet("g-filter", menu: "Filter", item: nil, close: "Done")
 
         open("Settings")
-        for page in ["Sync", "While I Study", "Card Templates", "Language Learning", "Pencil and Slides", "Backups", "Tidy Up", "Appearance", "About Amgi"] {
+        for page in ["Sync", "While I Study", "Card Templates", "Language Learning", "Pencil and Slides", "Backups", "Files and Space", "Appearance", "About Amgi"] {
             tap(app.buttons[page].firstMatch)
             shot("details-h-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))")
         }
@@ -45,7 +76,13 @@ final class ScreenTourUITests: TourCase {
         return true
     }
 
-    /// The card beside the list, and its editor.
+    /// The first button of the page on top.
+    private func goBack() {
+        tap(app.navigationBars.buttons["Back"].firstMatch.exists
+            ? app.navigationBars.buttons["Back"].firstMatch : app.navigationBars.buttons["All Cards"].firstMatch)
+    }
+
+    /// A card and its editor.
     private func editor() {
         shot("editor-1-card", settle: 2)
         tap(app.buttons["card.edit"].firstMatch)
@@ -74,12 +111,11 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light)
         open("All Cards")
         openFirstCard()
+        shot("table-1-card", settle: 2)
+        goBack()
         let toggle = app.descendants(matching: .any)["browse.table"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
         toggle.tap()
-        // The open card stays open; the table is one step back.
-        shot("table-1-card", settle: 2)
-        tap(app.navigationBars.buttons.firstMatch)
         shot("table-2", settle: 2)
         tap(app.buttons["Missed"].firstMatch)
         shot("table-3-sorted", settle: 2)
@@ -228,7 +264,7 @@ final class ScreenTourUITests: TourCase {
         XCUIDevice.shared.orientation = .portrait
         tap(app.buttons["subjects.document.menu"].firstMatch)
         shot("subjects-9-menu")
-        tap(app.buttons["Pages and Search"].firstMatch)
+        tap(app.buttons["subjects.pages"].firstMatch)
         shot("subjects-10-pages", settle: 2)
         print(app.debugDescription)
     }
@@ -503,7 +539,8 @@ final class ScreenTourUITests: TourCase {
         shot("highlight-5-tapped", settle: 2)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap()
         tap(app.buttons["subjects.document.menu"].firstMatch)
-        tap(app.buttons["subjects.marks"].firstMatch)
+        tap(app.buttons["subjects.pages"].firstMatch)
+        tap(app.segmentedControls.buttons["Highlights"].firstMatch)
         shot("highlight-6-list", settle: 3)
         tapLast("Close")
         tap(app.buttons["Close"].firstMatch)
@@ -715,11 +752,10 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["subjects.cards"].firstMatch)
         shot("cards-1-none", settle: 2)
         tap(app.buttons["slide.cards.add"].firstMatch)
-        chooseTyping("subjects.card.question.kind")
+        chooseTyping("subjects.card.kind")
         let question = app.descendants(matching: .any)["subjects.card.question"].firstMatch
         tap(question)
         question.typeText("What does the log trick do?")
-        chooseTyping("subjects.card.answer.kind")
         let answer = app.descendants(matching: .any)["subjects.card.answer"].firstMatch
         tap(answer)
         answer.typeText("It turns a gradient of a probability into an expectation")
@@ -993,7 +1029,7 @@ final class ScreenTourUITests: TourCase {
 
     /// A card that is written with the pen on both sides.
     func testCardWithThePen() {
-        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-cards.kind", "written"])
         open("Reinforcement Learning")
         chooseDeck()
         tap(app.staticTexts["Policy Gradients"].firstMatch)

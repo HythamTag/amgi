@@ -92,7 +92,7 @@ struct DeckDetailView: View {
         }
         .groupedPage()
         .overlay { if !model.hasLoaded { ProgressView() } }
-        .navigationDestination(item: $openedCard) { CardPage(id: $0, deck: deck) }
+        .navigationDestination(item: $openedCard) { CardPage(id: $0, deck: deck).sideMenuButton() }
         .fullScreenCover(isPresented: $checksCards) { CardCheckView(deck: deck) }
         .navigationTitle(title ?? deck.title)
         .toolbar { toolbarContent }
@@ -173,7 +173,7 @@ struct DeckDetailView: View {
         Section {
             Button { actions.showCards(deck) } label: {
                 LabeledContent {
-                    Image(systemName: "arrow.up.forward.app").accessibilityHidden(true)
+                    Image(systemName: "rectangle.and.text.magnifyingglass").accessibilityHidden(true)
                 } label: {
                     Text("Show in All Cards", bundle: .module)
                 }

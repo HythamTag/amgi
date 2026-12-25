@@ -54,6 +54,8 @@ struct ReviewContent: View {
     @State private var hasSlides = false
     /// On an iPhone the slide comes over the card, once.
     @State private var showsSlideSheet = false
+    /// The card on screen has no slide.
+    @State private var isSlideMissing = false
     @State private var isReadingDocument = false
     @State private var showsEarlier = false
     @State private var hasEarlier = false
@@ -204,7 +206,9 @@ private extension ReviewContent {
     /// The card stays the first child in both layouts, so that the slide never
     /// rebuilds its web view.
     var cardAndSlide: some View {
-        let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        let isLine = showsSlide && isSlideMissing && !(showsEarlier && !isCompact)
+        let isBeside = isWide && !isLine
+        let layout = isBeside ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return layout {
             ReviewCardArea(
                 session: session,
@@ -221,18 +225,18 @@ private extension ReviewContent {
                 palette.separator.frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
                 earlierAnswers.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if showsSlide {
-                palette.separator.frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
-                slide(isRevealed: session.showAnswer) { $keepsSlide.withLock { $0 = false } }
+                palette.separator.frame(width: isBeside ? 1 : nil, height: isBeside ? nil : 1)
+                slide(isRevealed: session.showAnswer, isMissing: $isSlideMissing) { $keepsSlide.withLock { $0 = false } }
             }
         }
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide = $0 }
     }
 
     @ViewBuilder
-    func slide(isRevealed: Bool, onClose: @escaping () -> Void) -> some View {
+    func slide(isRevealed: Bool, isMissing: Binding<Bool>? = nil, onClose: @escaping () -> Void) -> some View {
         if let cardSlides, let note = session.currentNote?.id {
-            cardSlides.panel(note: note, isRevealed: isRevealed, isCovering: $isReadingDocument, onClose: onClose)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            cardSlides.panel(note: note, isRevealed: isRevealed, isCovering: $isReadingDocument, isMissing: isMissing, onClose: onClose)
+                .frame(maxWidth: .infinity, maxHeight: isMissing?.wrappedValue == true ? nil : .infinity)
         }
     }
 
@@ -273,7 +277,7 @@ private extension ReviewContent {
 
     @ViewBuilder
     func missedSlidePanel(_ note: NoteID) -> some View {
-        cardSlides?.panel(note: note, isRevealed: true, isCovering: $isReadingDocument) { missedSlide = nil }
+        cardSlides?.panel(note: note, isRevealed: true, isCovering: $isReadingDocument, isMissing: nil) { missedSlide = nil }
     }
 
     func runAfterMissed() {
