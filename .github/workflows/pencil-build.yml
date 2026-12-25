@@ -171,12 +171,13 @@ jobs:
 
   # GitHub often has no free Apple silicon Mac and gives up after 15 minutes.
   # One Mac only: GitHub pauses forks that use too many.
-  # So the same job asks again, up to four times, one after the other.
+  # So the same job asks again, up to four times, one after the other, and for
+  # both kinds of Mac: each has its own queue.
   screens:
-    strategy: &screens-strategy
+    strategy: &older-mac
       fail-fast: false
       matrix:
-        mac: [macos-26]
+        mac: [macos-15]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     outputs: *mac-outputs
@@ -282,7 +283,9 @@ jobs:
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
-          pads = [d for group in json.load(sys.stdin)['devices'].values() for d in group if 'iPad Pro 13' in d['name']]
+          system = lambda name: [int(part) for part in name.split('iOS-')[-1].split('-') if part.isdigit()]
+          groups = sorted((system(name), group) for name, group in json.load(sys.stdin)['devices'].items() if 'iOS-' in name and group)
+          pads = [d for _, group in groups for d in group if 'iPad Pro 13' in d['name']]
           print(pads[-1]['udid'])")
           echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEVICE" || true
@@ -353,7 +356,9 @@ jobs:
           xcrun simctl shutdown "$DEVICE" || true
           PHONE=$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
-          phones = [d for group in json.load(sys.stdin)['devices'].values() for d in group if d['name'].startswith('iPhone') and 'Pro' in d['name'] and 'Max' not in d['name']]
+          system = lambda name: [int(part) for part in name.split('iOS-')[-1].split('-') if part.isdigit()]
+          groups = sorted((system(name), group) for name, group in json.load(sys.stdin)['devices'].items() if 'iOS-' in name and group)
+          phones = [d for _, group in groups for d in group if d['name'].startswith('iPhone') and 'Pro' in d['name'] and 'Max' not in d['name']]
           print(phones[-1]['udid'])")
           APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name 'AmgiApp.app' | head -1)
           ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
@@ -399,7 +404,7 @@ jobs:
           READERS=$(python3 scripts/readers/prepare.py --check > /dev/null 2>&1 && echo there || echo missing)
           echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }} tests ${{ steps.test.outcome }} pictures ${{ steps.tour.outcome }} phone ${{ steps.phone.outcome }} readers $READERS" > "$OUT/status.txt"
           cd "$OUT"
-          BRANCH=build-shots-${{ matrix.mac }}
+          BRANCH=build-shots-macos-26
           if [ "$GITHUB_REF_NAME" = feature/pencil-next ]; then BRANCH=$BRANCH-next; fi
           git init -q -b "$BRANCH"
           git config user.name "github-actions"
@@ -411,7 +416,10 @@ jobs:
   screens-2:
     needs: screens
     if: "!cancelled() && needs.screens.result != 'skipped' && needs.screens.result != 'success' && needs.screens.outputs.mac != 'yes'"
-    strategy: *screens-strategy
+    strategy: &newer-mac
+      fail-fast: false
+      matrix:
+        mac: [macos-26]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     outputs: *mac-outputs
@@ -421,7 +429,7 @@ jobs:
   screens-3:
     needs: screens-2
     if: "!cancelled() && needs.screens-2.result != 'skipped' && needs.screens-2.result != 'success' && needs.screens-2.outputs.mac != 'yes'"
-    strategy: *screens-strategy
+    strategy: *older-mac
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     outputs: *mac-outputs
@@ -431,7 +439,7 @@ jobs:
   screens-4:
     needs: screens-3
     if: "!cancelled() && needs.screens-3.result != 'skipped' && needs.screens-3.result != 'success' && needs.screens-3.outputs.mac != 'yes'"
-    strategy: *screens-strategy
+    strategy: *newer-mac
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     outputs: *mac-outputs
@@ -441,7 +449,7 @@ jobs:
   app-2:
     needs: app
     if: "!cancelled() && needs.app.result != 'skipped' && needs.app.result != 'success' && needs.app.outputs.mac != 'yes'"
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 90
     outputs: *mac-outputs
     steps: *app-steps
