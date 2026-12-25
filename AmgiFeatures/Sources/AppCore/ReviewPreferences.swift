@@ -30,6 +30,7 @@ public enum ReviewPreferences {
         public static let inkLastPlacement = "review_pref_ink_last_placement"
         public static let inkAllowsFinger = "review_pref_ink_allows_finger"
         public static let inkShowsPalette = "review_pref_ink_shows_palette"
+        public static let showsSlide = "review_pref_shows_slide"
     }
 }
 

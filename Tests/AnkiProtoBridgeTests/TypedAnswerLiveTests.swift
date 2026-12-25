@@ -24,7 +24,7 @@ import AnkiKit
             try #require(template.fields.count >= 2)
             template.fields[0] = "What is the capital of France?"
             template.fields[1] = "Paris"
-            try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
+            _ = try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
 
             let queued: QueuedCardsResult = try backend.invoke(.getQueuedCards(fetchLimit: 1))
             let card = try #require(queued.cards.first?.card)

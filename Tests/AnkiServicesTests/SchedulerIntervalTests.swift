@@ -23,7 +23,7 @@ import Testing
             let basic = try #require(names.first { $0.name == "Basic" })
             var note = try await backend.invoke(.newNote(notetypeId: basic.id))
             note.fields = ["Front", "Back"]
-            try await backend.invoke(.addNote(template: note, deckId: deck))
+            _ = try await backend.invoke(.addNote(template: note, deckId: deck))
 
             try withDependencies {
                 $0.ankiBackend = backend

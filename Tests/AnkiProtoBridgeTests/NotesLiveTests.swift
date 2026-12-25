@@ -22,7 +22,7 @@ import AnkiKit
         var template = try backend.invoke(.newNote(notetypeId: basic.id))
         template.fields[0] = front
         template.fields[1] = back
-        try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
+        _ = try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
 
         let ids = try backend.invoke(.searchNoteIds(query: "\"\(front)\""))
         return try #require(ids.first)
@@ -152,7 +152,7 @@ import AnkiKit
             for front in ["banana", "Apple", "cherry"] {
                 var template = try backend.invoke(.newNote(notetypeId: basic.id))
                 template.fields[0] = front
-                try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
+                _ = try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
             }
             func fronts(_ order: NoteSortOrder) throws -> [String] {
                 try backend.invoke(.searchNoteIds(query: "", order: order))

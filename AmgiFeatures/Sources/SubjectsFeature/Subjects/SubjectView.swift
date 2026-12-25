@@ -43,6 +43,7 @@ package struct SubjectView: View {
     @State private var isAdding = false
     @State private var newNotebook: NewNotebook?
     @State private var picksDeck = false
+    @State private var showsSlides = false
     @State private var renamed: SubjectFile?
     @State private var newName = ""
     @State private var deleted: SubjectFile?
@@ -93,10 +94,11 @@ package struct SubjectView: View {
         .fileImporter(
             isPresented: $isAdding, allowedContentTypes: [.pdf, .folder], allowsMultipleSelection: true, onCompletion: add
         )
-        .covers(with: $opened, onClose: load)
+        .covers(with: $opened, onClose: load, onStudy: actions.study)
         .sheet(isPresented: $picksDeck) {
             DeckPickerSheet(title: L("Cards of This Folder")) { connect($0.id, name: $0.name) }
         }
+        .sheet(isPresented: $showsSlides) { CardsAndSlidesView(subject: subject, store: store) }
         .sheet(item: $newNotebook) { kind in
             NotebookSheet(purpose: .new(folder: subject.name), notebook: kind == .board ? .board() : .new()) { name, notebook in
                 perform { opened = try store.open(try files.createNotebook(name, notebook, in: subject), of: subject) }
@@ -172,6 +174,10 @@ package struct SubjectView: View {
     private var moreMenu: some View {
         Menu {
             Section {
+                if deck != nil, !contents.documents.isEmpty {
+                    Button(L("Cards and Slides…"), systemImage: "link") { showsSlides = true }
+                        .accessibilityIdentifier("subjects.slides")
+                }
                 Button(L("Choose Deck…"), systemImage: "rectangle.stack") { picksDeck = true }
                 if settings.deckID != nil {
                     Button(L("Take Deck Out"), systemImage: "minus.circle") {

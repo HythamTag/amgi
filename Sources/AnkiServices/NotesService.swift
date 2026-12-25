@@ -20,7 +20,7 @@ public struct NotesService: Sendable {
     public var deleteNote: @Sendable (_ noteId: NoteID) throws -> Void
     public var deleteNotes: @Sendable (_ noteIds: [NoteID]) throws -> Void
     public var newNote: @Sendable (_ notetypeId: NotetypeID) throws -> NewNoteTemplate
-    public var addNote: @Sendable (_ template: NewNoteTemplate, _ deckId: DeckID) throws -> Void
+    public var addNote: @Sendable (_ template: NewNoteTemplate, _ deckId: DeckID) throws -> NoteID
     public var findDuplicates: @Sendable () throws -> [DuplicateGroup]
     public var fieldNamesForNotes: @Sendable (_ noteIds: [NoteID]) throws -> [String]
     public var findAndReplace: @Sendable (

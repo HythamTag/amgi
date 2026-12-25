@@ -151,6 +151,15 @@ final class BrowseModel {
         isLoading = false
     }
 
+    /// Shows cards that are known already, without a search.
+    func show(_ ids: [NoteID]) async {
+        await loadMarks()
+        guard !Task.isCancelled else { return }
+        noteIDs = ids
+        summaries.removeAll(keepingCapacity: true)
+        revision += 1
+    }
+
     // MARK: - Groups
 
     /// Everything the groups depend on besides the search itself.

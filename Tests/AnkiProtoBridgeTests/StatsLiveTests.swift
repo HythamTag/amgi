@@ -22,7 +22,7 @@ import AnkiKit
             var note = try backend.invoke(.newNote(notetypeId: reversed.id))
             note.fields[0] = "front"
             note.fields[1] = "back"
-            try backend.invoke(.addNote(template: note, deckId: DeckID(1)))
+            _ = try backend.invoke(.addNote(template: note, deckId: DeckID(1)))
 
             let populated = try backend.invoke(.graphs(search: "deck:*", days: 31))
             #expect(populated.cardCounts.includingInactive.newCards == 2)
@@ -39,7 +39,7 @@ import AnkiKit
             var note = try backend.invoke(.newNote(notetypeId: basic.id))
             note.fields[0] = "front"
             note.fields[1] = "back"
-            try backend.invoke(.addNote(template: note, deckId: DeckID(1)))
+            _ = try backend.invoke(.addNote(template: note, deckId: DeckID(1)))
 
             #expect(try backend.invoke(.graphs(search: "deck:Default", days: 31))
                 .cardCounts.includingInactive.newCards == 1)

@@ -13,6 +13,13 @@ import PencilKit
 import Theme
 import UIKit
 
+/// The page that a new card belongs to.
+struct CardPageLink {
+    /// What the switch says, such as "Link to Page 13".
+    let title: String
+    let save: @MainActor (NoteID) async -> Void
+}
+
 /// A new card from a piece of a slide, or from typed words: the piece is the
 /// question, the answer is written or typed.
 @Observable @MainActor
@@ -30,6 +37,9 @@ final class CardMakerModel: Identifiable {
     private(set) var isSaving = false
     private(set) var hasLoaded = false
     var error: String?
+    /// `nil` when there is no page to go back to.
+    var link: CardPageLink?
+    var isLinked = true
 
     @ObservationIgnored private let loadPicture: (@MainActor () async -> UIImage?)?
     @ObservationIgnored private let preferredDeck: DeckID?
@@ -111,7 +121,8 @@ final class CardMakerModel: Identifiable {
                 }
                 fields.append(CardText.field(text: side.text, pictureName: name))
             }
-            try await cardWriter.add(fields, deck.id)
+            let note = try await cardWriter.add(fields, deck.id)
+            if isLinked { await link?.save(note) }
             store.apply(CollectionChanges(card: true, note: true, studyQueues: true))
             return true
         } catch {

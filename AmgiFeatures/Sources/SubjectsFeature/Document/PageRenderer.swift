@@ -122,11 +122,14 @@ actor PageRenderer {
         return (drawing.picture(of: rect, scale: min(2000 / max(rect.width, rect.height), 1), isDark: isDark), rect)
     }
 
-    func firstPage(of document: URL, pixels: CGFloat) -> UIImage? {
-        guard let page = artist.document(at: document)?.page(at: 0) else { return nil }
+    func firstPage(of document: URL, pixels: CGFloat) -> UIImage? { page(0, of: document, pixels: pixels) }
+
+    /// A page of a PDF, without anything written on it.
+    func page(_ number: Int, of document: URL, pixels: CGFloat) -> UIImage? {
+        guard let page = artist.document(at: document)?.page(at: number) else { return nil }
         let size = PaperLayout.slide(for: page.shownSize)
         return image(
-            of: PageLook(base: .pdf(document, page: 0), size: size), region: CGRect(origin: .zero, size: size), pixels: pixels
+            of: PageLook(base: .pdf(document, page: number), size: size), region: CGRect(origin: .zero, size: size), pixels: pixels
         )
     }
 

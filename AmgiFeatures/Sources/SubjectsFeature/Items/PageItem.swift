@@ -28,6 +28,8 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         /// The page itself, when it is one of a notebook.
         var sheet: UUID?
         var rect: CGRect
+        /// Stays the same when the document gets another name.
+        var document: UUID?
     }
 
     enum Corner: CaseIterable, Sendable {

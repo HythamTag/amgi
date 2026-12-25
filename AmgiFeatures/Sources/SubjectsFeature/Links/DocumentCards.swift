@@ -1,0 +1,120 @@
+//
+//  DocumentCards.swift
+//  SubjectsFeature
+//
+
+import AnkiBackend
+import AnkiClients
+import AnkiKit
+import AppShared
+import Dependencies
+import Foundation
+import Observation
+
+/// The cards that belong to the pages of an open document.
+@Observable @MainActor
+final class DocumentCards {
+    /// By page, counted from zero.
+    private(set) var pages: [Int: [NoteID]] = [:]
+    /// Cards whose words fit a page best, but nobody said so yet.
+    private(set) var guesses: [Int: [SlideCard]] = [:]
+    var error: String?
+
+    let settings: SubjectSettings
+    private let files: SubjectFiles
+    private let subject: Subject
+    @ObservationIgnored private var cards: [SlideCard] = []
+    @ObservationIgnored private var open: [SlideCard] = []
+    @ObservationIgnored private var hasGuesses = false
+    @ObservationIgnored private var readGeneration: Int?
+
+    @ObservationIgnored @Dependency(\.collectionStore) private var store
+    @ObservationIgnored @Dependency(\.cardClient) private var cardClient
+    @ObservationIgnored @Dependency(\.deckClient) private var deckClient
+
+    init(files: SubjectFiles, subject: Subject, settings: SubjectSettings) {
+        self.files = files
+        self.subject = subject
+        self.settings = settings
+    }
+
+    /// Changes whenever the collection does.
+    var generation: Int { store.generation }
+
+    func load(for model: DocumentModel) async {
+        do {
+            let now = generation
+            if readGeneration != now {
+                let files = files, subject = subject
+                let linked = try await backendOffload { files.links(of: subject).all.filter { $0.value != .noSlide }.map(\.key) }
+                cards = try await SlideCardReader().cards(of: settings, linked: linked)
+                readGeneration = now
+            }
+            await sort(for: model)
+        } catch is CancellationError {
+            return
+        } catch {
+            // The document itself works without them.
+            pages = [:]
+        }
+    }
+
+    private func sort(for model: DocumentModel) async {
+        let cards = cards, files = files, subject = subject, file = model.file, count = model.pageCount
+        let identity = model.index.id, sheets = model.index.notebook?.pages.map(\.id)
+        let sorted = try? await backendOffload {
+            SortedCards(
+                cards, of: file, in: subject.id, identity: identity, pageCount: count, sheets: sheets,
+                lectures: LectureFiles(files.contents(of: subject).documents), choices: files.links(of: subject).all
+            )
+        }
+        guard let sorted, !Task.isCancelled else { return }
+        pages = sorted.pages
+        open = sorted.open
+        if hasGuesses { await guess(for: model) }
+    }
+
+    /// Reads the whole document, so only once someone looks at the cards.
+    func guess(for model: DocumentModel) async {
+        hasGuesses = true
+        guard !open.isEmpty, !model.isNotebook, let words = await PageReader.shared.words(of: model.file.url) else {
+            guesses = [:]
+            return
+        }
+        let open = open
+        let found = try? await backendOffload {
+            open.reduce(into: [Int: [SlideCard]]()) { pages, card in
+                guard let best = words.best(question: card.question, answer: card.answer, count: 1).first else { return }
+                pages[best.page, default: []].append(card)
+            }
+        }
+        if !Task.isCancelled { guesses = found ?? [:] }
+    }
+
+    // MARK: Changes
+
+    /// - Parameter page: `nil` for a card that belongs to no slide.
+    func link(_ note: NoteID, to page: Int?, rect: CGRect = .null, in model: DocumentModel) async {
+        do {
+            let choice = page.map { CardLinks.Choice.slide(model.source(page: $0, rect: rect)) } ?? .noSlide
+            // The identity of the document has to be on disk with it.
+            model.save()
+            try files.changeLink(of: note, in: subject, to: choice)
+        } catch {
+            self.error = error.localizedDescription
+        }
+        await sort(for: model)
+    }
+
+    /// A deck with only the cards of a page, for one round.
+    func study(_ page: Int) async -> DeckID? {
+        do {
+            let deck = try await deckClient.startRound(try await cardClient.cardIDsOfNotes(pages[page] ?? []))
+            store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
+            return deck
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
+    }
+}

@@ -1,0 +1,62 @@
+//
+//  CardRows.swift
+//  BrowseFeature
+//
+
+package import AnkiKit
+package import SwiftUI
+import Theme
+
+/// A few cards that are known already, such as those of a slide. They look as
+/// in All Cards.
+package struct CardRows: View {
+    private struct Key: Equatable {
+        let ids: [NoteID]
+        let generation: Int
+    }
+
+    private let ids: [NoteID]
+    private let removeTitle: String
+    private let onRemove: (NoteID) -> Void
+    @Binding private var opened: NoteID?
+    @State private var model = BrowseModel()
+
+    @Environment(\.palette) private var palette
+
+    /// - Parameters:
+    ///   - opened: the card a tap asks to see. Show it with `CardPage`.
+    ///   - removeTitle: what `onRemove` does. The card itself stays.
+    package init(ids: [NoteID], opened: Binding<NoteID?>, removeTitle: String, onRemove: @escaping (NoteID) -> Void) {
+        self.ids = ids
+        self.removeTitle = removeTitle
+        self.onRemove = onRemove
+        _opened = opened
+    }
+
+    package var body: some View {
+        ForEach(ids, id: \.self) { id in
+            Button { opened = id } label: {
+                HStack {
+                    BrowseNoteRow(model: model, id: id)
+                    Image(systemName: "chevron.forward")
+                        .amgiFont(.caption)
+                        .foregroundStyle(palette.textTertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(removeTitle, systemImage: "minus.circle") { onRemove(id) }
+            }
+            .contextMenu {
+                Button(removeTitle, systemImage: "minus.circle") { onRemove(id) }
+            }
+            // A list hands the modifiers of all rows to each one, so the first
+            // one loads for the others.
+            .task(id: Key(ids: ids, generation: model.generation)) {
+                if id == ids.first { await model.show(ids) }
+            }
+        }
+    }
+}

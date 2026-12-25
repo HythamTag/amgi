@@ -211,12 +211,7 @@ extension DocumentModel {
     /// This one and those it goes back to.
     var openDocuments: [DocumentModel] { Array(sequence(first: self) { $0.origin }) }
 
-    func source(of piece: Piece) -> PageItem.Source {
-        PageItem.Source(
-            subject: subject, file: file.id, name: file.name, page: piece.page,
-            sheet: index.notebook.flatMap { $0.pages.indices.contains(piece.page) ? $0.pages[piece.page].id : nil }, rect: piece.rect
-        )
-    }
+    func source(of piece: Piece) -> PageItem.Source { source(page: piece.page, rect: piece.rect) }
 
     /// Pages of a notebook can have moved since then.
     func show(_ source: PageItem.Source) {

@@ -46,9 +46,20 @@ struct ReviewContent: View {
     @State private var confirmDeleteNote = false
     @State private var lookupHighlight = LookupHighlight()
     @State private var ink = InkModel()
+    /// Supplied by the app root, as the popup is.
+    @Environment(\.cardSlides) private var cardSlides
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Shared(.appStorage(ReviewPreferences.Keys.showsSlide)) private var keepsSlide = false
+    @State private var hasSlides = false
+    /// On an iPhone the slide comes over the card, once.
+    @State private var showsSlideSheet = false
+    @State private var isReadingDocument = false
+    @State private var isWide = true
+
+    private var showsSlide: Bool { hasSlides && keepsSlide && sizeClass != .compact }
 
     private var keyboardActive: Bool {
-        destination == nil && !confirmDeleteNote && !cardActions.isPresenting
+        !isReadingDocument && !showsSlideSheet && destination == nil && !confirmDeleteNote && !cardActions.isPresenting
     }
 
     private var matchesCard: Bool {
@@ -70,17 +81,7 @@ struct ReviewContent: View {
                 } else if session.isFinished {
                     ReviewFinishedView(session: session, onDone: onDismiss)
                 } else {
-                    ReviewCardArea(
-                        session: session,
-                        openLinksExternally: openLinksExternally,
-                        cardContentAlignment: cardContentAlignment,
-                        tapLookup: tapLookup,
-                        showNextReviewTime: showNextReviewTime,
-                        lookupHighlight: lookupHighlight,
-                        shortcutsEnabled: keyboardActive,
-                        ink: ink,
-                        lookupQuery: $destination.lookupText
-                    )
+                    cardAndSlide
                 }
             }
             .background(matchesCard ? session.cardChromeColor : palette.background)
@@ -97,11 +98,13 @@ struct ReviewContent: View {
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     ReviewUndoButton(session: session, shortcutEnabled: keyboardActive)
+                    if hasSlides, !session.isFinished, sizeClass != .compact { slideButton }
                     if !session.isFinished { InkMenu(ink: ink) }
                     CardActionsMenu(
                         session: session,
                         cardActions: cardActions,
                         showsLookup: hasDictionary,
+                        onShowSlide: hasSlides && sizeClass == .compact ? { showsSlideSheet = true } : nil,
                         destination: $destination,
                         confirmDeleteNote: $confirmDeleteNote
                     )
@@ -134,6 +137,11 @@ struct ReviewContent: View {
                     onSaved: { await session.refreshAfterEdit() }
                 )
             }
+            .task { hasSlides = await cardSlides?.hasSlides() == true }
+            .sheet(isPresented: $showsSlideSheet) {
+                slide(isRevealed: true) { showsSlideSheet = false }
+                    .presentationDetents([.medium, .large])
+            }
             .sheet(isPresented: Binding($destination.lookup), onDismiss: { lookupHighlight.clear() }) {
                 if let lookupPopup {
                     lookupPopup.popup(
@@ -144,6 +152,49 @@ struct ReviewContent: View {
                 }
             }
         }
+    }
+}
+
+// MARK: - Slide
+
+private extension ReviewContent {
+    /// The card stays the first child in both layouts, so that the slide never
+    /// rebuilds its web view.
+    var cardAndSlide: some View {
+        let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            ReviewCardArea(
+                session: session,
+                openLinksExternally: openLinksExternally,
+                cardContentAlignment: cardContentAlignment,
+                tapLookup: tapLookup,
+                showNextReviewTime: showNextReviewTime,
+                lookupHighlight: lookupHighlight,
+                shortcutsEnabled: keyboardActive,
+                ink: ink,
+                lookupQuery: $destination.lookupText
+            )
+            if showsSlide {
+                palette.separator.frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
+                slide(isRevealed: session.showAnswer) { $keepsSlide.withLock { $0 = false } }
+            }
+        }
+        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide = $0 }
+    }
+
+    @ViewBuilder
+    func slide(isRevealed: Bool, onClose: @escaping () -> Void) -> some View {
+        if let cardSlides, let note = session.currentNote?.id {
+            cardSlides.panel(note: note, isRevealed: isRevealed, isCovering: $isReadingDocument, onClose: onClose)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    var slideButton: some View {
+        Toggle(L("Slide"), systemImage: "doc.text.image", isOn: Binding(
+            get: { keepsSlide }, set: { new in $keepsSlide.withLock { $0 = new } }
+        ))
+        .accessibilityIdentifier("review.slide")
     }
 }
 
@@ -346,6 +397,8 @@ private struct CardActionsMenu: View {
     let session: ReviewSession
     let cardActions: CardContextMenuModel
     let showsLookup: Bool
+    /// `nil` where the toolbar has a button for it.
+    let onShowSlide: (() -> Void)?
     @Binding var destination: ReviewDestination?
     @Binding var confirmDeleteNote: Bool
 
@@ -376,6 +429,10 @@ private struct CardActionsMenu: View {
                     Label(L("Edit Template"), systemImage: "square.and.pencil")
                 }
                 .disabled(session.currentTemplateTarget == nil)
+
+                if let onShowSlide {
+                    Button(L("Show the Slide"), systemImage: "doc.text.image", action: onShowSlide)
+                }
 
                 if showsLookup {
                     // Empty initial query opens the popup focused for typing.

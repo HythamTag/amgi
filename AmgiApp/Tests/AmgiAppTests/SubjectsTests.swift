@@ -432,7 +432,12 @@ struct SubjectsTests {
         var notes: [(fields: [String], deck: DeckID)] { lock.withLock { _notes } }
         func save(_ data: Data, _ name: String) { lock.withLock { _media[name] = data } }
         func delete(_ name: String) { lock.withLock { _media[name] = nil } }
-        func add(_ fields: [String], _ deck: DeckID) { lock.withLock { _notes.append((fields, deck)) } }
+        func add(_ fields: [String], _ deck: DeckID) -> NoteID {
+            lock.withLock {
+                _notes.append((fields, deck))
+                return NoteID(rawValue: Int64(_notes.count))
+            }
+        }
     }
 
     private struct NoRoom: Error {}
@@ -446,7 +451,7 @@ struct SubjectsTests {
             $0.mediaClient.delete = { collection.delete($0) }
             $0.cardWriter.add = { fields, deck in
                 if fails { throw NoRoom() }
-                collection.add(fields, deck)
+                return collection.add(fields, deck)
             }
         } operation: {
             CardMakerModel(deckID: DeckID(7), answer: answer) {
@@ -471,6 +476,17 @@ struct SubjectsTests {
             #expect(note.fields.contains { $0.contains("<img src=\"\(name)\">") })
             #expect(UIImage(data: data) != nil)
         }
+    }
+
+    @Test(arguments: [true, false]) func aNewCardIsLinkedToItsPageUnlessSwitchedOff(isLinked: Bool) async {
+        let model = maker(Collection(), answer: ink())
+        await model.load()
+        var linked: [NoteID] = []
+        model.link = CardPageLink(title: "Link to Page 13") { linked.append($0) }
+        #expect(model.isLinked)
+        model.isLinked = isLinked
+        #expect(await model.save())
+        #expect(linked == (isLinked ? [NoteID(rawValue: 1)] : []))
     }
 
     @Test func aCardThatFailsLeavesNoPicturesBehind() async throws {

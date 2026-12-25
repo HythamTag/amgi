@@ -172,7 +172,7 @@ private func addProbeNote(_ backend: AnkiBackend) async throws {
     let basic = try #require(try await backend.invoke(.notetypeNames).first { $0.name == "Basic" })
     var note = try await backend.invoke(.newNote(notetypeId: basic.id))
     note.fields = ["<img src=\"probe.png\">", "media sync"]
-    try await backend.invoke(.addNote(template: note, deckId: DeckID(1)))
+    _ = try await backend.invoke(.addNote(template: note, deckId: DeckID(1)))
 }
 
 private struct CollectionSnapshot {

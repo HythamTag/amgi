@@ -63,6 +63,12 @@ package struct CardPage: View {
         _model = State(initialValue: BrowseModel(directlyIn: deck))
     }
 
+    /// A card from anywhere.
+    package init(id: NoteID) {
+        self.id = id
+        _model = State(initialValue: BrowseModel())
+    }
+
     package var body: some View {
         CardDetail(model: model, id: id) { destination = $0 }
             .navigationTitle(L("Card"))

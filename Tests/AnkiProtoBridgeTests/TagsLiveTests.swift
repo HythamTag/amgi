@@ -19,7 +19,7 @@ import AnkiKit
         template.fields[0] = front
         template.fields[1] = "back"
         template.tags = tags
-        try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
+        _ = try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
         return try #require(try backend.invoke(.searchNoteIds(query: "\"\(front)\"")).first)
     }
 

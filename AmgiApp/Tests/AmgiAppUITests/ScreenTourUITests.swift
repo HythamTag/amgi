@@ -360,6 +360,48 @@ final class ScreenTourUITests: XCTestCase {
         shot("board-8-folder", settle: 2)
     }
 
+    /// Makes a card from a slide, studies the cards of that page and sees the
+    /// slide beside its card.
+    func testCardsOfASlide() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.more"].firstMatch)
+        tap(app.buttons["Choose Deck…"].firstMatch)
+        tap(app.buttons["Machine Learning"].firstMatch)
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        tap(app.buttons["subjects.cards"].firstMatch)
+        shot("cards-1-none", settle: 2)
+        tap(app.buttons["slide.cards.add"].firstMatch)
+        let question = app.descendants(matching: .any)["subjects.card.question"].firstMatch
+        tap(question)
+        question.typeText("What does the log trick do?")
+        let answer = app.descendants(matching: .any)["subjects.card.answer"].firstMatch
+        tap(answer)
+        answer.typeText("It turns a gradient of a probability into an expectation")
+        shot("cards-2-new", settle: 2)
+        tap(app.buttons["subjects.card.add"].firstMatch)
+        tap(app.buttons["subjects.cards"].firstMatch)
+        shot("cards-3-one", settle: 3)
+        tap(app.buttons["slide.cards.study"].firstMatch)
+
+        let slide = app.descendants(matching: .any)["review.slide"].firstMatch
+        XCTAssertTrue(slide.waitForExistence(timeout: 20))
+        tap(slide)
+        shot("cards-4-question", settle: 3)
+        tap(app.buttons["Show Answer"].firstMatch)
+        shot("cards-5-answer", settle: 3)
+        tap(app.buttons["slide.open"].firstMatch)
+        shot("cards-6-lecture", settle: 3)
+        tap(app.buttons["Back to Card"].firstMatch)
+        XCUIDevice.shared.orientation = .portrait
+        shot("cards-7-portrait", settle: 3)
+        tap(app.buttons["Close"].firstMatch)
+        tap(app.buttons["subjects.more"].firstMatch)
+        tap(app.buttons["subjects.slides"].firstMatch)
+        shot("cards-8-all", settle: 4)
+    }
+
     private func loop(from start: CGVector, to end: CGVector, picture: String? = nil) {
         tap(app.buttons["subjects.loop"].firstMatch)
         if let picture { shot(picture) }

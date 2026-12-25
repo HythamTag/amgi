@@ -59,7 +59,7 @@ import AnkiKit
             var note = try backend.invoke(.newNote(notetypeId: basic.id))
             note.fields[0] = "front"
             note.fields[1] = "back"
-            try backend.invoke(.addNote(template: note, deckId: DeckID(1)))
+            _ = try backend.invoke(.addNote(template: note, deckId: DeckID(1)))
 
             let tree = try backend.invoke(.deckTree(at: Date()))
             let root = try #require(tree.find(DeckID(1)))

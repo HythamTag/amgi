@@ -75,11 +75,11 @@ extension Request where Response == NewNoteTemplate {
     }
 }
 
-// MARK: - addNote / updateNote / removeNote (Void)
+// MARK: - addNote
 
-extension Request where Response == Void {
-    /// Adds a note built from `template` to `deckId`. The backend's
-    /// returned change-record is discarded — callers refresh state via
+extension Request where Response == NoteID {
+    /// Adds a note built from `template` to `deckId` and answers with its id.
+    /// The backend's change-record is discarded: callers refresh state via
     /// their own queries.
     public static func addNote(template: NewNoteTemplate, deckId: DeckID) -> Self {
         Self(
@@ -97,10 +97,16 @@ extension Request where Response == Void {
                 proto.deckID = deckId.rawValue
                 return try proto.serializedData()
             },
-            decode: { _ in () }
+            decode: { bytes in
+                NoteID(rawValue: try Anki_Notes_AddNoteResponse(serializedBytes: bytes).noteID)
+            }
         )
     }
+}
 
+// MARK: - updateNote / removeNote (Void)
+
+extension Request where Response == Void {
     /// Persists field/tag edits on an existing note.
     public static func updateNote(_ note: NoteRecord) -> Self {
         Self(

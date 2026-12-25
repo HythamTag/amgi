@@ -51,7 +51,7 @@ import AnkiKit
             var template = try backend.invoke(.newNote(notetypeId: basic.id))
             template.fields[0] = "front"
             template.fields[1] = "back"
-            try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
+            _ = try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
 
             let id = try #require(try backend.invoke(.searchNoteIds(query: "front")).first)
             var note = try backend.invoke(.getNote(id: id))

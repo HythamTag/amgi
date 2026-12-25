@@ -112,6 +112,12 @@ struct CardMakerSheet: View {
                 .foregroundStyle(palette.textPrimary)
             }
             .accessibilityIdentifier("subjects.card.deck")
+            if let link = model.link {
+                Toggle(link.title, isOn: $model.isLinked)
+                    .accessibilityIdentifier("subjects.card.link")
+            }
+        } footer: {
+            if model.link != nil { Text("While you study this card, the slide can lie beside it.", bundle: .module) }
         }
         .groupedRows()
     }

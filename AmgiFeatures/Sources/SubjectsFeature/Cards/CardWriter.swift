@@ -15,7 +15,7 @@ import Theme
 @DependencyClient
 struct CardWriter: Sendable {
     /// `fields` is the question and the answer, both as HTML.
-    var add: @Sendable (_ fields: [String], _ deck: DeckID) async throws -> Void
+    var add: @Sendable (_ fields: [String], _ deck: DeckID) async throws -> NoteID
 }
 
 enum CardWriterError: LocalizedError {
@@ -32,7 +32,7 @@ extension CardWriter: DependencyKey {
     static let liveValue = CardWriter(add: { fields, deck in
         @Dependency(\.notesService) var notes
         @Dependency(\.notetypesService) var types
-        try await backendOffload { [notes, types] in
+        return try await backendOffload { [notes, types] in
             var best: (rank: Int, id: NotetypeID)?
             for entry in try types.getNotetypeNames() {
                 let count = try types.getNotetype(entry.id).fieldNames.count
@@ -42,7 +42,7 @@ extension CardWriter: DependencyKey {
             guard let best else { throw CardWriterError.noNoteType }
             var note = try notes.newNote(best.id)
             note.fields = fields
-            try notes.addNote(note, deck)
+            return try notes.addNote(note, deck)
         }
     })
 

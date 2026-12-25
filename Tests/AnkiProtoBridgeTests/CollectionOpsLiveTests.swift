@@ -21,7 +21,7 @@ import AnkiKit
             var template = try backend.invoke(.newNote(notetypeId: basic.id))
             template.fields[0] = "undo me"
             template.fields[1] = "back"
-            try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
+            _ = try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
 
             #expect(try backend.invoke(.hasUndoableAction) == true)
             #expect(try backend.invoke(.searchNoteIds(query: "\"undo me\"")).count == 1)
@@ -41,7 +41,7 @@ import AnkiKit
             for text in ["one", "two"] {
                 var note = try backend.invoke(.newNote(notetypeId: basic.id))
                 note.fields[0] = text
-                try backend.invoke(.addNote(template: note, deckId: DeckID(1)))
+                _ = try backend.invoke(.addNote(template: note, deckId: DeckID(1)))
                 steps.append(try backend.invoke(.lastUndoStep))
             }
             #expect(steps[1] > steps[0])

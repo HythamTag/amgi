@@ -23,7 +23,21 @@ struct DocumentView: View {
         let id: Int
     }
 
+    /// The cards are shown for the page that was on screen then.
+    private struct CardsPage: Identifiable {
+        let id: Int
+    }
+
+    /// The cards are read again after every change of the collection, and
+    /// sorted again when the pages of a notebook change.
+    private struct CardsKey: Equatable {
+        let generation: Int?
+        let sheets: [UUID]?
+    }
+
     @Bindable var model: DocumentModel
+    /// `nil` where a round of cards can't start.
+    var onStudy: ((DeckID) -> Void)?
     let onClose: () -> Void
     /// Shows another document, for the slide of a piece.
     let onOpen: (DocumentModel) -> Void
@@ -38,6 +52,7 @@ struct DocumentView: View {
     @State private var messageID = 0
     @State private var deletedPages: Set<UUID> = []
     @State private var paperPage: PaperPage?
+    @State private var cardsPage: CardsPage?
     @State private var changesCover = false
     @State private var pageSource: PageSource?
     /// The next picture comes on a page and does not become one.
@@ -61,6 +76,9 @@ struct DocumentView: View {
             if phase != .active { model.save() }
         }
         .onDisappear { model.save() }
+        .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.notebook?.pages.map(\.id))) {
+            await model.cards?.load(for: model)
+        }
         .sheet(isPresented: $showsContents) {
             DocumentContentsSheet(model: model, tab: contents ?? .pages)
         }
@@ -106,7 +124,11 @@ struct DocumentView: View {
             model.wish = nil
             grant(wish)
         }
+        .sheet(item: sizeClass == .compact ? $cardsPage : .constant(nil)) { page in
+            if let cards = model.cards { pageCards(cards, page: page.id) }
+        }
         .subjectError($error)
+        .subjectError(Binding(get: { model.cards?.error }, set: { model.cards?.error = $0 }))
         .overlay(alignment: .bottom) {
             FeedbackToast(feedback: message, onUndo: deletedPages.isEmpty ? nil : { undoDelete() }, onDismiss: { message = nil })
                 .padding(.bottom, AmgiSpacing.xxl)
@@ -140,19 +162,7 @@ struct DocumentView: View {
                     ? AnyLayout(HStackLayout(spacing: 0))
                     : AnyLayout(VStackLayout(spacing: 0))
                 layout {
-                    DocumentPages(model: model, content: DocumentPages.Content(
-                        layout: model.layout,
-                        index: model.index,
-                        openDerivation: model.openDerivation?.id,
-                        isLooping: model.isLooping,
-                        mode: model.mode,
-                        liftedCovers: model.liftedCovers,
-                        chosenItem: model.chosenItem,
-                        typing: model.typing,
-                        target: model.target,
-                        allowsFinger: model.tools.allowsFinger,
-                        accent: palette.accent
-                    ), onLoop: { page, rect, frame in
+                    DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent), onLoop: { page, rect, frame in
                         loopFrame = frame
                         model.looped(page: page, rect: rect)
                     })
@@ -218,11 +228,13 @@ struct DocumentView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(L("Close"), systemImage: "xmark") {
-                model.save()
-                onClose()
+            if let title = model.closeTitle {
+                Button(title, systemImage: "chevron.backward", action: close)
+                    .labelStyle(.titleAndIcon)
+            } else {
+                Button(L("Close"), systemImage: "xmark", action: close)
+                    .labelStyle(.iconOnly)
             }
-            .labelStyle(.iconOnly)
         }
         ToolbarItem(placement: sizeClass == .compact ? .principal : .topBarLeading) {
             Button { show(.pages) } label: {
@@ -259,6 +271,11 @@ struct DocumentView: View {
                 Menu { newItems } label: { Label(L("Add"), systemImage: "plus") }
                     .accessibilityIdentifier("notebook.add")
             }
+            if let cards = model.cards, sizeClass != .compact {
+                Button { showCards() } label: { cardsLabel(cards) }
+                    .accessibilityIdentifier("subjects.cards")
+                    .popover(item: $cardsPage) { pageCards(cards, page: $0.id) }
+            }
             menu
                 .popover(item: $paperPage) { page in
                     PaperPanel(model: model, page: page.id) { error = $0.localizedDescription }
@@ -266,6 +283,34 @@ struct DocumentView: View {
                         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 }
         }
+    }
+
+    private func close() {
+        model.save()
+        onClose()
+    }
+
+    private func cardsLabel(_ cards: DocumentCards) -> some View {
+        let count = cards.pages[model.currentPage]?.count ?? 0
+        return HStack(spacing: AmgiSpacing.xs) {
+            Image(systemName: "rectangle.stack")
+            if count > 0 { Text(count, format: .number).monospacedDigit() }
+        }
+        .accessibilityElement()
+        .accessibilityLabel(model.isBoard ? L("Cards of This Board") : L("Cards of Page \(model.currentPage + 1)"))
+        .accessibilityValue(Text(count, format: .number))
+    }
+
+    private func showCards() {
+        // The popover must know the document as it is on disk.
+        model.save()
+        cardsPage = CardsPage(id: model.currentPage)
+    }
+
+    private func pageCards(_ cards: DocumentCards, page: Int) -> some View {
+        PageCardsView(model: model, cards: cards, page: page, onAdd: {
+            present(CardMakerModel(deckID: model.deckID, words: TypedText(lines: [])), for: page)
+        }, onStudy: onStudy)
     }
 
     private var canAdd: Bool { model.mode == .write || (model.isNotebook && !model.isBoard) }
@@ -284,6 +329,11 @@ struct DocumentView: View {
             if sizeClass == .compact {
                 modePicker
                 if canAdd { Menu(L("Add"), systemImage: "plus") { newItems } }
+                if model.cards != nil {
+                    Button(model.isBoard ? L("Cards of This Board") : L("Cards of Page \(model.currentPage + 1)"), systemImage: "rectangle.stack") {
+                        showCards()
+                    }
+                }
             }
             Section {
                 if model.isBoard {
@@ -411,9 +461,11 @@ struct DocumentView: View {
         case .formula(let spot, let item): formula = FormulaSheet.Request(spot: spot, item: item)
         case .card(let item):
             if let words = item.text {
-                present(CardMakerModel(deckID: model.deckID, words: words))
+                present(CardMakerModel(deckID: model.deckID, words: words), for: item.page, rect: item.rect)
             } else {
-                present(CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: item.page, rect: item.rect) })
+                present(CardMakerModel(deckID: model.deckID) { [model] in
+                    await model.picture(page: item.page, rect: item.rect)
+                }, for: item.page, rect: item.rect)
             }
         case .source(let source):
             model.save()
@@ -433,7 +485,7 @@ struct DocumentView: View {
             model.piece = nil
             present(CardMakerModel(deckID: model.deckID) { [model] in
                 await model.picture(page: piece.page, rect: piece.rect)
-            })
+            }, for: piece.page, rect: piece.rect)
         case .write: model.writeBeside(piece)
         case .cover:
             model.cover(piece)
@@ -456,11 +508,16 @@ struct DocumentView: View {
     private func makeCard(from derivation: Derivation) {
         present(CardMakerModel(deckID: model.deckID, answer: model.drawing(for: .derivation(derivation.id))) { [model] in
             await model.picture(page: derivation.page, rect: derivation.rect)
-        })
+        }, for: derivation.page, rect: derivation.rect)
     }
 
     /// A sheet can only come once the menu at the loop is gone.
-    private func present(_ maker: CardMakerModel) {
+    private func present(_ maker: CardMakerModel, for page: Int, rect: CGRect = .null) {
+        if let cards = model.cards {
+            maker.link = CardPageLink(title: model.isBoard ? L("Link to This Board") : L("Link to Page \(page + 1)")) { [model] in
+                await cards.link($0, to: page, rect: rect, in: model)
+            }
+        }
         Task {
             try? await Task.sleep(for: .milliseconds(400))
             cardMaker = maker

@@ -75,7 +75,7 @@ private import SwiftProtobuf
 
     @Test func addNote_dispatches_and_encodes_note_plus_deck() throws {
         let template = NewNoteTemplate(notetypeId: NotetypeID(5), fields: ["q", "a"])
-        let envelope: Request<Void> = .addNote(template: template, deckId: DeckID(10))
+        let envelope: Request<NoteID> = .addNote(template: template, deckId: DeckID(10))
         #expect(envelope.serviceId == ServiceID.notes)
         #expect(envelope.methodId == NotesMethod.addNote)
         let proto = try Anki_Notes_AddNoteRequest(serializedBytes: envelope.body)

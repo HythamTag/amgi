@@ -1,0 +1,110 @@
+//
+//  CardLinks.swift
+//  SubjectsFeature
+//
+
+import AnkiKit
+import Foundation
+
+/// The slides that someone chose for the cards of a folder. What a card says
+/// itself is not kept here: it is read again each time.
+struct CardLinks: Codable, Equatable, Sendable {
+    enum Choice: Equatable, Sendable {
+        case slide(PageItem.Source)
+        /// The card belongs to no slide, whatever it says.
+        case noSlide
+    }
+
+    private struct Link: Codable, Equatable, Sendable {
+        var note: Int64
+        var slide: PageItem.Source?
+
+        var choice: Choice { slide.map(Choice.slide) ?? .noSlide }
+    }
+
+    private var links: [Link] = []
+
+    init() {}
+
+    init(from decoder: any Decoder) throws {
+        links = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(Readable<Link>.self, forKey: .links)?.elements ?? []
+    }
+
+    subscript(note: NoteID) -> Choice? {
+        get {
+            links.first { $0.note == note.rawValue }.map(\.choice)
+        }
+        set {
+            links.removeAll { $0.note == note.rawValue }
+            switch newValue {
+            case .slide(let source): links.append(Link(note: note.rawValue, slide: source))
+            case .noSlide: links.append(Link(note: note.rawValue, slide: nil))
+            case nil: break
+            }
+        }
+    }
+
+    /// Every choice, for a look at all cards at once.
+    var all: [NoteID: Choice] {
+        Dictionary(links.map { (NoteID(rawValue: $0.note), $0.choice) }, uniquingKeysWith: { $1 })
+    }
+}
+
+extension SubjectFiles {
+    private static let linksFile = "cards.json"
+
+    func links(of subject: Subject) -> CardLinks {
+        guard let data = try? Data(contentsOf: subject.url.appending(path: Self.linksFile)) else { return CardLinks() }
+        return (try? JSONDecoder().decode(CardLinks.self, from: data)) ?? CardLinks()
+    }
+
+    func save(_ links: CardLinks, of subject: Subject) throws {
+        try JSONEncoder().encode(links).write(to: subject.url.appending(path: Self.linksFile), options: .atomic)
+    }
+
+    func changeLink(of note: NoteID, in subject: Subject, to choice: CardLinks.Choice?) throws {
+        var links = links(of: subject)
+        links[note] = choice
+        try save(links, of: subject)
+    }
+
+    /// The document that a source names, also after it got another name or
+    /// another folder: its writing went along, and the identity is in there.
+    func find(_ source: PageItem.Source, in subjects: [Subject]) -> (subject: Subject, file: SubjectFile)? {
+        let ordered = subjects.filter { $0.id == source.subject } + subjects.filter { $0.id != source.subject }
+        let all = ordered.flatMap { subject in
+            let contents = contents(of: subject)
+            return (contents.documents + contents.notebooks).map { (subject: subject, file: $0) }
+        }
+        let there = all.first { $0.subject.id == source.subject && $0.file.id == source.file }
+        guard let identity = source.document else { return there ?? all.first { $0.file.name == source.name } }
+        // Another document can have the old name now.
+        if let there, self.identity(of: there.file, in: there.subject) == identity { return there }
+        return all.first { self.identity(of: $0.file, in: $0.subject) == identity } ?? there
+            ?? all.first { $0.file.name == source.name }
+    }
+
+    /// `nil` until something points at this document.
+    func identity(of file: SubjectFile, in subject: Subject) -> UUID? {
+        writing(on: file, of: subject).loadIndex().id
+    }
+}
+
+extension DocumentModel {
+    /// The name of this document that never changes.
+    var identity: UUID {
+        if let id = index.id { return id }
+        let id = UUID()
+        changeIndex { $0.id = id }
+        return id
+    }
+
+    /// A page of this document, for a link.
+    func source(page: Int, rect: CGRect = .null) -> PageItem.Source {
+        PageItem.Source(
+            subject: subject, file: file.id, name: file.name, page: page,
+            sheet: index.notebook.flatMap { $0.pages.indices.contains(page) ? $0.pages[page].id : nil },
+            rect: rect.isNull ? .zero : rect, document: identity
+        )
+    }
+}

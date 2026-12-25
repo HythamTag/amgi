@@ -232,7 +232,7 @@ final class AddNoteModel {
                     var template = try notes.newNote(notetypeID)
                     template.fields = fields
                     template.tags = tagList
-                    try notes.addNote(template, deckID)
+                    _ = try notes.addNote(template, deckID)
                 }
             } catch {
                 await removeWrittenMedia()

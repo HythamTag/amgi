@@ -1,0 +1,111 @@
+//
+//  PageCardsView.swift
+//  SubjectsFeature
+//
+
+import AnkiKit
+import BrowseFeature
+import SwiftUI
+import Theme
+import UI
+
+/// The cards of one page: to look at, to study, and to add one.
+struct PageCardsView: View {
+    let model: DocumentModel
+    let cards: DocumentCards
+    let page: Int
+    let onAdd: () -> Void
+    /// `nil` where a round can't start, such as while studying.
+    let onStudy: ((DeckID) -> Void)?
+
+    @State private var opened: NoteID?
+    @State private var isStarting = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
+
+    private var linked: [NoteID] { cards.pages[page] ?? [] }
+    private var guesses: [SlideCard] { cards.guesses[page] ?? [] }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    CardRows(ids: linked, opened: $opened, removeTitle: L("Take Off This Page")) { note in
+                        Task { await cards.link(note, to: nil, in: model) }
+                    }
+                    if linked.isEmpty {
+                        Text("No cards yet", bundle: .module)
+                            .foregroundStyle(palette.textSecondary)
+                    }
+                    Button(L("Add a Card"), systemImage: "plus") {
+                        dismiss()
+                        onAdd()
+                    }
+                    .accessibilityIdentifier("slide.cards.add")
+                }
+                .groupedRows()
+                if !guesses.isEmpty { guessSection }
+            }
+            .groupedPage()
+            .navigationTitle(model.isBoard ? L("Cards of This Board") : L("Cards of Page \(page + 1)"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L("Done")) { dismiss() } }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let onStudy, !linked.isEmpty { studyButton(onStudy) }
+            }
+            .navigationDestination(item: $opened) { CardPage(id: $0) }
+        }
+        .frame(minWidth: 340, idealWidth: 420, minHeight: 320, idealHeight: 560)
+        .presentationDetents([.medium, .large])
+        .task { await cards.guess(for: model) }
+    }
+
+    private func studyButton(_ onStudy: @escaping (DeckID) -> Void) -> some View {
+        Button {
+            isStarting = true
+            Task {
+                let deck = await cards.study(page)
+                isStarting = false
+                guard let deck else { return }
+                dismiss()
+                onStudy(deck)
+            }
+        } label: {
+            Text(linked.count == 1 ? L("Study This Card") : L("Study These \(linked.count)"))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(AmgiPrimaryButtonStyle())
+        .disabled(isStarting)
+        .padding(AmgiSpacing.lg)
+        .accessibilityIdentifier("slide.cards.study")
+    }
+
+    private var guessSection: some View {
+        Section {
+            ForEach(guesses) { card in
+                HStack(spacing: AmgiSpacing.md) {
+                    Text(card.shownQuestion)
+                        .amgiFont(.body)
+                        .foregroundStyle(palette.textPrimary)
+                        .lineLimit(2)
+                    Spacer(minLength: 0)
+                    Button(L("Link")) { Task { await cards.link(card.id, to: page, in: model) } }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(L("Link \(card.shownQuestion)"))
+                }
+                .contextMenu {
+                    Button(L("Belongs to No Slide"), systemImage: "minus.circle") {
+                        Task { await cards.link(card.id, to: nil, in: model) }
+                    }
+                }
+            }
+        } header: {
+            Text("Maybe Also", bundle: .module)
+        } footer: {
+            Text("Their words fit this page best. Link the ones that are right.", bundle: .module)
+        }
+        .groupedRows()
+    }
+}

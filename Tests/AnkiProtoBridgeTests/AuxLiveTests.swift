@@ -23,7 +23,7 @@ import AnkiKit
         var template = try backend.invoke(.newNote(notetypeId: type.id))
         template.fields[0] = front
         template.fields[1] = back
-        try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
+        _ = try backend.invoke(.addNote(template: template, deckId: DeckID(1)))
         let ids = try backend.invoke(.searchNoteIds(query: "deck:Default"))
         return try #require(ids.max { $0.rawValue < $1.rawValue })
     }

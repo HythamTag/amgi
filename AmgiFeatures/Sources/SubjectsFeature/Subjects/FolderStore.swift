@@ -64,6 +64,9 @@ package final class FolderStore {
 
     // MARK: Decks of folders
 
+    /// The folder whose deck this is, or that holds it.
+    func subject(ofDeckNamed name: String) -> Subject? { folder(of: DeckInfo(id: DeckID(0), name: name))?.subject }
+
     /// The exam of the folder whose deck this is, or that holds it.
     package func exam(of deck: DeckInfo) -> Date? { folder(of: deck)?.settings.examDate }
 

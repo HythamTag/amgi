@@ -56,10 +56,17 @@ final class DocumentModel: Identifiable {
     var saveError: String?
     /// Where new cards go first.
     let deckID: DeckID?
+    /// The cards of its pages, when it is in a folder.
+    var cards: DocumentCards?
     /// Opens the document that a piece is from.
     @ObservationIgnored var openSource: ((PageItem.Source, _ open: [DocumentModel]) throws -> DocumentModel)?
     /// Closing this document goes back to the one with the piece on it.
     @ObservationIgnored var origin: DocumentModel?
+    /// Off where the pages only lie beside something else: the document opens
+    /// again where it was read last.
+    @ObservationIgnored var keepsPlace = true
+    /// Where its close button leads, when that is not its folder.
+    @ObservationIgnored var closeTitle: String?
     /// Set by the pages on screen: what is in their middle, and what the undo
     /// button takes back.
     @ObservationIgnored var middle: (() -> PageSpot?)?
@@ -218,7 +225,7 @@ final class DocumentModel: Identifiable {
     func pageBecameCurrent(_ page: Int) {
         guard page != currentPage else { return }
         currentPage = page
-        changeIndex { $0.lastPage = page }
+        if keepsPlace { changeIndex { $0.lastPage = page } }
     }
 
     func show(page: Int, rect: CGRect? = nil) {

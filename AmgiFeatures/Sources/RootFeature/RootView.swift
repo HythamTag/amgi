@@ -18,6 +18,7 @@ import ReviewFeature
 import Sharing
 import SyncFeature
 import SettingsFeature
+import SubjectsFeature
 
 /// The app's whole view composition. The host target supplies only `@main`.
 ///
@@ -181,6 +182,7 @@ public struct RootView: View {
         }
         .environment(\.lookupPopup, ReaderLookupPopup())
         .environment(\.cardPreview, ReviewCardPreview())
+        .environment(\.cardSlides, SubjectCardSlides())
         .environment(\.dictionarySettings, ReaderDictionarySettings())
     }
 }

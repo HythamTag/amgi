@@ -72,7 +72,7 @@ package struct HomeView: View {
         .task(id: LoadKey(generation: model.generation, folders: store.subjects, settings: store.settings)) {
             await model.load(folders: store.subjects, settings: store.settings)
         }
-        .covers(with: $opened, onClose: reload)
+        .covers(with: $opened, onClose: reload, onStudy: onStudy)
         .subjectError($error)
     }
 
