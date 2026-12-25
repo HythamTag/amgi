@@ -5,6 +5,7 @@
 
 import AnkiKit
 import AppShared
+import Handwriting
 import PencilKit
 import SwiftUI
 import Theme
@@ -63,6 +64,7 @@ struct DocumentView: View {
     @State private var undo: (() -> Void)?
     @State private var mapPiece: Piece?
     @State private var summary: SummaryModel?
+    @State private var asked: AskModel?
     /// Goes on the map together with the piece.
     @State private var mapSummary: SummaryModel?
     @State private var makesMap = false
@@ -182,6 +184,9 @@ struct DocumentView: View {
         view
             .sheet(item: $summary) { summary in
                 SummarySheet(model: summary, document: model) { goOn(with: summary, $0) }
+            }
+            .sheet(item: $asked) { asked in
+                AskSheet(model: asked, document: model) { goOn(with: asked, $0) }
             }
             .sheet(item: $mapPiece) { piece in
                 if let maps = model.maps {
@@ -847,6 +852,16 @@ struct DocumentView: View {
 
     private func choose(_ choice: PieceMenu.Choice, for piece: Piece) {
         switch choice {
+        case .explain, .solve, .ask:
+            model.piece = nil
+            // The name of the folder says what it is about.
+            let new = AskModel(choice.question, piece: piece, topic: model.subject) { [model] in
+                await model.picture(page: piece.page, rect: piece.rect)
+            }
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                asked = new
+            }
         case .card where !piece.text.isEmpty:
             model.piece = nil
             present(CardMakerModel(deckID: model.deckID, words: TypedText(plain: piece.text)), for: piece.page, rect: piece.rect)
@@ -920,6 +935,22 @@ struct DocumentView: View {
                 try? await Task.sleep(for: .milliseconds(400))
                 mapPiece = piece
             }
+        }
+    }
+
+    /// The answer becomes a card with the piece as its question, or typed words
+    /// below the piece.
+    private func goOn(with asked: AskModel, _ goal: AskSheet.Goal) {
+        let piece = asked.piece
+        switch goal {
+        case .card(let answer, let question):
+            let maker = CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: piece.page, rect: piece.rect) }
+            maker.answerKind = .typed
+            maker.answerText = answer.forCard
+            // “Explain” is no question for a card, but my own words are.
+            if asked.isOwn(question) { maker.questionText = question }
+            present(maker, for: piece.page, rect: piece.rect)
+        case .page(let text): model.put(text, below: piece)
         }
     }
 

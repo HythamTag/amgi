@@ -16,7 +16,7 @@ struct HandwritingSettingsView: View {
     @Shared(.appStorage(ReaderSettings.Keys.marksUnsure)) private var marksUnsure = true
     @Shared(.appStorage(ReaderSettings.Keys.whileWriting)) private var whileWriting = false
     @Shared(.appStorage(ReaderSettings.Keys.letters)) private var letters = Letters.friendly
-    @State private var hasToken = false
+    @State private var ready: Set<ReaderSettings.Place> = []
     @State private var correctionCount = 0
 
     @Environment(\.palette) private var palette
@@ -31,7 +31,7 @@ struct HandwritingSettingsView: View {
         .navigationTitle(L("Turn Into Type"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            hasToken = OnlineToken.value != nil
+            ready = Set(ReaderSettings.Place.allCases.filter(\.isSetUp))
             correctionCount = LearnedStore.shared.signs.fixes.reduce(0) { $0 + $1.times }
         }
     }
@@ -42,10 +42,9 @@ struct HandwritingSettingsView: View {
                 ForEach(ReaderSettings.Place.allCases) { Text($0.label).tag($0) }
             }
             .accessibilityIdentifier("handwriting.place")
-            NavigationLink { OnlineReaderView() } label: {
-                LabeledContent(L("Online Reader"), value: hasToken ? L("Ready") : L("Not set up"))
-            }
-            .accessibilityIdentifier("handwriting.online")
+            link(.computer) { ComputerSetupView() }
+            link(.gemini) { GeminiSetupView() }
+            link(.online) { OnlineReaderView() }
             NavigationLink { DeviceReaderView() } label: { LabeledContent(L("Reader on This iPad"), value: model.name) }
                 .accessibilityIdentifier("handwriting.device")
         } header: {
@@ -57,10 +56,20 @@ struct HandwritingSettingsView: View {
 
     private var advice: String {
         switch place {
-        case .automatic where hasToken: L("Online with internet, on this iPad without. Loop your writing and choose Turn Into Type.")
-        case .automatic, .online: L("The online reader makes fewer mistakes with long formulas. Until you set it up, this iPad reads them.")
-        case .device: L("Your formulas never leave this iPad. The online reader makes fewer mistakes with long ones.")
+        case .automatic where place.helpers().isEmpty:
+            L("This iPad reads them. Set up Claude or Gemini, and fewer signs will be wrong. Without internet, this iPad always helps out.")
+        case .automatic: L("The best one that can be reached reads them: first Claude, then Gemini, then the online reader. Without internet it is this iPad.")
+        case .device: L("Your formulas never leave this iPad. Claude and Gemini make fewer mistakes with them.")
+        case _ where !ready.contains(place): L("Until you set it up, this iPad reads your formulas.")
+        default: L("When it can't be reached, this iPad reads your formulas.")
         }
+    }
+
+    private func link(_ place: ReaderSettings.Place, @ViewBuilder to page: @escaping () -> some View) -> some View {
+        NavigationLink(destination: page) {
+            LabeledContent(place.label, value: ready.contains(place) ? L("Ready") : L("Not set up"))
+        }
+        .accessibilityIdentifier("handwriting.\(place.rawValue)")
     }
 
     private var wordsSection: some View {

@@ -96,12 +96,13 @@ actor LoadedReader {
 }
 
 package enum ReadingError: LocalizedError, Equatable {
-    case noModel, noToken, wrongToken, tooMuch, tooSlow, badAnswer, noInternet
+    case noModel, noToken, notConnected, wrongToken, tooMuch, tooSlow, badAnswer, noInternet
 
     package var errorDescription: String? {
         switch self {
         case .noModel: L("This version of the app has no reader for formulas in it. Use the online reader.")
         case .noToken: L("The online reader needs your token. You can put it in under Settings → Turn Into Type.")
+        case .notConnected: L("This reader is not set up yet, so this iPad read it. You can do that under Settings → Turn Into Type.")
         case .wrongToken: L("The online reader does not know your token. Check it under Settings → Turn Into Type.")
         case .tooMuch: L("The online reader has no more free pages for today.")
         case .tooSlow: L("The online reader took too long.")

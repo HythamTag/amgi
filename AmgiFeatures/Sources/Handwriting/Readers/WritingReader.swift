@@ -17,6 +17,9 @@ package struct WritingReader: Sendable {
     package var formulas: KnownFormulas
     /// Words of the cards that no dictionary has.
     package var names: [String]
+    /// How somebody on the network is asked.
+    var ask: @Sendable (ReaderSettings.Place, [[InkStroke]]) async throws -> [String] = Self.ask
+    var isSetUp: @Sendable (ReaderSettings.Place) -> Bool = { $0.isSetUp }
 
     package init(
         settings: ReaderSettings = .current, learned: LearnedSigns = LearnedStore.shared.signs,
@@ -28,8 +31,8 @@ package struct WritingReader: Sendable {
         self.names = names
     }
 
-    /// First what this device reads, a moment later the better answer of the
-    /// online reader.
+    /// First what this device reads, a moment later the better answer of
+    /// somebody on the network.
     /// - Parameter known: lines that are finished. With the same ink they are
     ///   not read again, and keep what someone changed.
     package func read(_ strokes: [InkStroke], known: [ReadLine] = [], onChange: (Reading) async -> Void) async throws {
@@ -77,7 +80,7 @@ package struct WritingReader: Sendable {
         let formulas = lines.indices.filter { lines[$0].kind == .formula && lines[$0].signs.isEmpty }
         guard !formulas.isEmpty else { return await onChange(Reading(lines: lines, source: .words)) }
         var reading = Reading(lines: lines, source: .onDevice(settings.model))
-        let token = settings.place == .device ? nil : OnlineToken.value
+        let helpers = settings.place.helpers(isSetUp: isSetUp)
         var noModel: (any Error)?
         do {
             for place in formulas {
@@ -90,30 +93,64 @@ package struct WritingReader: Sendable {
         } catch {
             noModel = error
         }
-        guard let token else {
-            if settings.place == .online { reading.problem = ReadingError.noToken.localizedDescription }
-            if let noModel { throw settings.place == .device ? noModel : ReadingError.noToken }
+        guard !helpers.isEmpty else {
+            let missing: ReadingError? = switch settings.place {
+            case .automatic, .device: nil
+            case .online: .noToken
+            case .computer, .gemini: .notConnected
+            }
+            reading.problem = missing?.localizedDescription
+            if let noModel { throw settings.place == .device ? noModel : missing ?? .noToken }
             return await onChange(reading)
         }
         reading.isWaiting = true
         await onChange(reading)
-        let start = Date.now
-        do {
-            let found = try await OnlineReader(token: token).read(formulas.map { lines[$0].strokes })
-            for (place, tex) in zip(formulas, found) where !tex.isEmpty {
-                let signs = checked(TeXSigns.split(tex), against: reading.lines[place].read)
-                reading.lines[place].signs = self.formulas.fitted(signs)
-                reading.lines[place].read = signs
+        var problem: (any Error)?
+        for helper in helpers {
+            do {
+                let found = try await ask(helper, formulas.map { lines[$0].strokes })
+                for (place, tex) in zip(formulas, found) where !tex.isEmpty {
+                    let signs = checked(TeXSigns.split(tex), against: reading.lines[place].read)
+                    reading.lines[place].signs = self.formulas.fitted(signs)
+                    reading.lines[place].read = signs
+                }
+                reading.source = .online(helper)
+                problem = nil
+                break
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // What is wrong with the first choice says the most.
+                problem = problem ?? error
             }
-            reading.source = .online(seconds: Date.now.timeIntervalSince(start))
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            if noModel != nil { throw error }
-            reading.problem = Self.reason(error)
+        }
+        if let problem {
+            if noModel != nil { throw problem }
+            reading.problem = Self.reason(problem)
         }
         reading.isWaiting = false
         await onChange(reading)
+    }
+
+    /// The LaTeX of each line, empty where nothing was found.
+    @Sendable
+    private static func ask(_ place: ReaderSettings.Place, _ lines: [[InkStroke]]) async throws -> [String] {
+        let kind: AssistantKind
+        switch place {
+        case .computer: kind = .computer
+        case .gemini: kind = .gemini
+        case .online:
+            guard let token = OnlineToken.value else { throw ReadingError.noToken }
+            return try await OnlineReader(token: token).read(lines)
+        case .automatic, .device: return lines.map { _ in "" }
+        }
+        let assistant = try await AssistantDesk.first(of: [kind]).assistant
+        do {
+            return try await assistant.read(lines.map { InkPicture.strip($0, widest: 1600).png })
+        } catch {
+            AssistantDesk.forget(kind)
+            throw error
+        }
     }
 
     /// Sends "1+1" and says what went wrong, if anything did.
@@ -135,11 +172,11 @@ package struct WritingReader: Sendable {
         switch (error as? URLError)?.code {
         case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .cannotFindHost: L("No internet, so it was read on this iPad.")
         case .timedOut: ReadingError.tooSlow.localizedDescription
-        default: error.localizedDescription
+        default: (error as? AssistantError)?.whileReading ?? error.localizedDescription
         }
     }
 
-    /// The online reader does not say how sure it is. Where the reader on this
+    /// Nobody on the network says how sure they are. Where the reader on this
     /// device saw a sign that looks the same, it is worth a look.
     func checked(_ online: [String], against own: [ReadSign]) -> [ReadSign] {
         var signs = learned.applied(to: online.map { ReadSign($0) })

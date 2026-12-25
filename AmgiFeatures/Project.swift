@@ -409,6 +409,7 @@ let project = AmgiModule.project(
                 .target(name: "AppShared"),
                 .target(name: "BrowseFeature"),
                 .target(name: "DecksFeature"),
+                .target(name: "Handwriting"),
                 .target(name: "ReaderFeature"),
                 .target(name: "ReviewFeature"),
                 .target(name: "SettingsFeature"),

@@ -39,7 +39,7 @@ package struct ReadLine: Identifiable, Equatable, Sendable {
 /// Everything that was read in one go.
 package struct Reading: Equatable, Sendable {
     package enum Source: Equatable, Sendable {
-        case online(seconds: Double)
+        case online(ReaderSettings.Place)
         case onDevice(FormulaModel)
         /// Only words, or nothing at all.
         case words
@@ -47,9 +47,9 @@ package struct Reading: Equatable, Sendable {
 
     package var lines: [ReadLine]
     package var source: Source
-    /// Why the online reader was not used although it should have been.
+    /// Why nobody on the network read it although somebody should have.
     package var problem: String?
-    /// The online reader is still at work.
+    /// Somebody on the network is still at work.
     package var isWaiting = false
 }
 

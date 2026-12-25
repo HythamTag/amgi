@@ -53,6 +53,13 @@
 	<true/>
 	<key>UIFileSharingEnabled</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Amgi asks Claude on your own computer when you want something explained or read.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Amgi uses the camera to scan paper into your notebooks.</string>
 	<key>UTExportedTypeDeclarations</key>

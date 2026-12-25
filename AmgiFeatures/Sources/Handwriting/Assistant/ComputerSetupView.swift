@@ -1,0 +1,192 @@
+//
+//  ComputerSetupView.swift
+//  Handwriting
+//
+
+package import SwiftUI
+import Theme
+import UI
+
+/// Connects Claude on my own computer, or lets go of it.
+package struct ComputerSetupView: View {
+    @State private var link = ComputerLink.saved
+    @State private var pasted = ""
+    @State private var pastedIsWrong = false
+    @State private var confirmsRemoval = false
+    @Bindable private var inbox = ComputerLinkInbox.shared
+    @Environment(\.palette) private var palette
+
+    package init() {}
+
+    package var body: some View {
+        Form {
+            aboutSection
+            if let link { readySection(link) } else { connectSection }
+        }
+        .groupedPage()
+        .navigationTitle(AssistantKind.computer.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { inbox.isWatched = true }
+        .onDisappear { inbox.isWatched = false }
+        .sheet(item: $inbox.link, onDismiss: { link = ComputerLink.saved }) { ComputerLinkSheet(link: $0) }
+    }
+
+    private var aboutSection: some View {
+        Section {
+            LabeledContent(L("Who Answers"), value: "Claude")
+            LabeledContent(L("Price"), value: L("Your own Claude plan"))
+            LabeledContent(L("Needs"), value: L("Your computer, switched on"))
+        } footer: {
+            Text(L("Only the piece you mark and your question are sent, locked with a key that only this iPad and your computer have. Claude can't open anything on your computer."))
+        }
+        .groupedRows()
+    }
+
+    private var connectSection: some View {
+        Section {
+            step(1, L("Start the Amgi helper on your computer."))
+            step(2, L("Let it show its code."))
+            step(3, L("Scan the code with the Camera app of this iPad, and open the link."))
+            TextField(L("Or paste the link here"), text: $pasted)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .onSubmit(connect)
+                .accessibilityIdentifier("computer.link")
+            Button(L("Connect"), action: connect)
+                .disabled(pasted.allSatisfy(\.isWhitespace))
+                .accessibilityIdentifier("computer.connect")
+        } header: {
+            Text(L("Connect It"))
+        } footer: {
+            if pastedIsWrong {
+                Text(L("This is not a link of the helper. It starts with amgi://computer.")).foregroundStyle(palette.danger)
+            } else {
+                Text(L("When the iPad asks, allow Amgi to find devices in your network."))
+            }
+        }
+        .groupedRows()
+    }
+
+    private func step(_ number: Int, _ words: String) -> some View {
+        Label { Text(words) } icon: { Image(systemName: "\(number).circle").foregroundStyle(palette.accent) }
+    }
+
+    private func readySection(_ link: ComputerLink) -> some View {
+        Section {
+            LabeledContent(L("Computer"), value: link.host)
+            AssistantCheckRow(kind: .computer)
+            Button(L("Disconnect…"), role: .destructive) { confirmsRemoval = true }
+                .confirmationDialog(L("Disconnect your computer?"), isPresented: $confirmsRemoval, titleVisibility: .visible) {
+                    Button(L("Disconnect"), role: .destructive) {
+                        ComputerLink.save(nil)
+                        self.link = nil
+                    }
+                    Button(L("Cancel"), role: .cancel) {}
+                } message: {
+                    Text(L("You can scan its code again at any time."))
+                }
+        } header: {
+            Text(L("Connected"))
+        }
+        .groupedRows()
+    }
+
+    private func connect() {
+        guard let url = URL(string: pasted.trimmingCharacters(in: .whitespacesAndNewlines)), let new = ComputerLink(url: url), ComputerLink.save(new) else {
+            pastedIsWrong = true
+            return
+        }
+        pastedIsWrong = false
+        pasted = ""
+        link = new
+    }
+}
+
+/// Asks whether somebody is there, and says what is wrong if not.
+struct AssistantCheckRow: View {
+    private enum Check: Equatable { case none, running, good, bad(String) }
+
+    let kind: AssistantKind
+
+    @State private var check = Check.none
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
+            Button { Task { await tryIt() } } label: {
+                HStack {
+                    Text(L("Try It"))
+                    Spacer()
+                    switch check {
+                    case .running: ProgressView()
+                    case .good: Label(L("It works"), systemImage: "checkmark").foregroundStyle(palette.positive)
+                    default: EmptyView()
+                    }
+                }
+                .contentShape(.rect)
+            }
+            .disabled(check == .running)
+            .accessibilityIdentifier("assistant.try")
+            if case .bad(let problem) = check {
+                Text(problem)
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.danger)
+            }
+        }
+        .task { await tryIt() }
+    }
+
+    private func tryIt() async {
+        check = .running
+        do {
+            try await kind.assistant().check()
+            check = .good
+        } catch is CancellationError {
+            check = .none
+        } catch {
+            check = .bad(error.localizedDescription)
+        }
+    }
+}
+
+/// Somebody opened the link of a helper. Any page could hold such a link, so
+/// nothing happens before a yes.
+package struct ComputerLinkSheet: View {
+    let link: ComputerLink
+
+    @State private var isConnected = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
+
+    package init(link: ComputerLink) { self.link = link }
+
+    package var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent(L("Computer"), value: link.host)
+                    if isConnected {
+                        AssistantCheckRow(kind: .computer)
+                    } else {
+                        Button(L("Connect")) { isConnected = ComputerLink.save(link) }
+                            .accessibilityIdentifier("computer.connect")
+                    }
+                } footer: {
+                    Text(isConnected
+                        ? L("Loop anything on a page and choose Explain, Solve or Ask.")
+                        : L("Connect only if you scanned the code on your own screen. The pieces you ask about are then sent to this computer."))
+                }
+                .groupedRows()
+            }
+            .groupedPage()
+            .navigationTitle(L("Connect to Your Computer?"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: isConnected ? .confirmationAction : .cancellationAction) {
+                    Button(isConnected ? L("Done") : L("Cancel")) { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}

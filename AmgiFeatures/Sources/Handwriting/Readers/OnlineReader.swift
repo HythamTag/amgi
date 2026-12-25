@@ -108,8 +108,11 @@ struct OnlineReader: Sendable {
     }
 
     /// Without the signs that say “here is a formula”.
-    static func plain(_ text: String) -> String {
-        var text = text.replacing(/<[^<>]{1,200}>/, with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    static func plain(_ text: String) -> String { bare(text.replacing(/<[^<>]{1,200}>/, with: "")) }
+
+    /// The same for a reader that writes no tags: there `<` is always a sign.
+    static func bare(_ text: String) -> String {
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         for (start, end) in [("$$", "$$"), ("\\[", "\\]"), ("\\(", "\\)"), ("$", "$")] where text.count > start.count + end.count {
             if text.hasPrefix(start), text.hasSuffix(end) { text = String(text.dropFirst(start.count).dropLast(end.count)) }
         }

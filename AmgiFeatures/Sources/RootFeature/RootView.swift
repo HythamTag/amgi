@@ -8,6 +8,7 @@
 public import SwiftUI
 import AppCore
 import AppShared
+import Handwriting
 import Theme
 import AnkiClients
 import AnkiKit
@@ -48,6 +49,7 @@ public struct RootView: View {
     @State private var wordSheet: WordSpotlightSheet?
     private let wordSpotlight = WordSpotlightController.shared
     @State private var formulas = KnownFormulaLoader()
+    private let computerLinks = ComputerLinkInbox.shared
     @State private var lastLoad = Date()
 
     @Shared(.appStorage(ReaderPreferences.Keys.showTab))
@@ -98,6 +100,10 @@ public struct RootView: View {
                     openedFile = url
                     return
                 }
+                if let link = ComputerLink(url: url) {
+                    computerLinks.link = link
+                    return
+                }
                 if let link = WordSpotlightLink(url: url) {
                     wordSheet = .word(link)
                     return
@@ -115,6 +121,7 @@ public struct RootView: View {
                 pendingReviewDeckId = DeckID(deckId)
             }
             .sheet(item: $wordSheet) { spotlightSheet($0) }
+            .sheet(item: Binding(get: { computerLinks.isWatched ? nil : computerLinks.link }, set: { computerLinks.link = $0 })) { ComputerLinkSheet(link: $0) }
             .themedRoot()
             .environment(\.appFont, AppFont(rawValue: appFontRaw) ?? .system)
     }

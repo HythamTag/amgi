@@ -3,18 +3,24 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import SwiftUI
 import Theme
 
 /// What to do with the piece someone just looped. It opens at the loop.
 struct PieceMenu: View {
-    enum Choice: CaseIterable, Identifiable {
+    enum Choice: Hashable, CaseIterable, Identifiable {
+        /// Somebody else answers them. They stand in a row on top.
+        case explain, solve, ask
         case card, summary, map, type, write, cover, copyWords, copy, share
 
         var id: Self { self }
 
         var title: String {
             switch self {
+            case .explain: L("Explain")
+            case .solve: L("Solve")
+            case .ask: L("Ask…")
             case .card: L("Make a Card")
             case .summary: L("My Summary…")
             case .map: L("Put on a Map…")
@@ -29,6 +35,9 @@ struct PieceMenu: View {
 
         var symbol: String {
             switch self {
+            case .explain: "lightbulb"
+            case .solve: "equal.square"
+            case .ask: "questionmark.bubble"
             case .card: "rectangle.stack.badge.plus"
             case .summary: "text.badge.checkmark"
             case .map: NotebookKind.map.symbol
@@ -42,6 +51,16 @@ struct PieceMenu: View {
         }
 
         var identifier: String { "subjects.piece.\(self)" }
+
+        /// What an assistant is asked. `nil` for everything that needs none.
+        var question: AssistantQuestion.Kind? {
+            switch self {
+            case .explain: .explain
+            case .solve: .solve
+            case .ask: .own
+            default: nil
+            }
+        }
     }
 
     /// Beside something on a board is paper enough.
@@ -62,6 +81,7 @@ struct PieceMenu: View {
     private var choices: [Choice] {
         Choice.allCases.filter { choice in
             switch choice {
+            case .explain, .solve, .ask: false
             case .summary: hasWords
             case .map: hasMaps
             case .type: hasWriting
@@ -74,6 +94,7 @@ struct PieceMenu: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            questions
             if let tint { tints(tint) }
             ForEach(choices) { choice in
                 if choice == .copyWords || (choice == .copy && !hasWords) { Divider() }
@@ -101,7 +122,30 @@ struct PieceMenu: View {
         .presentationCompactAdaptation(.popover)
     }
 
-    /// The colours come first: that is what most people want with words.
+    private var questions: some View {
+        VStack(spacing: AmgiSpacing.sm) {
+            HStack(spacing: AmgiSpacing.sm) {
+                ForEach([Choice.explain, .solve, .ask]) { choice in
+                    Button { onChoose(choice) } label: {
+                        VStack(spacing: AmgiSpacing.xs) {
+                            Image(systemName: choice.symbol).foregroundStyle(palette.accent).accessibilityHidden(true)
+                            Text(choice.title).amgiFont(.caption).foregroundStyle(palette.textPrimary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .background(palette.accent.opacity(0.1), in: .rect(cornerRadius: AmgiRadius.small))
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(choice.identifier)
+                }
+            }
+            .padding(.horizontal, AmgiSpacing.sm)
+            Divider()
+        }
+    }
+
+    /// The colours come before the rest: that is what most people want with
+    /// words.
     private func tints(_ now: HighlightTint?) -> some View {
         VStack(spacing: AmgiSpacing.sm) {
             HStack(spacing: AmgiSpacing.xs) {

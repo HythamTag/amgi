@@ -5,6 +5,7 @@
 //  Created by Vladimir Gusev on 28.04.2026.
 //
 
+import Handwriting
 package import SwiftUI
 import Theme
 package import AppCore
@@ -80,6 +81,7 @@ package struct SettingsView: View {
                 Section(L("Slides and Writing")) {
                     row(.paper)
                     row(.handwriting)
+                    row(.assistant)
                 }
                 Section(L("Keep It Safe and Tidy")) {
                     row(.backups)
@@ -136,6 +138,7 @@ package struct SettingsView: View {
         case .language: LanguageSettingsView()
         case .paper: PaperSettingsView()
         case .handwriting: HandwritingSettingsView()
+        case .assistant: AssistantSettingsList()
         case .backups: BackupView(username: AccountStore.shared.current.displayName)
         case .storage: StorageView(store: store) { MediaCheckResultView() }
         case .maintenance: MaintenanceView()
@@ -165,7 +168,7 @@ package enum SettingsRequest: Equatable {
 private enum SettingsCategory: Hashable {
     case profiles, sync
     case review, reminder, templates, language
-    case paper, handwriting
+    case paper, handwriting, assistant
     case backups, storage, maintenance
     case appearance, howTo, about
 
@@ -179,6 +182,7 @@ private enum SettingsCategory: Hashable {
         case .language: L("Language Learning")
         case .paper: L("Pencil and Slides")
         case .handwriting: L("Turn Into Type")
+        case .assistant: L("Explain and Solve")
         case .backups: L("Backups")
         case .storage: L("Files and Space")
         case .maintenance: L("Tidy Up")
@@ -198,6 +202,7 @@ private enum SettingsCategory: Hashable {
         case .language: "character.book.closed"
         case .paper: "pencil.tip"
         case .handwriting: "function"
+        case .assistant: "lightbulb"
         case .backups: "clock.arrow.circlepath"
         case .storage: "internaldrive"
         case .maintenance: "wrench.and.screwdriver"
@@ -212,7 +217,7 @@ private enum SettingsCategory: Hashable {
         case .profiles, .about: .accent
         case .sync, .maintenance, .handwriting, .storage: .info
         case .appearance, .backups: .mature
-        case .review, .paper, .howTo: .review
+        case .review, .paper, .howTo, .assistant: .review
         case .templates, .reminder: .learning
         case .language: .danger
         }

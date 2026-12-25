@@ -257,6 +257,19 @@ extension DocumentModel {
         if isChosen { chosenItem = item.id }
     }
 
+    /// Typed words that explain a piece. If the page ends there, it grows.
+    func put(_ text: TypedText, below piece: Piece) {
+        let size = size(of: piece.page)
+        guard size != .zero, !text.isEmpty else { return }
+        let width = min(max(piece.rect.width, 420), size.width * 0.9), left = max(min(piece.rect.minX, size.width - width), 0)
+        let item = placed(PageItem(
+            page: piece.page, rect: CGRect(x: left, y: piece.rect.maxY + 12, width: width, height: 50), content: .text(text),
+            colour: WordTint.black.rawValue
+        ))
+        setItems(items(on: piece.page) + [item], on: key(of: piece.page))
+        chosenItem = item.id
+    }
+
     /// One tap, and the words are handwriting again, where they are now.
     func bringBackWriting(of item: PageItem) {
         guard let writing = item.writing, let data = try? Data(contentsOf: folder.url.appending(path: writing.file)),

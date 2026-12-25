@@ -179,7 +179,7 @@ jobs:
       matrix:
         mac: [macos-15]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 120
+    timeout-minutes: 200
     outputs: *mac-outputs
     env: &screens-env
       # The simulator of an Intel Mac needs an engine of its own.
@@ -311,6 +311,8 @@ jobs:
         id: tour
         if: always() && steps.build.outcome == 'success'
         continue-on-error: true
+        # So that the pictures are collected even when a tour hangs.
+        timeout-minutes: 120
         run: |
           set -o pipefail
           exec > >(tee tour.log) 2>&1
@@ -333,6 +335,10 @@ jobs:
           cp "AmgiApp/Tests/Fixtures/Policy Gradients.pdf" "$DATA/Documents/Subjects/Statistics/Lecture 3.pdf"
           cp "AmgiApp/Tests/Fixtures/Lecture 3 (corrected).pdf" AmgiApp/Tests/Fixtures/Handout.pdf "$DATA/Documents/Subjects/Statistics/"
           mkdir -p shots
+          # Someone who answers questions about a piece of a page.
+          mise exec python@3.12 -- python -m venv "$RUNNER_TEMP/computer"
+          "$RUNNER_TEMP/computer/bin/pip" install -q cryptography==51.0.1 && "$RUNNER_TEMP/computer/bin/python" AmgiApp/Tests/Fixtures/test_computer.py 8377 &
+          COMPUTER=$!
           xcrun simctl io "$DEVICE" recordVideo --codec h264 --force shots/tour.mp4 &
           FILM=$!
           xcodebuild test-without-building \
@@ -340,6 +346,7 @@ jobs:
             -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -resultBundlePath "$RUNNER_TEMP/tour.xcresult" -parallel-testing-enabled NO \
             -only-testing:AmgiAppUITests/ScreenTourUITests && RESULT=0 || RESULT=$?
+          kill "$COMPUTER" 2>/dev/null || true
           kill -INT "$FILM" 2>/dev/null || true
           wait "$FILM" 2>/dev/null || true
           exit "$RESULT"
@@ -421,7 +428,7 @@ jobs:
       matrix:
         mac: [macos-26]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 120
+    timeout-minutes: 200
     outputs: *mac-outputs
     env: *screens-env
     steps: *screens-steps
@@ -431,7 +438,7 @@ jobs:
     if: "!cancelled() && needs.screens-2.result != 'skipped' && needs.screens-2.result != 'success' && needs.screens-2.outputs.mac != 'yes'"
     strategy: *older-mac
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 120
+    timeout-minutes: 200
     outputs: *mac-outputs
     env: *screens-env
     steps: *screens-steps
@@ -441,7 +448,7 @@ jobs:
     if: "!cancelled() && needs.screens-3.result != 'skipped' && needs.screens-3.result != 'success' && needs.screens-3.outputs.mac != 'yes'"
     strategy: *newer-mac
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 120
+    timeout-minutes: 200
     outputs: *mac-outputs
     env: *screens-env
     steps: *screens-steps

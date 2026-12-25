@@ -133,28 +133,6 @@
         }
       }
     },
-    "Read online in %lld seconds." : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Read online in %lld second."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Read online in %lld seconds."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld boxes" : {
       "localizations" : {
         "en" : {

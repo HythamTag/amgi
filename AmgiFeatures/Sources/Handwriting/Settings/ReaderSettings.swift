@@ -10,15 +10,37 @@ import Theme
 /// How writing is turned into type.
 package struct ReaderSettings: Equatable, Sendable {
     package enum Place: String, CaseIterable, Identifiable, Sendable {
-        case automatic, online, device
+        case automatic, computer, gemini, online, device
 
         package var id: String { rawValue }
 
         package var label: String {
             switch self {
             case .automatic: L("Automatic")
-            case .online: L("Online")
+            case .computer: AssistantKind.computer.name
+            case .gemini: AssistantKind.gemini.name
+            case .online: L("Online Reader")
             case .device: L("This iPad")
+            }
+        }
+
+        /// It has everything it needs to be asked.
+        package var isSetUp: Bool {
+            switch self {
+            case .automatic, .device: true
+            case .computer: AssistantKind.computer.isSetUp
+            case .gemini: AssistantKind.gemini.isSetUp
+            case .online: OnlineToken.value != nil
+            }
+        }
+
+        /// Who is asked over the network, one after the other until somebody
+        /// answers. The ones that make the fewest mistakes come first.
+        package func helpers(isSetUp: (Place) -> Bool = \.isSetUp) -> [Place] {
+            switch self {
+            case .automatic: [.computer, .gemini, .online].filter(isSetUp)
+            case .computer, .gemini, .online: [self].filter(isSetUp)
+            case .device: []
             }
         }
     }

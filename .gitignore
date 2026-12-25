@@ -44,3 +44,6 @@ AmgiApp/Resources/Readers/*
 !AmgiApp/Resources/Readers/README.md
 AmgiApp/Resources/Fonts/*
 !AmgiApp/Resources/Fonts/Nanum*
+
+# Python
+__pycache__/

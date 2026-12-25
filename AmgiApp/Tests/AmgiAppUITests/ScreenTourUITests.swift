@@ -1034,6 +1034,55 @@ final class ScreenTourUITests: TourCase {
         shot("summary-3-card", settle: 2)
     }
 
+    /// Questions about a piece of a slide. `test_computer.py` answers them.
+    func testAskAboutAPiece() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-cards.kind", "typed"])
+        open("Reinforcement Learning")
+        chooseDeck()
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        loop(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.5))
+        XCTAssertTrue(app.buttons["subjects.piece.explain"].firstMatch.waitForExistence(timeout: 10))
+        shot("ask-1-menu", settle: 1)
+        tap(app.buttons["subjects.piece.explain"].firstMatch)
+        shot("ask-2-who", settle: 2)
+        tap(app.descendants(matching: .any)["assistant.computer"].firstMatch)
+        shot("ask-3-computer", settle: 2)
+        let link = app.textFields["computer.link"].firstMatch
+        tap(link)
+        link.typeText("amgi://computer?host=127.0.0.1&port=8377&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8")
+        tap(app.buttons["computer.connect"].firstMatch)
+        shot("ask-4-connected", settle: 3)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["ask.card"].firstMatch.waitForExistence(timeout: 20))
+        shot("ask-5-answer", settle: 3)
+        tap(app.buttons["Give me an example"].firstMatch)
+        shot("ask-6-example", settle: 5)
+        let words = app.descendants(matching: .any)["ask.words"].firstMatch
+        tap(words)
+        words.typeText("What is the baseline for?")
+        shot("ask-7-question", settle: 1)
+        tap(app.buttons["ask.card"].firstMatch)
+        XCTAssertTrue(app.buttons["subjects.card.add"].firstMatch.waitForExistence(timeout: 15))
+        shot("ask-8-card", settle: 2)
+    }
+
+    /// The code of a helper opens the app. Nothing happens before a yes.
+    func testLinkOfAComputer() {
+        launch(.landscapeLeft, .light)
+        app.open(URL(string: "amgi://computer?host=127.0.0.1&port=8377&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8")!)
+        XCTAssertTrue(app.buttons["computer.connect"].firstMatch.waitForExistence(timeout: 15))
+        shot("ask-9-link", settle: 1)
+        tap(app.buttons["computer.connect"].firstMatch)
+        shot("ask-10-linked", settle: 3)
+        tap(app.buttons["Done"].firstMatch)
+        open("Settings")
+        tap(app.descendants(matching: .any)["settings.handwriting"].firstMatch)
+        shot("ask-11-readers", settle: 2)
+        tap(app.descendants(matching: .any)["settings.assistant"].firstMatch)
+        shot("ask-12-helpers", settle: 2)
+    }
+
     /// The short pictures in the settings, each at its best moment and moving.
     func testHowThingsWork() {
         launch(.landscapeLeft, .light)

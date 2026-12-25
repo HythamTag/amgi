@@ -136,10 +136,12 @@ struct TypeSheet: View {
     }
 
     private func source(of reading: Reading) -> String? {
-        if reading.isWaiting { return L("Read on this iPad. The online reader is still looking at it…") }
+        if reading.isWaiting { return L("Read on this iPad. A better reader is still looking at it…") }
         if let problem = reading.problem { return problem }
         return switch reading.source {
-        case .online(let seconds): L("Read online in \(Int(seconds.rounded(.up))) seconds.")
+        case .online(.computer): L("Read by \(AssistantKind.computer.who).")
+        case .online(.gemini): L("Read by \(AssistantKind.gemini.who).")
+        case .online: L("Read by the online reader.")
         case .onDevice: L("Read on this iPad.")
         case .words: nil
         }
