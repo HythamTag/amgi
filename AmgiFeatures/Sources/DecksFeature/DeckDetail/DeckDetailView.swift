@@ -131,7 +131,7 @@ struct DeckDetailView: View {
                     }
                 }
                 if model.buriedCount > 0 {
-                    Button(L("Bring Back \(model.buriedCount) Buried Cards"), systemImage: "arrow.uturn.up") {
+                    Button(L("Bring Back \(model.buriedCount) Cards for Today"), systemImage: "arrow.uturn.up") {
                         Task { await runUnbury() }
                     }
                     .disabled(model.actionInFlight)

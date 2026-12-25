@@ -70,17 +70,14 @@ struct BrowseActionTests {
         func summary(_ fields: String..., tags: String = "") -> NoteSummary {
             NoteSummary(
                 NoteRecord(id: NoteID(1), guid: "g", mid: NotetypeID(1), mod: 0, tags: tags,
-                           flds: fields.joined(separator: "\u{1f}"), sfld: "", csum: 0),
-                notetypeName: "Basic"
+                           flds: fields.joined(separator: "\u{1f}"), sfld: "", csum: 0)
             )
         }
         let plain = summary("<div>What is<br>a <b>GNN</b>?</div>", "A &lt;graph&gt; network", tags: " marked ")
         #expect(plain.title == "What is a GNN ?" || plain.title == "What is a GNN?")
-        #expect(plain.subtitle == "A <graph> network")
         #expect(plain.isMarked)
 
         #expect(summary("The {{c1::mitochondria::organelle}} is").title == "The mitochondria is")
         #expect(summary("<img src=\"a.png\">", "Answer").title == "Answer")
-        #expect(summary("Only text").subtitle == "Basic")
     }
 }

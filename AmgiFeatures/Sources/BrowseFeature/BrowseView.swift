@@ -60,6 +60,7 @@ package struct BrowseView: View {
         // previous run, which is what debounces typing and keeps a stale
         // result from landing.
         .task(id: model.searchKey) { await model.performSearch() }
+        .task(id: model.groupKey) { await model.loadGroups() }
     }
 
     // MARK: - List
@@ -68,6 +69,7 @@ package struct BrowseView: View {
 
     private var listColumn: some View {
         BrowseList(model: model, selection: $selection) { destination = $0 }
+            .safeAreaInset(edge: .top, spacing: 0) { BrowseFilterChips(model: model) }
             .environment(\.editMode, $editMode)
             .searchable(text: $model.searchText, prompt: L("Search notes..."))
             .searchFocused($searchFocused)
@@ -127,6 +129,7 @@ package struct BrowseView: View {
                 .disabled(!model.canUndo)
             }
             Section {
+                Toggle(L("Group by Deck"), systemImage: "rectangle.stack", isOn: $model.isGrouped)
                 Picker(L("Sort By"), selection: $model.sortOrder) {
                     ForEach(NoteSortOrder.allCases, id: \.self) { order in
                         Text(order.title).tag(order)
@@ -191,27 +194,37 @@ struct BrowseList: View {
 
     var body: some View {
         List(selection: $selection) {
-            if !model.noteIDs.isEmpty {
-                Section {
-                    ForEach(model.noteIDs, id: \.self) { id in
-                        BrowseNoteRow(model: model, id: id)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(L("Delete"), systemImage: "trash", role: .destructive) {
-                                    present(.delete([id]))
-                                }
-                                flagButton(id)
-                            }
+            if model.noteIDs.isEmpty || (model.isGrouped && model.awaitsGroups) {
+                EmptyView()
+            } else if model.isGrouped, !model.groups.isEmpty {
+                ForEach(model.groups) { group in
+                    let isOpen = model.isOpen(group)
+                    Section {
+                        if isOpen { rows(group.noteIDs) }
+                    } header: {
+                        NoteGroupHeader(group: group, root: model.activeDeck, isOpen: isOpen) { model.toggle(group) }
                     }
-                } header: {
-                    listHeader
                 }
+            } else {
+                rows(model.noteIDs)
             }
         }
+        .animation(AmgiMotion.standard, value: model.groups.map(model.isOpen))
         .listStyle(.plain)
         .contextMenu(forSelectionType: NoteID.self) { ids in
             NoteActionButtons(model: model, ids: ids, present: present)
         }
         .overlay { emptyState }
+    }
+
+    private func rows(_ ids: [NoteID]) -> some View {
+        ForEach(ids, id: \.self) { id in
+            BrowseNoteRow(model: model, id: id)
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    Button(L("Delete"), systemImage: "trash", role: .destructive) { present(.delete([id])) }
+                    flagButton(id)
+                }
+        }
     }
 
     /// Mail's shape: one swipe sets the flag, another takes it off.
@@ -221,18 +234,6 @@ struct BrowseList: View {
             Task { await model.perform(.cards(.flag(isFlagged ? 0 : 1)), on: [id]) }
         }
         .tint(palette.warning)
-    }
-
-    private var listHeader: some View {
-        HStack {
-            Text("\(model.noteIDs.count) notes", bundle: .module)
-            if let filter = model.filterSummary {
-                Text(verbatim: "·")
-                Text(filter).lineLimit(1).truncationMode(.head)
-            }
-        }
-        .amgiFont(.caption)
-        .foregroundStyle(palette.textSecondary)
     }
 
     @ViewBuilder
@@ -267,6 +268,8 @@ struct BrowseList: View {
             } else {
                 ContentUnavailableView.search(text: model.searchText)
             }
+        } else if model.isGrouped, model.awaitsGroups {
+            ProgressView()
         }
     }
 }
@@ -279,21 +282,22 @@ private struct BrowseNoteRow: View {
     let model: BrowseModel
     let id: NoteID
     @State private var loaded: NoteSummary?
+    @State private var status: CardStatus?
 
     var body: some View {
         let summary = loaded ?? model.cachedSummary(for: id)
+        let isPaused = model.suspended.contains(id)
         HStack(alignment: .firstTextBaseline, spacing: AmgiSpacing.sm) {
+            CardStatusSign(status: status, isPaused: isPaused)
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
                 Text(summary?.title ?? L("Loading…"))
                     .amgiFont(.body)
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(2)
-                if let subtitle = summary?.subtitle {
-                    Text(subtitle)
-                        .amgiFont(.caption)
-                        .foregroundStyle(palette.textSecondary)
-                        .lineLimit(1)
-                }
+                Text(status?.text(isPaused: isPaused) ?? " ")
+                    .amgiFont(.caption)
+                    .foregroundStyle(status?.level == .missed && !isPaused ? palette.danger : palette.textSecondary)
+                    .lineLimit(1)
             }
             Spacer(minLength: 0)
             marks(isMarked: summary?.isMarked == true)
@@ -302,6 +306,7 @@ private struct BrowseNoteRow: View {
         .accessibilityElement(children: .combine)
         .task(id: model.revision) {
             if let fresh = await model.summary(for: id) { loaded = fresh }
+            if let fresh = await model.status(of: id) { status = fresh }
         }
     }
 
@@ -316,11 +321,6 @@ private struct BrowseNoteRow: View {
                 Image(systemName: CardFlag.symbol(flag))
                     .foregroundStyle(CardFlag.color(flag))
                     .accessibilityLabel(CardFlag.name(flag))
-            }
-            if model.suspended.contains(id) {
-                Image(systemName: "pause.circle.fill")
-                    .foregroundStyle(palette.textSecondary)
-                    .accessibilityLabel(L("Suspended"))
             }
         }
         .amgiFont(.caption)

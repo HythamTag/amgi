@@ -92,7 +92,7 @@ extension CardClient: DependencyKey {
                 try await backend.invoke(.setFlag(cardIds: [cardId], flag: value))
             },
             resetToNew: { cardId in
-                try await backend.invoke(.scheduleCardsAsNew(cardIds: [cardId], log: true))
+                try await backend.invoke(.scheduleCardsAsNew(cardIds: [cardId], log: true, restorePosition: true, resetCounts: true))
             },
             setDueDate: { cardId, days in
                 try await backend.invoke(.setDueDate(cardIds: [cardId], days: days))

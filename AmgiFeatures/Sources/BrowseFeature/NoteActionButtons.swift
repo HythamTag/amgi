@@ -25,17 +25,17 @@ struct NoteActionButtons: View {
                 if let id = ids.first, ids.count == 1 {
                     Button(L("Card Info…"), systemImage: "info.circle") { present(.info(id)) }
                 }
-                Button(L("Change Deck…"), systemImage: "folder") { present(.changeDeck(ids)) }
+                Button(L("Move to Deck…"), systemImage: "folder") { present(.changeDeck(ids)) }
             }
             Section {
                 if ids.isSubset(of: model.suspended) {
-                    Button(L("Unsuspend"), systemImage: "play.circle") { run(.cards(.unsuspend)) }
+                    Button(L("Bring Back"), systemImage: "play.circle") { run(.cards(.unsuspend)) }
                 } else {
-                    Button(L("Suspend"), systemImage: "pause.circle") { run(.cards(.suspend)) }
+                    Button(L("Pause"), systemImage: "pause.circle") { run(.cards(.suspend)) }
                 }
-                Button(L("Bury Until Tomorrow"), systemImage: "moon.zzz") { run(.cards(.bury)) }
-                Button(L("Set Due Date…"), systemImage: "calendar.badge.clock") { present(.dueDate(ids)) }
-                Button(L("Forget…"), systemImage: "arrow.counterclockwise") { present(.forget(ids)) }
+                Button(L("Not Today"), systemImage: "moon.zzz") { run(.cards(.bury)) }
+                Button(L("Change Date…"), systemImage: "calendar.badge.clock") { present(.dueDate(ids)) }
+                Button(L("Reset…"), systemImage: "arrow.counterclockwise") { present(.forget(ids)) }
             }
             Section {
                 Button(L("Mark"), systemImage: "star") { run(.mark) }

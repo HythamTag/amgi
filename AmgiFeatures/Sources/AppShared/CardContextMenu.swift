@@ -57,7 +57,7 @@ public struct CardFlagPicker: View {
 /// note-scope actions are separated by section rather than by a "Note
 /// actions ▸" submenu, and the one destructive action sits alone at the end.
 ///
-/// The error alert, the delete confirmation, the due-date prompt, and the
+/// The error alert, the delete confirmation, the date sheet, and the
 /// initial state load live in `.cardActionPresentations`, which the host
 /// applies *outside* the
 /// enclosing `Menu`: presentations attached to menu content never show, and
@@ -87,21 +87,21 @@ public struct CardActionSections: View {
     public var body: some View {
         Section {
             Button(L("Card Info…"), systemImage: "info.circle") { model.showsInfo = true }
-            Button(L("Change Deck…"), systemImage: "folder") { model.picksDeck = true }
+            Button(L("Move to Deck…"), systemImage: "folder") { model.picksDeck = true }
         }
 
         Section {
             Button { act { await model.suspend(cardId) } } label: {
-                Label(L("Suspend Card"), systemImage: "pause.circle")
+                Label(L("Pause Card"), systemImage: "pause.circle")
             }
             Button { act { await model.bury(cardId) } } label: {
-                Label(L("Bury Card Until Tomorrow"), systemImage: "moon.zzz")
+                Label(L("Not Today"), systemImage: "moon.zzz")
             }
             Button { act { await model.resetToNew(cardId) } } label: {
-                Label(L("Forget Card"), systemImage: "arrow.counterclockwise")
+                Label(L("Reset Card"), systemImage: "arrow.counterclockwise")
             }
             Button { model.showSetDueDate = true } label: {
-                Label(L("Set Due Date…"), systemImage: "calendar.badge.clock")
+                Label(L("Change Date…"), systemImage: "calendar.badge.clock")
             }
         }
 
@@ -115,10 +115,10 @@ public struct CardActionSections: View {
                 }
                 if model.hasSiblings {
                     Button { act { await model.suspendNote(noteId) } } label: {
-                        Label(L("Suspend Note"), systemImage: "pause.circle.fill")
+                        Label(L("Pause All Cards of This Note"), systemImage: "pause.circle.fill")
                     }
                     Button { act { await model.buryNote(noteId) } } label: {
-                        Label(L("Bury Note"), systemImage: "moon.zzz.fill")
+                        Label(L("None of This Note Today"), systemImage: "moon.zzz.fill")
                     }
                 }
             }
@@ -141,7 +141,7 @@ public struct CardActionSections: View {
 // MARK: - Presentations
 
 extension View {
-    /// Error alert, delete confirmation, due-date prompt, and initial load for
+    /// Error alert, delete confirmation, date sheet, and initial load for
     /// `CardActionSections`/`CardFlagPicker`. Apply this to the view that
     /// *hosts* the `Menu`, never inside the menu's content.
     ///
@@ -195,25 +195,19 @@ private struct CardActionPresentations: ViewModifier {
             } message: {
                 Text("This deletes the note and all its cards.", bundle: .module)
             }
-            .alert(L("Set Due Date"), isPresented: $model.showSetDueDate) {
-                TextField(L("Days"), text: $model.dueDateSpec)
-                Button(L("Set")) {
+            .sheet(isPresented: $model.showSetDueDate) {
+                ChangeDateSheet(count: 1) { days in
                     guard let cardId else { return }
                     Task {
-                        if let advance = await model.setDueDate(cardId, model.dueDateSpec) {
-                            onAction(advance)
-                        }
+                        if let advance = await model.setDueDate(cardId, days) { onAction(advance) }
                     }
                 }
-                Button(L("Cancel"), role: .cancel) { }
-            } message: {
-                Text("0 = today, 1 = tomorrow, 3-7 = a random day in that range. Append ! to also reset the interval, e.g. 3!.", bundle: .module)
             }
             .sheet(isPresented: $model.showsInfo) {
                 if let cardId { CardInfoSheet(.card(cardId)) }
             }
             .sheet(isPresented: $model.picksDeck) {
-                DeckPickerSheet(title: L("Change Deck")) { deck in
+                DeckPickerSheet(title: L("Move to Deck")) { deck in
                     guard let cardId else { return }
                     Task {
                         if let advance = await model.move(cardId, to: deck.id) { onAction(advance) }

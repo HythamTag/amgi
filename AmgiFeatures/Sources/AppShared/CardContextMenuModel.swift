@@ -29,7 +29,6 @@ public final class CardContextMenuModel {
     var errorMessage: String?
     var showError = false
     var showSetDueDate = false
-    var dueDateSpec = ""
     var showsInfo = false
     var picksDeck = false
     /// Suspending or burying "the note" only means something else than doing it
@@ -48,15 +47,15 @@ public final class CardContextMenuModel {
     // MARK: - Actions (return shouldAdvance on success, nil on failure)
 
     func suspend(_ cardId: CardID) async -> Bool? {
-        await run(L("Suspend failed")) { try await cardClient.suspend(cardId); return true }
+        await run(L("Couldn't Pause the Card")) { try await cardClient.suspend(cardId); return true }
     }
 
     func bury(_ cardId: CardID) async -> Bool? {
-        await run(L("Bury failed")) { try await cardClient.bury(cardId); return true }
+        await run(L("Couldn't Put the Card Off")) { try await cardClient.bury(cardId); return true }
     }
 
     func resetToNew(_ cardId: CardID) async -> Bool? {
-        await run(L("Forget failed")) { try await cardClient.resetToNew(cardId); return true }
+        await run(L("Couldn't Reset the Card")) { try await cardClient.resetToNew(cardId); return true }
     }
 
     func move(_ cardId: CardID, to deckId: DeckID) async -> Bool? {
@@ -66,7 +65,7 @@ public final class CardContextMenuModel {
     func setDueDate(_ cardId: CardID, _ spec: String) async -> Bool? {
         let spec = spec.trimmingCharacters(in: .whitespaces)
         guard !spec.isEmpty else { return nil }
-        return await run(L("Set due date failed")) {
+        return await run(L("Couldn't Change the Date")) {
             try await cardClient.setDueDate(cardId, spec)
             return true
         }
@@ -89,11 +88,11 @@ public final class CardContextMenuModel {
     }
 
     func suspendNote(_ noteId: NoteID) async -> Bool? {
-        await noteAction(noteId, .suspend, L("Suspend note failed"))
+        await noteAction(noteId, .suspend, L("Couldn't Pause the Cards"))
     }
 
     func buryNote(_ noteId: NoteID) async -> Bool? {
-        await noteAction(noteId, .bury, L("Bury note failed"))
+        await noteAction(noteId, .bury, L("Couldn't Put the Cards Off"))
     }
 
     func flag(_ cardId: CardID, _ value: UInt32) async -> Bool? {

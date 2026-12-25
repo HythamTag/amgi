@@ -11,15 +11,11 @@ import Theme
 /// What a list row shows of a note: readable text instead of the stored HTML.
 struct NoteSummary: Hashable {
     let title: String
-    let subtitle: String?
     let isMarked: Bool
 
-    init(_ note: NoteRecord, notetypeName: String?) {
-        let fields = note.flds.split(separator: "\u{1f}", omittingEmptySubsequences: false).map(String.init)
-        let texts = fields.map(Self.line)
+    init(_ note: NoteRecord) {
+        let texts = note.flds.split(separator: "\u{1f}").lazy.map { Self.line(String($0)) }
         title = texts.first { !$0.isEmpty } ?? L("Picture or Sound Only")
-        subtitle = texts.drop { $0.isEmpty }.dropFirst().first { !$0.isEmpty }
-            ?? composeNoteSubtitle(notetypeName: notetypeName, tags: note.tags)
         isMarked = NoteMark.isMarked(tags: note.tags)
     }
 

@@ -8,9 +8,7 @@
 import AppCore
 import AppShared
 import AnkiClients
-import AnkiBackend
 import AnkiKit
-import AnkiServices
 import Dependencies
 import Foundation
 import Theme
@@ -29,6 +27,8 @@ final class BrowseModel {
     var activeTag: String?
     var activeState: BrowseCardState?
     var sortOrder: NoteSortOrder = .modified
+    /// The list in one piece, or by deck.
+    var isGrouped = true
     /// Set when a change could not be applied.
     var errorMessage: String?
 
@@ -41,12 +41,22 @@ final class BrowseModel {
     private(set) var revision = 0
 
     private(set) var allDecks: [DeckInfo] = []
+    private var hasLoadedDecks = false
     private(set) var allTags: [String] = []
     private(set) var suspended: Set<NoteID> = []
     private(set) var flags: [NoteID: UInt32] = [:]
     private(set) var canUndo = false
+    /// By deck; empty when the list is not grouped or has not been sorted into
+    /// groups yet.
+    private(set) var groups: [NoteGroup] = []
+    /// The first groups are on their way; the list waits for them.
+    private(set) var awaitsGroups = true
+    /// What each quick filter would show; `nil` stands for "All".
+    private(set) var counts: [BrowseCardState?: Int] = [:]
+    private var due: Set<NoteID> = []
+    /// Groups that are not as `opensGroups` says.
+    private var switchedGroups: Set<DeckID> = []
 
-    @ObservationIgnored private var notetypeNames: [NotetypeID: String] = [:]
     @ObservationIgnored private var summaries: [NoteID: NoteSummary] = [:]
     @ObservationIgnored private var searchedText = ""
 
@@ -55,7 +65,6 @@ final class BrowseModel {
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
     @ObservationIgnored @Dependency(\.cardClient) private var cardClient
     @ObservationIgnored @Dependency(\.tagClient) private var tagClient
-    @ObservationIgnored @Dependency(\.notetypesService) private var notetypesService
 
     var isFiltered: Bool { activeDeck != nil || activeTag != nil || activeState != nil }
 
@@ -68,11 +77,8 @@ final class BrowseModel {
     /// choices and the flag and suspended marks.
     func loadContext() async {
         allDecks = (try? await deckClient.fetchAll()) ?? []
+        hasLoadedDecks = true
         allTags = ((try? await tagClient.getAllTags()) ?? []).sorted()
-        let notetypes = notetypesService
-        if let pairs = try? await backendOffload({ try notetypes.getNotetypeNames() }) {
-            notetypeNames = Dictionary(pairs.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
-        }
         await loadMarks()
     }
 
@@ -114,6 +120,8 @@ final class BrowseModel {
             searchFailed = false
             searchedText = text
             noteIDs = results
+            // What is gone leaves its group at once; what is new follows.
+            groups = NoteGroup.make(groups.map { ($0.deck, $0.noteIDs) }, order: results, due: due)
         } catch {
             guard !Task.isCancelled else { return }
             Log.browse.error("Search failed: \(error)")
@@ -127,14 +135,92 @@ final class BrowseModel {
         isLoading = false
     }
 
+    // MARK: - Groups
+
+    /// Everything the groups depend on besides the search itself.
+    struct GroupKey: Hashable {
+        let revision: Int
+        let isGrouped: Bool
+        let decks: [DeckID]?
+    }
+
+    var groupKey: GroupKey {
+        GroupKey(revision: revision, isGrouped: isGrouped, decks: hasLoadedDecks ? allDecks.map(\.id) : nil)
+    }
+
+    /// Many cards open as a table of contents, a few as a list.
+    private var opensGroups: Bool { noteIDs.count <= 40 || groups.count == 1 || !searchText.isEmpty }
+
+    func isOpen(_ group: NoteGroup) -> Bool { opensGroups != switchedGroups.contains(group.id) }
+
+    func toggle(_ group: NoteGroup) { switchedGroups.formSymmetricDifference([group.id]) }
+
+    /// Sorts what was found into decks and counts the quick filters. Runs
+    /// after the search, so that the list never waits for it.
+    func loadGroups() async {
+        guard revision > 0 else { return }
+        let order = noteIDs
+        do {
+            let due = Set(try await noteClient.searchIDs(query(state: .due), .created))
+            var counts: [BrowseCardState?: Int] = [.due: due.count]
+            for state in [BrowseCardState.missed, .new] {
+                counts[state] = try await noteClient.searchIDs(query(state: state), .created).count
+            }
+            counts[nil] = activeState == nil ? order.count : try await noteClient.searchIDs(query(state: nil), .created).count
+            try Task.checkCancellation()
+            self.counts = counts
+            self.due = due
+
+            guard isGrouped else {
+                groups = []
+                awaitsGroups = true
+                return
+            }
+            // The decks load beside the search; this runs again after them.
+            guard hasLoadedDecks else { return }
+            var found: [(deck: DeckInfo, notes: [NoteID])] = []
+            for deck in decksInList {
+                let notes = try await noteClient.searchIDs(query(state: activeState, deck: deck.id), .created)
+                try Task.checkCancellation()
+                found.append((deck, notes))
+            }
+            groups = NoteGroup.make(found, order: order, due: due, rest: DeckInfo(id: DeckID(0), name: L("Other Decks")))
+            awaitsGroups = false
+        } catch {
+            // Without groups the list is still complete.
+            guard !Task.isCancelled else { return }
+            Log.browse.error("Grouping failed: \(error)")
+            groups = []
+            awaitsGroups = false
+        }
+    }
+
+    /// A filtered deck only borrows cards; they stand in their own deck.
+    private var decksInList: [DeckInfo] {
+        allDecks.filter { deck in
+            guard !deck.isFiltered else { return false }
+            guard let activeDeck else { return true }
+            return deck.id == activeDeck.id || activeDeck.isFiltered || deck.name.hasPrefix(activeDeck.name + "::")
+        }
+    }
+
     // MARK: - Rows
+
+    func status(of id: NoteID) async -> CardStatus? {
+        guard let cards = try? await cardClient.fetchByNote(id) else { return nil }
+        var infos: [CardInfo] = []
+        for card in cards.prefix(10) {
+            if let info = try? await cardClient.info(card.id) { infos.append(info) }
+        }
+        return CardStatus.first(of: infos)
+    }
 
     func cachedSummary(for id: NoteID) -> NoteSummary? { summaries[id] }
 
     func summary(for id: NoteID) async -> NoteSummary? {
         if let cached = summaries[id] { return cached }
         guard let note = await note(id) else { return nil }
-        let summary = NoteSummary(note, notetypeName: notetypeNames[note.mid])
+        let summary = NoteSummary(note)
         summaries[id] = summary
         return summary
     }
@@ -187,7 +273,7 @@ final class BrowseModel {
         activeState = nil
     }
 
-    /// The active filters in words, or `nil` when the list is unfiltered.
+    /// The active filters in words, for the empty list.
     var filterSummary: String? {
         let parts = [activeState?.title, activeDeck?.name.replacing("::", with: " › "), activeTag].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
@@ -195,11 +281,15 @@ final class BrowseModel {
 
     // MARK: - Query
 
-    var searchQuery: String {
+    var searchQuery: String { query(state: activeState) }
+
+    /// - Parameter deck: only cards that lie directly in this deck.
+    private func query(state: BrowseCardState?, deck: DeckID? = nil) -> String {
         var parts: [String] = []
         if let activeDeck { parts.append(DeckSearch.term(activeDeck.name)) }
+        if let deck { parts.append("did:\(deck.rawValue)") }
         if let activeTag { parts.append(DeckSearch.tagTerm(activeTag)) }
-        if let activeState { parts.append(activeState.query) }
+        if let state { parts.append(state.query) }
         let text = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.isEmpty {
             // Without the parentheses, "a or b" would escape the filters.
@@ -217,11 +307,15 @@ struct BrowseSearchKey: Hashable {
 
 /// The study states a person can narrow the list to.
 enum BrowseCardState: String, CaseIterable {
-    case due, new, marked, flagged, suspended
+    case due, missed, new, marked, flagged, suspended
+
+    /// Always in sight, above the list.
+    static let quick: [Self] = [.due, .missed, .new]
 
     var query: String {
         switch self {
         case .due: "is:due"
+        case .missed: "prop:lapses>=\(CardStatus.manyMisses)"
         case .new: "is:new"
         case .marked: "tag:\(NoteMark.tag)"
         case .flagged: "-flag:0"
@@ -231,17 +325,19 @@ enum BrowseCardState: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .due: L("Due")
+        case .due: L("Today")
+        case .missed: L("Often Missed")
         case .new: L("New")
         case .marked: L("Marked")
         case .flagged: L("Flagged")
-        case .suspended: L("Suspended")
+        case .suspended: L("Paused")
         }
     }
 
     var symbol: String {
         switch self {
         case .due: "clock"
+        case .missed: "xmark.circle"
         case .new: "sparkles"
         case .marked: "star"
         case .flagged: "flag"

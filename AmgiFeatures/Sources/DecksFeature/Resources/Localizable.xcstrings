@@ -7100,6 +7100,28 @@
           }
         }
       }
+    },
+    "Bring Back %lld Cards for Today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bring Back %lld Card for Today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bring Back %lld Cards for Today"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

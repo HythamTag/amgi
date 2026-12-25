@@ -36,7 +36,6 @@ enum BrowseDestination {
 struct BrowsePresentations: ViewModifier {
     let model: BrowseModel
     @Binding var destination: BrowseDestination?
-    @State private var dueDate = ""
 
     func body(content: Content) -> some View {
         dialogs(sheets(content))
@@ -87,7 +86,11 @@ struct BrowsePresentations: ViewModifier {
             }
             .sheet(isPresented: Binding($destination.changeDeck)) {
                 let ids = destination?.changeDeck ?? []
-                DeckPickerSheet(title: L("Change Deck")) { deck in run(.cards(.move(to: deck.id)), on: ids) }
+                DeckPickerSheet(title: L("Move to Deck")) { deck in run(.cards(.move(to: deck.id)), on: ids) }
+            }
+            .sheet(isPresented: Binding($destination.dueDate)) {
+                let ids = destination?.dueDate ?? []
+                ChangeDateSheet(count: ids.count) { run(.cards(.setDueDate($0)), on: ids) }
             }
             .sheet(isPresented: Binding($destination.info)) {
                 if let id = destination?.info { CardInfoSheet(.note(id)) }
@@ -107,29 +110,14 @@ struct BrowsePresentations: ViewModifier {
                 Text("Their cards and review history are deleted too.", bundle: .module)
             }
             .alert(
-                L("Forget these cards?"),
+                L("Reset these cards?"),
                 isPresented: Binding($destination.forget),
                 presenting: destination?.forget
             ) { ids in
-                Button(L("Forget"), role: .destructive) { run(.cards(.forget()), on: ids) }
+                Button(L("Reset"), role: .destructive) { run(.cards(.forget(keepOrder: true, forgetMisses: true)), on: ids) }
                 Button(L("Cancel"), role: .cancel) {}
             } message: { _ in
-                Text("They become new cards again and lose their schedule.", bundle: .module)
-            }
-            .alert(
-                L("Set Due Date"),
-                isPresented: Binding($destination.dueDate),
-                presenting: destination?.dueDate
-            ) { ids in
-                TextField(L("Days"), text: $dueDate)
-                    .keyboardType(.numbersAndPunctuation)
-                Button(L("Set")) {
-                    let days = dueDate.trimmingCharacters(in: .whitespaces)
-                    if !days.isEmpty { run(.cards(.setDueDate(days)), on: ids) }
-                }
-                Button(L("Cancel"), role: .cancel) {}
-            } message: { _ in
-                Text("0 = today, 1 = tomorrow, 3-7 = a random day in that range. Append ! to also reset the interval, e.g. 3!.", bundle: .module)
+                Text("They become new cards again. Your statistics stay.", bundle: .module)
             }
     }
 

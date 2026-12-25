@@ -201,7 +201,6 @@ struct BrowseSearchTests {
             }
             $0.deckClient.fetchAll = { [] }
             $0.tagClient.getAllTags = { [] }
-            $0.notetypesService.getNotetypeNames = { [] }
             $0.cardClient.hasUndoableAction = { false }
         } operation: {
             let model = BrowseModel()
