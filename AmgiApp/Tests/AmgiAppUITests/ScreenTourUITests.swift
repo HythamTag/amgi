@@ -443,6 +443,37 @@ final class ScreenTourUITests: XCTestCase {
         shot("exam-8-practice", settle: 3)
     }
 
+    /// Words in a colour, and where they are found again.
+    func testHighlights() {
+        launch(.landscapeLeft, .light)
+        open("Reinforcement Learning")
+        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        tap(app.segmentedControls.buttons["Read"].firstMatch)
+        // "probability to every action." on the first page. The page is as
+        // wide as the screen, without its gaps.
+        let word = pages.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: pages.frame.width * 0.45, dy: pages.frame.width * 0.245))
+        word.press(forDuration: 0.7, thenDragTo: word.withOffset(CGVector(dx: pages.frame.width * 0.19, dy: 0)))
+        shot("highlight-1-words", settle: 2)
+        tap(app.buttons["subjects.tint.yellow"].firstMatch)
+        shot("highlight-2-yellow", settle: 2)
+        loop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
+        shot("highlight-3-loop", settle: 2)
+        tap(app.buttons["subjects.tint.green"].firstMatch)
+        shot("highlight-4-green", settle: 2)
+        word.withOffset(CGVector(dx: 20, dy: 0)).tap()
+        shot("highlight-5-tapped", settle: 2)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.95)).tap()
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        tap(app.buttons["subjects.marks"].firstMatch)
+        shot("highlight-6-list", settle: 3)
+        tap(app.buttons["Close"].allElementsBoundByIndex.last ?? app.buttons["Close"].firstMatch)
+        tap(app.buttons["Close"].firstMatch)
+        tap(app.buttons["subjects.marks"].firstMatch)
+        shot("highlight-7-folder", settle: 3)
+    }
+
     /// The recording of a lecture beside its slides.
     func testLectureVideo() {
         launch(.landscapeLeft, .light)

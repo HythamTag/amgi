@@ -6,11 +6,11 @@
 import SwiftUI
 import Theme
 import UI
-import UIKit
 
-/// All pages, the bookmarks, all derivations, and a search through the text.
+/// All pages, the bookmarks, everything that was marked, and a search through
+/// the text.
 struct DocumentContentsSheet: View {
-    enum Tab: Hashable { case pages, bookmarks, derivations }
+    enum Tab: Hashable { case pages, bookmarks, marks }
 
     let model: DocumentModel
     @State var tab: Tab
@@ -41,7 +41,11 @@ struct DocumentContentsSheet: View {
                     }
                     case .pages: PagesGrid(model: model) { open($0) }
                     case .bookmarks: PagesGrid(model: model, onlyBookmarks: true) { open($0) }
-                    case .derivations: derivations
+                    case .marks: DocumentMarks(model: model) { mark in
+                        if let derivation = model.index.derivations.first(where: { $0.id == mark.id }) { model.open(derivation) }
+                        model.show(page: mark.page, rect: mark.rect)
+                        dismiss()
+                    }
                     }
                 }
             }
@@ -65,7 +69,7 @@ struct DocumentContentsSheet: View {
                     Picker(L("Show"), selection: $tab) {
                         Text("Pages", bundle: .module).tag(Tab.pages)
                         Text("Bookmarks", bundle: .module).tag(Tab.bookmarks)
-                        Text("Derivations", bundle: .module).tag(Tab.derivations)
+                        Text("Highlights", bundle: .module).tag(Tab.marks)
                     }
                     .pickerStyle(.segmented)
                     .fixedSize()
@@ -77,33 +81,6 @@ struct DocumentContentsSheet: View {
     private func open(_ page: Int) {
         model.show(page: page)
         dismiss()
-    }
-
-    // MARK: Derivations
-
-    @ViewBuilder
-    private var derivations: some View {
-        let all = model.index.sortedDerivations
-        if all.isEmpty {
-            ContentUnavailableView {
-                Label(L("No Derivations"), systemImage: "function")
-            } description: {
-                Text("Draw a loop around a formula and choose “Write Beside It”.", bundle: .module)
-            }
-        } else {
-            List {
-                ForEach(all) { derivation in
-                    Button {
-                        model.open(derivation)
-                        dismiss()
-                    } label: {
-                        DerivationRow(model: model, derivation: derivation)
-                    }
-                }
-                .groupedRows()
-            }
-            .groupedPage()
-        }
     }
 
     // MARK: Search
@@ -156,40 +133,6 @@ private struct TextSearch: ViewModifier {
             )
         } else {
             content
-        }
-    }
-}
-
-private struct DerivationRow: View {
-    let model: DocumentModel
-    let derivation: Derivation
-
-    @Environment(\.palette) private var palette
-    @State private var formula: UIImage?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
-            HStack(spacing: AmgiSpacing.sm) {
-                Text(model.title(of: derivation))
-                    .amgiFont(.bodyEmphasis)
-                    .foregroundStyle(palette.textPrimary)
-                Spacer(minLength: AmgiSpacing.sm)
-                Text("Page \(derivation.page + 1)", bundle: .module)
-                    .amgiFont(.caption)
-                    .foregroundStyle(palette.textSecondary)
-            }
-            if let formula {
-                Image(uiImage: formula)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 460, maxHeight: 90, alignment: .leading)
-                    .clipShape(.rect(cornerRadius: AmgiRadius.small))
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.vertical, AmgiSpacing.xs)
-        .task(id: derivation.id) {
-            formula = await model.picture(page: derivation.page, rect: derivation.rect)
         }
     }
 }

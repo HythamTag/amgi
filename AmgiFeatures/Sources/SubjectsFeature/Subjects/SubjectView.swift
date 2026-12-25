@@ -61,6 +61,9 @@ package struct SubjectView: View {
     @State private var exam: ExamRun?
     @State private var examsClosed = 0
     @State private var outlook: ExamOutlook?
+    /// What was marked in its documents.
+    @State private var marks: [(file: SubjectFile, marks: [Mark])] = []
+    @State private var showsMarks = false
     @State private var numbers = PlanNumbers()
     @State private var error: String?
 
@@ -120,6 +123,14 @@ package struct SubjectView: View {
         }
         .sheet(item: $solved, onDismiss: runAfterSheet) { file in
             ExamStartSheet(file: file, subject: subject, files: files) { run in afterSheet = { exam = run } }
+        }
+        .sheet(isPresented: $showsMarks, onDismiss: runAfterSheet) {
+            FolderMarksSheet(subject: subject, files: files, all: marks) { file, mark in
+                afterSheet = {
+                    show(file)
+                    opened?.show(page: mark.page, rect: mark.rect)
+                }
+            }
         }
         .sheet(isPresented: $makesExam, onDismiss: runAfterSheet) {
             if let deck {
@@ -192,6 +203,7 @@ package struct SubjectView: View {
             List {
                 examSection
                 documentSections
+                marksSection
                 LectureRows(
                     store: store, subject: subject, documents: contents.documents, hasPlan: outlook != nil,
                     onSet: { asksForLectures = true }, onArrived: { arrived = $0 }
@@ -270,6 +282,21 @@ package struct SubjectView: View {
             Label(L("More"), systemImage: "ellipsis")
         }
         .accessibilityIdentifier("subjects.more")
+    }
+
+    /// Only when there is something in it.
+    @ViewBuilder
+    private var marksSection: some View {
+        let count = marks.reduce(0) { $0 + $1.marks.count }
+        if count > 0 {
+            Section {
+                Button { showsMarks = true } label: {
+                    row(L("Highlights and Derivations"), detail: count.formatted()) { symbol("highlighter") }
+                }
+                .accessibilityIdentifier("subjects.marks")
+            }
+            .groupedRows()
+        }
     }
 
     @ViewBuilder
@@ -476,6 +503,8 @@ package struct SubjectView: View {
     private func load() {
         store.load()
         contents = files.contents(of: subject)
+        let documents = contents.documents
+        Task { marks = await files.allMarks(in: documents, of: subject) }
     }
 
     /// Runs a change on disk, then shows what is there now.

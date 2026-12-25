@@ -12,11 +12,19 @@ struct Piece: Identifiable, Hashable, Sendable {
     let page: Int
     /// In the coordinates of `PaperLayout`.
     let rect: CGRect
+    /// The printed words someone selected, and where their lines are.
+    var text = ""
+    var lines: [CGRect] = []
+    /// It has a colour already.
+    var highlight: UUID?
 
-    init(id: UUID = UUID(), page: Int, rect: CGRect) {
+    init(id: UUID = UUID(), page: Int, rect: CGRect, text: String = "", lines: [CGRect] = [], highlight: UUID? = nil) {
         self.id = id
         self.page = page
         self.rect = rect
+        self.text = text
+        self.lines = lines
+        self.highlight = highlight
     }
 }
 

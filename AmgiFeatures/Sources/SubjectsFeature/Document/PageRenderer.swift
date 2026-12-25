@@ -28,6 +28,8 @@ struct PageLook: Hashable, Sendable {
     var inside: [UUID: MapInside] = [:]
     /// Where the files of the items are.
     var folder: URL?
+    /// Words and pieces of a slide in a colour.
+    var highlights: [Highlight] = []
 
     var tint: PaperTint {
         if case .paper(let paper) = base { paper.tint } else { .white }
@@ -91,7 +93,9 @@ final class PageArtist {
     /// `visible` leaves out lines that nobody would see.
     func draw(_ look: PageLook, in context: CGContext, visible: CGRect? = nil) {
         switch look.base {
-        case .pdf(let url, let page): document(at: url)?.page(at: page)?.drawOnPaper(context)
+        case .pdf(let url, let page):
+            document(at: url)?.page(at: page)?.drawOnPaper(context)
+            look.highlights.forEach { draw($0, in: context) }
         case .paper(let paper):
             PaperPrint(paper, size: look.size, part: visible)
                 .draw(in: context, on: paper.tint, visible: visible ?? CGRect(origin: .zero, size: look.size))
@@ -99,6 +103,24 @@ final class PageArtist {
         if let map = look.map { MapArtist(map, known: look.known, inside: look.inside).draw(in: context, folder: look.folder, visible: visible) }
         for item in look.items where visible?.intersects(item.shownRect) != false {
             ItemArtist(item: item, folder: look.folder, paper: look.tint).draw(in: context)
+        }
+    }
+}
+
+private extension PageArtist {
+    /// Like a real pen, the words stay as dark as they were. On a dark slide
+    /// that would show nothing, so there is a little colour on top.
+    func draw(_ highlight: Highlight, in context: CGContext) {
+        context.saveGState()
+        defer { context.restoreGState() }
+        for rect in highlight.rects {
+            let path = CGPath(roundedRect: rect.insetBy(dx: -3, dy: -1), cornerWidth: 3, cornerHeight: 3, transform: nil)
+            for (mode, strength) in [(CGBlendMode.multiply, 0.45), (.normal, 0.08)] {
+                context.setBlendMode(mode)
+                context.setFillColor(highlight.tint.color.withAlphaComponent(strength).cgColor)
+                context.addPath(path)
+                context.fillPath()
+            }
         }
     }
 }
@@ -195,7 +217,9 @@ extension WritingIndex {
 
     func look(of page: Int, size: CGSize, document: URL, folder: URL) -> PageLook {
         guard let notebook, notebook.pages.indices.contains(page) else {
-            return PageLook(base: .pdf(document, page: page), size: size)
+            var look = PageLook(base: .pdf(document, page: page), size: size)
+            look.highlights = highlights.filter { $0.page == page }
+            return look
         }
         return notebook.pages[page].look(in: folder)
     }

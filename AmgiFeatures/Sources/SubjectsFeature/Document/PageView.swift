@@ -19,6 +19,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private(set) var showsInk = false
     var onWritingEnd: (() -> Void)?
     var onOpen: ((Derivation) -> Void)?
+    /// Words that were selected, or a colour that was tapped.
+    var onPiece: ((Piece) -> Void)?
     /// Moves the paper under the finger, and returns how far it went.
     var onScroll: ((CGPoint) -> CGPoint)?
 
@@ -38,6 +40,16 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private var farTask: Task<Void, Never>?
     private var boardVisible: CGRect?
     private let edge = UIView()
+    /// Over the words that someone selects.
+    private let selection = CAShapeLayer()
+    private var selectionStart: CGPoint?
+    private var selected: [CGRect] = []
+    private lazy var press: UILongPressGestureRecognizer = {
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed))
+        press.minimumPressDuration = 0.35
+        press.delegate = self
+        return press
+    }()
     private let outline = UIView()
     private var marks: [MarkButton] = []
     private var covers: [CoverButton] = []
@@ -91,6 +103,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
         tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
         tap.delegate = self
         addGestureRecognizer(tap)
+        if model.canHighlight { addGestureRecognizer(press) }
+        layer.insertSublayer(selection, above: slideView.layer)
         loadFarInk()
     }
 
@@ -139,6 +153,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         layoutCovers()
         layoutItems()
         farInk.frame = onScreen(farRect)
+        show(selected: selected)
         loadSlide()
     }
 
@@ -345,7 +360,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
     }
 
-    private func onScreen(_ rect: CGRect) -> CGRect {
+    func onScreen(_ rect: CGRect) -> CGRect {
         CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
     }
 
@@ -436,13 +451,21 @@ final class PageView: UIView, PKCanvasViewDelegate {
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
         guard model.mode == .write else {
             // In a test nothing happens by accident.
-            if model.mode == .read, let source = item(at: gesture.location(in: self))?.source { model.wish = .source(source) }
+            guard model.mode == .read else { return }
+            if let source = item(at: gesture.location(in: self))?.source {
+                model.wish = .source(source)
+            } else if let highlight = highlight(at: gesture.location(in: self)) {
+                onPiece?(model.piece(of: highlight))
+            }
             return
         }
         model.endTyping()
         let item = item(at: gesture.location(in: self))
         model.chosenItem = item?.id
-        guard item != nil else { return }
+        guard item != nil else {
+            if let highlight = highlight(at: gesture.location(in: self)) { onPiece?(model.piece(of: highlight)) }
+            return
+        }
         opensMenu = true
         model.tools.activate(canvas)
     }
@@ -459,6 +482,61 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private func itemMenu() -> [UIMenuElement] {
         guard let item = model.item(model.chosenItem) else { return [] }
         return ItemMenu(item: item, model: model) { [weak self] in self?.edit() }.elements
+    }
+
+    // MARK: Words
+
+    func show(selected rects: [CGRect]) {
+        // While someone drags, only the finger decides.
+        guard selectionStart == nil else { return }
+        draw(selected: rects)
+    }
+
+    private func draw(selected rects: [CGRect]) {
+        selected = rects
+        let path = CGMutablePath()
+        for rect in rects { path.addRect(onScreen(rect.insetBy(dx: -2, dy: -1))) }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        selection.fillColor = tintColor.withAlphaComponent(0.25).cgColor
+        selection.path = path
+        CATransaction.commit()
+    }
+
+    /// Holding a word selects it, and dragging takes more.
+    @objc private func pressed(_ gesture: UILongPressGestureRecognizer) {
+        guard scale > 0 else { return }
+        let place = gesture.location(in: self), point = CGPoint(x: place.x / scale, y: place.y / scale)
+        switch gesture.state {
+        case .began:
+            guard let word = model.words(from: point, to: point, on: number) else {
+                // Nothing is printed here.
+                gesture.isEnabled = false
+                gesture.isEnabled = true
+                return
+            }
+            selectionStart = point
+            draw(selected: word.lines)
+            UISelectionFeedbackGenerator().selectionChanged()
+        case .changed:
+            guard let start = selectionStart, let words = model.words(from: start, to: point, on: number), words.lines != selected else { return }
+            draw(selected: words.lines)
+        case .ended:
+            guard let start = selectionStart, let words = model.words(from: start, to: point, on: number) else { return }
+            selectionStart = nil
+            onPiece?(words)
+            // Nobody asked for a menu.
+            if model.piece == nil { draw(selected: []) }
+        default:
+            guard selectionStart != nil else { return }
+            selectionStart = nil
+            draw(selected: [])
+        }
+    }
+
+    private func highlight(at place: CGPoint) -> Highlight? {
+        guard scale > 0 else { return nil }
+        return model.highlight(at: CGPoint(x: place.x / scale, y: place.y / scale), on: number)
     }
 
     /// Frames a formula or a search result.
@@ -500,10 +578,16 @@ extension PageView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if touch.view is UIControl { return false }
         for own in [itemFrame, textView] where own != nil && touch.view?.isDescendant(of: own ?? self) == true { return false }
-        let item = item(at: touch.location(in: self))
+        let place = touch.location(in: self), item = item(at: place)
+        if gesture === press {
+            // A finger that draws, the lasso and a pencil have their own use
+            // for a long touch.
+            guard item == nil, model.mode != .test, model.typing == nil else { return false }
+            return model.mode == .read || (touch.type != .pencil && !model.tools.allowsFinger && !(canvas.tool is PKLassoTool))
+        }
         return switch model.mode {
-        case .write: item != nil || model.chosenItem != nil || model.typing != nil
-        case .read: item?.source != nil
+        case .write: item != nil || model.chosenItem != nil || model.typing != nil || highlight(at: place) != nil
+        case .read: item?.source != nil || highlight(at: place) != nil
         case .test: false
         }
     }
@@ -514,7 +598,10 @@ extension PageView: UIGestureRecognizerDelegate {
         model.tools.allowsFinger && other === canvas.drawingGestureRecognizer
     }
 
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        // The page must not scroll while a finger selects words.
+        !(gesture === press && other is UIPanGestureRecognizer)
+    }
 }
 
 /// The numbered mark beside a formula.

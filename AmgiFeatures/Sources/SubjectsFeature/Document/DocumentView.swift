@@ -210,21 +210,26 @@ struct DocumentView: View {
             ? AnyLayout(HStackLayout(spacing: 0))
             : AnyLayout(VStackLayout(spacing: 0))
         return layout {
-            DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent), onLoop: { page, rect, frame in
+            DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent), onPiece: { piece, frame in
                 guard let map = model.map, model.mode == .read else {
                     loopFrame = frame
-                    model.looped(page: page, rect: rect)
+                    model.take(piece)
                     return
                 }
                 // While someone arranges a map, a loop chooses boxes.
                 model.isLooping = false
-                map.choose(in: rect)
+                map.choose(in: piece.rect)
             })
             .popover(
                 item: Binding(get: { model.piece }, set: { model.piece = $0 }),
                 attachmentAnchor: .rect(.rect(loopFrame))
             ) { piece in
-                PieceMenu(isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, hasWriting: !model.writing(in: piece).isEmpty) { choose($0, for: piece) }
+                PieceMenu(
+                    isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, hasWriting: !model.writing(in: piece).isEmpty,
+                    hasWords: model.printedWords(in: piece) != nil, tint: model.canHighlight ? .some(model.tint(of: piece)) : nil
+                ) { tint in
+                    colour(piece, tint)
+                } onChoose: { choose($0, for: piece) }
             }
             .modifier(MapChrome(
                 model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) },
@@ -536,7 +541,8 @@ struct DocumentView: View {
         ) { model.toggleBookmark(model.currentPage) }
         Button(model.canSearch ? L("Pages and Search") : L("All Pages"), systemImage: "square.grid.2x2") { show(.pages) }
             .keyboardShortcut("f", modifiers: .command)
-        Button(L("Derivations"), systemImage: "function") { show(.derivations) }
+        Button(L("Highlights and Derivations"), systemImage: "highlighter") { show(.marks) }
+            .accessibilityIdentifier("subjects.marks")
     }
 
     @ViewBuilder
@@ -642,8 +648,20 @@ struct DocumentView: View {
 
     // MARK: Pieces
 
+    private func colour(_ piece: Piece, _ tint: HighlightTint?) {
+        model.piece = nil
+        if let tint { model.highlight(piece, tint) } else if let id = piece.highlight { model.removeHighlight(id) }
+    }
+
     private func choose(_ choice: PieceMenu.Choice, for piece: Piece) {
         switch choice {
+        case .card where !piece.text.isEmpty:
+            model.piece = nil
+            present(CardMakerModel(deckID: model.deckID, words: TypedText(plain: piece.text)), for: piece.page, rect: piece.rect)
+        case .copyWords:
+            UIPasteboard.general.string = model.printedWords(in: piece)?.text
+            model.piece = nil
+            show(message: L("Copied"))
         case .card:
             model.piece = nil
             present(CardMakerModel(deckID: model.deckID) { [model] in

@@ -17,7 +17,7 @@ struct SlidePages: View {
         if model.pageCount == 0 {
             ContentUnavailableView(L("This PDF can't be opened"), systemImage: "doc.questionmark")
         } else {
-            DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent)) { _, _, _ in }
+            DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent)) { _, _ in }
                 .id(ObjectIdentifier(model))
         }
     }
@@ -29,7 +29,7 @@ extension DocumentPages.Content {
         self.init(
             layout: model.layout, index: model.index, openDerivation: model.openDerivation?.id, isLooping: model.isLooping,
             mode: model.mode, liftedCovers: model.liftedCovers, chosenItem: model.chosenItem, typing: model.typing,
-            target: model.target, map: model.map?.shown, allowsFinger: model.tools.allowsFinger, accent: accent
+            target: model.target, selected: model.piece.flatMap { $0.lines.isEmpty ? nil : $0 }, map: model.map?.shown, allowsFinger: model.tools.allowsFinger, accent: accent
         )
     }
 }

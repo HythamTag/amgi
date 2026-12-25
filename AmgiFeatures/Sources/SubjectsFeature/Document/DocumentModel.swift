@@ -289,8 +289,13 @@ final class DocumentModel: Identifiable {
     // MARK: Pieces
 
     func looped(page: Int, rect: CGRect) {
+        take(Piece(page: page, rect: rect))
+    }
+
+    /// Its menu opens.
+    func take(_ new: Piece) {
         isLooping = false
-        piece = Piece(page: page, rect: rect)
+        piece = new
     }
 
     func writeBeside(_ piece: Piece) {

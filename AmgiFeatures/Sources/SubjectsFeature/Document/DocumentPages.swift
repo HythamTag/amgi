@@ -19,6 +19,8 @@ struct DocumentPages: UIViewRepresentable {
         var chosenItem: UUID?
         var typing: TypingState?
         var target: PageTarget?
+        /// Printed words, while their menu is open.
+        var selected: Piece?
         var map: MapShown?
         var allowsFinger: Bool
         var accent: Color
@@ -36,17 +38,17 @@ struct DocumentPages: UIViewRepresentable {
 
     let model: DocumentModel
     let content: Content
-    /// The piece and the frame of its loop in this view.
-    let onLoop: (_ page: Int, _ rect: CGRect, _ frame: CGRect) -> Void
+    /// The piece and its frame in this view.
+    let onPiece: (_ piece: Piece, _ frame: CGRect) -> Void
 
     func makeUIView(context: Context) -> DocumentPagesView {
         let view = DocumentPagesView(model: model, content: content)
-        view.onLoop = onLoop
+        view.onPiece = onPiece
         return view
     }
 
     func updateUIView(_ view: DocumentPagesView, context: Context) {
-        view.onLoop = onLoop
+        view.onPiece = onPiece
         view.show(content)
     }
 }
@@ -55,7 +57,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     static let maximumZoom: CGFloat = 5
 
     let scrollView = UIScrollView()
-    var onLoop: ((_ page: Int, _ rect: CGRect, _ frame: CGRect) -> Void)?
+    var onPiece: ((_ piece: Piece, _ frame: CGRect) -> Void)?
     private let model: DocumentModel
     private let paper = UIView()
     private let formulaPicker = FormulaPickerView()
@@ -233,6 +235,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             items: content.index.items.filter { $0.page == page.number }, chosen: content.chosenItem,
             typing: content.typing, accent: tintColor
         )
+        page.show(selected: content.selected?.page == page.number ? content.selected?.lines ?? [] : [])
         if let map = content.map { page.show(map: map, isWriting: content.mode == .write) }
         page.canvas.isUserInteractionEnabled = content.mode == .write
         page.highlight(shownTarget?.page == page.number ? shownTarget?.rect : nil)
@@ -412,6 +415,9 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             self?.updateLayout()
             self?.showInk()
         }
+        page.onPiece = { [weak self, weak page] piece in
+            if let page { self?.chose(piece, on: page) }
+        }
         page.onScroll = { [weak self] in self?.scrollMap($0) ?? .zero }
         pages[number] = page
         return page
@@ -438,7 +444,13 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             x: (corner.x + part.rect.minX) * scale - offset.x, y: (corner.y + part.rect.minY) * scale - offset.y,
             width: part.rect.width * scale, height: part.rect.height * scale
         )
-        onLoop?(part.page, part.rect, frame.intersection(bounds))
+        onPiece?(Piece(page: part.page, rect: part.rect), frame.intersection(bounds))
+    }
+
+    /// Words someone selected, or a colour that was tapped.
+    private func chose(_ piece: Piece, on page: PageView) {
+        let frame = convert(page.onScreen(piece.rect), from: page).intersection(bounds)
+        onPiece?(piece, frame.isNull ? CGRect(x: bounds.midX, y: bounds.midY, width: 1, height: 1) : frame)
     }
 
     // MARK: UIScrollViewDelegate

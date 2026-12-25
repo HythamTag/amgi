@@ -25,6 +25,7 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var lastPage = 0
     var covers: [Cover] = []
     var bookmarks: Set<Int> = []
+    var highlights: [Highlight] = []
     /// Typed words, formulas and pictures, from the lowest to the highest.
     var items: [PageItem] = []
     /// The pages of a notebook. A PDF brings its own.
@@ -58,6 +59,7 @@ struct WritingIndex: Codable, Equatable, Sendable {
         lastPage = try values.decodeIfPresent(Int.self, forKey: .lastPage) ?? 0
         covers = try values.decodeIfPresent([Cover].self, forKey: .covers) ?? []
         bookmarks = try values.decodeIfPresent(Set<Int>.self, forKey: .bookmarks) ?? []
+        highlights = try values.decodeIfPresent(Readable<Highlight>.self, forKey: .highlights)?.elements ?? []
         items = try values.decodeIfPresent(Readable<PageItem>.self, forKey: .items)?.elements ?? []
         notebook = try values.decodeIfPresent(Notebook.self, forKey: .notebook)
         // As with the pages: a map that can't be read is set aside as a whole.

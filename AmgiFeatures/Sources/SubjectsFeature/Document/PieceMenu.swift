@@ -9,7 +9,7 @@ import Theme
 /// What to do with the piece someone just looped. It opens at the loop.
 struct PieceMenu: View {
     enum Choice: CaseIterable, Identifiable {
-        case card, map, type, write, cover, copy, share
+        case card, map, type, write, cover, copyWords, copy, share
 
         var id: Self { self }
 
@@ -20,7 +20,8 @@ struct PieceMenu: View {
             case .type: L("Turn Into Type")
             case .write: L("Write Beside It")
             case .cover: L("Cover for Testing")
-            case .copy: L("Copy")
+            case .copyWords: L("Copy the Words")
+            case .copy: L("Copy as a Picture")
             case .share: L("Share…")
             }
         }
@@ -32,7 +33,8 @@ struct PieceMenu: View {
             case .type: "textformat"
             case .write: "square.and.pencil"
             case .cover: "eye.slash"
-            case .copy: "doc.on.doc"
+            case .copyWords: "doc.on.doc"
+            case .copy: "photo.on.rectangle"
             case .share: "square.and.arrow.up"
             }
         }
@@ -46,6 +48,11 @@ struct PieceMenu: View {
     var hasMaps = false
     /// Only my own handwriting can become type.
     var hasWriting = false
+    /// Only printed words can be copied as words.
+    var hasWords = false
+    /// `nil` where nothing can have a colour. The colour it has now.
+    var tint: HighlightTint??
+    var onTint: (HighlightTint?) -> Void = { _ in }
     let onChoose: (Choice) -> Void
 
     @Environment(\.palette) private var palette
@@ -56,6 +63,7 @@ struct PieceMenu: View {
             case .map: hasMaps
             case .type: hasWriting
             case .write: !isOnBoard
+            case .copyWords: hasWords
             default: true
             }
         }
@@ -63,8 +71,9 @@ struct PieceMenu: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if let tint { tints(tint) }
             ForEach(choices) { choice in
-                if choice == .copy { Divider() }
+                if choice == .copyWords || (choice == .copy && !hasWords) { Divider() }
                 Button { onChoose(choice) } label: {
                     HStack(spacing: AmgiSpacing.md) {
                         Text(choice.title)
@@ -87,5 +96,50 @@ struct PieceMenu: View {
         .frame(minWidth: 260)
         .fixedSize()
         .presentationCompactAdaptation(.popover)
+    }
+
+    /// The colours come first: that is what most people want with words.
+    private func tints(_ now: HighlightTint?) -> some View {
+        VStack(spacing: AmgiSpacing.sm) {
+            HStack(spacing: AmgiSpacing.xs) {
+                Text("Highlight", bundle: .module)
+                    .amgiFont(.body)
+                    .foregroundStyle(palette.textPrimary)
+                Spacer(minLength: AmgiSpacing.lg)
+                ForEach(HighlightTint.allCases, id: \.self) { tint in
+                    Button { onTint(tint) } label: {
+                        Circle()
+                            .fill(Color(uiColor: tint.color))
+                            .frame(width: 26, height: 26)
+                            .padding(5)
+                            .overlay { if tint == now { Circle().strokeBorder(palette.textPrimary, lineWidth: 2) } }
+                            .frame(minWidth: 40, minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tint.name)
+                    .accessibilityAddTraits(tint == now ? .isSelected : [])
+                    .accessibilityIdentifier("subjects.tint.\(tint.rawValue)")
+                }
+            }
+            .padding(.leading, AmgiSpacing.lg)
+            .padding(.trailing, AmgiSpacing.sm)
+            if now != nil {
+                Button { onTint(nil) } label: {
+                    HStack {
+                        Text("Remove Highlight", bundle: .module).foregroundStyle(palette.textPrimary)
+                        Spacer(minLength: AmgiSpacing.xl)
+                        Image(systemName: "eraser").foregroundStyle(palette.accent).accessibilityHidden(true)
+                    }
+                    .amgiFont(.body)
+                    .padding(.horizontal, AmgiSpacing.lg)
+                    .frame(minHeight: 48)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("subjects.tint.none")
+            }
+            Divider()
+        }
     }
 }

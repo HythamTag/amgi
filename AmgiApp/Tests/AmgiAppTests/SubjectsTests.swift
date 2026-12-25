@@ -299,9 +299,9 @@ struct SubjectsTests {
         }
         let view = DocumentPagesView(model: model, content: content())
         var loopFrame = CGRect.null
-        view.onLoop = { page, rect, frame in
+        view.onPiece = { piece, frame in
             loopFrame = frame
-            model.looped(page: page, rect: rect)
+            model.take(piece)
         }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
