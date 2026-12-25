@@ -26,7 +26,7 @@ struct InkNotebook {
 
     private var position: Position?
     private var drawings: [InkSurface: PKDrawing] = [:]
-    private var previous: (cardId: CardID, drawings: [InkSurface: PKDrawing])?
+    private(set) var previous: (cardId: CardID, drawings: [InkSurface: PKDrawing])?
     private var isRestoring = false
 
     subscript(surface: InkSurface) -> PKDrawing {

@@ -27,7 +27,7 @@ import SwiftUINavigation
 /// values and sheet bindings — no lifecycle, so a `#Preview` renders it
 /// with a stub session and no backend.
 struct ReviewContent: View {
-    let session: ReviewSession
+    @Bindable var session: ReviewSession
     let showRemainingDays: Bool
     let autoMatchCardBackground: Bool
     let openLinksExternally: Bool
@@ -49,21 +49,32 @@ struct ReviewContent: View {
     /// Supplied by the app root, as the popup is.
     @Environment(\.cardSlides) private var cardSlides
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @Shared(.appStorage(ReviewPreferences.Keys.showsSlide)) private var keepsSlide = false
     @State private var hasSlides = false
     /// On an iPhone the slide comes over the card, once.
     @State private var showsSlideSheet = false
     @State private var isReadingDocument = false
+    @State private var showsEarlier = false
+    @State private var hasEarlier = false
+    @State private var hasWriting = false
+    /// The card and the own writing, on each other.
+    @State private var showsOverlay = false
+    /// What was chosen for a missed card, once its sheet is gone.
+    @State private var afterMissed: (() -> Void)?
+    @State private var missedSlide: NoteID?
+    @Dependency(\.cardClient) private var cardClient
     @State private var isWide = true
     @Shared(.appStorage(ReviewPreferences.Keys.breakAfter)) private var breakAfter = ReviewPreferences.breakAfter
     @State private var clock = BreakClock()
     @State private var isOnBreak = false
 
     private var showsCard: Bool { !session.isFinished && !isOnBreak }
+    private var isCompact: Bool { sizeClass == .compact }
     private var showsSlide: Bool { hasSlides && keepsSlide && sizeClass != .compact }
 
     private var keyboardActive: Bool {
-        !isOnBreak && !isReadingDocument && !showsSlideSheet && destination == nil && !confirmDeleteNote && !cardActions.isPresenting
+        !isOnBreak && !isReadingDocument && !showsSlideSheet && !showsOverlay && session.missedCard == nil && destination == nil && !confirmDeleteNote && !cardActions.isPresenting
     }
 
     private var matchesCard: Bool {
@@ -119,6 +130,8 @@ struct ReviewContent: View {
                             cardActions: cardActions,
                             showsLookup: hasDictionary,
                             onShowSlide: hasSlides && sizeClass == .compact ? { showsSlideSheet = true } : nil,
+                            onShowEarlier: hasEarlier ? { showsEarlier = true } : nil,
+                            onCompare: hasWriting ? { showsOverlay = true } : nil,
                             destination: $destination,
                             confirmDeleteNote: $confirmDeleteNote
                         )
@@ -138,6 +151,13 @@ struct ReviewContent: View {
                 Task { await cardActions.load(cardId: cardId, noteId: session.currentNote?.id) }
             }
             .cardChromeToolbar(session: session, enabled: matchesCard)
+            .onChange(of: session.showAnswer, initial: true) { _, isShown in lookForWriting(isShown) }
+            .onChange(of: session.currentCardId) { showsEarlier = false }
+            .modifier(StudyHelp(
+                session: session, isCompact: isCompact, showsEarlier: $showsEarlier, showsOverlay: $showsOverlay, missedSlide: $missedSlide,
+                earlier: { earlierAnswers }, overlay: { overlay }, missed: { missedSheet($0) }, slide: { missedSlidePanel($0) },
+                afterMissed: runAfterMissed
+            ))
             .sheet(item: $destination.editNote) { note in
                 NoteEditingDestinationView(note: note) {
                     Task { await session.refreshAfterEdit() }
@@ -197,7 +217,10 @@ private extension ReviewContent {
                 ink: ink,
                 lookupQuery: $destination.lookupText
             )
-            if showsSlide {
+            if showsEarlier, !isCompact {
+                palette.separator.frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
+                earlierAnswers.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if showsSlide {
                 palette.separator.frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
                 slide(isRevealed: session.showAnswer) { $keepsSlide.withLock { $0 = false } }
             }
@@ -210,6 +233,62 @@ private extension ReviewContent {
         if let cardSlides, let note = session.currentNote?.id {
             cardSlides.panel(note: note, isRevealed: isRevealed, isCovering: $isReadingDocument, onClose: onClose)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    // MARK: Help
+
+    /// Looked up when the answer appears: before, both would give it away.
+    func lookForWriting(_ isShown: Bool) {
+        hasWriting = isShown && ink.hasWriting
+        hasEarlier = isShown && session.currentCardId.map { !ink.earlierAnswers(of: $0).isEmpty } == true
+    }
+
+    @ViewBuilder
+    var earlierAnswers: some View {
+        if let card = session.currentCardId {
+            EarlierAnswersPanel(card: card, book: ink.book) { showsEarlier = false }
+        }
+    }
+
+    var overlay: some View {
+        AnswerOverlay(
+            html: session.backHTML, css: session.cardCSS, ordinal: session.currentCardOrdinal, drawing: ink.writing,
+            style: session.cardChromeColor == .clear ? (colorScheme == .dark ? .dark : .light) : (session.cardChromeIsDark ? .dark : .light)
+        )
+    }
+
+    func missedSheet(_ card: MissedCard) -> some View {
+        MissedCardSheet(card: card, hasSlides: hasSlides) { choice in
+            afterMissed = {
+                switch choice {
+                case .edit: destination = .editNote(card.note)
+                case .slide: missedSlide = card.note.id
+                case .pause: change(.setDueDate("7"), card)
+                case .bringBack: change(.unsuspend, card)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    func missedSlidePanel(_ note: NoteID) -> some View {
+        cardSlides?.panel(note: note, isRevealed: true, isCovering: $isReadingDocument) { missedSlide = nil }
+    }
+
+    func runAfterMissed() {
+        afterMissed?()
+        afterMissed = nil
+    }
+
+    func change(_ change: CardChange, _ card: MissedCard) {
+        Task {
+            do {
+                try await cardClient.change(change, [card.id])
+                session.requeueAfterCardRemoval()
+            } catch {
+                session.requeueError = error.localizedDescription
+            }
         }
     }
 
@@ -422,6 +501,10 @@ private struct CardActionsMenu: View {
     let showsLookup: Bool
     /// `nil` where the toolbar has a button for it.
     let onShowSlide: (() -> Void)?
+    /// `nil` when nothing was written on the card before.
+    let onShowEarlier: (() -> Void)?
+    /// `nil` without own writing.
+    let onCompare: (() -> Void)?
     @Binding var destination: ReviewDestination?
     @Binding var confirmDeleteNote: Bool
 
@@ -457,6 +540,15 @@ private struct CardActionsMenu: View {
                     Button(L("Show the Slide"), systemImage: "doc.text.image", action: onShowSlide)
                 }
 
+                if let onShowEarlier {
+                    Button(L("My Earlier Answers"), systemImage: "clock.arrow.circlepath", action: onShowEarlier)
+                        .accessibilityIdentifier("review.showEarlier")
+                }
+                if let onCompare {
+                    Button(L("Lay My Writing over the Answer"), systemImage: "square.on.square", action: onCompare)
+                        .accessibilityIdentifier("review.compare")
+                }
+
                 if showsLookup {
                     // Empty initial query opens the popup focused for typing.
                     Button(L("Look Up…"), systemImage: "character.book.closed") { destination = .lookup("") }
@@ -482,6 +574,7 @@ private struct CardActionsMenu: View {
                     model: cardActions,
                     cardId: cardId,
                     noteId: session.currentNote?.id,
+                    infoTitle: L("Why This Card Now?"),
                     confirmDeleteNote: $confirmDeleteNote,
                     onAction: { session.respondToCardAction($0) }
                 )

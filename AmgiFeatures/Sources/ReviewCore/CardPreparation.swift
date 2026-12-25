@@ -33,6 +33,7 @@ struct PreparedCard: Sendable {
     let typedAnswerState: TypedAnswerState?
     let frontHTML: String
     let resolvedMode: ResolvedRenderMode
+    var answerSteps: [String] = []
 }
 
 /// Simple cards are drawn by the app itself, everything else by the card's own
@@ -92,7 +93,8 @@ func prepareCard(
                 renderedFront: rendered.frontHTML,
                 renderedBack: rendered.backHTML,
                 css: rendered.cardCSS
-            )
+            ),
+            answerSteps: typedState == nil ? AnswerSteps.steps(ofBack: rendered.backHTML) : []
         )
     } catch {
         Log.review.error("Render failed for card \(queued.card.id.rawValue): \(error)")

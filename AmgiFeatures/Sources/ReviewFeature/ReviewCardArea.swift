@@ -92,7 +92,7 @@ struct ReviewCardArea: View {
         }
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide = $0 }
         .animation(AmgiMotion.quick, value: session.showAnswer)
-        .onChange(of: inkPosition, initial: true) { _, position in ink.move(to: position) }
+        .onChange(of: inkPosition, initial: true) { _, position in ink.move(to: position, rating: session.tappedRating) }
     }
 
     private var inkPosition: InkNotebook.Position {
@@ -146,25 +146,44 @@ struct ReviewCardArea: View {
             if session.isTypedAnswerCard {
                 TypedAnswerField(session: session)
             }
+            if session.hintsShown > 0, !session.showAnswer { HintPanel(session: session) }
 
             if session.showAnswer {
                 answerButtons
             } else {
-                Button {
-                    session.revealAnswer()
-                } label: {
-                    Text("Show Answer", bundle: .module)
-                        .amgiFont(.bodyEmphasis)
-                        .frame(maxWidth: .infinity, minHeight: ReviewControl.labelHeight)
+                HStack(spacing: AmgiSpacing.sm) {
+                    if session.hintCount > 0, session.hintsShown == 0 { hintButton }
+                    Button {
+                        session.revealAnswer()
+                    } label: {
+                        Text("Show Answer", bundle: .module)
+                            .amgiFont(.bodyEmphasis)
+                            .frame(maxWidth: .infinity, minHeight: ReviewControl.labelHeight)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.roundedRectangle(radius: AmgiRadius.control))
+                    .keyboardShortcut(keyboardActive ? KeyboardShortcut(.space, modifiers: []) : nil)
                 }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.roundedRectangle(radius: AmgiRadius.control))
-                .keyboardShortcut(keyboardActive ? KeyboardShortcut(.space, modifiers: []) : nil)
             }
         }
         .frame(maxWidth: ReviewControl.maxWidth)
         .padding(.horizontal, AmgiSpacing.lg)
         .padding(.vertical, AmgiSpacing.md)
+    }
+
+    private var hintButton: some View {
+        Button { session.showHint() } label: {
+            Text("Hint", bundle: .module)
+                .amgiFont(.bodyEmphasis)
+                .foregroundStyle(palette.textPrimary)
+                .padding(.horizontal, AmgiSpacing.sm)
+                .frame(minHeight: ReviewControl.labelHeight)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.roundedRectangle(radius: AmgiRadius.control))
+        .background(palette.surface, in: RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous))
+        .keyboardShortcut(keyboardActive ? KeyboardShortcut("h", modifiers: []) : nil)
+        .accessibilityIdentifier("review.hint")
     }
 
     /// Question, writing and answer share one page that scrolls. Only the web
@@ -263,6 +282,7 @@ struct ReviewCardArea: View {
             showIntervals: showNextReviewTime,
             isDisabled: session.isAdvancing,
             shortcutsEnabled: keyboardActive,
+            offersEasy: session.hintsShown == 0,
             onRate: { rating in session.answer(rating: rating) }
         )
     }

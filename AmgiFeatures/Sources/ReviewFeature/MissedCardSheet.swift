@@ -1,0 +1,88 @@
+//
+//  MissedCardSheet.swift
+//  ReviewFeature
+//
+
+import AnkiKit
+import ReviewCore
+import SwiftUI
+import Theme
+import UI
+
+/// Comes when a card was forgotten so often that the card is worth a look.
+struct MissedCardSheet: View {
+    enum Choice {
+        case edit, slide, pause, bringBack
+    }
+
+    let card: MissedCard
+    let hasSlides: Bool
+    /// The sheet is closed by then.
+    let onChoose: (Choice) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
+
+    private var question: String { CardText.plainText(card.note.flds.components(separatedBy: "\u{1f}").first ?? "") }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
+                        Text("You missed this card \(card.misses) times", bundle: .module)
+                            .amgiFont(.sectionHeading)
+                            .foregroundStyle(palette.textPrimary)
+                        Text(card.isPaused
+                            ? L("Maybe the card is the problem, not you. It is paused now, so it doesn\u{2019}t cost you more time.")
+                            : L("Maybe the card is the problem, not you."))
+                            .amgiFont(.body)
+                            .foregroundStyle(palette.textSecondary)
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
+                Section {
+                    if !question.isEmpty {
+                        Text(verbatim: question).amgiFont(.body).foregroundStyle(palette.textPrimary).lineLimit(3)
+                    }
+                    choice(.edit, L("Change the Card"), detail: L("Make it shorter, or add a trick to remember"), "pencil")
+                    if hasSlides { choice(.slide, L("Look at the Slide Again"), detail: nil, "doc.text.image") }
+                    if card.isPaused {
+                        choice(.bringBack, L("Study It Again"), detail: L("Ends the pause"), "play.circle")
+                    } else {
+                        choice(.pause, L("Leave It for a Week"), detail: nil, "calendar")
+                    }
+                }
+                .groupedRows()
+                Section {
+                    Button { dismiss() } label: {
+                        Text("Go On", bundle: .module).frame(maxWidth: .infinity)
+                    }
+                    .accessibilityIdentifier("missed.goOn")
+                }
+                .groupedRows()
+            }
+            .groupedPage()
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .presentationDetents([.medium, .large])
+        .accessibilityIdentifier("review.missed")
+    }
+
+    private func choice(_ choice: Choice, _ title: String, detail: String?, _ symbol: String) -> some View {
+        Button {
+            onChoose(choice)
+            dismiss()
+        } label: {
+            Label {
+                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                    Text(title).foregroundStyle(palette.textPrimary)
+                    if let detail { Text(detail).amgiFont(.caption).foregroundStyle(palette.textSecondary) }
+                }
+            } icon: {
+                Image(systemName: symbol).foregroundStyle(palette.accent)
+            }
+        }
+    }
+}

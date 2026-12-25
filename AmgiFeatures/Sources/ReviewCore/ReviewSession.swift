@@ -39,6 +39,7 @@ public final class ReviewSession {
     @ObservationIgnored @Dependency(\.collectionService) var collection
     @ObservationIgnored @Dependency(\.notesService) var notes
     @ObservationIgnored @Dependency(\.notetypesService) var notetypes
+    @ObservationIgnored @Dependency(\.cardClient) private var cardClient
 
     public private(set) var frontHTML: String = ""
     public private(set) var backHTML: String = ""
@@ -70,6 +71,12 @@ public final class ReviewSession {
     public private(set) var answerShownAt: Date?
     /// Why nothing is left, once the session is finished.
     public private(set) var outlook: StudyOutlook?
+
+    /// The steps of the answer. The last one is never a hint.
+    private var answerSteps: [String] = []
+    public private(set) var hintsShown = 0
+    /// Set when the card that was just answered deserves a second look.
+    public var missedCard: MissedCard?
 
     public private(set) var isAdvancing: Bool = false
     public var answerError: String?
@@ -117,6 +124,12 @@ public final class ReviewSession {
     public var requiresTypedAnswerInput: Bool {
         isTypedAnswerCard && !showAnswer
     }
+
+    /// 0 when the answer is a single step.
+    public var hintCount: Int { max(answerSteps.count - 1, 0) }
+
+    /// The first steps of the answer, as many as were asked for.
+    public var hintHTML: String { answerSteps.prefix(hintsShown).joined() }
 
     public var currentCardOrdinal: UInt32 {
         UInt32(max(0, currentQueuedCard?.card.ord ?? 0))
@@ -203,6 +216,11 @@ public final class ReviewSession {
         }
     }
 
+    public func showHint() {
+        guard !showAnswer, hintsShown < hintCount else { return }
+        hintsShown += 1
+    }
+
     /// The time of a break doesn't count for the card that waited.
     public func restartTimer() {
         cardShownAt = .now
@@ -281,6 +299,7 @@ public final class ReviewSession {
                     if rating != .again { sessionStats.correct += 1 }
                     sessionStats.totalTimeMs += Int(timeSpent)
                     recordUndoStep(step, rating: rating, timeMs: Int(timeSpent))
+                    if rating == .again { await lookAtMisses(of: queued.card) }
 
                     applyFreshGather(queue)
                     await advanceToNextCard(notes: notes, notetypes: notetypes, cardRendering: cardRendering)
@@ -326,6 +345,7 @@ public final class ReviewSession {
                 lastKnownStep = last ?? lastKnownStep
                 if let rating {
                     undoneCount += 1
+                    missedCard = nil
                     sessionStats.reviewed = max(0, sessionStats.reviewed - 1)
                     sessionStats.totalTimeMs = max(0, sessionStats.totalTimeMs - (answered?.timeMs ?? 0))
                     if rating != .again {
@@ -522,6 +542,8 @@ public final class ReviewSession {
         frontHTML = prepared.frontHTML
         backHTML = strippingTypedAnswerPlaceholders(from: prepared.renderedBackHTML)
         resolvedMode = prepared.resolvedMode
+        answerSteps = prepared.answerSteps
+        hintsShown = min(hintsShown, hintCount)
 
         if showAnswer, let state = prepared.typedAnswerState {
             // Re-substitute the back placeholder with the diff; the typed text
@@ -566,6 +588,16 @@ private extension ReviewSession {
             learnCount: queue.learningCount,
             reviewCount: queue.reviewCount
         )
+    }
+
+    /// Only a card that was already learned can be forgotten.
+    func lookAtMisses(of card: CardRecord) async {
+        guard card.type == 2, MissedCard.isWorthALook(misses: Int(card.lapses) + 1, limit: options.missLimit),
+              let note = currentNote, note.id == card.nid,
+              let now = try? await cardClient.fetchByNote(card.nid).first(where: { $0.id == card.id }),
+              // A preview deck asks without counting.
+              now.lapses > card.lapses else { return }
+        missedCard = MissedCard(id: card.id, note: note, misses: Int(now.lapses), isPaused: now.queue == -1)
     }
 
     // MARK: - Private: card advancement
@@ -619,6 +651,8 @@ private extension ReviewSession {
         frontHTML = prepared.frontHTML
         backHTML = prepared.renderedBackHTML  // back substitution happens at reveal
         nextIntervals = next.nextIntervals
+        answerSteps = prepared.answerSteps
+        hintsShown = 0
         showAnswer = false
         cardShownAt = .now
         answerShownAt = nil

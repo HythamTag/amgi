@@ -16,6 +16,9 @@ public struct StudyOptions: Sendable, Equatable {
     /// Whether replaying on the answer side starts with the question's audio.
     public var replaysQuestionWithAnswer = true
 
+    /// After how many misses a card deserves a second look. 0 means never.
+    public var missLimit = 8
+
     public init() {}
 
     public init(_ preset: DeckConfig) {
@@ -24,6 +27,7 @@ public struct StudyOptions: Sendable, Equatable {
         // 0 can only come from a preset another program wrote.
         if preset.config.capAnswerTimeToSecs > 0 { maxAnswerSeconds = preset.config.capAnswerTimeToSecs }
         playsAudioAutomatically = !preset.config.disableAutoplay
+        missLimit = max(0, preset.config.leechThreshold)
         replaysQuestionWithAnswer = !preset.config.skipQuestionWhenReplayingAnswer
     }
 }

@@ -48,14 +48,21 @@ final class InkModel {
     /// of writing changes.
     @ObservationIgnored private(set) lazy var picker: PKToolPicker = makePicker()
     @ObservationIgnored private weak var activeCanvas: InkCanvasView?
+    @ObservationIgnored let book: AnswerBook
+    @ObservationIgnored private var position: InkNotebook.Position?
+    /// What was kept in this session, by the number of the answer, in case the
+    /// answer is undone.
+    @ObservationIgnored private var kept: [Int: EarlierAnswer] = [:]
 
     var showsPalette: Bool { placement != .off && palettePreference == true }
 
     init(
         defaults: UserDefaults = .standard,
-        supportsPencil: Bool = UIDevice.current.userInterfaceIdiom == .pad
+        supportsPencil: Bool = UIDevice.current.userInterfaceIdiom == .pad,
+        book: AnswerBook = AnswerBook()
     ) {
         self.defaults = defaults
+        self.book = book
         let stored = defaults.string(forKey: ReviewPreferences.Keys.inkPlacement).flatMap(InkPlacement.init(rawValue:))
         let last = defaults.string(forKey: ReviewPreferences.Keys.inkLastPlacement).flatMap(InkPlacement.init(rawValue:))
         placement = stored ?? (supportsPencil ? .card : .off)
@@ -128,8 +135,29 @@ final class InkModel {
         activeCanvas?.replaceInk(with: PKDrawing())
     }
 
-    func move(to position: InkNotebook.Position) {
-        if notebook.move(to: position) { generation += 1 }
+    /// The writing of the card on screen, wherever it was written.
+    var writing: PKDrawing {
+        let card = notebook[.card], page = notebook[.page]
+        return placement == .page ? (page.strokes.isEmpty ? card : page) : (card.strokes.isEmpty ? page : card)
+    }
+
+    var hasWriting: Bool { !writing.strokes.isEmpty }
+
+    func earlierAnswers(of card: CardID) -> [EarlierAnswer] { book.answers(of: card) }
+
+    /// - Parameter rating: of the answer that ended the attempt.
+    func move(to new: InkNotebook.Position, rating: Rating = .good) {
+        let old = position, written = writing
+        position = new
+        if let old, new.undone > old.undone, let answer = kept.removeValue(forKey: old.reviewed) {
+            // It never happened, and its writing is on the card again.
+            book.remove(answer)
+        }
+        guard notebook.move(to: new) else { return }
+        generation += 1
+        if let old, let card = old.cardId, new.reviewed > old.reviewed, !written.strokes.isEmpty {
+            kept[new.reviewed] = try? book.add(written, on: card, rating: rating)
+        }
     }
 
     func canvasState(for surface: InkSurface, style: UIUserInterfaceStyle = .unspecified) -> InkCanvasState {

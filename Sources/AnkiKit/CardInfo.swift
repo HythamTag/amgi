@@ -20,13 +20,16 @@ public struct CardInfo: Sendable, Hashable {
         /// The time until the card was due again.
         public var interval: TimeInterval
         public var taken: TimeInterval
+        /// What FSRS remembered after the answer.
+        public var memory: Memory?
 
-        public init(date: Date, kind: Kind, rating: Rating?, interval: TimeInterval, taken: TimeInterval) {
+        public init(date: Date, kind: Kind, rating: Rating?, interval: TimeInterval, taken: TimeInterval, memory: Memory? = nil) {
             self.date = date
             self.kind = kind
             self.rating = rating
             self.interval = interval
             self.taken = taken
+            self.memory = memory
         }
     }
 
@@ -65,6 +68,11 @@ public struct CardInfo: Sendable, Hashable {
     public var memory: Memory?
     /// The chance to remember the card now, from 0 to 1.
     public var retrievability: Double?
+    /// The chance at which the card comes back, from 0 to 1.
+    public var goal: Double?
+    /// How fast the memory fades, one of the numbers FSRS learned. `nil` for
+    /// numbers from before it was one.
+    public var decay: Double?
     /// Newest first.
     public var history: [Review]
 
@@ -73,7 +81,7 @@ public struct CardInfo: Sendable, Hashable {
         template: String = "", added: Date, firstReview: Date? = nil, latestReview: Date? = nil,
         due: Date? = nil, newPosition: Int? = nil, intervalDays: Int = 0, easePercent: Int? = nil,
         reviews: Int = 0, lapses: Int = 0, averageTime: TimeInterval = 0, totalTime: TimeInterval = 0,
-        memory: Memory? = nil, retrievability: Double? = nil, history: [Review] = []
+        memory: Memory? = nil, retrievability: Double? = nil, goal: Double? = nil, decay: Double? = nil, history: [Review] = []
     ) {
         self.deck = deck
         self.homeDeck = homeDeck
@@ -93,6 +101,8 @@ public struct CardInfo: Sendable, Hashable {
         self.totalTime = totalTime
         self.memory = memory
         self.retrievability = retrievability
+        self.goal = goal
+        self.decay = decay
         self.history = history
     }
 }

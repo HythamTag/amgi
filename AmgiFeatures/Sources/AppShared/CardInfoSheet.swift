@@ -48,6 +48,7 @@ public struct CardInfoSheet: View {
                 }
                 if let info = cards.first(where: { $0.id == selection })?.info {
                     Group {
+                        WhyNowSection(info: info)
                         scheduleSection(info)
                         placeSection(info)
                         reviewSection(info)

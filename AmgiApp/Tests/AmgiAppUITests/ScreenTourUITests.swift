@@ -443,6 +443,44 @@ final class ScreenTourUITests: XCTestCase {
         shot("exam-8-practice", settle: 3)
     }
 
+    /// Hints, why a card comes, what was written before, and a card that was
+    /// missed often.
+    func testStudyHelp() {
+        launch(.landscapeLeft, .light, extra: ["-review_pref_ink_allows_finger", "<true/>"])
+        open("Decks")
+        tap(app.staticTexts["Robotics"].firstMatch)
+        tap(app.buttons["deck.study"].firstMatch)
+        let hint = app.buttons["review.hint"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 20))
+        tap(hint)
+        shot("help-1-hint", settle: 3)
+        tap(app.buttons["review.hint.next"].firstMatch)
+        shot("help-2-next-hint", settle: 2)
+        let page = app.descendants(matching: .any)["review.ink.card"].firstMatch
+        if page.waitForExistence(timeout: 5) { write(on: page, from: 0.1, to: 0.5) }
+        tap(app.buttons["Show Answer"].firstMatch)
+        shot("help-3-answer", settle: 3)
+        tap(app.buttons["Card actions"].firstMatch)
+        shot("help-4-menu")
+        tap(app.buttons["Why This Card Now?"].firstMatch)
+        shot("help-5-why-now", settle: 3)
+        tap(app.buttons["Done"].firstMatch)
+        tap(app.buttons["Card actions"].firstMatch)
+        tap(app.buttons["review.compare"].firstMatch)
+        shot("help-6-over-the-answer", settle: 4)
+        tap(app.buttons["Done"].firstMatch)
+
+        // It was missed three times before.
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Again'")).firstMatch)
+        shot("help-7-missed", settle: 3)
+        tap(app.buttons["missed.goOn"].firstMatch)
+        tap(app.buttons["Undo"].firstMatch)
+        shot("help-8-undone", settle: 3)
+        tap(app.buttons["Show Answer"].firstMatch)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Hard'")).firstMatch)
+        shot("help-9-next", settle: 3)
+    }
+
     /// Words in a colour, and where they are found again.
     func testHighlights() {
         launch(.landscapeLeft, .light)

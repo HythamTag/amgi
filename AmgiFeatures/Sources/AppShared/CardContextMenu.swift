@@ -68,12 +68,15 @@ public struct CardActionSections: View {
     let cardId: CardID
     var noteId: NoteID?
     @Binding var confirmDeleteNote: Bool
+    private let infoTitle: String
     var onAction: (_ shouldAdvance: Bool) -> Void
 
+    /// - Parameter infoTitle: in study the question is why the card comes.
     public init(
         model: CardContextMenuModel,
         cardId: CardID,
         noteId: NoteID? = nil,
+        infoTitle: String? = nil,
         confirmDeleteNote: Binding<Bool>,
         onAction: @escaping (_ shouldAdvance: Bool) -> Void
     ) {
@@ -81,12 +84,13 @@ public struct CardActionSections: View {
         self.cardId = cardId
         self.noteId = noteId
         self._confirmDeleteNote = confirmDeleteNote
+        self.infoTitle = infoTitle ?? L("Card Info…")
         self.onAction = onAction
     }
 
     public var body: some View {
         Section {
-            Button(L("Card Info…"), systemImage: "info.circle") { model.showsInfo = true }
+            Button(infoTitle, systemImage: "info.circle") { model.showsInfo = true }
             Button(L("Move to Deck…"), systemImage: "folder") { model.picksDeck = true }
         }
 

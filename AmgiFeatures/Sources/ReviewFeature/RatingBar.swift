@@ -16,6 +16,8 @@ struct RatingBar: View {
     let showIntervals: Bool
     let isDisabled: Bool
     let shortcutsEnabled: Bool
+    /// Not after a hint. It keeps its place, so that no finger lands on another answer.
+    var offersEasy = true
     let onRate: (Rating) -> Void
 
     @Environment(\.palette) private var palette
@@ -87,7 +89,7 @@ struct RatingBar: View {
         .tint(color(for: choice.rating))
         // The system fill is translucent, and card text scrolls underneath.
         .background(palette.surface, in: RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous))
-        .disabled(isDisabled)
+        .disabled(isDisabled || (choice.rating == .easy && !offersEasy))
         .keyboardShortcut(
             shortcutsEnabled
                 ? KeyboardShortcut(KeyEquivalent(choice.key), modifiers: [])
