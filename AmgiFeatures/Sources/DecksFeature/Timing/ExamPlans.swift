@@ -11,8 +11,8 @@ import Dependencies
 package import Foundation
 import OSLog
 
-/// Keeps the plans "until the exam" right: each day there are fewer days, and
-/// perhaps more cards. After the exam a deck goes back to how it was.
+/// Keeps the goals and the plans "until the exam" right: each day there are
+/// fewer days, and perhaps more cards. After the exam a deck goes back to how it was.
 @MainActor
 package struct ExamPlans {
     @Dependency(\.deckClient) private var deckClient
@@ -35,7 +35,7 @@ package struct ExamPlans {
             let decks = try await store.tree().flattened().filter { !$0.isFiltered }
             guard let first = decks.first else { return }
             let context = try await deckClient.fetchDeckConfigContext(first.id)
-            let marked = context.allConfig.map(\.config).filter { TimingMark(in: $0.config.other)?.kind == .exam }
+            let marked = context.allConfig.map(\.config).filter { TimingMark(in: $0.config.other)?.kind.hasDays == true }
             guard !marked.isEmpty else { return }
 
             var users: [DeckConfigID: [DeckInfo]] = [:]
@@ -70,7 +70,12 @@ package struct ExamPlans {
         case .plan(var plan):
             let graphs = try await statsClient.fetchGraphs(DeckSearch.term(deck.name), 1)
             let waiting = graphs.cardCounts.excludingInactive.newCards
-            if let date = plan.exam,
+            if plan.kind == .goal {
+                let way = plan.goal?.way(
+                    waiting: waiting, started: graphs.cardCounts.started, free: days.freeOffsets(from: .today(now)), now: now
+                )
+                if let way { plan.newPerDay = way.newPerDay }
+            } else if let date = plan.exam,
                let way = TimingForecast.way(
                 to: date, quietDays: plan.quietDays, waiting: waiting, total: graphs.cardCounts.total, lectures: lectures,
                 free: days.freeOffsets(from: .today(now)), now: now
@@ -98,8 +103,11 @@ package struct ExamPlans {
     nonisolated static func change(
         _ config: DeckConfig.Config, exam: Date?, always: Bool = false, now: Date, calendar: Calendar = .current
     ) -> Change? {
-        guard let mark = TimingMark(in: config.other), mark.kind == .exam else { return nil }
+        guard let mark = TimingMark(in: config.other), mark.kind.hasDays else { return nil }
         var plan = TimingPlan(config)
+        if mark.kind == .goal {
+            return always || mark.day != TimingMark.day(now, calendar: calendar) ? .plan(plan) : nil
+        }
         // The mark keeps whole seconds.
         let moved = exam.map { abs($0.timeIntervalSince(plan.exam ?? .distantPast)) >= 60 } ?? false
         if moved { plan.exam = exam }
@@ -112,6 +120,11 @@ package struct ExamPlans {
         guard moved || always || mark.day != TimingMark.day(now, calendar: calendar) else { return nil }
         return .plan(plan)
     }
+}
+
+extension TimingPlan.Kind {
+    /// The number of new cards depends on the days that are left.
+    var hasDays: Bool { self == .goal || self == .exam }
 }
 
 extension DeckConfig {

@@ -9,13 +9,15 @@ import Foundation
 
 /// When the cards of a deck come back, in the words of the Timing page.
 ///
-/// The engine only knows single options. Which of the three ways was chosen,
+/// The engine only knows single options. Which of the four ways was chosen,
 /// and what the options were before, is kept in the free part of the options
 /// (`TimingMark`), which syncs to every device.
 struct TimingPlan: Equatable, Sendable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         /// The engine finds the best day for every card.
         case automatic
+        /// The same, with a number of new cards until a day.
+        case goal
         /// The same, but no card comes back after the exam.
         case exam
         /// Fixed times, one after the other.
@@ -42,6 +44,7 @@ struct TimingPlan: Equatable, Sendable {
     var exam: Date?
     /// Days between the last new card and the exam.
     var quietDays = 7
+    var goal: StudyGoal?
 
     static let suggestedTimes = [
         TimeStep(10, .minutes), TimeStep(1, .days), TimeStep(3, .days),
@@ -69,6 +72,7 @@ extension TimingPlan {
         days = Self.days(config.easyDaysPercentages)
         exam = mark?.exam
         quietDays = mark?.quietDays ?? 7
+        goal = mark?.goal
     }
 
     private static func days(_ percentages: [Float]) -> [DayLoad] {
@@ -107,6 +111,7 @@ extension TimingPlan {
         case .automatic:
             result.other = TimingMark.removed(from: config.other)
             return result
+        case .goal: break
         case .exam:
             if let exam {
                 // A card answered today comes back before the exam day.
@@ -118,7 +123,7 @@ extension TimingPlan {
         }
         result.other = TimingMark(
             kind: kind, staysAtLast: staysAtLast, miss: miss, sureness: retention,
-            exam: exam, quietDays: quietDays, before: before, day: TimingMark.day(now, calendar: calendar)
+            exam: exam, quietDays: quietDays, goal: goal, before: before, day: TimingMark.day(now, calendar: calendar)
         ).written(to: config.other)
         return result
     }
@@ -160,7 +165,7 @@ struct TimingMark: Codable, Equatable, Sendable {
         let minimumLapseInterval: Int
         let graduatingGood: Int
         let graduatingEasy: Int
-        /// Only an exam plan changes this by itself.
+        /// Only a goal and an exam plan change this by themselves.
         let newPerDay: Int?
     }
 
@@ -170,6 +175,7 @@ struct TimingMark: Codable, Equatable, Sendable {
     var sureness: Float?
     var exam: Date?
     var quietDays: Int?
+    var goal: StudyGoal?
     var before: Before?
     /// The day of the last change, as year-month-day.
     var day: String?
@@ -187,7 +193,7 @@ struct TimingMark: Codable, Equatable, Sendable {
 
     init(
         kind: TimingPlan.Kind, staysAtLast: Bool, miss: TimingPlan.Miss, sureness: Float,
-        exam: Date?, quietDays: Int, before: Before, day: String
+        exam: Date?, quietDays: Int, goal: StudyGoal?, before: Before, day: String
     ) {
         self.kind = kind
         self.staysAtLast = staysAtLast
@@ -195,6 +201,7 @@ struct TimingMark: Codable, Equatable, Sendable {
         self.sureness = sureness
         self.exam = exam
         self.quietDays = quietDays
+        self.goal = goal
         self.before = before
         self.day = day
     }

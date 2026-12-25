@@ -28,11 +28,13 @@ package struct DeckForecast: Equatable, Sendable {
 
     init(
         _ plan: TimingPlan, waiting: Int, due: [Int: Int], days: Int, free: Set<Int>, exams: [Int],
-        lectures: TimingForecast.Lectures = TimingForecast.Lectures()
+        lectures: TimingForecast.Lectures = TimingForecast.Lectures(), goal: StudyGoal.Way? = nil
     ) {
-        cards = TimingForecast.cardsPerDay(plan, waiting: waiting, due: due, days: days, free: free, exams: exams, lectures: lectures)
+        // A goal takes only some of the cards that wait.
+        let coming = goal?.left ?? waiting
+        cards = TimingForecast.cardsPerDay(plan, waiting: coming, due: due, days: days, free: free, exams: exams, lectures: lectures)
         self.waiting = waiting
-        let known = TimingForecast.lastNewDay(waiting: waiting, perDay: plan.newPerDay, free: free)
+        let known = TimingForecast.lastNewDay(waiting: coming, perDay: plan.newPerDay, free: free)
         lastNewDay = lectures.coming.isEmpty ? known : TimingForecast
             .newCards(perDay: plan.newPerDay, waiting: waiting, lectures: lectures, days: days, free: free)
             .lastIndex { $0.all > 0 } ?? known
@@ -49,6 +51,12 @@ package struct ExamOutlook: Equatable, Sendable {
 }
 
 extension CardCountsSeries {
+    /// Cards that were seen at least once.
+    var started: Int {
+        let all = includingInactive
+        return all.learn + all.relearn + all.young + all.mature
+    }
+
     /// Every card, also those that are left out.
     var total: Int {
         let all = includingInactive
@@ -74,8 +82,24 @@ package struct DeckForecasts {
         let way = way(plan, graphs, lectures: lectures, free: free)
         return DeckForecast(
             plan, waiting: graphs.cardCounts.excludingInactive.newCards,
-            due: graphs.futureDue.futureDue, days: days, free: free, exams: exams, lectures: way?.lectures ?? .init()
+            due: graphs.futureDue.futureDue, days: days, free: free, exams: exams, lectures: way?.lectures ?? .init(),
+            goal: goal(plan, graphs, free: free)
         )
+    }
+
+    /// How far a deck is with its goal. `nil` without one.
+    package func goal(of deck: DeckInfo, free: Set<Int> = []) async throws -> GoalOutlook? {
+        let (plan, graphs) = try await load(deck)
+        guard let goal = plan.goal, let way = self.goal(plan, graphs, free: free) else { return nil }
+        return GoalOutlook(
+            cards: goal.cards, done: way.done, day: goal.day, newPerDay: way.newPerDay, isReached: way.isReached, isLate: way.isLate
+        )
+    }
+
+    private func goal(_ plan: TimingPlan, _ graphs: GraphsSnapshot, free: Set<Int>) -> StudyGoal.Way? {
+        guard plan.kind == .goal else { return nil }
+        let counts = graphs.cardCounts
+        return plan.goal?.way(waiting: counts.excludingInactive.newCards, started: counts.started, free: free)
     }
 
     /// How a deck gets to its exam. `nil` when it does not learn for one.

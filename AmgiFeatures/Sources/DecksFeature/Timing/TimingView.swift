@@ -113,6 +113,10 @@ struct TimingView: View {
             case .automatic:
                 memorySection
                 sureSection
+            case .goal:
+                GoalSection(plan: $model.plan, way: model.goalWay, waiting: model.waiting) { model.startGoal() }
+                memorySection
+                sureSection
             case .exam:
                 ExamSection(
                     plan: $model.plan, way: model.way, lectures: lectures?.left ?? 0,
@@ -161,10 +165,11 @@ struct TimingView: View {
     }
 
     private var ways: some View {
-        let layout = width > 620
-            ? AnyLayout(HStackLayout(alignment: .top, spacing: AmgiSpacing.md))
-            : AnyLayout(VStackLayout(spacing: AmgiSpacing.sm))
-        return layout {
+        // Two in a row, or all four, but never three and one.
+        let columns = width > 1100 ? 4 : width > 480 ? 2 : 1
+        return LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: AmgiSpacing.md), count: columns), spacing: AmgiSpacing.md
+        ) {
             ForEach(TimingPlan.Kind.allCases, id: \.self) { kind in
                 WayButton(kind: kind, isSelected: model.plan.kind == kind) { model.choose(kind, exam: exam) }
             }
@@ -239,7 +244,7 @@ struct TimingView: View {
 
     private var daySection: some View {
         Section {
-            if model.plan.kind != .exam {
+            if !model.plan.kind.hasDays {
                 NumberRow(title: L("New cards a day"), value: $model.plan.newPerDay.int32, range: 0...9999)
             }
             NumberRow(title: L("Repeats a day, at most"), value: $model.plan.repeatsPerDay.int32, range: 0...9999)
@@ -323,6 +328,7 @@ private extension TimingPlan.Kind {
     var title: String {
         switch self {
         case .automatic: L("Automatic")
+        case .goal: L("Until a date")
         case .exam: L("Until the exam")
         case .own: L("My own times")
         }
@@ -364,6 +370,7 @@ private struct WayButton: View {
     private var detail: String {
         switch kind {
         case .automatic: L("The app finds the best day for every card.")
+        case .goal: L("You choose how many new cards, for example 90 in a month.")
         case .exam: L("You have seen everything before the day you choose.")
         case .own: L("You decide when a card comes back.")
         }
@@ -372,6 +379,7 @@ private struct WayButton: View {
     private var symbol: String {
         switch kind {
         case .automatic: "bolt"
+        case .goal: "flag.checkered"
         case .exam: "target"
         case .own: "clock"
         }

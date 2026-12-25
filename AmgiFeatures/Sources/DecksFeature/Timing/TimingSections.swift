@@ -123,6 +123,71 @@ struct OwnTimesSection: View {
     }
 }
 
+/// How many new cards until which day.
+struct GoalSection: View {
+    @Binding var plan: TimingPlan
+    let way: StudyGoal.Way?
+    let waiting: Int
+    let onNext: () -> Void
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if let goal = plan.goal, let way {
+            Section {
+                NumberRow(title: L("New cards"), value: cards(goal), range: 1...9999)
+                    .accessibilityIdentifier("goal.cards")
+                DatePicker(L("Until"), selection: day(goal), in: Date.now..., displayedComponents: .date)
+                    .accessibilityIdentifier("goal.day")
+                if way.done > 0 {
+                    ProgressView(value: Double(way.done), total: Double(max(goal.cards, 1))) {
+                        Text("\(way.done) of \(goal.cards) started", bundle: .module).monospacedDigit()
+                    }
+                    .tint(palette.positive)
+                }
+                result(way)
+                if way.isReached || way.isLate {
+                    Button(L("Set the Next Goal"), action: onNext).accessibilityIdentifier("goal.next")
+                }
+            } footer: {
+                Text("The app divides them over the days. When you miss a day, the rest is divided again. Cards that you add later don't change the goal. Repeats come on top.", bundle: .module)
+            }
+        }
+    }
+
+    private func cards(_ goal: StudyGoal) -> Binding<Int32> {
+        Binding { Int32(clamping: goal.cards) } set: { plan.goal?.cards = Int($0) }
+    }
+
+    private func day(_ goal: StudyGoal) -> Binding<Date> {
+        Binding { max(goal.day, .now) } set: { plan.goal?.day = $0 }
+    }
+
+    @ViewBuilder
+    private func result(_ way: StudyGoal.Way) -> some View {
+        if way.isReached {
+            Label(
+                way.done > 0 ? L("You reached your goal. Only repeats come now.") : L("There are no new cards in this deck."),
+                systemImage: way.done > 0 ? "checkmark.circle.fill" : "info.circle"
+            )
+            .foregroundStyle(way.done > 0 ? palette.positive : palette.textSecondary)
+        } else if way.isLate {
+            Label(L("The day has passed, and \(L("\(way.left) cards")) are left. They go on with \(way.newPerDay) a day."), systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(palette.warning)
+        } else {
+            LabeledContent(L("New cards a day")) { Text(way.newPerDay, format: .number).monospacedDigit() }
+            LabeledContent(L("The last one comes")) { Text(date(way.lastNewDay), format: .dateTime.day().month(.wide)) }
+            if let goal = plan.goal, waiting + way.done < goal.cards {
+                Text("Only \(L("\(waiting) cards")) are new in this deck.", bundle: .module)
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.textSecondary)
+            }
+        }
+    }
+
+    private func date(_ offset: Int) -> Date { Calendar.current.date(byAdding: .day, value: offset, to: .now) ?? .now }
+}
+
 struct ExamSection: View {
     @Binding var plan: TimingPlan
     let way: TimingForecast.Way?

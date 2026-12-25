@@ -83,7 +83,7 @@ struct MainTabView: View {
             }
             Tab(L("Stats"), systemImage: "chart.bar", value: Place.stats) {
                 NavigationStack {
-                    StatsDashboardView(refreshID: refreshID)
+                    StatsOverview(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }
                 }
             }
             // On iPhone five places fit; Settings is a button on Home there.

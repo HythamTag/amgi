@@ -28,9 +28,11 @@ private func line(from start: CGPoint, to end: CGPoint, color: UIColor = .black)
 
 @MainActor
 private func drawing(_ count: Int = 1) -> PKDrawing {
-    PKDrawing(strokes: (0..<count).map {
-        line(from: CGPoint(x: 20, y: 20 + 30 * $0), to: CGPoint(x: 220, y: 40 + 30 * $0))
-    })
+    let strokes = (0..<count).map { number -> PKStroke in
+        let top = CGFloat(20 + 30 * number)
+        return line(from: CGPoint(x: 20, y: top), to: CGPoint(x: 220, y: top + 20))
+    }
+    return PKDrawing(strokes: strokes)
 }
 
 @MainActor

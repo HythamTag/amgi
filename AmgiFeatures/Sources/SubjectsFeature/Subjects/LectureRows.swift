@@ -254,7 +254,7 @@ struct OutlookRow: View {
 
     var body: some View {
         HStack(spacing: AmgiSpacing.md) {
-            Label(text, systemImage: outlook.isLate ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+            Label(OutlookText.text(outlook, lectures: lectures), systemImage: outlook.isLate ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .foregroundStyle(outlook.isLate ? palette.warning : palette.positive)
             Spacer(minLength: 0)
             Text("Timing", bundle: .module).foregroundStyle(palette.accent)
@@ -262,7 +262,35 @@ struct OutlookRow: View {
         .contentShape(.rect)
     }
 
-    private var text: String {
+}
+
+/// How far the goal of a folder's deck is.
+struct GoalRow: View {
+    let goal: GoalOutlook
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: AmgiSpacing.md) {
+            Label(OutlookText.text(goal), systemImage: goal.isLate ? "exclamationmark.triangle.fill" : goal.isReached ? "checkmark.circle.fill" : "flag.checkered")
+                .foregroundStyle(goal.isLate ? palette.warning : goal.isReached ? palette.positive : palette.textPrimary)
+            Spacer(minLength: 0)
+            Text("Timing", bundle: .module).foregroundStyle(palette.accent)
+        }
+        .contentShape(.rect)
+    }
+}
+
+/// The way to an exam or a goal in one sentence.
+enum OutlookText {
+    static func text(_ goal: GoalOutlook) -> String {
+        if goal.isReached { return goal.done == 0 ? L("No new cards wait for your goal") : L("Goal reached: \(goal.done) cards. Set the next one") }
+        let day = goal.day.formatted(.dateTime.day().month(.wide))
+        return L("Goal: \(goal.done) of \(goal.cards) cards by \(day), \(goal.newPerDay) new a day")
+    }
+
+    /// - Parameter lectures: how many are still to come.
+    static func text(_ outlook: ExamOutlook, lectures: Int) -> String {
         if outlook.mostPerDay == 0 { return L("You have seen all cards. Only repeats are left.") }
         let new = L("\(outlook.newPerDay) new cards a day")
         if outlook.isLate { return L("\(new), up to the exam. There is no quiet time left.") }

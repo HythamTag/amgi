@@ -103,7 +103,7 @@ enum TimingForecast {
     }
 
     /// So that the last one is seen the day before `end`.
-    private static func perDayNeeded(_ cards: Int, from day: Int = 0, until end: Int, free: Set<Int>) -> Int {
+    static func perDayNeeded(_ cards: Int, from day: Int = 0, until end: Int, free: Set<Int>) -> Int {
         let days = max(1, learningDays(from: day, until: end, free: free))
         return (cards + days - 1) / days
     }

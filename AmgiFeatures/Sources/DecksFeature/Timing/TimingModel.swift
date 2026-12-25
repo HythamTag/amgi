@@ -39,6 +39,8 @@ final class TimingModel {
     private(set) var due: [Int: Int] = [:]
     /// Every card, also those seen already.
     private(set) var total = 0
+    /// Cards that were seen at least once.
+    private(set) var started = 0
     private(set) var usedMemory = true
 
     @ObservationIgnored private var saved = TimingPlan()
@@ -101,6 +103,7 @@ final class TimingModel {
             waiting = graphs.cardCounts.excludingInactive.newCards
             due = graphs.futureDue.futureDue
             total = graphs.cardCounts.total
+            started = graphs.cardCounts.started
             remembered = Self.remembered(graphs.trueRetention.year)
         }
     }
@@ -213,11 +216,15 @@ final class TimingModel {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// The exam stays: it belongs to this deck.
+    /// The exam and the goal stay: they belong to this deck.
     func take(_ other: Other) {
         let exam = plan.exam
+        let goal = plan.goal
         plan = other.plan
         if plan.kind == .exam { plan.exam = exam ?? other.plan.exam }
+        // A goal counts the cards of its own deck.
+        plan.goal = goal
+        if plan.kind == .goal, goal == nil { startGoal(cards: other.plan.goal?.cards) }
     }
 
     // MARK: The exam
@@ -233,10 +240,35 @@ final class TimingModel {
     }
 
     func choose(_ kind: TimingPlan.Kind, exam: Date?) {
+        let had = plan.kind
         plan.kind = kind
-        guard kind == .exam else { return }
-        let future = [exam, plan.exam].compactMap(\.self).first { $0 > .now }
-        plan.exam = future ?? Calendar.current.date(byAdding: .day, value: 56, to: .now)
+        switch kind {
+        case .automatic, .own:
+            // The number of new cards was the one of the goal or the exam.
+            if had == .goal || had == .exam, let usualNewPerDay { plan.newPerDay = usualNewPerDay }
+        case .goal:
+            if plan.goal == nil { startGoal() }
+        case .exam:
+            let future = [exam, plan.exam].compactMap(\.self).first { $0 > .now }
+            plan.exam = future ?? Calendar.current.date(byAdding: .day, value: 56, to: .now)
+        }
+    }
+
+    /// New cards a day, from before a plan has changed them.
+    private var usualNewPerDay: Int? {
+        options.map { TimingMark(in: $0.config.other)?.before?.newPerDay ?? $0.config.newPerDay }
+    }
+
+    // MARK: The goal
+
+    var goalWay: StudyGoal.Way? { plan.goal?.way(waiting: waiting, started: started, free: freeDays) }
+
+    /// Counts from now on. A month, and not everything at once.
+    func startGoal(cards: Int? = nil) {
+        plan.goal = StudyGoal(
+            cards: cards ?? min(max(waiting, 1), 90), day: Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now,
+            start: .now, started: started
+        )
     }
 
     // MARK: Saving
@@ -248,6 +280,7 @@ final class TimingModel {
         defer { isSaving = false }
         var plan = plan
         if plan.kind == .exam, let way { plan.newPerDay = way.newPerDay }
+        if plan.kind == .goal, let goalWay { plan.newPerDay = goalWay.newPerDay }
         new.config = plan.applied(to: new.config)
         if let fit { new.config.fsrsParams6 = fit.weights.values }
         do {

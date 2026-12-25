@@ -31,6 +31,7 @@ public struct CardInfoSheet: View {
     @Environment(\.palette) private var palette
     @State private var cards: [LoadedCard] = []
     @State private var selection: CardID?
+    @State private var firstDays: [CardID: Int] = [:]
     @State private var errorMessage: String?
 
     public init(_ subject: Subject) {
@@ -48,7 +49,7 @@ public struct CardInfoSheet: View {
                 }
                 if let info = cards.first(where: { $0.id == selection })?.info {
                     Group {
-                        WhyNowSection(info: info)
+                        WhyNowSection(info: info, firstDay: firstDays[selection ?? CardID(0)])
                         scheduleSection(info)
                         placeSection(info)
                         reviewSection(info)
@@ -180,6 +181,10 @@ public struct CardInfoSheet: View {
             }
             cards = loaded
             selection = loaded.first?.id
+            for card in loaded where card.info.newPosition != nil {
+                // Without it the page only says that the card is new.
+                firstDays[card.id] = (try? await FirstTime().day(of: card.info)).flatMap(\.self)
+            }
         } catch {
             errorMessage = error.localizedDescription
         }

@@ -834,6 +834,46 @@ final class ScreenTourUITests: XCTestCase {
         shot("exam-days-9-folder", settle: 2)
     }
 
+    /// A number of cards until a date, and where a folder and Stats show it.
+    func testGoal() {
+        launch(.landscapeLeft, .light)
+        open("Decks")
+        tap(app.staticTexts["French"].firstMatch)
+        tap(app.segmentedControls.buttons["Timing"].firstMatch)
+        tap(app.buttons["timing.way.goal"].firstMatch)
+        shot("goal-1-new", settle: 3)
+        tap(app.buttons["timing.save"].firstMatch)
+        shot("goal-2-saved", settle: 3)
+        XCUIDevice.shared.orientation = .portrait
+        shot("goal-3-portrait", settle: 3)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap(app.buttons["timing.way.automatic"].firstMatch)
+        tap(app.buttons["timing.save"].firstMatch)
+        shot("goal-4-back", settle: 3)
+    }
+
+    /// The first page of Stats, one day, the progress of a subject, all charts.
+    func testStats() {
+        launch(.landscapeLeft, .light)
+        open("Stats")
+        shot("stats-1-overview", settle: 6)
+        let days = app.buttons["stats.days"].firstMatch
+        if days.waitForExistence(timeout: 5) {
+            days.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.3)).tap()
+            shot("stats-2-day", settle: 3)
+            if app.buttons["day.before"].firstMatch.isEnabled { tap(app.buttons["day.before"].firstMatch) }
+            shot("stats-3-day-before", settle: 2)
+            tap(app.buttons["Close"].firstMatch)
+        } else {
+            XCTFail("No study days")
+        }
+        tap(app.buttons["stats.charts"].firstMatch)
+        shot("stats-4-charts", settle: 4)
+        XCUIDevice.shared.orientation = .portrait
+        open("Stats")
+        shot("stats-5-portrait", settle: 4)
+    }
+
     /// In the calendar of the open folder. The time is the one of now.
     private func setExam(daysFromNow days: Int) {
         tap(app.buttons["subjects.more"].firstMatch)

@@ -12,6 +12,8 @@ import UI
 /// Why the card comes now, with the curve of its memory.
 struct WhyNowSection: View {
     let info: CardInfo
+    /// About when a new card comes, counted from today.
+    let firstDay: Int?
 
     @Environment(\.palette) private var palette
 
@@ -36,7 +38,7 @@ struct WhyNowSection: View {
     private func text(of reason: WhyNow) -> String {
         switch reason {
         case .new:
-            L("This card is new. You see it for the first time.")
+            firstTime
         case .learning:
             L("You are still learning this card. It comes back after a few minutes, until you know it well enough for a whole day.")
         case .right(let chance, let goal):
@@ -46,6 +48,14 @@ struct WhyNowSection: View {
         case .early(let chance, let goal):
             L("The chance that you still know it is \(percent(chance)). Your goal is \(percent(goal)), so it would also be fine later.")
         }
+    }
+
+    private var firstTime: String {
+        guard let firstDay else { return L("This card is new. You see it for the first time.") }
+        guard firstDay > 0, let date = Calendar.current.date(byAdding: .day, value: firstDay, to: .now) else {
+            return L("This card is new. It comes today.")
+        }
+        return L("This card is new. It comes for the first time around \(date.formatted(.dateTime.weekday(.wide).day().month(.wide))). After that, your answers decide the day.")
     }
 
     private func chart(_ curve: MemoryCurve) -> some View {

@@ -67,6 +67,7 @@ package struct SubjectView: View {
     @State private var exam: ExamRun?
     @State private var examsClosed = 0
     @State private var outlook: ExamOutlook?
+    @State private var goal: GoalOutlook?
     /// What was marked in its documents.
     @State private var marks: [(file: SubjectFile, marks: [Mark])] = []
     @State private var showsMarks = false
@@ -210,6 +211,13 @@ package struct SubjectView: View {
             List {
                 if settings.putAway != nil { PutAwayRow(store: store, subject: subject) }
                 examSection
+                if let goal {
+                    Section {
+                        Button { part = .deck(.timing) } label: { GoalRow(goal: goal) }
+                            .accessibilityIdentifier("subjects.goal")
+                    }
+                    .groupedRows()
+                }
                 documentSections
                 marksSection
                 LectureRows(
@@ -327,7 +335,12 @@ package struct SubjectView: View {
     }
 
     private func loadOutlook() async {
-        guard let deck else { return outlook = nil }
+        guard let deck else {
+            outlook = nil
+            goal = nil
+            return
+        }
+        goal = (try? await DeckForecasts().goal(of: deck.asDeckInfo, free: store.plan.days.freeOffsets())).flatMap(\.self)
         let found = try? await DeckForecasts().outlook(
             of: deck.asDeckInfo, free: store.plan.days.freeOffsets(), lectures: settings.lectures
         )
