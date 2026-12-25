@@ -25,10 +25,21 @@ struct CardStatus: Hashable {
     /// `nil` for a new card.
     let due: Date?
     let misses: Int
+    /// The name of its own deck, also while another one has borrowed it.
+    let deck: String
+    /// The time between its last answer and its next one, in words.
+    let gap: String?
+    /// The chance to remember it now, from 0 to 1.
+    let memory: Double?
 
     init(_ info: CardInfo) {
         due = info.due
         misses = info.lapses
+        deck = DeckInfo.title(of: info.homeDeck ?? info.deck)
+        // Below a day the engine only knows the length from the last answer.
+        let length = info.intervalDays > 0 ? Double(info.intervalDays) * 86_400 : info.history.first?.interval ?? 0
+        gap = info.due == nil || length <= 0 ? nil : Self.words(length)
+        memory = info.due == nil ? nil : info.retrievability
         level = if info.due == nil {
             .new
         } else if info.lapses >= Self.manyMisses {
@@ -50,6 +61,23 @@ struct CardStatus: Hashable {
         guard let due else { return L("New") }
         let day = Self.comesBack(due, now: now, calendar: calendar)
         return misses >= Self.manyMisses ? L("\(day), missed \(misses) times") : day
+    }
+
+    /// "10 min", "9 days": one unit is enough.
+    static func words(_ seconds: TimeInterval) -> String {
+        Duration.seconds(seconds).formatted(
+            .units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 1)
+        )
+    }
+
+    /// The day alone, as short as it can be.
+    static func day(_ due: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated)
+        return switch calendar.days(from: now, to: due) {
+        case ...0: L("Today")
+        case 1: L("Tomorrow")
+        default: due.formatted(calendar.isDate(due, equalTo: now, toGranularity: .year) ? style : style.year())
+        }
     }
 
     static func comesBack(_ due: Date, now: Date, calendar: Calendar) -> String {

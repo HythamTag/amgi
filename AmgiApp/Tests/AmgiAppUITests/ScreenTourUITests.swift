@@ -74,6 +74,30 @@ final class ScreenTourUITests: XCTestCase {
         tap(app.buttons["Cancel"].firstMatch)
     }
 
+    /// The cards as a table, a few of them chosen, and a round with just these.
+    func testTable() {
+        launch(.landscapeLeft, .light)
+        open("All Cards")
+        openFirstCard()
+        let toggle = app.descendants(matching: .any)["browse.table"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        toggle.tap()
+        // The open card stays open; the table is one step back.
+        shot("table-1-card", settle: 2)
+        tap(app.navigationBars.buttons.firstMatch)
+        shot("table-2", settle: 2)
+        tap(app.buttons["Missed"].firstMatch)
+        shot("table-3-sorted", settle: 2)
+
+        tap(app.buttons["More"].firstMatch)
+        tap(app.buttons["Select"].firstMatch)
+        for index in 0..<3 { app.cells.element(boundBy: index).tap() }
+        shot("table-4-chosen")
+        tap(app.buttons["browse.studyThese"].firstMatch)
+        shot("table-5-round", settle: 3)
+        app.descendants(matching: .any)["browse.table"].firstMatch.tap()
+    }
+
     /// The three ways to plan a deck, and the changes to all its cards.
     func testTiming() {
         launch(.landscapeLeft, .light)

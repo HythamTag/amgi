@@ -127,4 +127,41 @@ struct BrowseGroupTests {
         #expect(status.text(isPaused: false, now: try date(4)) == "Today, missed 5 times")
         #expect(CardStatus(info(due: nil)).text(isPaused: false, now: try date(4)) == "New")
     }
+
+    // MARK: Table
+
+    @Test func theTableSaysWhatIsKnownAndNothingElse() throws {
+        var card = info(due: .now.addingTimeInterval(9 * 86_400), days: 12, misses: 2)
+        card.deck = "Chosen Cards"
+        card.homeDeck = "Robotics::Grasping"
+        card.retrievability = 0.914
+        let known = CardStatus(card)
+        #expect(CardColumn.deck.text(known, isPaused: false) == "Grasping", "not the deck that borrowed it")
+        #expect(CardColumn.gap.text(known, isPaused: false).hasPrefix("12"))
+        #expect(CardColumn.missed.text(known, isPaused: false) == "2")
+        #expect(CardColumn.memory.text(known, isPaused: false).hasPrefix("91"))
+        #expect(CardColumn.comesBack.text(known, isPaused: true) == "Paused")
+
+        let new = CardStatus(info(due: nil, days: 0))
+        #expect(CardColumn.comesBack.text(new, isPaused: false) == "New")
+        for column in [CardColumn.gap, .missed, .memory] { #expect(column.text(new, isPaused: false).isEmpty) }
+    }
+
+    @Test func aBreakBelowADayComesFromTheLastAnswer() throws {
+        var card = info(due: .now, days: 0)
+        card.history = [.init(date: .now, kind: .learning, rating: .good, interval: 600, taken: 4)]
+        #expect(try #require(CardStatus(card).gap).hasPrefix("10"))
+    }
+
+    @Test func daysAreShort() throws {
+        let now = try date(30, 12, year: 2026)
+        #expect(CardStatus.day(try date(29, 12, year: 2026), now: now) == "Today")
+        #expect(CardStatus.day(try date(31, 12, year: 2026), now: now) == "Tomorrow")
+        #expect(CardStatus.day(try date(9, 2), now: now).contains("2027"), "another year needs its number")
+    }
+
+    @Test func theDeckColumnIsOnlyThereWithoutGroups() {
+        #expect(!CardColumn.shown(isGrouped: true).contains(.deck))
+        #expect(CardColumn.shown(isGrouped: false) == CardColumn.allCases)
+    }
 }

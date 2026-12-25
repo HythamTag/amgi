@@ -49,12 +49,14 @@ struct CardCodeView: View {
 struct UnsavedCardFace: View {
     let notetype: Notetype
     let fields: [String]
+    /// Is added to the style of the card.
+    var extraStyle = ""
 
     @Dependency(\.cardRenderingService) private var rendering
     @State private var card: RenderedCard?
 
     var body: some View {
-        CardFace(card: card, css: notetype.config.css)
+        CardFace(card: card, css: notetype.config.css + "\n" + extraStyle)
             .task(id: fields) {
                 // Waits for a short stop in typing.
                 if card != nil { try? await Task.sleep(for: .milliseconds(300)) }

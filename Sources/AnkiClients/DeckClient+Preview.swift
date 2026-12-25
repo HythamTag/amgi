@@ -23,6 +23,8 @@ extension DeckClient {
         emptyFilteredDeck: { _ in },
         customStudy: { _, _ in nil },
         customStudyDefaults: { _ in CustomStudyDefaults(availableNew: 40, availableReviews: 12, tags: ["exam", "lecture::01"]) },
+        startRound: { _ in DeckID(999) },
+        endRound: { _ in },
         unbury: { _ in },
         fetchDeckConfigContext: { _ in
             throw PreviewClientError.notImplementedInPreview("fetchDeckConfigContext")

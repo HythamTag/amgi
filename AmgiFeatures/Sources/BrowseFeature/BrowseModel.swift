@@ -26,9 +26,12 @@ final class BrowseModel {
     var activeDeck: DeckInfo?
     var activeTag: String?
     var activeState: BrowseCardState?
-    var sortOrder: NoteSortOrder = .modified
+    /// As they were added is as they were taught.
+    var sortOrder: NoteSortOrder = .created
     /// The list in one piece, or by deck.
     var isGrouped = true
+    /// Leaves out the decks inside of `activeDeck`.
+    private let isDirect: Bool
     /// Set when a change could not be applied.
     var errorMessage: String?
 
@@ -65,6 +68,15 @@ final class BrowseModel {
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
     @ObservationIgnored @Dependency(\.cardClient) private var cardClient
     @ObservationIgnored @Dependency(\.tagClient) private var tagClient
+
+    init() { isDirect = false }
+
+    /// The cards that lie directly in one deck, in the order they were added.
+    init(directlyIn deck: DeckInfo) {
+        isDirect = true
+        activeDeck = deck
+        isGrouped = false
+    }
 
     var isFiltered: Bool { activeDeck != nil || activeTag != nil || activeState != nil }
 
@@ -115,7 +127,11 @@ final class BrowseModel {
         isLoading = true
         do {
             let text = searchText
-            let results = try await noteClient.searchIDs(searchQuery, sortOrder)
+            var results = try await noteClient.searchIDs(searchQuery, sortOrder)
+            if sortOrder.putsNewLast {
+                let new = Set(try await noteClient.searchIDs("(\(searchQuery.isEmpty ? "deck:*" : searchQuery)) is:new", .created))
+                results = results.filter { !new.contains($0) } + results.filter(new.contains)
+            }
             guard !Task.isCancelled else { return }
             searchFailed = false
             searchedText = text
@@ -253,6 +269,21 @@ final class BrowseModel {
         }
     }
 
+    /// Puts the cards of these notes in a deck of their own for one study
+    /// round. `nil` when that is not possible; `errorMessage` says why.
+    func study(_ ids: Set<NoteID>) async -> DeckID? {
+        do {
+            let cards = try await cardClient.cardIDsOfNotes(Array(ids))
+            let deck = try await deckClient.startRound(cards)
+            store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
+            return deck
+        } catch {
+            Log.browse.error("Studying \(ids.count) notes failed: \(error)")
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
     func undo() async {
         do {
             try await cardClient.undoLast()
@@ -286,7 +317,9 @@ final class BrowseModel {
     /// - Parameter deck: only cards that lie directly in this deck.
     private func query(state: BrowseCardState?, deck: DeckID? = nil) -> String {
         var parts: [String] = []
-        if let activeDeck { parts.append(DeckSearch.term(activeDeck.name)) }
+        if let activeDeck {
+            parts.append(isDirect ? "did:\(activeDeck.id.rawValue)" : DeckSearch.term(activeDeck.name))
+        }
         if let deck { parts.append("did:\(deck.rawValue)") }
         if let activeTag { parts.append(DeckSearch.tagTerm(activeTag)) }
         if let state { parts.append(state.query) }

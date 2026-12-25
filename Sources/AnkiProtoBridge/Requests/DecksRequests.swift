@@ -224,3 +224,34 @@ extension DeckTreeNode {
         )
     }
 }
+
+// MARK: - studyDeck
+
+extension Request where Response == DeckID {
+    /// Puts exactly these cards in a filtered deck and returns it. Answers
+    /// count as always, and each card goes home when it is answered.
+    ///
+    /// The engine refuses when no card is left, because all of them are paused
+    /// or borrowed by another filtered deck.
+    ///
+    /// - Parameter reusing: a filtered deck to fill again instead of a new one.
+    public static func studyDeck(_ cardIDs: [CardID], name: String, reusing deck: DeckID? = nil) -> Self {
+        Self(
+            serviceId: ServiceID.decks,
+            methodId: DecksMethod.addOrUpdateFilteredDeck,
+            encode: {
+                var term = Anki_Decks_Deck.Filtered.SearchTerm()
+                term.search = "cid:" + cardIDs.map { String($0.rawValue) }.joined(separator: ",")
+                term.limit = UInt32(clamping: cardIDs.count)
+                term.order = .added
+                var proto = Anki_Decks_FilteredDeckForUpdate()
+                proto.id = deck?.rawValue ?? 0
+                proto.name = name
+                proto.config.reschedule = true
+                proto.config.searchTerms = [term]
+                return try proto.serializedData()
+            },
+            decode: { try DeckID(Anki_Collection_OpChangesWithId(serializedBytes: $0).id) }
+        )
+    }
+}

@@ -86,14 +86,48 @@ struct NoteFlagPicker: View {
     }
 }
 
-/// The bottom bar while selecting several notes.
+/// The bottom bar while selecting several cards. With room, every action has
+/// its name and a place of its own.
 struct NoteSelectionBar: View {
     let model: BrowseModel
     let ids: Set<NoteID>
+    var isWide = false
+    let onStudy: () -> Void
     let present: (BrowseDestination) -> Void
 
     var body: some View {
         Group {
+            if isWide { wide.labelStyle(.titleAndIcon) } else { compact }
+        }
+        .disabled(ids.isEmpty)
+    }
+
+    @ViewBuilder
+    private var wide: some View {
+        Button(L("Study These"), systemImage: "play", action: onStudy)
+            .accessibilityIdentifier("browse.studyThese")
+        Spacer()
+        Button(L("Date"), systemImage: "calendar") { present(.dueDate(ids)) }
+        Spacer()
+        Button(L("Move"), systemImage: "folder") { present(.changeDeck(ids)) }
+        Spacer()
+        Button(L("Tags"), systemImage: "tag") { present(.tags(ids)) }
+        Spacer()
+        Button(L("Reset"), systemImage: "arrow.counterclockwise") { present(.forget(ids)) }
+        Spacer()
+        Menu {
+            NoteActionButtons(model: model, ids: ids, includesDelete: false, present: present)
+        } label: {
+            Label(L("More"), systemImage: "ellipsis")
+        }
+        Spacer()
+        Button(L("Delete"), systemImage: "trash", role: .destructive) { present(.delete(ids)) }
+    }
+
+    private var compact: some View {
+        Group {
+            Button(L("Study These"), systemImage: "play", action: onStudy)
+            Spacer()
             Menu {
                 NoteFlagPicker(model: model, ids: ids)
             } label: {
@@ -110,6 +144,5 @@ struct NoteSelectionBar: View {
             Spacer()
             Button(L("Delete"), systemImage: "trash", role: .destructive) { present(.delete(ids)) }
         }
-        .disabled(ids.isEmpty)
     }
 }

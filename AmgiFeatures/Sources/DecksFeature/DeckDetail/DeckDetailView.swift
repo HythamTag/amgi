@@ -25,6 +25,7 @@ struct DeckDetailView: View {
     @State private var model: DeckDetailModel
     @State private var destination: DeckDetailDestination?
     @State private var newSubdeckName = ""
+    @State private var openedCard: NoteID?
     /// A session Custom Study made, to open once its sheet is gone.
     @State private var newSession: DeckID?
 
@@ -90,6 +91,7 @@ struct DeckDetailView: View {
         }
         .groupedPage()
         .overlay { if !model.hasLoaded { ProgressView() } }
+        .navigationDestination(item: $openedCard) { CardPage(id: $0, deck: deck) }
         .navigationTitle(title ?? deck.title)
         .toolbar { toolbarContent }
     }
@@ -162,16 +164,16 @@ struct DeckDetailView: View {
         }
     }
 
+    @ViewBuilder
     private var cardsSection: some View {
-        Section(L("Cards")) {
+        // A deck with decks inside keeps its page short.
+        if model.childDecks.isEmpty { DeckCards(deck: deck, opened: $openedCard) }
+        Section {
             Button { actions.showCards(deck) } label: {
                 LabeledContent {
-                    HStack(spacing: AmgiSpacing.sm) {
-                        if let total = model.cardTotal { Text(total, format: .number) }
-                        Image(systemName: "arrow.up.forward.app").accessibilityHidden(true)
-                    }
+                    Image(systemName: "arrow.up.forward.app").accessibilityHidden(true)
                 } label: {
-                    Text("Show Cards", bundle: .module)
+                    Text("Show in All Cards", bundle: .module)
                 }
             }
         }

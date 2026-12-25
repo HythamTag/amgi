@@ -9,6 +9,7 @@ public import SwiftUI
 import AppCore
 import AppShared
 import Theme
+import AnkiClients
 import AnkiKit
 import Dependencies
 import Foundation
@@ -33,6 +34,7 @@ public struct RootView: View {
     private var appFontRaw: String = AppFont.system.rawValue
 
     @Dependency(\.collectionStore) private var store
+    @Dependency(\.deckClient) private var deckClient
     @Bindable private var accountStore = AccountStore.shared
 
     @State private var pendingReviewDeckId: DeckID?
@@ -169,8 +171,12 @@ public struct RootView: View {
         .fullScreenCover(item: $pendingReviewDeckId) { deckId in
             ReviewView(deckId: deckId) {
                 pendingReviewDeckId = nil
-                store.invalidateAll()
-                refreshID = UUID()
+                Task {
+                    // Only chosen cards have a round to end.
+                    try? await deckClient.endRound(deckId)
+                    store.invalidateAll()
+                    refreshID = UUID()
+                }
             }
         }
         .environment(\.lookupPopup, ReaderLookupPopup())

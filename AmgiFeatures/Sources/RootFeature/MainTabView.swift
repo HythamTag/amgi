@@ -62,7 +62,7 @@ struct MainTabView: View {
                 )
             }
             Tab(L("All Cards"), systemImage: "rectangle.and.text.magnifyingglass", value: Place.cards) {
-                BrowseView(deckRequest: $browseRequest)
+                BrowseView(deckRequest: $browseRequest, onStudy: onStudy)
             }
             if showReaderTab {
                 Tab(L("Read"), systemImage: "book", value: Place.read) {

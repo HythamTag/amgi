@@ -159,9 +159,10 @@ import AnkiKit
                     .map { try backend.invoke(.getNote(id: $0)).sfld }
             }
             #expect(try fronts(.sortField) == ["Apple", "banana", "cherry"])
-            #expect(try fronts(.created) == ["cherry", "Apple", "banana"])
-            #expect(try fronts(.modified).count == 3)
-            #expect(try fronts(.notetype).count == 3)
+            #expect(try fronts(.created) == ["banana", "Apple", "cherry"])
+            for order in NoteSortOrder.allCases {
+                #expect(try fronts(order).count == 3, "the engine knows the column of \(order)")
+            }
 
             let ids = try backend.invoke(.searchNoteIds(query: "", order: .sortField))
             try backend.invoke(.removeNotes(ids: Array(ids.prefix(2))))

@@ -177,7 +177,7 @@ struct BrowseSearchTests {
     func keepsEveryMatchInEngineOrder() async {
         let matches = (1...6000).reversed().map { NoteID(Int64($0)) }
         await withDependencies {
-            $0.noteClient.searchIDs = { _, order in order == .modified ? matches : [] }
+            $0.noteClient.searchIDs = { _, order in order == .created ? matches : [] }
         } operation: {
             let model = BrowseModel()
             await model.performSearch(debounce: .zero)
@@ -186,6 +186,59 @@ struct BrowseSearchTests {
             model.sortOrder = .sortField
             await model.performSearch(debounce: .zero)
             #expect(model.noteIDs.isEmpty, "a new order asks the engine again")
+        }
+    }
+
+    @Test("new cards have no date, so they come after the others")
+    func newCardsComeLastByDate() async {
+        let log = CallLog()
+        await withDependencies {
+            $0.noteClient.searchIDs = { query, order in
+                log.record(query)
+                return query.hasSuffix("is:new") ? [NoteID(1), NoteID(3)] : [1, 2, 3, 4].map { NoteID($0) }
+            }
+        } operation: {
+            let model = BrowseModel()
+            model.sortOrder = .due
+            await model.performSearch(debounce: .zero)
+            #expect(model.noteIDs == [2, 4, 1, 3].map { NoteID($0) })
+            #expect(log.all == ["", "(deck:*) is:new"])
+
+            model.sortOrder = .lapses
+            await model.performSearch(debounce: .zero)
+            #expect(model.noteIDs == [1, 2, 3, 4].map { NoteID($0) }, "as the engine sorts it")
+        }
+    }
+
+    // MARK: Study round
+
+    @Test("chosen cards become a study round")
+    func studyStartsARound() async {
+        await withDependencies {
+            $0.collectionStore = CollectionStore(profileID: { "test" })
+            $0.cardClient.cardIDsOfNotes = { notes in notes.map { CardID($0.rawValue * 10) } }
+            $0.deckClient.startRound = { cards in
+                #expect(cards == [CardID(20)])
+                return DeckID(9)
+            }
+        } operation: {
+            let model = BrowseModel()
+            let before = model.generation
+            #expect(await model.study([NoteID(2)]) == DeckID(9))
+            #expect(model.errorMessage == nil && model.generation != before)
+        }
+    }
+
+    @Test("paused cards can't be studied, and the reason is shown")
+    func studyShowsWhyItFailed() async {
+        await withDependencies {
+            $0.collectionStore = CollectionStore(profileID: { "test" })
+            $0.cardClient.cardIDsOfNotes = { _ in [CardID(1)] }
+            $0.deckClient.startRound = { _ in throw CancellationError() }
+        } operation: {
+            let model = BrowseModel()
+            #expect(await model.study([NoteID(2)]) == nil)
+            #expect(model.errorMessage != nil)
         }
     }
 

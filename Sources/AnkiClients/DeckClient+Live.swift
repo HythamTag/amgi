@@ -14,6 +14,10 @@ import Logging
 
 private let logger = Logger(label: "com.ankiapp.deck.client")
 
+/// The deck that holds the cards of a study round. People see it while a round
+/// runs, and on another device if they stop in the middle of one.
+private let roundName = "Chosen Cards"
+
 extension DeckClient: DependencyKey {
     public static let liveValue: Self = {
         @Dependency(\.decksService) var decks
@@ -63,6 +67,16 @@ extension DeckClient: DependencyKey {
             },
             customStudyDefaults: { deckId in
                 try await backendOffload { try decks.customStudyDefaults(deckId) }
+            },
+            startRound: { cardIDs in
+                try await backendOffload { try decks.studyDeck(cardIDs, roundName) }
+            },
+            endRound: { deckId in
+                try await backendOffload {
+                    let round = try decks.fetchAll().first { $0.id == deckId && $0.isFiltered && $0.name == roundName }
+                    // The engine gives the cards back before it removes the deck.
+                    if let round { _ = try decks.removeDeck(round.id) }
+                }
             },
             unbury: { deckId in
                 try await backendOffload { try decks.unbury(deckId) }

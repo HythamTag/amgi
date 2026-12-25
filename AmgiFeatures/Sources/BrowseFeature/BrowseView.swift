@@ -13,8 +13,9 @@ package import AnkiKit
 import Theme
 import SwiftUINavigation
 
-/// Every note in the collection: the list on the left, the selected note on
-/// the right. On iPhone the note opens on top of the list.
+/// Every card in the collection: the list on the left, the selected card on
+/// the right. As a table the list has the whole width, and the card opens on
+/// top of it, as on iPhone.
 package struct BrowseView: View {
     @State private var model: BrowseModel
     @State private var selection: Set<NoteID> = []
@@ -22,45 +23,78 @@ package struct BrowseView: View {
     @State private var destination: BrowseDestination?
     @FocusState private var searchFocused: Bool
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @AppStorage("browse.showsTable") private var prefersTable = false
     @Binding private var deckRequest: DeckInfo?
+    private let onStudy: (DeckID) -> Void
 
-    /// - Parameter deckRequest: a deck another screen asked to show. The view
-    ///   applies it as the deck filter and clears it.
-    package init(deckRequest: Binding<DeckInfo?> = .constant(nil)) {
+    /// - Parameters:
+    ///   - deckRequest: a deck another screen asked to show. The view applies
+    ///     it as the deck filter and clears it.
+    ///   - onStudy: starts studying a deck.
+    package init(deckRequest: Binding<DeckInfo?> = .constant(nil), onStudy: @escaping (DeckID) -> Void = { _ in }) {
         _model = State(initialValue: BrowseModel())
         _deckRequest = deckRequest
+        self.onStudy = onStudy
     }
 
     /// Seeded init for previews and tests.
     init(model: BrowseModel) {
         _model = State(initialValue: model)
         _deckRequest = .constant(nil)
+        onStudy = { _ in }
     }
 
     // The body is split into layers: one chained expression blows past the
     // Swift type-checker's time budget.
     package var body: some View {
-        NavigationSplitView {
-            listColumn
-        } detail: {
-            NavigationStack { detailColumn }
+        columns
+            .modifier(BrowsePresentations(model: model, destination: $destination))
+            .onChange(of: deckRequest, initial: true) { _, deck in
+                guard let deck else { return }
+                model.activeDeck = deck
+                model.activeTag = nil
+                model.activeState = nil
+                model.searchText = ""
+                deckRequest = nil
+            }
+            .task(id: model.generation) { await model.loadContext() }
+            // Keyed on everything the list depends on: SwiftUI cancels the
+            // previous run, which is what debounces typing and keeps a stale
+            // result from landing.
+            .task(id: model.searchKey) { await model.performSearch() }
+            .task(id: model.groupKey) { await model.loadGroups() }
+    }
+
+    /// A table needs room for its columns.
+    private var canShowTable: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
+    private var isTable: Bool { canShowTable && prefersTable }
+
+    @ViewBuilder
+    private var columns: some View {
+        if isTable {
+            NavigationStack {
+                listColumn.navigationDestination(item: openedCard) { id in
+                    CardDetail(model: model, id: id) { destination = $0 }
+                }
+            }
+        } else {
+            NavigationSplitView {
+                listColumn
+            } detail: {
+                NavigationStack { detailColumn }
+            }
+            .navigationSplitViewStyle(.balanced)
         }
-        .navigationSplitViewStyle(.balanced)
-        .modifier(BrowsePresentations(model: model, destination: $destination))
-        .onChange(of: deckRequest, initial: true) { _, deck in
-            guard let deck else { return }
-            model.activeDeck = deck
-            model.activeTag = nil
-            model.activeState = nil
-            model.searchText = ""
-            deckRequest = nil
+    }
+
+    /// In the table a tap opens the card; going back lets it go.
+    private var openedCard: Binding<NoteID?> {
+        Binding {
+            !isSelecting && selection.count == 1 ? selection.first : nil
+        } set: {
+            if $0 == nil { selection = [] }
         }
-        .task(id: model.generation) { await model.loadContext() }
-        // Keyed on everything the list depends on: SwiftUI cancels the
-        // previous run, which is what debounces typing and keeps a stale
-        // result from landing.
-        .task(id: model.searchKey) { await model.performSearch() }
-        .task(id: model.groupKey) { await model.loadGroups() }
     }
 
     // MARK: - List
@@ -68,8 +102,13 @@ package struct BrowseView: View {
     private var isSelecting: Bool { editMode.isEditing }
 
     private var listColumn: some View {
-        BrowseList(model: model, selection: $selection) { destination = $0 }
-            .safeAreaInset(edge: .top, spacing: 0) { BrowseFilterChips(model: model) }
+        BrowseList(model: model, isTable: isTable, selection: $selection) { destination = $0 }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    BrowseFilterChips(model: model)
+                    if isTable, !model.noteIDs.isEmpty { CardTableHeader(model: model) }
+                }
+            }
             .environment(\.editMode, $editMode)
             .searchable(text: $model.searchText, prompt: L("Search all cards"))
             .searchFocused($searchFocused)
@@ -95,14 +134,28 @@ package struct BrowseView: View {
                 Button(L("Done")) { editMode = .inactive }
             }
             ToolbarItemGroup(placement: .bottomBar) {
-                NoteSelectionBar(model: model, ids: selection) { destination = $0 }
+                NoteSelectionBar(model: model, ids: selection, isWide: isTable, onStudy: study) { destination = $0 }
             }
         } else {
+            if canShowTable {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Toggle(L("Show as Table"), systemImage: "tablecells", isOn: $prefersTable)
+                        .accessibilityIdentifier("browse.table")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 BrowseFilterButton(model: model)
             }
             ToolbarItem(placement: .topBarTrailing) { addMenu }
             ToolbarItem(placement: .topBarTrailing) { moreMenu }
+        }
+    }
+
+    private func study() {
+        Task {
+            guard let deck = await model.study(selection) else { return }
+            editMode = .inactive
+            onStudy(deck)
         }
     }
 
@@ -173,12 +226,17 @@ package struct BrowseView: View {
 extension NoteSortOrder {
     var title: String {
         switch self {
-        case .modified: L("Last Edited")
-        case .created: L("Date Added")
-        case .sortField: L("Title (A→Z)")
-        case .notetype: L("Type (A→Z)")
+        case .created: L("As Added")
+        case .modified: L("Last Changed")
+        case .sortField: L("Question, A to Z")
+        case .due: L("Comes Back First")
+        case .interval: L("Shortest Break")
+        case .lapses: L("Missed Most")
+        case .notetype: L("Card Type")
         }
     }
+
+    var isDownward: Bool { self == .modified || self == .lapses }
 }
 
 // MARK: - BrowseList
@@ -189,6 +247,7 @@ struct BrowseList: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.palette) private var palette
     let model: BrowseModel
+    var isTable = false
     @Binding var selection: Set<NoteID>
     let present: (BrowseDestination) -> Void
 
@@ -217,9 +276,12 @@ struct BrowseList: View {
         .overlay { emptyState }
     }
 
+    private var columns: [CardColumn]? { isTable ? CardColumn.shown(isGrouped: model.isGrouped) : nil }
+
     private func rows(_ ids: [NoteID]) -> some View {
         ForEach(ids, id: \.self) { id in
-            BrowseNoteRow(model: model, id: id)
+            BrowseNoteRow(model: model, id: id, columns: columns)
+                .listRowInsets(isTable ? EdgeInsets(top: 0, leading: AmgiSpacing.xl, bottom: 0, trailing: AmgiSpacing.xl) : nil)
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button(L("Delete"), systemImage: "trash", role: .destructive) { present(.delete([id])) }
                     flagButton(id)
@@ -277,23 +339,41 @@ struct BrowseList: View {
 // MARK: - BrowseNoteRow
 
 /// Loads its note when it appears, so a list of any length opens at once.
-private struct BrowseNoteRow: View {
+struct BrowseNoteRow: View {
     @Environment(\.palette) private var palette
     let model: BrowseModel
     let id: NoteID
+    /// Set in the table.
+    var columns: [CardColumn]?
     @State private var loaded: NoteSummary?
     @State private var status: CardStatus?
 
     var body: some View {
         let summary = loaded ?? model.cachedSummary(for: id)
-        let isPaused = model.suspended.contains(id)
+        Group {
+            if let columns { line(columns, summary) } else { item(summary) }
+        }
+        .redacted(reason: summary == nil ? .placeholder : [])
+        .accessibilityElement(children: .combine)
+        .task(id: model.revision) {
+            if let fresh = await model.summary(for: id) { loaded = fresh }
+            if let fresh = await model.status(of: id) { status = fresh }
+        }
+    }
+
+    private var isPaused: Bool { model.suspended.contains(id) }
+
+    private func title(_ summary: NoteSummary?) -> some View {
+        Text(summary?.title ?? L("Loading…"))
+            .amgiFont(.body)
+            .foregroundStyle(palette.textPrimary)
+    }
+
+    private func item(_ summary: NoteSummary?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: AmgiSpacing.sm) {
             CardStatusSign(status: status, isPaused: isPaused)
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(summary?.title ?? L("Loading…"))
-                    .amgiFont(.body)
-                    .foregroundStyle(palette.textPrimary)
-                    .lineLimit(2)
+                title(summary).lineLimit(2)
                 Text(status?.text(isPaused: isPaused) ?? " ")
                     .amgiFont(.caption)
                     .foregroundStyle(status?.level == .missed && !isPaused ? palette.danger : palette.textSecondary)
@@ -302,12 +382,25 @@ private struct BrowseNoteRow: View {
             Spacer(minLength: 0)
             marks(isMarked: summary?.isMarked == true)
         }
-        .redacted(reason: summary == nil ? .placeholder : [])
-        .accessibilityElement(children: .combine)
-        .task(id: model.revision) {
-            if let fresh = await model.summary(for: id) { loaded = fresh }
-            if let fresh = await model.status(of: id) { status = fresh }
+    }
+
+    private func line(_ columns: [CardColumn], _ summary: NoteSummary?) -> some View {
+        CardTableLine(columns: columns) { column in
+            if column == .question {
+                HStack(spacing: AmgiSpacing.sm) {
+                    CardStatusSign(status: status, isPaused: isPaused)
+                    title(summary)
+                    marks(isMarked: summary?.isMarked == true)
+                }
+            } else {
+                let text = status.map { column.text($0, isPaused: isPaused) } ?? ""
+                Text(text)
+                    .amgiFont(.body, .monospacedDigits)
+                    .foregroundStyle(palette.textSecondary)
+                    .accessibilityLabel(text.isEmpty ? "" : "\(column.title): \(text)")
+            }
         }
+        .frame(minHeight: 44)
     }
 
     private func marks(isMarked: Bool) -> some View {

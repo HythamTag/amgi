@@ -167,6 +167,24 @@ import AnkiKit
         }
     }
 
+    @Test func studyDeck_borrowsExactlyTheChosenCards() throws {
+        try withScratchCollection("sched-chosen") { backend, _ in
+            let cards = [try addCard(backend), try addCard(backend), try addCard(backend)]
+            let deck = try backend.invoke(.studyDeck([cards[0], cards[2]], name: "Chosen"))
+            func decks() throws -> [DeckID] { try cards.map { try backend.invoke(.getCard(id: $0)).did } }
+            #expect(try decks() == [deck, DeckID(1), deck])
+
+            #expect(try backend.invoke(.studyDeck([cards[1]], name: "Chosen", reusing: deck)) == deck)
+            #expect(try decks() == [DeckID(1), deck, DeckID(1)], "the first two are home again")
+
+            try backend.invoke(.emptyFilteredDeck(deckId: deck))
+            try backend.invoke(.suspendCards(cardIds: [cards[1]]))
+            #expect(throws: (any Error).self, "a paused card can't be studied") {
+                try backend.invoke(.studyDeck([cards[1]], name: "Chosen", reusing: deck))
+            }
+        }
+    }
+
     @Test func unburyDeck_bringsABuriedCardBack() throws {
         try withScratchCollection("sched-unbury") { backend, _ in
             let card = try addCard(backend)
