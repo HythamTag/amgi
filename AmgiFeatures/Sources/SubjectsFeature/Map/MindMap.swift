@@ -20,6 +20,8 @@ struct MindMap: Hashable, Sendable {
     /// Off when every box stays where someone put it.
     var isTidy = true
     var look = MapLook()
+    /// The document it belongs to, such as the slides of a lecture.
+    var about: PageItem.Source?
 
     init(title: String, center: CGPoint) {
         boxes = [MapBox(title: title)]
@@ -203,7 +205,7 @@ struct MapLook: Codable, Hashable, Sendable {
 /// A file of a newer version can have things that this one does not know. Only
 /// they are left out.
 extension MindMap: Codable {
-    private enum CodingKeys: String, CodingKey { case boxes, lines, shape, center, isTidy, look }
+    private enum CodingKeys: String, CodingKey { case boxes, lines, shape, center, isTidy, look, about }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -213,6 +215,7 @@ extension MindMap: Codable {
         shape = (try? values.decode(MapShape.self, forKey: .shape)) ?? .right
         isTidy = (try? values.decode(Bool.self, forKey: .isTidy)) ?? true
         look = (try? values.decode(MapLook.self, forKey: .look)) ?? MapLook()
+        about = try? values.decode(PageItem.Source.self, forKey: .about)
         let ids = Set(boxes.map(\.id))
         lines.removeAll { !ids.contains($0.from) || !ids.contains($0.to) || $0.from == $0.to }
     }

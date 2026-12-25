@@ -362,6 +362,57 @@ struct MapLogicTests {
         #expect(to.insetBy(dx: -1, dy: -1).contains(around.end))
     }
 
+    // MARK: The map of a lecture
+
+    private func slides(_ document: UUID, _ page: Int = 0) -> PageItem.Source {
+        PageItem.Source(subject: "RL", file: "/05.pdf", name: "05", page: page, sheet: nil, rect: .zero, document: document)
+    }
+
+    @Test func topicsBecomeBoxesWithTheirCards() {
+        let id = UUID(), source = slides(id)
+        var map = MindMap(title: "05", center: .zero)
+        map.add([
+            .init(title: "Basics", pages: [], below: [.init(title: "Objective", pages: [3, 4]), .init(title: "Gradient", pages: [5])]),
+            .init(title: "Baselines", pages: [8, 9]),
+        ], of: source, cards: [3: [1, 2], 4: [2, 3], 5: [4], 30: [9]])
+        #expect(map.children(of: map.middle.id).map(\.title) == ["Basics", "Baselines"])
+        let basics = map.children(of: map.middle.id)[0]
+        // The section itself starts where its first topic does.
+        #expect(basics.slide?.page == 3)
+        #expect(basics.cards.isEmpty)
+        let below = map.children(of: basics.id)
+        #expect(below.map(\.title) == ["Objective", "Gradient"])
+        #expect(below[0].cards == [1, 2, 3])
+        #expect(below[1].cards == [4])
+        #expect(below[1].slide?.document == id)
+    }
+
+    @Test func cardsFindTheBoxOfTheirPage() {
+        let id = UUID(), source = slides(id)
+        var map = MindMap(title: "05", center: .zero)
+        map.add([.init(title: "Objective", pages: [3, 4]), .init(title: "Baselines", pages: [8, 9])], of: source)
+        let title = { (page: Int) in "Page \(page + 1)" }
+        map.put([4: [1], 9: [2, 3], 8: [2], 1: [7], 40: [8], 41: [9]], of: source, title: title)
+        let boxes = map.children(of: map.middle.id)
+        #expect(boxes.map(\.title) == ["Objective", "Baselines", "Page 2", "Page 41", "Page 42"])
+        #expect(boxes.map(\.cards) == [[1], [2, 3], [7], [8], [9]])
+        // Again changes nothing.
+        let before = map
+        map.put([4: [1], 40: [8]], of: source, title: title)
+        #expect(map == before)
+        // Slides of another lecture have no box here.
+        #expect(map.home(of: 4, in: slides(UUID()), title: title) == nil)
+        #expect(map.parent(for: slides(UUID(), 4)) == map.middle.id)
+        #expect(map[map.parent(for: slides(id, 9))]?.title == "Baselines")
+    }
+
+    @Test func mapKeepsItsLectureOnDisk() throws {
+        var map = MindMap(title: "05", center: .zero)
+        map.about = slides(UUID())
+        let read = try JSONDecoder().decode(MindMap.self, from: try JSONEncoder().encode(map))
+        #expect(read == map)
+    }
+
     // MARK: Test mode
 
     /// Three boxes with something in them, one line with words.

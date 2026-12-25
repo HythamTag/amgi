@@ -30,6 +30,8 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         var rect: CGRect
         /// Stays the same when the document gets another name.
         var document: UUID?
+        /// On a map: the box, wherever it lies now.
+        var box: UUID?
     }
 
     /// The handwriting that became these words. One tap brings it back.

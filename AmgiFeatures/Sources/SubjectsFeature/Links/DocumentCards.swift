@@ -10,6 +10,7 @@ import AppShared
 import Dependencies
 import Foundation
 import Observation
+import PDFKit
 
 /// The cards that belong to the pages of an open document.
 @Observable @MainActor
@@ -41,15 +42,26 @@ final class DocumentCards {
     /// Changes whenever the collection does.
     var generation: Int { store.generation }
 
+    /// The cards of another document, by its pages: a map shows those of its
+    /// lecture.
+    func cards(about source: PageItem.Source) async -> [Int: [SlideCard]] {
+        try? await read()
+        let cards = cards, files = files, subject = subject
+        let found = try? await backendOffload { () -> [Int: [SlideCard]] in
+            guard let (place, file) = files.find(source, in: [subject]), let document = PDFDocument(url: file.url) else { return [:] }
+            let sorted = SortedCards(
+                cards, of: file, in: place.id, identity: files.identity(of: file, in: place), pageCount: document.pageCount, sheets: nil,
+                lectures: LectureFiles(files.contents(of: subject).documents), choices: files.links(of: subject).all
+            )
+            let all = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0) })
+            return sorted.pages.mapValues { $0.compactMap { all[$0] } }
+        }
+        return found ?? [:]
+    }
+
     func load(for model: DocumentModel) async {
         do {
-            let now = generation
-            if readGeneration != now {
-                let files = files, subject = subject
-                let linked = try await backendOffload { files.links(of: subject).all.filter { $0.value != .noSlide }.map(\.key) }
-                cards = try await SlideCardReader().cards(of: settings, linked: linked)
-                readGeneration = now
-            }
+            try await read()
             await sort(for: model)
         } catch is CancellationError {
             return
@@ -57,6 +69,15 @@ final class DocumentCards {
             // The document itself works without them.
             pages = [:]
         }
+    }
+
+    private func read() async throws {
+        let now = generation
+        guard readGeneration != now else { return }
+        let files = files, subject = subject
+        let linked = try await backendOffload { files.links(of: subject).all.filter { $0.value != .noSlide }.map(\.key) }
+        cards = try await SlideCardReader().cards(of: settings, linked: linked)
+        readGeneration = now
     }
 
     private func sort(for model: DocumentModel) async {
@@ -112,9 +133,9 @@ final class DocumentCards {
     }
 
     /// - Parameter page: `nil` for a card that belongs to no slide.
-    func link(_ note: NoteID, to page: Int?, rect: CGRect = .null, in model: DocumentModel) async {
+    func link(_ note: NoteID, to page: Int?, rect: CGRect = .null, box: UUID? = nil, in model: DocumentModel) async {
         do {
-            let choice = page.map { CardLinks.Choice.slide(model.source(page: $0, rect: rect)) } ?? .noSlide
+            let choice = page.map { CardLinks.Choice.slide(model.source(page: $0, rect: rect, box: box)) } ?? .noSlide
             // The identity of the document has to be on disk with it.
             model.save()
             try files.changeLink(of: note, in: subject, to: choice)

@@ -62,6 +62,8 @@ final class DocumentModel: Identifiable {
     private(set) var map: MapModel?
     /// The cards of its pages, when it is in a folder.
     var cards: DocumentCards?
+    /// The maps of its folder.
+    @ObservationIgnored var maps: SubjectMaps?
     /// Opens the document that a piece is from.
     @ObservationIgnored var openSource: ((PageItem.Source, _ open: [DocumentModel]) throws -> DocumentModel)?
     /// Closing this document goes back to the one with the piece on it.
@@ -89,7 +91,7 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored var undoTyping: ((_ isRedo: Bool) -> Void)?
 
     /// `nil` for a notebook.
-    @ObservationIgnored private let document: PDFDocument?
+    @ObservationIgnored let document: PDFDocument?
     @ObservationIgnored private let slides: [CGSize]
     @ObservationIgnored private var ink: [InkKey: PKDrawing] = [:]
     @ObservationIgnored private var unsaved: Set<InkKey> = []
@@ -122,6 +124,7 @@ final class DocumentModel: Identifiable {
         map = MapModel(model: self)
         // On a map the boxes come first, and then the pen.
         mode = .read
+        map?.fit()
         updateTools()
     }
 

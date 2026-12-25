@@ -18,6 +18,8 @@ struct MapShown: Equatable {
     var bright: Set<UUID>?
     var connecting: UUID?
     var isTest: Bool
+    /// Only to look at, such as beside a card.
+    var isFixed: Bool
 }
 
 extension MapModel {
@@ -26,7 +28,7 @@ extension MapModel {
         return MapShown(
             plan: plan, boxes: artist.boxes, lines: map.look.showsLines ? map.lines.map { test?.shown($0) ?? $0 } : [],
             hidden: Dictionary(uniqueKeysWithValues: map.boxes.filter(\.isFolded).map { ($0.id, map.hidden(below: $0.id)) }),
-            chosen: chosen, naming: naming, bright: bright, connecting: connecting, isTest: test != nil
+            chosen: chosen, naming: naming, bright: bright, connecting: connecting, isTest: test != nil, isFixed: isFixed
         )
     }
 }
@@ -360,7 +362,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
     /// beside it.
     private func showHandles(_ new: MapShown) {
         let one = new.chosen.count == 1 ? new.chosen.first : nil
-        let isOn = one != nil && new.naming == nil && !new.isTest && new.connecting == nil && drag == nil && !map.isChoosing
+        let isOn = one != nil && new.naming == nil && !new.isTest && !new.isFixed && new.connecting == nil && drag == nil && !map.isChoosing
         guard isOn, let one, let rect = new.plan.rects[one], let head = new.boxes[one]?.size.head else {
             addChild.isHidden = true
             addNeighbour.isHidden = true

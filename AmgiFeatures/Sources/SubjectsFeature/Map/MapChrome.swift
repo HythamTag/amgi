@@ -17,6 +17,7 @@ struct MapChrome: ViewModifier {
     private struct KnownKey: Equatable {
         let generation: Int?
         let cards: [UUID: [Int64]]
+        let about: UUID?
     }
 
     let model: DocumentModel
@@ -26,20 +27,29 @@ struct MapChrome: ViewModifier {
     let onSlide: (PageItem.Source) -> Void
 
     @State private var wish: MapBoxWish?
+    /// All cards of its lecture, by page.
+    @State private var lecture: [Int: [SlideCard]] = [:]
+    @State private var showsMissing = false
     @State private var error: String?
+    @Environment(\.palette) private var palette
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     func body(content: Content) -> some View {
         if let map = model.map {
             content
                 .overlay(alignment: .top) { if !model.isLooping { hint(map) } }
                 .overlay(alignment: .bottom) { controls(map) }
+                .overlay(alignment: .bottomLeading) { if sizeClass != .compact { missingButton(map).padding(AmgiSpacing.md) } }
+                .sheet(isPresented: $showsMissing) {
+                    if let about = map.map.about { NotOnMapSheet(map: map, about: about, cards: missing(on: map)) }
+                }
                 .sheet(item: Binding(get: { map.map[map.opened] }, set: { if $0 == nil { map.opened = nil } }), onDismiss: { grant(map) }) { box in
                     MapBoxSheet(model: model, map: map, box: box, canStudy: onStudy != nil) { wish = $0 }
                 }
                 .sheet(item: Binding(get: { map.map.lines.first { $0.id == map.line } }, set: { if $0 == nil { map.line = nil } })) { line in
                     MapLineSheet(map: map, line: line)
                 }
-                .task(id: KnownKey(generation: model.cards?.generation, cards: cards(of: map))) { await readKnown(map) }
+                .task(id: KnownKey(generation: model.cards?.generation, cards: cards(of: map), about: map.map.about?.document)) { await readKnown(map) }
                 .task(id: map.note) {
                     guard map.note != nil else { return }
                     try? await Task.sleep(for: .seconds(6))
@@ -70,6 +80,7 @@ struct MapChrome: ViewModifier {
         VStack(spacing: 0) {
             FeedbackToast(feedback: map.note, onUndo: { map.undo() }, onDismiss: { map.note = nil })
                 .padding(.bottom, AmgiSpacing.md)
+            if sizeClass == .compact { missingButton(map).padding(.bottom, AmgiSpacing.sm) }
             if model.mode != .write, !model.isLooping, map.naming == nil {
                 MapBar(model: model, map: map, onStudy: onStudy.map { start in { ids in study(map.cards(below: ids), start) } }, onPaper: onPaper)
             }
@@ -77,13 +88,41 @@ struct MapChrome: ViewModifier {
         .animation(AmgiMotion.momentum, value: map.note)
     }
 
+    /// Cards that were made on the slides after the map.
+    @ViewBuilder
+    private func missingButton(_ map: MapModel) -> some View {
+        let count = missing(on: map).values.reduce(0) { $0 + $1.count }
+        if count > 0, model.mode == .read, !model.isLooping, map.chosen.isEmpty, map.naming == nil, map.question == nil {
+            Button { showsMissing = true } label: {
+                HStack(spacing: AmgiSpacing.sm) {
+                    Image(systemName: "tray.and.arrow.down").foregroundStyle(palette.accent)
+                    Text("Not on the map", bundle: .module).foregroundStyle(palette.textPrimary)
+                    Text(count, format: .number).monospacedDigit().foregroundStyle(palette.textSecondary)
+                }
+                .amgiFont(.body)
+                .padding(.horizontal, AmgiSpacing.lg)
+                .frame(minHeight: 44)
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .amgiMaterial(.regular, in: .capsule)
+            .accessibilityIdentifier("map.missing")
+        }
+    }
+
     // MARK: Cards
+
+    private func missing(on map: MapModel) -> [Int: [SlideCard]] {
+        let here = Set(map.map.boxes.flatMap(\.cards))
+        return lecture.mapValues { $0.filter { !here.contains($0.id.rawValue) } }.filter { !$0.value.isEmpty }
+    }
 
     private func cards(of map: MapModel) -> [UUID: [Int64]] {
         Dictionary(uniqueKeysWithValues: map.map.boxes.filter { !$0.cards.isEmpty }.map { ($0.id, $0.cards) })
     }
 
     private func readKnown(_ map: MapModel) async {
+        if let about = map.map.about, let cards = model.cards { lecture = await cards.cards(about: about) }
         // Without the collection a map still works, only without its colours.
         guard let notes = try? await MapNotes.read(Array(Set(cards(of: map).values.joined()))), !Task.isCancelled else { return }
         map.setKnown(notes.all(of: map.map))

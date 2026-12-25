@@ -231,12 +231,17 @@ struct SubjectFiles: Sendable {
     }
 
     /// A map lies on the free page of a board, with its first box in the middle.
-    func createMap(_ name: String, on board: Notebook = .board(), in subject: Subject) throws -> SubjectFile {
+    /// - Parameter fill: what is on it from the start.
+    func createMap(
+        _ name: String, on board: Notebook = .board(), in subject: Subject, fill: (inout MindMap) -> Void = { _ in }
+    ) throws -> SubjectFile {
         guard let name = Self.cleaned(name) else { throw SubjectFileError.emptyName }
         let folder = subject.url.appending(path: Self.notebooksFolder, directoryHint: .isDirectory)
         let url = Self.freeURL(name, Self.mapExtension, in: folder)
         var index = WritingIndex(notebook: board)
-        index.map = MindMap(title: name, on: board)
+        var map = MindMap(title: name, on: board)
+        fill(&map)
+        index.map = map
         try WritingFolder(url: url).save(index)
         return SubjectFile(url: url, folder: Self.notebooksFolder)
     }

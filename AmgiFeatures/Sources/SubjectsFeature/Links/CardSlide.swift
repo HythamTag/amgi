@@ -15,6 +15,8 @@ struct SlidePlace: Hashable, Sendable {
     let file: SubjectFile
     /// Counted from zero.
     let page: Int
+    /// On a map.
+    var box: UUID?
 }
 
 /// Where one card belongs.
@@ -66,7 +68,7 @@ extension SubjectFiles {
             guard let (subject, file) = find(source, in: subjects) else { return nil }
             let pages = writing(on: file, of: subject).loadIndex().notebook?.pages
             let page = source.sheet.flatMap { sheet in pages?.firstIndex { $0.id == sheet } } ?? source.page
-            return .page(SlidePlace(subject: subject, file: file, page: page))
+            return .page(SlidePlace(subject: subject, file: file, page: page, box: source.box))
         case nil: return nil
         }
     }

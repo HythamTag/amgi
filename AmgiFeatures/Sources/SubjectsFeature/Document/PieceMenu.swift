@@ -9,13 +9,14 @@ import Theme
 /// What to do with the piece someone just looped. It opens at the loop.
 struct PieceMenu: View {
     enum Choice: CaseIterable, Identifiable {
-        case card, type, write, cover, copy, share
+        case card, map, type, write, cover, copy, share
 
         var id: Self { self }
 
         var title: String {
             switch self {
             case .card: L("Make a Card")
+            case .map: L("Put on a Map…")
             case .type: L("Turn Into Type")
             case .write: L("Write Beside It")
             case .cover: L("Cover for Testing")
@@ -27,6 +28,7 @@ struct PieceMenu: View {
         var symbol: String {
             switch self {
             case .card: "rectangle.stack.badge.plus"
+            case .map: NotebookKind.map.symbol
             case .type: "textformat"
             case .write: "square.and.pencil"
             case .cover: "eye.slash"
@@ -40,6 +42,8 @@ struct PieceMenu: View {
 
     /// Beside something on a board is paper enough.
     var isOnBoard = false
+    /// Only a document in a folder has maps beside it.
+    var hasMaps = false
     /// Only my own handwriting can become type.
     var hasWriting = false
     let onChoose: (Choice) -> Void
@@ -49,6 +53,7 @@ struct PieceMenu: View {
     private var choices: [Choice] {
         Choice.allCases.filter { choice in
             switch choice {
+            case .map: hasMaps
             case .type: hasWriting
             case .write: !isOnBoard
             default: true

@@ -90,13 +90,15 @@ final class ItemFrameView: UIView, UIGestureRecognizerDelegate, UIEditMenuIntera
     }
 
     private func corner(at point: CGPoint) -> PageItem.Corner? {
-        PageItem.Corner.allCases
-            .map { corner in
-                let center = center(of: corner)
-                return (corner, hypot(center.x - point.x, center.y - point.y))
-            }
-            .filter { $0.1 <= Self.reach }
-            .min { $0.1 < $1.1 }?.0
+        var nearest: PageItem.Corner?, least = Self.reach
+        for corner in PageItem.Corner.allCases {
+            let center = center(of: corner)
+            let distance = hypot(center.x - point.x, center.y - point.y)
+            guard distance <= least else { continue }
+            nearest = corner
+            least = distance
+        }
+        return nearest
     }
 
     // MARK: Dragging

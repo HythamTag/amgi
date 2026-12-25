@@ -310,7 +310,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     /// Someone who writes can write over them.
     func show(map: MapShown, isWriting: Bool) {
-        mapView?.isUserInteractionEnabled = !isWriting
+        mapView?.isUserInteractionEnabled = !isWriting && !map.isFixed
         mapView?.show(map)
     }
 

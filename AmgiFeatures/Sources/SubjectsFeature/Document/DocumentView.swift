@@ -50,7 +50,10 @@ struct DocumentView: View {
     @State private var cardMaker: CardMakerModel?
     @State private var message: String?
     @State private var messageID = 0
-    @State private var deletedPages: Set<UUID> = []
+    /// Takes back what the message is about.
+    @State private var undo: (() -> Void)?
+    @State private var mapPiece: Piece?
+    @State private var makesMap = false
     @State private var paperPage: PaperPage?
     @State private var cardsPage: CardsPage?
     @State private var changesCover = false
@@ -120,6 +123,20 @@ struct DocumentView: View {
                 perform { try model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: maker.page, keeps: keeps) }
             }
         }
+        .sheet(item: $mapPiece) { piece in
+            if let maps = model.maps {
+                PutOnMapSheet(model: model, maps: maps, piece: piece) { done in
+                    show(message: L("It is on the map “\(done.map.name)”")) {
+                        perform { try model.change(done.map, of: maps) { $0.remove([done.box]) } }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $makesMap) {
+            if let maps = model.maps {
+                LectureMapSheet(model: model, maps: maps) { file in grant(.source(maps.source(of: file))) }
+            }
+        }
         .onChange(of: model.wish) { _, wish in
             guard let wish else { return }
             model.wish = nil
@@ -131,14 +148,14 @@ struct DocumentView: View {
         .subjectError($error)
         .subjectError(Binding(get: { model.cards?.error }, set: { model.cards?.error = $0 }))
         .overlay(alignment: .bottom) {
-            FeedbackToast(feedback: message, onUndo: deletedPages.isEmpty ? nil : { undoDelete() }, onDismiss: { message = nil })
+            FeedbackToast(feedback: message, onUndo: undo.map { undo in { message = nil; undo() } }, onDismiss: { message = nil })
                 // Above the bar of a map.
                 .padding(.bottom, model.map == nil ? AmgiSpacing.xxl : 88)
         }
         .animation(AmgiMotion.momentum, value: message)
         .task(id: messageID) {
             guard message != nil else { return }
-            try? await Task.sleep(for: .seconds(deletedPages.isEmpty ? 3 : 6))
+            try? await Task.sleep(for: .seconds(undo == nil ? 3 : 6))
             if !Task.isCancelled { message = nil }
         }
         .alert(L("Couldn't save your writing"), isPresented: Binding(
@@ -178,7 +195,7 @@ struct DocumentView: View {
                         item: Binding(get: { model.piece }, set: { model.piece = $0 }),
                         attachmentAnchor: .rect(.rect(loopFrame))
                     ) { piece in
-                        PieceMenu(isOnBoard: model.isBoard, hasWriting: !model.writing(in: piece).isEmpty) { choose($0, for: piece) }
+                        PieceMenu(isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, hasWriting: !model.writing(in: piece).isEmpty) { choose($0, for: piece) }
                     }
                     .modifier(MapChrome(model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) }) {
                         grant(.source($0))
@@ -241,7 +258,7 @@ struct DocumentView: View {
                         .amgiFont(.bodyEmphasis)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
-                    Text(model.map != nil ? L("Map") : model.isBoard ? L("Board") : L("Page \(model.currentPage + 1) of \(model.pageCount)"))
+                    Text(subtitle)
                         .amgiFont(.micro, .monospacedDigits)
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -281,6 +298,11 @@ struct DocumentView: View {
                         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 }
         }
+    }
+
+    private var subtitle: String {
+        if let map = model.map { return map.map.about.map { L("Map of “\($0.name)”") } ?? L("Map") }
+        return model.isBoard ? L("Board") : L("Page \(model.currentPage + 1) of \(model.pageCount)")
     }
 
     private func close() {
@@ -349,6 +371,7 @@ struct DocumentView: View {
                     pageItems
                 }
             }
+            if let maps = model.maps { mapItems(maps) }
             Section {
                 if model.isNotebook {
                     Button(L("Paper…"), systemImage: "squareshape.split.3x3") { paperPage = PaperPage(id: model.currentPage) }
@@ -380,6 +403,28 @@ struct DocumentView: View {
             Label(L("More"), systemImage: "ellipsis")
         }
         .accessibilityIdentifier("subjects.document.menu")
+    }
+
+    /// From the slides to their map, and from the map to its slides.
+    @ViewBuilder
+    private func mapItems(_ maps: SubjectMaps) -> some View {
+        if let map = model.map {
+            Section {
+                if let about = map.map.about {
+                    Button(L("Go to “\(about.name)”"), systemImage: "doc.richtext") { grant(.source(about)) }
+                        .accessibilityIdentifier("map.lecture")
+                }
+                Button(L("Tidy Up the Map"), systemImage: "wand.and.stars") { map.change { $0.tidyUp() } }
+                    .disabled(map.map.isTidy)
+            }
+        } else if !model.isNotebook {
+            Section {
+                Button(L("Map of This Lecture"), systemImage: NotebookKind.map.symbol) {
+                    if let file = maps.map(about: model.identity) { grant(.source(maps.source(of: file))) } else { makesMap = true }
+                }
+                .accessibilityIdentifier("subjects.lectureMap")
+            }
+        }
     }
 
     @ViewBuilder
@@ -444,15 +489,8 @@ struct DocumentView: View {
     }
 
     private func deletePage() {
-        deletedPages = model.deletePages([model.currentPage])
-        message = L("\(deletedPages.count) pages deleted")
-        messageID += 1
-    }
-
-    private func undoDelete() {
-        model.restorePages(deletedPages)
-        deletedPages = []
-        message = nil
+        let gone = model.deletePages([model.currentPage])
+        show(message: L("\(gone.count) pages deleted")) { model.restorePages(gone) }
     }
 
     // MARK: Items
@@ -503,6 +541,12 @@ struct DocumentView: View {
             present(CardMakerModel(deckID: model.deckID) { [model] in
                 await model.picture(page: piece.page, rect: piece.rect)
             }, for: piece.page, rect: piece.rect)
+        case .map:
+            model.piece = nil
+            Task {
+                try? await Task.sleep(for: .milliseconds(400))
+                mapPiece = piece
+            }
         case .type:
             let maker = TypeMakerModel(strokes: model.writing(in: piece), page: piece.page, isDark: false)
             model.piece = nil
@@ -544,7 +588,7 @@ struct DocumentView: View {
         maker.link = CardPageLink(title: L("Put It in This Box")) { [model] note in
             guard let map = model.map else { return }
             map.change { $0.change(box.id) { $0.cards.append(note.rawValue) } }
-            await cards.link(note, to: 0, rect: map.plan.rects[box.id] ?? .null, in: model)
+            await cards.link(note, to: 0, rect: map.plan.rects[box.id] ?? .null, box: box.id, in: model)
         }
     }
 
@@ -561,8 +605,8 @@ struct DocumentView: View {
         }
     }
 
-    private func show(message text: String) {
-        deletedPages = []
+    private func show(message text: String, undo: (() -> Void)? = nil) {
+        self.undo = undo
         message = text
         messageID += 1
     }

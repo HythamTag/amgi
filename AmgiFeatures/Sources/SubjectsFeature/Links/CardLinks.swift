@@ -100,11 +100,11 @@ extension DocumentModel {
     }
 
     /// A page of this document, for a link.
-    func source(page: Int, rect: CGRect = .null) -> PageItem.Source {
+    func source(page: Int, rect: CGRect = .null, box: UUID? = nil) -> PageItem.Source {
         PageItem.Source(
             subject: subject, file: file.id, name: file.name, page: page,
             sheet: index.notebook.flatMap { $0.pages.indices.contains(page) ? $0.pages[page].id : nil },
-            rect: rect.isNull ? .zero : rect, document: identity
+            rect: rect.isNull ? .zero : rect, document: identity, box: box
         )
     }
 }

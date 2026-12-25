@@ -21,6 +21,7 @@ extension FolderStore {
             file: file, folder: files.writing(on: file, of: subject), deckID: settings.deckID.map { DeckID($0) }, subject: subject.id
         )
         model.cards = DocumentCards(files: files, subject: subject, settings: settings)
+        model.maps = SubjectMaps(files: files, subject: subject)
         model.openSource = { [weak self] in
             guard let self else { throw SubjectFileError.gone($0.name) }
             return try open($0, besides: $1)

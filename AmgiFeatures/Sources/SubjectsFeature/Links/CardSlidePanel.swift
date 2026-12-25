@@ -72,9 +72,12 @@ final class CardSlideModel {
             let new = try store.document(place.file, of: place.subject)
             new.keepsPlace = false
             new.setMode(.read)
+            new.map?.isFixed = true
             document = new
         }
-        if let document { document.show(page: min(max(place.page, 0), max(document.pageCount - 1, 0))) }
+        if let box = place.box, let map = document?.map, map.map[box] != nil {
+            map.choose(box)
+        } else if let document { document.show(page: min(max(place.page, 0), max(document.pageCount - 1, 0))) }
     }
 
     func showNextGuess() {
@@ -100,7 +103,7 @@ final class CardSlideModel {
     /// The page that is on screen now.
     func linkShownPage() {
         guard let document, let subject = subject else { return }
-        change(.slide(document.source(page: document.currentPage)), in: subject)
+        change(.slide(document.source(page: document.currentPage, box: document.map?.one?.id)), in: subject)
         slide = .page(SlidePlace(subject: subject, file: document.file, page: document.currentPage))
     }
 
@@ -319,8 +322,9 @@ private struct CardSlidePanel: View {
     private func open(_ document: DocumentModel) {
         document.keepsPlace = true
         document.closeTitle = L("Back to Card")
-        document.setMode(.write)
-        document.show(page: document.currentPage)
+        document.setMode(document.map == nil ? .write : .read)
+        document.map?.isFixed = false
+        if document.map == nil { document.show(page: document.currentPage) }
         opened = document
     }
 
@@ -328,6 +332,7 @@ private struct CardSlidePanel: View {
         guard let document = model.document else { return }
         document.keepsPlace = false
         document.setMode(.read)
-        document.show(page: document.currentPage)
+        document.map?.isFixed = true
+        if document.map == nil { document.show(page: document.currentPage) }
     }
 }

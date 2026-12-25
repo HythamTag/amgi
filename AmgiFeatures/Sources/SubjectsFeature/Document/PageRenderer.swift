@@ -38,6 +38,16 @@ extension PDFPage {
         return rotation % 180 == 0 ? box : CGSize(width: box.height, height: box.width)
     }
 
+    /// The other way than `paperRect`.
+    func pdfRect(_ rect: CGRect) -> CGRect? {
+        let box = bounds(for: .cropBox)
+        guard rotation % 360 == 0, box.width > 0 else { return nil }
+        let scale = box.width / PaperLayout.pageWidth
+        return CGRect(
+            x: box.minX + rect.minX * scale, y: box.maxY - rect.maxY * scale, width: rect.width * scale, height: rect.height * scale
+        )
+    }
+
     /// Draws the page in the coordinates of `PaperLayout`, from its top left
     /// corner. Text and lines stay what they are when the target is a PDF.
     func drawOnPaper(_ context: CGContext) {

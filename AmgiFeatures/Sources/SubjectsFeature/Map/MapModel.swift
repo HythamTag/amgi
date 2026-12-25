@@ -38,6 +38,8 @@ final class MapModel {
 
     private(set) var artist: MapArtist
     var chosen: Set<UUID> = []
+    /// Only to look at, such as beside a card.
+    var isFixed = false
     /// Every tap adds a box to the chosen ones, or takes it away.
     var isChoosing = false
     /// The next tap on a box draws a line to it from here.
@@ -64,6 +66,14 @@ final class MapModel {
         guard let map = model.index.map else { return nil }
         self.model = model
         artist = MapArtist(map)
+    }
+
+    /// Something can have come onto the map while it was closed, and then the
+    /// paper is too small.
+    func fit() {
+        guard var page = model.index.notebook?.pages.first, page.grow(around: plan.bounds) != .zero || page != model.index.notebook?.pages.first
+        else { return }
+        apply(isForced: true) { _ in }
     }
 
     var map: MindMap { artist.map }
@@ -93,11 +103,11 @@ final class MapModel {
 
     /// Returns whether there was something to change.
     @discardableResult
-    private func apply(_ change: (inout MindMap) -> Void) -> Bool {
+    private func apply(isForced: Bool = false, _ change: (inout MindMap) -> Void) -> Bool {
         guard let old = state else { return false }
         var new = old
         change(&new.map)
-        guard new.map != old.map else { return false }
+        guard isForced || new.map != old.map else { return false }
         var plan = MapArtist(new.map, known: known, old: artist.boxes).plan
         // There is always empty paper around the map.
         let shift = new.page.grow(around: plan.bounds)

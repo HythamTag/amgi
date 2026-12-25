@@ -292,6 +292,7 @@ extension DocumentModel {
 
     /// Pages of a notebook can have moved since then.
     func show(_ source: PageItem.Source) {
+        if let map, let box = source.box, map.map[box] != nil { return map.choose(box) }
         let place = source.sheet.map { id in index.notebook?.pages.firstIndex { $0.id == id } } ?? source.page
         show(page: min(place ?? source.page, max(pageCount - 1, 0)), rect: place == nil ? nil : source.rect)
     }
