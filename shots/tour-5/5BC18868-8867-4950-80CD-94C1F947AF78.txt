@@ -1,0 +1,5 @@
+Query chain:
+ →Find: Target Application 'com.amgiapp.AmgiApp'
+  ↪︎Find: Descendants matching type Button
+    ↪︎Find: Elements matching predicate 'label BEGINSWITH "Hard"'
+      ↪︎Find: First Match

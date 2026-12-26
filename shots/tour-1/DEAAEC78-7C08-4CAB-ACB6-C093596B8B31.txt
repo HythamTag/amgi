@@ -1,0 +1,358 @@
+Failed to synthesize event: Neither element nor any descendant has keyboard focus. Event dispatch snapshot: Application, pid: 79064, label: 'Amgi'
+  Window (Main)
+    Other
+      Other
+        Other
+          WebView
+            WebView
+              WebView
+                AX element pid: 79064, elementOrHash.elementID: 16980447111267422449.9999
+                  AX element pid: 80482, elementOrHash.elementID: 105553150912752.3
+                    AX element pid: 80482, elementOrHash.elementID: 105553118867968.4
+                      AX element pid: 80482, elementOrHash.elementID: 105553118906208.5
+Element debug description:
+Attributes: Application, 0x1017746d0, pid: 79064, label: 'Amgi'
+Element subtree:
+ →Application, 0x1017746d0, pid: 79064, label: 'Amgi'
+    Window (Main), 0x1017812a0, {{0.0, 0.0}, {1376.0, 1032.0}}
+      Other, 0x10178e7b0, {{0.0, 0.0}, {1376.0, 1032.0}}
+      Other, 0x1017804b0, {{0.0, 0.0}, {1376.0, 1032.0}}
+        Other, 0x1017970a0, {{0.0, 0.0}, {1376.0, 1032.0}}
+          Other, 0x10177ce00, {{0.0, 0.0}, {1376.0, 1032.0}}
+            Other, 0x101774350, {{0.0, 0.0}, {1376.0, 1032.0}}
+              Other, 0x10177a0f0, {{0.0, 0.0}, {1376.0, 1032.0}}
+                Button, 0x10177e900, {{656.5, 292.0}, {63.0, 20.5}}, label: 'Settings'
+                  StaticText, 0x10177e260, {{656.5, 292.0}, {63.0, 20.5}}, label: 'Settings'
+                Button, 0x10177ec60, {{661.5, 292.0}, {53.5, 20.5}}, label: 'Search'
+                  StaticText, 0x10177d500, {{661.5, 292.0}, {53.5, 20.5}}, label: 'Search'
+                Button, 0x10179eeb0, {{669.0, 292.0}, {38.0, 20.5}}, label: 'Sync'
+                  StaticText, 0x10179e7e0, {{669.0, 292.0}, {38.0, 20.5}}, label: 'Sync'
+                Button, 0x1017a0000, {{643.5, 292.0}, {89.5, 20.5}}, label: 'Show Menu'
+                  StaticText, 0x101797ae0, {{643.5, 292.0}, {89.5, 20.5}}, label: 'Show Menu'
+                Other, 0x10179e110, {{0.0, 0.0}, {300.0, 1032.0}}, identifier: 'menu'
+                  Button, 0x10178fc10, {{12.0, 32.0}, {44.0, 44.0}}, identifier: 'menu.hide', label: 'Hide Menu'
+                  ScrollView, 0x1017a5f30, {{0.0, 76.0}, {300.0, 343.5}}
+                    Other, 0x1017a3a00, {{0.0, 76.0}, {300.0, 348.0}}
+                      Button, 0x10177f340, {{12.0, 76.0}, {276.0, 44.0}}, identifier: 'menu.Search', label: 'Search'
+                        Image, 0x10177efc0, {{30.0, 90.0}, {16.5, 16.5}}, identifier: 'magnifyingglass', label: 'Search'
+                        StaticText, 0x1017a77e0, {{12.0, 76.0}, {276.0, 44.0}}, label: 'Search'
+                      Button, 0x10178ba60, {{12.0, 122.0}, {276.0, 44.0}}, identifier: 'menu.Home', label: 'Home'
+                        Image, 0x10178b700, {{28.0, 135.5}, {20.0, 17.5}}, identifier: 'house', label: 'Home'
+                        StaticText, 0x101780b80, {{12.0, 122.0}, {276.0, 44.0}}, label: 'Home'
+                      Button, 0x10178d2a0, {{12.0, 168.0}, {276.0, 44.0}}, identifier: 'menu.Plan', label: 'Plan'
+                        Image, 0x10178cb90, {{29.5, 182.5}, {17.0, 15.5}}, identifier: 'calendar', label: 'Calendar'
+                        StaticText, 0x10178cf00, {{12.0, 168.0}, {276.0, 44.0}}, label: 'Plan'
+                      Button, 0x10178bde0, {{12.0, 214.0}, {276.0, 44.0}}, identifier: 'menu.Cards', label: 'Cards'
+                        Image, 0x10178d600, {{28.0, 226.0}, {20.5, 20.0}}, identifier: 'rectangle.stack', label: 'rectangle.stack'
+                        StaticText, 0x10178ac60, {{12.0, 214.0}, {276.0, 44.0}}, label: 'Cards'
+                      StaticText, 0x10178c830, {{24.0, 286.8}, {61.5, 14.5}}, label: 'FOLDERS'
+                      Button, 0x101696690, {{244.0, 272.0}, {44.0, 44.0}}, identifier: 'menu.newFolder', label: 'New Folder…'
+                      Button, 0x101694d40, {{12.0, 318.0}, {276.0, 44.0}}, identifier: 'menu.Reinforcement Learning', label: 'Reinforcement Learning', Selected
+                        Other, 0x101694720, {{30.0, 329.5}, {16.0, 21.0}}
+                        StaticText, 0x101693b00, {{12.0, 318.0}, {276.0, 44.0}}, label: 'Reinforcement Learning'
+                      Button, 0x1016923c0, {{12.0, 364.0}, {276.0, 44.0}}, identifier: 'menu.Statistics', label: 'Statistics'
+                        Other, 0x101695160, {{30.0, 375.5}, {16.0, 21.0}}
+                        StaticText, 0x101695280, {{12.0, 364.0}, {276.0, 44.0}}, label: 'Statistics'
+                    Other, 0x1016953a0, {{267.0, 76.0}, {30.0, 343.5}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                      Other, 0x1016955e0, {{294.0, 514.5}, {3.0, 342.0}}
+                    Other, 0x101695700, {{267.0, 76.0}, {30.0, 343.5}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                      Other, 0x101695820, {{294.0, 514.5}, {3.0, 342.0}}
+                  Button, 0x101695b70, {{12.0, 428.0}, {276.0, 44.0}}, identifier: 'menu.Trash', label: 'Trash'
+                    Image, 0x101695c90, {{30.0, 441.0}, {16.5, 18.5}}, identifier: 'trash', label: 'Trash'
+                    StaticText, 0x101695db0, {{12.0, 428.0}, {276.0, 44.0}}, label: 'Trash'
+                  Button, 0x101695ed0, {{12.0, 474.0}, {276.0, 44.0}}, identifier: 'menu.Settings', label: 'Settings'
+                    Image, 0x101695ff0, {{29.0, 487.0}, {18.0, 18.0}}, identifier: 'gearshape', label: 'gearshape'
+                    StaticText, 0x101696110, {{12.0, 474.0}, {276.0, 44.0}}, label: 'Settings'
+                  Button, 0x101696230, {{12.0, 520.0}, {276.0, 44.0}}, identifier: 'menu.sync', label: 'Sync'
+                    Image, 0x101696350, {{27.5, 533.5}, {21.0, 17.0}}, identifier: 'arrow.triangle.2.circlepath', label: 'Syncing'
+                    StaticText, 0x1016b6660, {{12.0, 520.0}, {276.0, 44.0}}, label: 'Sync'
+                Other, 0x1016b6780, {{300.0, 0.0}, {1076.0, 1032.0}}
+                  Other, 0x1016b68a0, {{300.0, 0.0}, {1076.0, 1032.0}}
+                  Other, 0x1016b69c0, {{300.0, 0.0}, {1076.0, 1032.0}}
+                    Other, 0x1016b6ae0, {{300.0, 0.0}, {1076.0, 1032.0}}
+                      Other, 0x1016b6c00, {{300.0, 0.0}, {1076.0, 1032.0}}
+                        Other, 0x1016b6d20, {{300.0, 0.0}, {1076.0, 1032.0}}
+                          Other, 0x1016b6e40, {{300.0, 0.0}, {1076.0, 1032.0}}
+                            Other, 0x1016b6f60, {{300.0, 0.0}, {1076.0, 1032.0}}
+                              NavigationBar, 0x1016b7080, {{300.0, 32.0}, {1076.0, 106.0}}, identifier: 'Reinforcement Learning'
+                                StaticText, 0x1016b71a0, {{725.5, 30.5}, {225.0, 47.0}}, label: 'Reinforcement Learning'
+                                  Other, 0x1016b72c0, {{725.5, 30.5}, {225.0, 47.0}}
+                                    SegmentedControl, 0x1016a9460, {{725.5, 30.5}, {225.0, 47.0}}, identifier: 'page.part'
+                                      Button, 0x1016a9580, {{725.5, 30.5}, {75.0, 48.0}}, label: 'Files', Selected
+                                      Button, 0x1016a96a0, {{800.5, 30.5}, {75.0, 48.0}}, label: 'Cards'
+                                      Button, 0x1016a97c0, {{875.5, 30.5}, {75.0, 48.0}}, label: 'Practice'
+                                Other, 0x1016a98e0, {{1151.0, 36.0}, {104.0, 36.0}}, identifier: 'subjects.study', label: 'Study 31'
+                                  Other, 0x1016a9a00, {{1151.0, 36.0}, {104.0, 36.0}}
+                                    Button, 0x1016a9b20, {{1151.0, 36.0}, {104.0, 36.0}}, identifier: 'subjects.study', label: 'Study 31'
+                                      Image, 0x1016a9c40, {{1160.5, 45.0}, {16.5, 18.5}}, identifier: 'play.fill', label: 'Play'
+                                      StaticText, 0x1016a9d60, {{1181.5, 43.8}, {66.5, 20.5}}, label: 'Study 31'
+                                Button, 0x1016a9e80, {{1271.0, 36.0}, {37.0, 36.0}}, identifier: 'subjects.add', label: 'Add'
+                                Button, 0x1016a9fa0, {{1324.0, 36.0}, {38.0, 36.0}}, identifier: 'subjects.more', label: 'More'
+                                StaticText, 0x1016aa0c0, {{320.0, 89.5}, {389.5, 41.0}}, label: 'Reinforcement Learning'
+                              Other, 0x1016aa1e0, {{300.0, 0.0}, {1076.0, 1032.0}}
+                                Other, 0x1016aa300, {{300.0, 0.0}, {1076.0, 1032.0}}
+                                  Other, 0x1016aa420, {{300.0, 0.0}, {1076.0, 1032.0}}
+                                    Other, 0x1016aa540, {{300.0, 0.0}, {1076.0, 1032.0}}
+                                      Other, 0x1016aa660, {{300.0, 138.0}, {1076.0, 434.0}}
+                                      ScrollView, 0x1016aa780, {{300.0, 0.0}, {1076.0, 1032.0}}
+                                        Other, 0x1016aa8a0, {{300.0, 0.0}, {1076.0, 1032.0}}
+                                          Other, 0x1016aa9c0, {{300.0, 0.0}, {1076.0, 142.3}}
+                                        Other, 0x1016aaae0, {{300.0, 0.0}, {1076.0, 1032.0}}
+                                        Other, 0x1016aac00, {{300.0, 138.0}, {1076.0, 690.0}}
+                                          Other, 0x1016aad20, {{324.0, 146.2}, {409.0, 649.8}}
+                                            StaticText, 0x1016aae40, {{324.0, 146.2}, {91.5, 27.5}}, label: 'Lectures'
+                                            Other, 0x1016aaf60, {{324.0, 194.0}, {198.5, 152.0}}
+                                              Button, 0x1016ab080, {{324.0, 194.0}, {186.5, 135.0}}, identifier: 'file.Policy Gradients', label: 'Policy Gradients'
+                                                Image, 0x1016ab1a0, {{324.0, 194.5}, {186.5, 105.5}}
+                                                StaticText, 0x1016ab2c0, {{324.0, 194.0}, {186.5, 135.0}}, label: 'Policy Gradients'
+                                              Button, 0x1016ab3e0, {{478.5, 302.0}, {44.0, 44.0}}, identifier: 'file.more.Policy Gradients', label: 'More for “Policy Gradients”'
+                                                Button, 0x1016ab500, {{478.5, 302.0}, {44.0, 44.0}}
+                                                  Image, 0x1016ab620, {{478.5, 302.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Policy Gradients”'
+                                            StaticText, 0x1016ab740, {{324.0, 361.2}, {72.0, 27.5}}, label: 'Exams'
+                                            Other, 0x1016ab860, {{324.0, 409.0}, {409.0, 184.0}}
+                                              Button, 0x1016ab980, {{324.0, 409.0}, {186.5, 167.0}}, identifier: 'file.Exam Winter', label: 'Exam Winter'
+                                                Image, 0x1016abaa0, {{324.0, 409.0}, {97.5, 138.0}}
+                                                StaticText, 0x1016abbc0, {{324.0, 409.0}, {186.5, 167.0}}, label: 'Exam Winter'
+                                              Button, 0x1016abce0, {{478.5, 549.0}, {44.0, 44.0}}, identifier: 'file.more.Exam Winter', label: 'More for “Exam Winter”'
+                                                Button, 0x1016abe00, {{478.5, 549.0}, {44.0, 44.0}}
+                                                  Image, 0x1016abf20, {{478.5, 549.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Exam Winter”'
+                                              Button, 0x1016ac040, {{534.5, 409.0}, {186.5, 167.0}}, identifier: 'file.Exam Winter Solution', label: 'Exam Winter Solution'
+                                                Image, 0x1016ac160, {{534.5, 409.0}, {97.5, 138.0}}
+                                                StaticText, 0x1016ac280, {{534.5, 409.0}, {186.5, 167.0}}, label: 'Exam Winter Solution'
+                                              Button, 0x1016ac3a0, {{689.0, 549.0}, {44.0, 44.0}}, identifier: 'file.more.Exam Winter Solution', label: 'More for “Exam Winter Solution”'
+                                                Button, 0x1016ac4c0, {{689.0, 549.0}, {44.0, 44.0}}
+                                                  Image, 0x1016ac5e0, {{689.0, 549.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Exam Winter Solution”'
+                                            StaticText, 0x1016ac700, {{324.0, 608.2}, {311.0, 27.5}}, label: 'Notebooks, Boards and Maps'
+                                            Other, 0x1016ac820, {{324.0, 656.0}, {198.5, 140.0}}
+                                              Button, 0x1016ac940, {{324.0, 656.0}, {186.5, 139.5}}, identifier: 'file.Policy Gradient', label: 'Policy Gradient, Map'
+                                                Image, 0x1016aca60, {{324.0, 657.0}, {186.5, 93.0}}
+                                                StaticText, 0x1016acb80, {{324.0, 762.0}, {99.5, 17.0}}, label: 'Policy Gradient'
+                                                StaticText, 0x1016acca0, {{324.0, 781.0}, {24.5, 14.5}}, label: 'Map'
+                                              Button, 0x1016acdc0, {{478.5, 752.0}, {44.0, 44.0}}, identifier: 'file.more.Policy Gradient', label: 'More for “Policy Gradient”'
+                                                Button, 0x1016acee0, {{478.5, 752.0}, {44.0, 44.0}}
+                                                  Image, 0x1016ad000, {{478.5, 752.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Policy Gradient”'
+                                        Other, 0x1016ad120, {{1343.0, 86.0}, {30.0, 486.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                                          Other, 0x1016ad240, {{1370.0, 89.0}, {3.0, 384.5}}
+                                        Other, 0x1016ad360, {{1343.0, 86.0}, {30.0, 486.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                                          Other, 0x1016ad480, {{1370.0, 89.0}, {3.0, 384.5}}
+                              Other, 0x1016ad5a0, {{300.0, 0.0}, {1076.0, 1032.0}}
+                                Other, 0x1016ad6c0, {{300.0, 0.0}, {1076.0, 1032.0}}
+      Other, 0x1016ad7e0, {{0.0, 0.0}, {1376.0, 1032.0}}
+        Other, 0x1016ad900, {{0.0, 0.0}, {1376.0, 1032.0}}
+          Other, 0x1016ada20, {{0.0, 0.0}, {1376.0, 1032.0}}
+            WebView, 0x1016adb40, {{0.0, 32.0}, {1376.0, 540.0}}
+              WebView, 0x1016adc60, {{0.0, 32.0}, {1376.0, 540.0}}
+                WebView, 0x1016add80, {{0.0, 32.0}, {1376.0, 540.0}}
+                  Other, 0x1016adea0, {{0.0, 0.0}, {1376.0, 540.0}}
+                    Other, 0x1016adfc0, {{0.0, 0.0}, {1376.0, 540.0}}
+                      Other, 0x1016ae0e0, {{0.0, 32.0}, {1376.0, 540.0}}
+                        Other, 0x1016ae200, {{0.0, 32.0}, {1376.0, 540.0}}, Focused
+                Other, 0x1016ae320, {{1343.0, 32.0}, {30.0, 540.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                  Other, 0x1016ae440, {{1370.0, 1002.0}, {3.0, 7.0}}
+                Other, 0x1016ae560, {{0.0, 539.0}, {1376.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                  Other, 0x1016ae680, {{1366.0, 566.0}, {7.0, 3.0}}
+                Other, 0x1016ae7a0, {{1343.0, 32.0}, {30.0, 540.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                  Other, 0x1016ae8c0, {{1370.0, 1002.0}, {3.0, 7.0}}
+                Other, 0x1016ae9e0, {{0.0, 539.0}, {1376.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                  Other, 0x1016aeb00, {{1366.0, 566.0}, {7.0, 3.0}}
+            Other, 0x1016aec20, {{0.0, 0.0}, {1376.0, 1032.0}}
+              NavigationBar, 0x1016aed40, {{0.0, 32.0}, {1376.0, 54.0}}, identifier: '_UIContextMenuActionsOnlyView'
+                Button, 0x1016aee60, {{14.0, 36.0}, {36.5, 36.0}}, identifier: 'xmark', label: 'Close'
+                Other, 0x1016aef80, {{66.5, 36.5}, {127.0, 35.0}}, label: 'Policy Gradient, Map'
+                  Other, 0x1016af0a0, {{66.5, 36.5}, {127.0, 35.0}}
+                    Button, 0x1016af1c0, {{66.5, 36.5}, {127.0, 35.0}}, label: 'Policy Gradient, Map'
+                      StaticText, 0x1016af2e0, {{66.5, 36.5}, {115.0, 20.5}}, label: 'Policy Gradient'
+                      StaticText, 0x1016af400, {{66.5, 57.0}, {24.5, 14.5}}, label: 'Map'
+                Other, 0x1016af520, {{640.0, 30.5}, {96.0, 47.0}}
+                  Other, 0x1016af640, {{640.0, 30.5}, {96.0, 47.0}}
+                    SegmentedControl, 0x1016af760, {{640.0, 30.5}, {96.0, 47.0}}, identifier: 'subjects.mode'
+                      Button, 0x1016af880, {{640.0, 30.5}, {48.0, 48.0}}, label: 'Map', Selected
+                      Button, 0x1016af9a0, {{688.0, 30.5}, {48.0, 48.0}}, label: 'Test'
+                Other, 0x1016afac0, {{1265.5, 36.0}, {42.5, 36.0}}, identifier: 'subjects.cards', label: 'Cards of This Map', value: 0
+                  Other, 0x1016afbe0, {{1265.5, 36.0}, {42.5, 36.0}}
+                    Button, 0x1016afd00, {{1265.5, 36.0}, {42.5, 36.0}}, identifier: 'subjects.cards', label: 'Cards of This Map', value: 0
+                      Image, 0x1016afe20, {{1273.5, 41.0}, {26.5, 26.0}}, identifier: 'rectangle.stack', label: 'rectangle.stack'
+                Button, 0x1016aff40, {{1324.0, 36.0}, {38.0, 36.0}}, identifier: 'subjects.document.menu', label: 'More'
+              Other, 0x1016b0060, {{0.0, 0.0}, {1376.0, 1032.0}}
+                Other, 0x1016b0180, {{0.0, 0.0}, {1376.0, 1032.0}}
+                  Other, 0x1016b02a0, {{0.0, 0.0}, {1376.0, 1032.0}}
+                    Other, 0x1016b03c0, {{0.0, 0.0}, {1376.0, 1032.0}}
+                      Other, 0x1016b04e0, {{0.0, 86.0}, {1376.0, 946.0}}
+                        ScrollView, 0x1016b0600, {{0.0, 86.0}, {1376.0, 946.0}}, identifier: 'subjects.document'
+                          Other, 0x1016b0720, {{-7312.0, -7565.0}, {16000.0, 16000.0}}
+                            Other, 0x1016b0840, {{-7312.0, -7565.0}, {16000.0, 16000.0}}
+                              Image, 0x1016b0960, {{-7312.0, -7565.0}, {16000.0, 16000.0}}
+                              Other, 0x1016b0a80, {{-7312.0, -7565.0}, {16000.0, 16000.0}}, identifier: 'map'
+                                Button, 0x1016b0ba0, {{548.0, 382.3}, {280.0, 105.3}}, identifier: 'map.box', label: 'Policy Gradient'
+                                Button, 0x10178b360, {{902.7, 395.0}, {240.0, 80.0}}, identifier: 'map.box', label: 'REINFORCE'
+                              Other, 0x10178c4c0, {{-7312.0, -7565.0}, {16000.0, 16000.0}}
+                              Other, 0x10178c160, {{-359.6, -295.2}, {2127.0, 1460.3}}
+                              ScrollView, 0x10178afd0, {{-344.0, -275.0}, {2064.0, 1419.0}}, identifier: 'subjects.page.1', label: 'Page 1'
+                                Other, 0x101782030, {{1687.0, -245.0}, {30.0, 1359.0}}, label: 'Vertical scroll bar, 12 pages', value: 50%
+                                  Other, 0x101789eb0, {{1714.0, 371.5}, {3.0, 125.5}}
+                                Other, 0x1017897a0, {{-314.0, 1111.0}, {2004.0, 30.0}}, label: 'Horizontal scroll bar, 8 pages', value: 50%
+                                  Other, 0x10177d190, {{554.0, 1138.0}, {265.0, 3.0}}
+                          Other, 0x10177df10, {{1343.0, 97.0}, {30.0, 905.0}}, label: 'Vertical scroll bar, 19 pages', value: 51%
+                            Other, 0x1016b0cc0, {{1370.0, 515.0}, {3.0, 51.5}}
+                          Other, 0x1016b0de0, {{30.0, 999.0}, {1316.0, 30.0}}, label: 'Horizontal scroll bar, 12 pages', value: 50%
+                            Other, 0x1016b0f00, {{632.0, 1026.0}, {112.5, 3.0}}
+                          Other, 0x1016b1020, {{1343.0, 97.0}, {30.0, 905.0}}, label: 'Vertical scroll bar, 19 pages', value: 51%
+                            Other, 0x1016b1140, {{1370.0, 515.0}, {3.0, 51.5}}
+                          Other, 0x1016b1260, {{30.0, 999.0}, {1316.0, 30.0}}, label: 'Horizontal scroll bar, 12 pages', value: 50%
+                            Other, 0x1016b1380, {{632.0, 1026.0}, {112.5, 3.0}}
+                      Button, 0x1016b14a0, {{1229.0, 996.5}, {18.0, 3.5}}, identifier: 'minus', label: 'Smaller'
+                      Button, 0x1016b15c0, {{1260.0, 976.0}, {60.0, 44.0}}, identifier: 'board.zoom', label: 'Size: 100 percent'
+                        Button, 0x1016b16e0, {{1260.0, 976.0}, {60.0, 44.0}}
+                          StaticText, 0x1016b1800, {{1265.8, 987.8}, {48.5, 20.5}}, label: '100 %'
+                      Button, 0x1016b1920, {{1333.0, 990.0}, {18.0, 16.0}}, identifier: 'plus', label: 'Larger'
+                      Other, 0x1016b1a40, {{420.0, 506.0}, {536.0, 58.0}}, identifier: 'pens.bar'
+                        Button, 0x1016b1b60, {{428.0, 506.0}, {44.0, 58.0}}, identifier: 'pens.undo', label: 'Undo'
+                        Button, 0x1016b1c80, {{472.0, 506.0}, {44.0, 58.0}}, identifier: 'pens.redo', label: 'Redo'
+                        Button, 0x1016b1da0, {{524.0, 506.0}, {40.0, 58.0}}, identifier: 'pens.0', label: 'Ball Pen, Black', Selected
+                          Other, 0x1016b1ec0, {{524.0, 506.0}, {40.0, 58.0}}
+                        Button, 0x1016b1fe0, {{564.0, 506.0}, {40.0, 58.0}}, identifier: 'pens.1', label: 'Ball Pen, Blue'
+                          Other, 0x1016b2100, {{564.0, 506.0}, {40.0, 58.0}}
+                        Button, 0x1016b2220, {{604.0, 506.0}, {40.0, 58.0}}, identifier: 'pens.2', label: 'Ball Pen, Red'
+                          Other, 0x1016b2340, {{604.0, 506.0}, {40.0, 58.0}}
+                        Button, 0x1016b2460, {{644.0, 506.0}, {40.0, 58.0}}, identifier: 'pens.3', label: 'Pencil, Grey'
+                          Other, 0x1016b2580, {{644.0, 506.0}, {40.0, 58.0}}
+                        Button, 0x1016b26a0, {{684.0, 506.0}, {40.0, 58.0}}, identifier: 'pens.4', label: 'Highlighter, Yellow'
+                          Other, 0x1016b27c0, {{684.0, 506.0}, {40.0, 58.0}}
+                        Button, 0x1016b28e0, {{724.0, 506.0}, {40.0, 58.0}}, identifier: 'subjects.loop', label: 'AI Pen'
+                          Other, 0x1016b2a00, {{724.0, 506.0}, {40.0, 58.0}}
+                        Button, 0x1016b2b20, {{772.0, 506.0}, {44.0, 58.0}}, identifier: 'pens.eraser', label: 'Eraser'
+                        Button, 0x1016b2c40, {{816.0, 506.0}, {44.0, 58.0}}, identifier: 'pens.lasso', label: 'Lasso'
+                        Button, 0x1016b2d60, {{860.0, 506.0}, {44.0, 58.0}}, identifier: 'notebook.add', label: 'Add'
+                          Button, 0x1016b2e80, {{860.0, 506.0}, {44.0, 58.0}}
+                            Image, 0x1016b2fa0, {{860.0, 506.0}, {44.0, 58.0}}, identifier: 'plus', label: 'Add'
+                        Button, 0x1016b30c0, {{904.0, 506.0}, {44.0, 58.0}}, identifier: 'pens.more', label: 'More Tools'
+                          Button, 0x1016b31e0, {{904.0, 506.0}, {44.0, 58.0}}
+                            Image, 0x1016b3300, {{904.0, 506.0}, {44.0, 58.0}}, identifier: 'ellipsis', label: 'More'
+              Other, 0x1016b3420, {{0.0, 0.0}, {1376.0, 1032.0}}
+                Other, 0x1016b3540, {{0.0, 0.0}, {1376.0, 1032.0}}
+      Other, 0x1016b3660, {{0.0, 0.0}, {1376.0, 1032.0}}
+        Other, 0x1016b3780, {{0.0, 0.0}, {1376.0, 1032.0}}
+          Other, 0x1016b38a0, {{668.0, 733.5}, {236.0, 270.5}}
+            Other, 0x1016b39c0, {{668.0, 733.5}, {236.0, 270.5}}
+              Other, 0x1016b3ae0, {{668.0, 733.5}, {236.0, 270.5}}
+                Other, 0x1016b3c00, {{668.0, 733.5}, {236.0, 270.5}}
+                CollectionView, 0x1016b3d20, {{668.0, 733.5}, {236.0, 1032.0}}
+                  Other, 0x1016b3e40, {{668.0, 733.5}, {236.0, 34.5}}
+                    Other, 0x1016b3f60, {{668.0, 733.5}, {236.0, 34.5}}
+                    StaticText, 0x1016b4080, {{688.0, 747.5}, {184.0, 14.5}}, label: 'On This Map'
+                  Cell, 0x1016b41a0, {{668.0, 768.0}, {236.0, 38.0}}
+                    Button, 0x1016b42c0, {{668.0, 768.0}, {236.0, 38.0}}, identifier: 'subjects.add.paste', label: 'Paste'
+                      Image, 0x1016b43e0, {{689.5, 777.0}, {19.0, 20.5}}, identifier: 'document.on.clipboard', label: 'document.on.clipboard'
+                  Cell, 0x1016b4500, {{668.0, 806.0}, {236.0, 38.0}}
+                    Button, 0x1016b4620, {{668.0, 806.0}, {236.0, 38.0}}, identifier: 'photo', label: 'Picture'
+                      Image, 0x1016b4740, {{875.5, 818.5}, {9.0, 13.0}}, identifier: 'chevron.forward', label: 'Forward'
+                      Image, 0x1016b4860, {{688.5, 817.5}, {21.5, 15.5}}, identifier: 'photo', label: 'photo'
+                  Cell, 0x1016b4980, {{668.0, 844.0}, {236.0, 38.0}}
+                    Button, 0x1016b4aa0, {{668.0, 844.0}, {236.0, 38.0}}, identifier: 'subjects.add.formula', label: 'Formula…'
+                      Image, 0x1016b4bc0, {{687.0, 856.5}, {24.0, 13.0}}, identifier: 'function', label: 'function'
+                  Cell, 0x1016b4ce0, {{668.0, 882.0}, {236.0, 38.0}}
+                    Button, 0x1016b4e00, {{668.0, 882.0}, {236.0, 38.0}}, identifier: 'subjects.add.note', label: 'Sticky Note'
+                      Image, 0x1016b4f20, {{689.5, 893.5}, {19.0, 15.5}}, identifier: 'text.pad.header', label: 'text.pad.header'
+                  Cell, 0x1016b5040, {{668.0, 920.0}, {236.0, 38.0}}
+                    Button, 0x1016bf8d0, {{668.0, 920.0}, {236.0, 38.0}}, identifier: 'subjects.add.text', label: 'Text'
+                      Image, 0x1016bf9f0, {{688.0, 931.5}, {22.0, 15.5}}, identifier: 'character.textbox', label: 'insert textbox'
+                  Cell, 0x1016bfb10, {{668.0, 958.0}, {236.0, 38.0}}
+                    Button, 0x1016bfc30, {{668.0, 958.0}, {236.0, 38.0}}, identifier: 'map.new', label: 'New Box'
+                      Image, 0x1016bfd50, {{688.5, 969.5}, {21.5, 15.5}}, identifier: 'plus.rectangle', label: 'Add Slide'
+                  Other, 0x1016bfe70, {{871.0, 757.5}, {30.0, 222.5}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                    Other, 0x1016bff90, {{898.0, 760.5}, {3.0, 216.5}}
+                  Other, 0x1016c00b0, {{668.0, 947.0}, {236.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x1016c01d0, {{671.0, 974.0}, {230.0, 3.0}}
+                  Other, 0x1016c02f0, {{871.0, 757.5}, {30.0, 222.5}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                    Other, 0x1016c0410, {{898.0, 760.5}, {3.0, 216.5}}
+                  Other, 0x1016c0530, {{668.0, 947.0}, {236.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x1016c0650, {{671.0, 974.0}, {230.0, 3.0}}
+              Other, 0x1016c0770, {{668.0, 733.5}, {236.0, 270.5}}
+                Other, 0x1016c0890, {{668.0, 733.5}, {236.0, 270.5}}
+                  Other, 0x1016c09b0, {{668.0, 733.5}, {236.0, 270.5}}
+                    Other, 0x1016c0ad0, {{668.0, 733.5}, {236.0, 270.5}}
+                      Other, 0x1016c0bf0, {{668.0, 733.5}, {236.0, 270.5}}
+                        Other, 0x1016c0d10, {{668.0, 733.5}, {236.0, 44.0}}
+                    Other, 0x1016c0e30, {{668.0, 733.5}, {236.0, 270.5}}
+                      Other, 0x1016c0f50, {{668.0, 733.5}, {236.0, 44.0}}
+    Window, 0x1016c1070, {{0.0, 0.0}, {1376.0, 1032.0}}
+      Other, 0x1016c1190, {{0.0, 0.0}, {1376.0, 1032.0}}
+        Other, 0x1016c12b0, {{0.0, 0.0}, {1376.0, 1032.0}}
+        Other, 0x1016c13d0, {{0.0, 589.0}, {1376.0, 443.0}}
+          Other, 0x1016c14f0, {{0.0, 589.0}, {1376.0, 443.0}}, identifier: 'inputView'
+    Window, 0x1016c1610, {{0.0, -344.0}, {1032.0, 1376.0}}
+      Other, 0x1016c1730, {{0.0, 0.0}, {1376.0, 1032.0}}
+        Other, 0x1016c1850, {{0.0, 572.0}, {1376.0, 460.0}}
+          Other, 0x1016c1970, {{0.0, 572.0}, {1376.0, 460.0}}
+            Other, 0x1016c1a90, {{0.0, 572.0}, {1376.0, 460.0}}
+              Other, 0x1016c1bb0, {{0.0, 572.0}, {1376.0, 460.0}}
+          Other, 0x1016c1cd0, {{0.0, 589.0}, {1376.0, 440.0}}
+            Keyboard, 0x1016c1df0, {{0.0, 589.0}, {1376.0, 440.0}}
+              Other, 0x1016a6fa0, {{0.0, 589.0}, {1376.0, 440.0}}
+                Other, 0x1016a70c0, {{0.0, 589.0}, {1376.0, 440.0}}, identifier: 'UIKeyboardLayoutStar Preview'
+                  Key, 0x1016a71e0, {{2.0, 596.0}, {94.5, 68.0}}, label: '`'
+                  Key, 0x1016a7300, {{96.5, 596.0}, {95.0, 68.0}}, label: '1'
+                  Key, 0x1016a7420, {{191.5, 596.0}, {94.5, 68.0}}, label: '2'
+                  Key, 0x1016a7540, {{286.0, 596.0}, {94.5, 68.0}}, label: '3'
+                  Key, 0x1016a7660, {{380.5, 596.0}, {94.5, 68.0}}, label: '4'
+                  Key, 0x1016a7780, {{475.0, 596.0}, {95.0, 68.0}}, label: '5'
+                  Key, 0x1016a78a0, {{570.0, 596.0}, {94.5, 68.0}}, label: '6'
+                  Key, 0x1016a79c0, {{664.5, 596.0}, {94.5, 68.0}}, label: '7'
+                  Key, 0x1016a7ae0, {{759.0, 596.0}, {94.5, 68.0}}, label: '8'
+                  Key, 0x1016a7c00, {{853.5, 596.0}, {95.0, 68.0}}, label: '9'
+                  Key, 0x1016a7d20, {{948.5, 596.0}, {94.5, 68.0}}, label: '0'
+                  Key, 0x1016a7e40, {{1043.0, 596.0}, {94.5, 68.0}}, label: '-'
+                  Key, 0x1016a7f60, {{1137.5, 596.0}, {95.0, 68.0}}, label: '='
+                  Key, 0x1016a8080, {{1232.5, 596.0}, {145.5, 68.0}}, identifier: 'delete', label: 'delete'
+                  Button, 0x1016a81a0, {{2.0, 664.0}, {145.5, 88.0}}, identifier: 'tab', label: 'Tab'
+                  Key, 0x1016a82c0, {{147.5, 664.0}, {95.0, 88.0}}, label: 'q'
+                  Key, 0x1016a83e0, {{242.5, 664.0}, {94.5, 88.0}}, label: 'w'
+                  Key, 0x1016a8500, {{337.0, 664.0}, {94.5, 88.0}}, label: 'e'
+                  Key, 0x1016a8620, {{431.5, 664.0}, {95.0, 88.0}}, label: 'r'
+                  Key, 0x1016a8740, {{526.5, 664.0}, {94.5, 88.0}}, label: 't'
+                  Key, 0x1016a8860, {{621.0, 664.0}, {94.5, 88.0}}, label: 'y'
+                  Key, 0x1016a8980, {{715.5, 664.0}, {94.5, 88.0}}, label: 'u'
+                  Key, 0x1016a8aa0, {{810.0, 664.0}, {95.0, 88.0}}, label: 'i'
+                  Key, 0x1016a8bc0, {{905.0, 664.0}, {94.5, 88.0}}, label: 'o'
+                  Key, 0x1016a8ce0, {{999.5, 664.0}, {94.5, 88.0}}, label: 'p'
+                  Key, 0x1016a8e00, {{1094.0, 664.0}, {94.5, 88.0}}, label: '{'
+                  Key, 0x1016a8f20, {{1188.5, 664.0}, {95.0, 88.0}}, label: '}'
+                  Key, 0x1016b76a0, {{1283.5, 664.0}, {94.5, 88.0}}, label: '\'
+                  Key, 0x1016b77c0, {{2.0, 752.0}, {167.5, 88.0}}, identifier: 'caps-lock', label: 'Caps Lock'
+                  Key, 0x1016b78e0, {{169.5, 752.0}, {94.5, 88.0}}, label: 'a'
+                  Key, 0x1016b7a00, {{264.0, 752.0}, {95.0, 88.0}}, label: 's'
+                  Key, 0x1016b7b20, {{359.0, 752.0}, {94.5, 88.0}}, label: 'd'
+                  Key, 0x1016b7c40, {{453.5, 752.0}, {94.5, 88.0}}, label: 'f'
+                  Key, 0x1016b7d60, {{548.0, 752.0}, {94.5, 88.0}}, label: 'g'
+                  Key, 0x1016b7e80, {{642.5, 752.0}, {95.0, 88.0}}, label: 'h'
+                  Key, 0x1016b7fa0, {{737.5, 752.0}, {94.5, 88.0}}, label: 'j'
+                  Key, 0x1016b80c0, {{832.0, 752.0}, {94.5, 88.0}}, label: 'k'
+                  Key, 0x1016b81e0, {{926.5, 752.0}, {94.5, 88.0}}, label: 'l'
+                  Key, 0x1016b8300, {{1021.0, 752.0}, {95.0, 88.0}}, label: ';'
+                  Key, 0x1016b8420, {{1116.0, 752.0}, {94.5, 88.0}}, label: '''
+                  Button, 0x1016b8540, {{1210.5, 752.0}, {167.5, 88.0}}, identifier: 'Return', label: 'return'
+                  Button, 0x1016b8660, {{2.0, 840.0}, {215.0, 88.0}}, identifier: 'shift', label: 'shift'
+                  Key, 0x1016b8780, {{217.0, 840.0}, {94.5, 88.0}}, label: 'z'
+                  Key, 0x1016a9040, {{311.5, 840.0}, {94.5, 88.0}}, label: 'x'
+                  Key, 0x1016b8ac0, {{406.0, 840.0}, {94.5, 88.0}}, label: 'c'
+                  Key, 0x1016b8be0, {{500.5, 840.0}, {95.0, 88.0}}, label: 'v'
+                  Key, 0x1016b8d00, {{595.5, 840.0}, {94.5, 88.0}}, label: 'b'
+                  Key, 0x1016b8e20, {{690.0, 840.0}, {94.5, 88.0}}, label: 'n'
+                  Key, 0x1016b8f40, {{784.5, 840.0}, {95.0, 88.0}}, label: 'm'
+                  Key, 0x1016b9060, {{879.5, 840.0}, {94.5, 88.0}}, label: ','
+                  Key, 0x1016b9180, {{974.0, 840.0}, {94.5, 88.0}}, label: '.'
+                  Key, 0x1016b92a0, {{1068.5, 840.0}, {94.5, 88.0}}, label: '/'
+                  Key, 0x1016b93c0, {{1163.0, 840.0}, {215.0, 88.0}}, label: 'shift'
+                  Button, 0x1016b94e0, {{2.0, 928.0}, {134.0, 88.0}}, identifier: 'emoji', label: 'Emoji'
+                  Key, 0x1016b9600, {{136.0, 928.0}, {133.5, 88.0}}, identifier: 'more', label: 'numbers'
+                  Button, 0x1016b9720, {{269.5, 928.0}, {134.0, 88.0}}, identifier: 'dictation', label: 'Dictate'
+                  Key, 0x1016b9840, {{403.5, 928.0}, {571.5, 88.0}}, label: ' '
+                  Key, 0x1016b9960, {{975.0, 928.0}, {201.5, 88.0}}, identifier: 'more', label: 'numbers'
+                  Button, 0x1016b9a80, {{1176.5, 928.0}, {201.5, 88.0}}, label: 'Hide keyboard'
+Path to element:
+ →Application, 0x1017746d0, pid: 79064, label: 'Amgi'
+Query chain:
+ →Find: Target Application 'com.amgiapp.AmgiApp'
+  Output: {
+    Application, 0x1016b9dc0, pid: 79064, label: 'Amgi'
+  }
