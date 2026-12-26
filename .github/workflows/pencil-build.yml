@@ -377,7 +377,10 @@ jobs:
           # Eight tours at a time, in the order of their names.
           RESULT=0
           GROUP=0
+          # What is worked on now comes first.
+          NOW='Map|Word'
           TOURS=$(grep -o 'func test[A-Za-z]*' AmgiApp/Tests/AmgiAppUITests/ScreenTourUITests.swift | sed 's/func //' | LC_ALL=C sort)
+          TOURS=$(echo "$TOURS" | grep -E "$NOW"; echo "$TOURS" | grep -vE "$NOW")
           GROUPS_OF_TOURS=$(( ($(echo "$TOURS" | wc -l) + 7) / 8 ))
           while read -r -a names; do
             GROUP=$((GROUP + 1))
