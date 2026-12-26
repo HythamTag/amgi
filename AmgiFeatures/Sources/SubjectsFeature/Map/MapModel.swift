@@ -285,7 +285,9 @@ final class MapModel {
 
     // MARK: Choosing
 
-    func tapped(_ id: UUID?) {
+    /// - Parameter isPen: whoever holds the pencil wants no keyboard, so the
+    ///   second tap lets go of the box.
+    func tapped(_ id: UUID?, isPen: Bool = false) {
         let wasNaming = naming != nil
         endNaming()
         guard let id, map[id] != nil else {
@@ -300,6 +302,8 @@ final class MapModel {
             connect(from, id)
         } else if isChoosing {
             if chosen.remove(id) == nil { chosen.insert(id) }
+        } else if isPen, chosen == [id] {
+            chosen = []
         } else if chosen == [id], !wasNaming {
             // Without a name there is none to change, so all of it opens.
             if let box = map[id], box.title.isEmpty, !box.parts.isEmpty { open(id) } else { rename(id) }

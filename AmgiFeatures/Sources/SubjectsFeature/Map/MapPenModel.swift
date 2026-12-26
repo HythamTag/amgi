@@ -112,6 +112,8 @@ final class MapPenModel {
     private(set) var reading: Set<UUID> = []
     /// Points on the screen for one on the paper.
     @ObservationIgnored var scale: CGFloat = 1
+    /// The pencil only touched the map, at a point of the paper.
+    @ObservationIgnored var onTap: ((CGPoint) -> Void)?
 
     /// The one that someone writes in.
     @ObservationIgnored private var active: UUID?
@@ -120,6 +122,11 @@ final class MapPenModel {
     @ObservationIgnored private let start = Date.now
     @ObservationIgnored private var recent: [Recent] = []
     @ObservationIgnored private var lastLine: (end: CGPoint, time: Date)?
+    /// When the last line was more than a dot.
+    @ObservationIgnored private var lastWriting = Date.distantPast
+    @ObservationIgnored private var tapping: Task<Void, Never>?
+    /// When a finger touched something else.
+    @ObservationIgnored private var left = Date.distantPast
     /// Turned into type once. When they are back, someone wants them so.
     @ObservationIgnored private var turned: Set<Mark> = []
     /// Someone wants their writing as type, whatever is set.
@@ -143,6 +150,10 @@ final class MapPenModel {
     /// Lines with more time between them are no rectangle together. The sides
     /// of one that meet at a corner can take their time.
     private static let together: TimeInterval = 3, sides: TimeInterval = 15
+    /// A dot this soon after a line belongs to the writing.
+    private static let dots: TimeInterval = 1.5
+    /// Whoever writes goes on sooner than this after a dot.
+    private static let tap = Duration.milliseconds(300)
 
     init(map: MapModel, model: DocumentModel, defaults: UserDefaults = .standard) {
         self.map = map
@@ -163,7 +174,10 @@ final class MapPenModel {
     }
 
     /// Someone touches something else, so what they wrote is finished.
-    func leave() { go(to: nil) }
+    func leave() {
+        left = .now
+        go(to: nil)
+    }
 
     // MARK: After every line of the pen
 
@@ -188,8 +202,16 @@ final class MapPenModel {
         guard model?.mode == .write else { return }
         let fresh = paper.lines.filter { $0.mark.time > seen }.sorted { $0.mark.time < $1.mark.time }
         guard let last = fresh.last else { return rest() }
-        model?.questions.penMoves()
+        tapping?.cancel()
         seen = last.mark.time
+        if draws, onTap != nil, fresh.count == 1, isDot(last) {
+            // A finger that draws leaves a dot too, but its tap was heard.
+            let isHeard = Date.now.timeIntervalSince(left) < 0.7
+            if isHeard { remove(last) } else if isAlone(last, on: paper) { tap(last) }
+            if isHeard || isAlone(last, on: paper) { return rest() }
+        }
+        lastWriting = last.mark.time
+        model?.questions.penMoves()
         // Whoever draws on is done with the boxes they chose.
         if map.hasBar || map.connecting != nil || map.naming != nil { map.stopChoosing() }
         var written: [Paper.Line] = []
@@ -198,6 +220,31 @@ final class MapPenModel {
         }
         settle(written, on: paper)
         rest()
+    }
+
+    /// With the pencil in the hand people also choose a box with it. That is a
+    /// dot far from all writing.
+    private func isDot(_ line: Paper.Line) -> Bool {
+        let dot = MapPen.around(InkStroke.strokes(of: line.stroke).flatMap(\.points))
+        return !dot.isNull && max(dot.width, dot.height) * scale <= 8 && line.stroke.ink.inkType != .marker && line.stroke.path.last?.timeOffset ?? 0 < 0.3
+    }
+
+    private func isAlone(_ line: Paper.Line, on paper: Paper) -> Bool {
+        let near = 44 / scale
+        guard line.mark.time.timeIntervalSince(lastWriting) > Self.dots else { return false }
+        return !paper.lines.contains { $0.mark != line.mark && $0.rect.insetBy(dx: -near, dy: -near).intersects(line.rect) }
+    }
+
+    private func remove(_ line: Paper.Line) { map?.change(ink: Self.without([line.mark]), isStep: false) { _ in } }
+
+    /// It is one when nothing follows.
+    private func tap(_ line: Paper.Line) {
+        tapping = Task { [weak self] in
+            try? await Task.sleep(for: Self.tap)
+            guard !Task.isCancelled, let self, model?.tools.isWriting != true else { return }
+            remove(line)
+            onTap?(CGPoint(x: line.rect.midX, y: line.rect.midY))
+        }
     }
 
     /// Returns whether the line was more than writing.

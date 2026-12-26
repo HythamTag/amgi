@@ -131,6 +131,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
     /// fingers.
     func listen(on page: UIView, below canvas: PKCanvasView) {
         self.canvas = canvas
+        map.pen.onTap = { [weak self] in self?.tapped(on: $0, isPen: true) }
         page.addGestureRecognizer(pan)
         page.addGestureRecognizer(press)
     }
@@ -526,8 +527,12 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
 
     /// A finger never writes, so it means the box. `place` is on the screen.
     func tapped(at place: CGPoint) {
+        if scale > 0 { tapped(on: onPaper(place)) }
+    }
+
+    private func tapped(on point: CGPoint, isPen: Bool = false) {
         guard scale > 0, let shown, !shown.isFixed else { return }
-        let point = onPaper(place), id = shown.plan.box(at: point)
+        let id = shown.plan.box(at: point)
         if shown.isTest {
             if let id { map.changeTest { $0.open(id) } }
             return
@@ -556,7 +561,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
             map.openDerivation(derivation, on: model)
             return
         }
-        map.tapped(id)
+        map.tapped(id, isPen: isPen)
     }
 
     /// `place` on the screen.
