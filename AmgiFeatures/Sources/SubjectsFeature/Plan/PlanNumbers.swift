@@ -33,6 +33,7 @@ final class PlanNumbers {
 
     @ObservationIgnored @Dependency(\.statsClient) private var statsClient
     @ObservationIgnored @Dependency(\.collectionStore) private var store
+    @ObservationIgnored private let forecasts = DeckForecasts()
 
     var generation: Int { store.generation }
 
@@ -46,7 +47,7 @@ final class PlanNumbers {
             }
             let parts = HomeNumbers.parts(folders: decks, in: tree)
             let exams = decks.compactMap(\.exam).map { today.days(to: StudyDay($0)) }
-            let free = days.freeOffsets(from: today), forecasts = DeckForecasts()
+            let free = days.freeOffsets(from: today)
             var rows: [Row] = []
             for part in parts.folders.map({ (name: $0.name, folder: Optional($0.id), deck: $0.deck) })
                 + parts.rest.map({ (name: $0.name, folder: nil, deck: $0) }) {

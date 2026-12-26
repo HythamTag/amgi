@@ -60,11 +60,32 @@ struct VideoTests {
 
     /// The recording is made by `make_video.sh`: page 1 from the start, page 2
     /// after 8 seconds, a dark room after 18, page 3 after 24, page 4 after 34.
+    /// Such a short break in between is not worth a mark.
     @Test func thePagesAreFoundInARecording() async throws {
         let video = try #require(TestFiles.url("Policy Gradients", "mp4")), document = try #require(TestFiles.url("Policy Gradients", "pdf"))
         let moments = try #require(await SlideFinder.moments(in: video, of: document) { _ in })
-        #expect(moments.map(\.page) == [0, 1, nil, 2, 3])
-        for (moment, time) in zip(moments, [0.0, 8, 18, 24, 34]) { #expect((moment.time - time).magnitude <= 5) }
+        #expect(moments.map(\.page) == [0, 1, 2, 3])
+        for (moment, time) in zip(moments, [0.0, 8, 24, 34]) { #expect((moment.time - time).magnitude <= 5) }
+    }
+
+    /// A camera or a film for a while is no page.
+    @Test func aLongBreakIsNoPage() throws {
+        func picture(_ seed: Int) throws -> SlideMatcher.Picture {
+            // White paper with dark blocks in the middle, others on every page.
+            try #require(SlideMatcher.Picture((0..<SlideMatcher.Picture.height).flatMap { y in
+                (0..<SlideMatcher.Picture.width).map { x in
+                    let column = x / 16, row = y / 15
+                    let isInside = (1...8).contains(column) && (1...4).contains(row)
+                    return isInside && (column * row * seed + column * 3 + row) % 5 < 2 ? UInt8(60) : 235
+                }
+            }))
+        }
+        let pages = try (1...3).map(picture)
+        let dark = try #require(SlideMatcher.Picture([UInt8](repeating: 20, count: SlideMatcher.Picture.width * SlideMatcher.Picture.height)))
+        let shown = [pages[0], pages[0], pages[1], pages[1], dark, dark, dark, dark, pages[2], pages[2]]
+        let frames = shown.enumerated().map { (time: Double($0.offset * 5), picture: $0.element) }
+        let moments = SlideMatcher(pages: pages).moments(frames)
+        #expect(moments == [.init(time: 0, page: 0), .init(time: 10, page: 1), .init(time: 20, page: nil), .init(time: 40, page: 2)])
     }
 
     @Test func theSlidesFollowUntilSomeoneLeaves() async throws {
