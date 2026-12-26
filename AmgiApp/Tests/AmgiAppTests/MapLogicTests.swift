@@ -722,6 +722,21 @@ struct MapLogicTests {
         #expect(covers.count == 3)
     }
 
+    /// Otherwise there would be a covered box, and nothing says what is asked.
+    @Test func aBoxWithoutANameGivesItsFirstWords() {
+        var map = MindMap(title: "Middle", on: .board()), box = MapBox(title: "")
+        box.parts = [MapPart(.words(TypedText(plain: "the expected return from here on")))]
+        let id = map.add(box, under: map.middle.id), test = MapTest(of: map)
+        #expect(!test.showsHints)
+        #expect(test.covers(on: map)[id] == "the expected return …")
+    }
+
+    @Test func aNewMapHasWarmPaper() {
+        #expect(NotebookKind.map.paper.pages.map(\.paper.tint) == [.cream])
+        #expect(NotebookKind.map.paper.paper.pattern == .dots)
+        #expect(NotebookKind.board.paper.pages.map(\.paper.tint) == [.white])
+    }
+
     @Test func hintOfTwoWordsDoesNotGiveItAway() {
         var box = MapBox(title: "x")
         box.parts = [MapPart(.words(TypedText(plain: "log trick")))]

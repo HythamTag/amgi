@@ -82,7 +82,13 @@ enum NotebookKind: CaseIterable, Identifiable {
         }
     }
 
-    var paper: Notebook { self == .pages ? .new() : .board() }
+    var paper: Notebook {
+        switch self {
+        case .pages: .new()
+        case .board: .board()
+        case .map: .board(paper: .map)
+        }
+    }
 }
 
 extension SubjectFile {

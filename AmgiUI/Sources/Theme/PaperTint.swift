@@ -43,6 +43,12 @@ public struct PaperTint: Hashable, Sendable, Codable {
         return (0.299 * red + 0.587 * green + 0.114 * blue) / 255 < 0.45
     }
 
+    /// Blue lines look cold on yellow paper.
+    private var isWarm: Bool {
+        let value = UInt32(hex, radix: 16) ?? 0xFFFFFF, red = Int(value >> 16 & 0xFF), green = Int(value >> 8 & 0xFF), blue = Int(value & 0xFF)
+        return red - blue > 12 && green > blue
+    }
+
     public init(from decoder: any Decoder) throws {
         self.init(hex: try decoder.singleValueContainer().decode(String.self))
     }
@@ -84,7 +90,7 @@ extension PaperTint {
     public var color: UIColor { UIColor(amgiHex: hex) ?? .white }
 
     public func color(of ink: PaperInk) -> UIColor {
-        let base = isDark ? "FFFFFF" : "1F3A6E"
+        let base = isDark ? "FFFFFF" : isWarm ? "4A3822" : "1F3A6E"
         let hex = switch ink {
         case .fine: base + (isDark ? "18" : "1F")
         case .line: base + (isDark ? "33" : "3D")

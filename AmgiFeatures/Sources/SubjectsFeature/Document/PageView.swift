@@ -382,7 +382,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     /// First what lies on the paper, and then the box below it.
-    private func tapped(on mapView: MapView, at place: CGPoint) {
+    private func tapMap(_ mapView: MapView, at place: CGPoint) {
         guard model.mode == .write else { return mapView.tapped(at: place) }
         model.endTyping()
         let item = item(at: place)
@@ -520,7 +520,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-        if let mapView { return tapped(on: mapView, at: gesture.location(in: self)) }
+        if let mapView { return tapMap(mapView, at: gesture.location(in: self)) }
         guard model.mode == .write else {
             // In a test nothing happens by accident.
             guard model.mode == .read else { return }

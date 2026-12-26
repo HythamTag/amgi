@@ -100,7 +100,12 @@ struct NotebookSheet: View {
         self.purpose = purpose
         self.onDone = onDone
         _notebook = State(initialValue: notebook)
-        _lastPaper = AppStorage(kind != .pages ? "subjects.newBoardPaper" : "subjects.newPaper")
+        let place = switch kind {
+        case .pages: "subjects.newPaper"
+        case .board: "subjects.newBoardPaper"
+        case .map: "subjects.newMapPaper"
+        }
+        _lastPaper = AppStorage(place)
     }
 
     private var isNew: Bool { if case .new = purpose { true } else { false } }

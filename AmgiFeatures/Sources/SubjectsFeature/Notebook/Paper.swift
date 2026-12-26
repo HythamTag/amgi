@@ -24,6 +24,13 @@ struct Paper: Hashable, Sendable {
         return paper
     }
 
+    /// Warm, so that the white boxes of a new map stand out on it.
+    static var map: Paper {
+        var paper = Paper.board
+        paper.tint = .cream
+        return paper
+    }
+
     /// Also sets the distance that fits, unless someone chose one.
     mutating func choose(_ new: PaperPattern) {
         if distance == pattern.usualDistance { distance = new.usualDistance }

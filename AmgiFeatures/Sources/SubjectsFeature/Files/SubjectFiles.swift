@@ -325,7 +325,7 @@ struct SubjectFiles: Sendable {
     /// A map lies on the free page of a board, with its first box in the middle.
     /// - Parameter fill: what is on it from the start.
     func createMap(
-        _ name: String, on board: Notebook = .board(), in subject: Subject, fill: (inout MindMap) -> Void = { _ in }
+        _ name: String, on board: Notebook = .board(paper: .map), in subject: Subject, fill: (inout MindMap) -> Void = { _ in }
     ) throws -> SubjectFile {
         guard let name = Self.cleaned(name) else { throw SubjectFileError.emptyName }
         let folder = subject.url.appending(path: Self.notebooksFolder, directoryHint: .isDirectory)
