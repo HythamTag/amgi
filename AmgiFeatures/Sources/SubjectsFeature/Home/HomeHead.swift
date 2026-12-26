@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppCore
 import Foundation
 import SwiftUI
 import Theme
@@ -15,7 +16,8 @@ struct HomeHead: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
-            Text(now, format: .dateTime.weekday(.wide).day().month(.wide))
+            // At one at night it is still the day of the cards and the plan.
+            Text(StudyDay.today(now).date(), format: .dateTime.weekday(.wide).day().month(.wide))
                 .textCase(.uppercase)
                 .amgiFont(.overline)
                 .foregroundStyle(palette.textTertiary)
