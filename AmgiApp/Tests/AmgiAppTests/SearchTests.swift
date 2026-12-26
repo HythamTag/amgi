@@ -1,3 +1,4 @@
+import AnkiKit
 import CoreGraphics
 import Foundation
 import Handwriting
@@ -36,6 +37,25 @@ struct SearchTests {
         #expect(query.score(SearchText("The policy")) == nil)
         #expect(query.ranges(in: text.shown).map { String(text.shown[$0]) } == ["policy", "gradient"])
         #expect(SearchQuery("   ") == nil)
+    }
+
+    /// "robotics" is the deck, not everything inside it.
+    @Test func foldersAndDecksAreFoundByName() throws {
+        let decks = ["02_Robotics_3", "02_Robotics_3::Exam Questions", "02_Robotics_3::Motion Planning", "French::Exam"]
+            .enumerated().map { DeckInfo(id: DeckID(Int64($0.offset + 1)), name: $0.element) }
+        func names(_ words: String) throws -> [String] {
+            try #require(SearchQuery(words)).shelves(folders: [subject], decks: decks).map {
+                switch $0 {
+                case .folder(let folder): folder.name
+                case .deck(let deck): deck.title
+                }
+            }
+        }
+        #expect(try names("robot") == ["Robots", "02 Robotics 3"])
+        #expect(try names("robotics exam") == ["Exam Questions"])
+        #expect(try names("exam") == ["Exam", "Exam Questions"])
+        #expect(try names("planning robotics") == ["Motion Planning"])
+        #expect(try names("kernel").isEmpty)
     }
 
     @Test func aNumberIsAWholeWord() throws {

@@ -86,6 +86,8 @@ struct DocumentView: View {
     @State private var older: OlderWriting?
     /// The recording of the lecture, beside the pages.
     @State private var video: LectureVideoModel?
+    /// Of the pages and the video together.
+    @State private var space = CGSize.zero
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -222,8 +224,8 @@ struct DocumentView: View {
                     FormulaQuestionBar(questions: model.questions)
                     FeedbackToast(feedback: message, onUndo: undo.map { undo in { message = nil; undo() } }, onDismiss: { message = nil })
                 }
-                // Above the bar of a map.
-                .padding(.bottom, model.map == nil ? AmgiSpacing.xxl : 88)
+                // Above the pens, or the bar of a map.
+                .padding(.bottom, max(model.tools.room, model.map == nil ? AmgiSpacing.xxl : 88))
             }
             .animation(AmgiMotion.momentum, value: message)
             .task(id: messageID) {
@@ -252,10 +254,11 @@ struct DocumentView: View {
         } else {
             GeometryReader { space in
                 VideoSplit(
-                    video: video, isHidden: sizeClass == .compact && model.openDerivation != nil, size: space.size,
+                    video: video, isHidden: hidesVideo, size: space.size,
                     onCard: { makeCard(from: $0) }, onClose: closeVideo
                 ) { paper(isWide: space.size.width > space.size.height) }
             }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { space = $0 }
             .ignoresSafeArea(edges: .bottom)
             .accessibilityHidden(styled != nil)
             // Outside, because its lines have to stay above the keyboard.
@@ -264,10 +267,13 @@ struct DocumentView: View {
                     MapStyleView(model: model, map: map, onStudy: onStudy.map { start in { model.study(map.cards(in: $0), start) } })
                 }
             }
-            .overlay(alignment: .bottom) { pens }
+            // Below the pages, not on the buttons of the video.
+            .overlay(alignment: .bottom) { pens.padding(video == nil || hidesVideo ? EdgeInsets() : VideoSplit<EmptyView>.room(in: space)) }
             .animation(AmgiMotion.standard, value: model.tools.isInUse)
         }
     }
+
+    private var hidesVideo: Bool { sizeClass == .compact && model.openDerivation != nil }
 
     /// Not while someone types: the keyboard needs the room.
     @ViewBuilder
@@ -434,7 +440,7 @@ struct DocumentView: View {
         ToolbarItem(placement: sizeClass == .compact ? .principal : .topBarLeading) {
             Button { show(.pages) } label: {
                 VStack(alignment: sizeClass == .compact ? .center : .leading, spacing: 0) {
-                    Text(shortName)
+                    Text(sizeClass == .compact ? model.file.name : model.file.shortName)
                         .amgiFont(.bodyEmphasis)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)
@@ -494,11 +500,6 @@ struct DocumentView: View {
                         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 }
         }
-    }
-
-    private var shortName: String {
-        let name = model.file.name
-        return sizeClass == .compact || name.count <= 30 ? name : name.prefix(28).trimmingCharacters(in: .whitespaces) + "…"
     }
 
     private var subtitle: String {

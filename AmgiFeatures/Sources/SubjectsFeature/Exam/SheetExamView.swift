@@ -92,11 +92,13 @@ private struct SheetExamWriting: View {
         if sizeClass != .compact {
             ToolbarItem(placement: .topBarLeading) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(model.file.name).amgiFont(.bodyEmphasis).foregroundStyle(palette.textPrimary).lineLimit(1)
+                    Text(model.file.shortName).amgiFont(.bodyEmphasis).foregroundStyle(palette.textPrimary).lineLimit(1)
                     Text("Page \(model.currentPage + 1) of \(model.pageCount)", bundle: .module)
                         .amgiFont(.micro, .monospacedDigits)
                         .foregroundStyle(palette.textSecondary)
                 }
+                // The bar would leave only a few letters of it.
+                .fixedSize()
                 .padding(.trailing, AmgiSpacing.md)
             }
         }

@@ -167,9 +167,9 @@ struct MainTabView: View {
     @ViewBuilder
     private func extraPage(_ extra: Extra) -> some View {
         switch extra {
-        case .search: SearchView(store: folders, onStudy: onStudy)
+        case .search: SearchView(store: folders, actions: deckActions, onOpenFolder: open)
         case .unsorted: UnsortedView(store: folders, onStudy: onStudy)
-        case .putAway: PutAwayView(store: folders)
+        case .putAway: PutAwayView(store: folders) { folderPage($0).sideMenuButton() }
         case .trash: TrashView(store: folders)
         }
     }
@@ -257,14 +257,7 @@ struct MainTabView: View {
             place { NavigationStack { extraPage(.unsorted).sideMenuButton() } }
         }
         Tab(L("Put Away"), systemImage: "archivebox", value: Place.putAway) {
-            place {
-                NavigationStack {
-                    extraPage(.putAway).sideMenuButton()
-                        .navigationDestination(for: Subject.self) { folderPage($0).sideMenuButton() }
-                }
-                // A folder that is open here can come back, or get another name.
-                .id(folders.putAway.map(\.id))
-            }
+            place { NavigationStack { extraPage(.putAway).sideMenuButton() } }
         }
         Tab(L("Trash"), systemImage: "trash", value: Place.trash) {
             place { NavigationStack { extraPage(.trash).sideMenuButton() } }

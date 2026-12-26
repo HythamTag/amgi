@@ -493,7 +493,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["exam.start"].firstMatch)
         shot("exam-3-writing", settle: 4)
         app.scrollViews.firstMatch.swipeUp()
-        tap(app.buttons["exam.more"].firstMatch)
+        tap(app.buttons["exam.questions"].firstMatch)
         shot("exam-4-menu")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
         tap(app.buttons["exam.handIn"].firstMatch)
@@ -1192,6 +1192,14 @@ final class ScreenTourUITests: TourCase {
         shot("search-6-did-you-mean", settle: 1)
         tap(app.buttons["search.suggestion"].firstMatch)
         XCTAssertTrue(app.buttons["search.part.slides"].firstMatch.waitForExistence(timeout: 15))
+        field.tap()
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "neural")
+        let deck = app.descendants(matching: .any)["search.shelf"].firstMatch
+        XCTAssertTrue(deck.waitForExistence(timeout: 15))
+        shot("search-7-deck", settle: 2)
+        tap(deck)
+        XCTAssertTrue(app.descendants(matching: .any)["deck.study"].firstMatch.waitForExistence(timeout: 15))
+        shot("search-8-deck-page", settle: 2)
     }
 
     /// The pens of the app: another one, another colour, the eraser, and the

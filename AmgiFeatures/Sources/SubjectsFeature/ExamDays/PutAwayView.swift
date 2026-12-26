@@ -8,13 +8,17 @@ import Theme
 import UI
 
 /// Subjects that are over. Their files are here, and no card comes.
-package struct PutAwayView: View {
+package struct PutAwayView<Page: View>: View {
     private let store: FolderStore
+    private let page: (Subject) -> Page
 
+    @State private var opened: Subject?
     @Environment(\.palette) private var palette
-    @Environment(\.colorScheme) private var scheme
 
-    package init(store: FolderStore) { self.store = store }
+    package init(store: FolderStore, @ViewBuilder page: @escaping (Subject) -> Page) {
+        self.store = store
+        self.page = page
+    }
 
     package var body: some View {
         List {
@@ -38,31 +42,39 @@ package struct PutAwayView: View {
             }
         }
         .navigationTitle(L("Put Away"))
+        .navigationDestination(item: $opened, destination: page)
+        // It came back, or has another name now.
+        .onChange(of: store.putAway) { _, now in
+            if let opened, !now.contains(opened) { self.opened = nil }
+        }
         .onAppear { store.load() }
     }
 
+    /// Two buttons: a link would take the taps on "Bring Back" as well.
     private func row(_ subject: Subject) -> some View {
-        NavigationLink(value: subject) {
-            HStack(spacing: AmgiSpacing.md) {
-                Image(systemName: "folder.fill")
-                    .foregroundStyle(store.settings(of: subject).tint.color(in: scheme))
-                    .frame(width: 30)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                    Text(subject.name).foregroundStyle(palette.textPrimary)
-                    if let exam = store.settings(of: subject).examDate {
-                        Text("Exam on \(exam.formatted(date: .long, time: .omitted))", bundle: .module)
-                            .amgiFont(.caption)
-                            .foregroundStyle(palette.textSecondary)
+        HStack(spacing: AmgiSpacing.md) {
+            Button { opened = subject } label: {
+                HStack(spacing: AmgiSpacing.md) {
+                    FolderMark(tint: store.tint(of: subject)).frame(width: 30)
+                    VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                        Text(subject.name).foregroundStyle(palette.textPrimary)
+                        if let exam = store.settings(of: subject).examDate {
+                            Text("Exam on \(exam.formatted(date: .long, time: .omitted))", bundle: .module)
+                                .amgiFont(.caption)
+                                .foregroundStyle(palette.textSecondary)
+                        }
                     }
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
-                Button(L("Bring Back"), systemImage: "arrow.uturn.backward") { Task { await store.bringBack(subject) } }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .accessibilityIdentifier("putAway.back")
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
-            .frame(minHeight: 44)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("putAway.open")
+            Button { Task { await store.bringBack(subject) } } label: { Text("Bring Back", bundle: .module) }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .accessibilityIdentifier("putAway.back")
         }
         .contextMenu { FolderMenuItems(store: store, subject: subject) }
     }

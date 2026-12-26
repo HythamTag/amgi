@@ -6,6 +6,7 @@
 package import AnkiKit
 import AppShared
 import BrowseFeature
+package import DecksFeature
 package import SwiftUI
 import Theme
 import UI
@@ -20,7 +21,8 @@ package struct SearchView: View {
     }
 
     private let store: FolderStore
-    private let onStudy: (DeckID) -> Void
+    private let actions: LibraryActions
+    private let onOpenFolder: (Subject) -> Void
 
     @State private var model = SearchModel()
     @State private var isTyping = false
@@ -31,9 +33,10 @@ package struct SearchView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    package init(store: FolderStore, onStudy: @escaping (DeckID) -> Void) {
+    package init(store: FolderStore, actions: LibraryActions, onOpenFolder: @escaping (Subject) -> Void) {
         self.store = store
-        self.onStudy = onStudy
+        self.actions = actions
+        self.onOpenFolder = onOpenFolder
     }
 
     package var body: some View {
@@ -64,10 +67,11 @@ package struct SearchView: View {
             if scenePhase == .active { await model.read(store) }
         }
         .task(id: Key(text: model.text, folder: model.folder, revision: model.revision, generation: model.generation)) {
-            await model.search(deck: model.folder.flatMap { store.settings[$0]?.deckName })
+            await model.search(deck: model.folder.flatMap { store.settings[$0]?.deckName }, folders: store.active)
         }
         .navigationDestination(item: $card) { CardPage(id: $0).sideMenuButton() }
-        .covers(with: $opened, onClose: closed, onStudy: onStudy)
+        .deckPages(actions)
+        .covers(with: $opened, onClose: closed, onStudy: actions.study)
         .subjectError($error)
     }
 
@@ -201,6 +205,7 @@ package struct SearchView: View {
             }
             switch part {
             case .everything: EmptyView()
+            case .shelves: shelves(isAlone ? model.shelves : Array(model.shelves.prefix(few)), query)
             case .files:
                 rows(places) { FoundFileRow(place: $0) }
             case .slides, .exams:
@@ -246,21 +251,49 @@ package struct SearchView: View {
     private func rows(_ places: [FoundPlace], @ViewBuilder row: @escaping (FoundPlace) -> some View) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(places) { place in
-                button(place) {
-                    HStack(spacing: AmgiSpacing.md) {
-                        row(place)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.forward").foregroundStyle(palette.textTertiary).accessibilityHidden(true)
-                    }
-                    .padding(.vertical, AmgiSpacing.sm)
-                    .frame(minHeight: 52)
-                    .contentShape(.rect)
-                }
+                button(place) { line { row(place) } }
                 if place.id != places.last?.id { Divider() }
             }
         }
         .padding(.horizontal, AmgiSpacing.lg)
         .background(palette.surface, in: .rect(cornerRadius: AmgiRadius.card))
+    }
+
+    private func shelves(_ some: [FoundShelf], _ query: SearchQuery) -> some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(some) { shelf in
+                Group {
+                    switch shelf {
+                    case .folder(let folder):
+                        Button {
+                            model.remember()
+                            onOpenFolder(folder)
+                        } label: {
+                            line { FoundShelfRow(shelf: shelf, query: query, tint: store.tint(of:)) }
+                        }
+                    case .deck(let deck):
+                        NavigationLink(value: deck) { line { FoundShelfRow(shelf: shelf, query: query, tint: store.tint(of:)) } }
+                            .simultaneousGesture(TapGesture().onEnded { model.remember() })
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("search.shelf")
+                if shelf.id != some.last?.id { Divider() }
+            }
+        }
+        .padding(.horizontal, AmgiSpacing.lg)
+        .background(palette.surface, in: .rect(cornerRadius: AmgiRadius.card))
+    }
+
+    private func line(@ViewBuilder _ content: () -> some View) -> some View {
+        HStack(spacing: AmgiSpacing.md) {
+            content()
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.forward").foregroundStyle(palette.textTertiary).accessibilityHidden(true)
+        }
+        .padding(.vertical, AmgiSpacing.sm)
+        .frame(minHeight: 52)
+        .contentShape(.rect)
     }
 
     private func button(_ place: FoundPlace, @ViewBuilder label: () -> some View) -> some View {

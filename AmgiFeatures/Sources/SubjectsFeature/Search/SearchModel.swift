@@ -17,13 +17,14 @@ import Theme
 @Observable @MainActor
 final class SearchModel {
     enum Part: Hashable, CaseIterable, Identifiable {
-        case everything, files, slides, cards, own, exams, spoken
+        case everything, shelves, files, slides, cards, own, exams, spoken
 
         var id: Self { self }
 
         var label: String {
             switch self {
             case .everything: L("Everything")
+            case .shelves: L("Folders and Decks")
             case .files: L("Files")
             case .slides: L("Slides")
             case .cards: L("Cards")
@@ -35,7 +36,7 @@ final class SearchModel {
 
         var kind: FoundPlace.Kind? {
             switch self {
-            case .everything, .cards: nil
+            case .everything, .shelves, .cards: nil
             case .files: .file
             case .slides: .page
             case .own: .own
@@ -57,6 +58,7 @@ final class SearchModel {
     var folder: Subject.ID?
     private(set) var found = FoundPlaces()
     private(set) var cards: [NoteID] = []
+    private(set) var shelves: [FoundShelf] = []
     /// What the results belong to.
     private(set) var query: SearchQuery?
     private(set) var reading: Reading?
@@ -75,7 +77,8 @@ final class SearchModel {
 
     func count(_ part: Part) -> Int {
         switch part {
-        case .everything: found.count + cards.count
+        case .everything: found.count + cards.count + shelves.count
+        case .shelves: shelves.count
         case .cards: cards.count
         default: part.kind.flatMap { found.counts[$0] } ?? 0
         }
@@ -85,12 +88,15 @@ final class SearchModel {
 
     // MARK: Looking
 
-    /// - Parameter deck: the deck of the folder, when only that counts.
-    func search(deck: String?) async {
+    /// - Parameters:
+    ///   - deck: the deck of the folder, when only that counts.
+    ///   - folders: all that are not put away.
+    func search(deck: String?, folders: [Subject]) async {
         guard let new = SearchQuery(text) else {
             query = nil
             found = FoundPlaces()
             cards = []
+            shelves = []
             part = .everything
             return
         }
@@ -101,12 +107,21 @@ final class SearchModel {
         async let places = inside.find(new)
         // A folder without a deck has no cards.
         let ids = folder != nil && deck == nil ? [] : (try? await noteClient.searchIDs(new.forCards(deck: deck), .modified)) ?? []
+        let decks = await decks(in: folder, deck: deck)
         let all = await places
         guard !Task.isCancelled else { return }
         found = all
         cards = ids
+        shelves = new.shelves(folders: folder == nil ? folders : [], decks: decks)
         query = new
         if part != .everything, count(part) == 0 { part = .everything }
+    }
+
+    private func decks(in folder: Subject.ID?, deck: String?) async -> [DeckInfo] {
+        let all = ((try? await collection.tree()) ?? []).flattened()
+        guard folder != nil else { return all }
+        guard let deck else { return [] }
+        return all.filter { $0.name == deck || $0.name.hasPrefix(deck + "::") }
     }
 
     /// Someone opened a result, so these were the right words.

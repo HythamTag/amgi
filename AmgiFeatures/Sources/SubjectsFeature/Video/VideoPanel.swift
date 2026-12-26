@@ -451,6 +451,8 @@ private struct VideoPlayerView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
+        // Whoever goes to another app for a moment keeps on watching.
+        controller.canStartPictureInPictureAutomaticallyFromInline = true
         return controller
     }
 
@@ -469,18 +471,22 @@ struct VideoSplit<Pages: View>: View {
     let onClose: () -> Void
     @ViewBuilder let pages: Pages
 
+    /// What the video takes away from the pages, on the right or below.
+    static func room(in size: CGSize) -> EdgeInsets {
+        size.width > size.height
+            ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: min(max(size.width * 0.36, 320), 520))
+            : EdgeInsets(top: 0, leading: 0, bottom: size.height * 0.55, trailing: 0)
+    }
+
     var body: some View {
-        let isWide = size.width > size.height
+        let isWide = size.width > size.height, room = Self.room(in: size)
         let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         layout {
             pages
             if let video, !isHidden {
                 Divider()
                 VideoPanel(model: video, onCard: onCard, onClose: onClose)
-                    .frame(
-                        width: isWide ? min(max(size.width * 0.36, 320), 520) : nil,
-                        height: isWide ? nil : size.height * 0.55
-                    )
+                    .frame(width: isWide ? room.trailing : nil, height: isWide ? nil : room.bottom)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("video.panel")
             }

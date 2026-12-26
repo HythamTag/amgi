@@ -24,6 +24,8 @@ struct SubjectFile: Identifiable, Hashable, Sendable {
 
     var id: String { folder + "/" + url.lastPathComponent }
     var name: String { url.deletingPathExtension().lastPathComponent }
+    /// For a bar that has more in it.
+    var shortName: String { name.count <= 30 ? name : name.prefix(28).trimmingCharacters(in: .whitespaces) + "…" }
     /// Own paper: the pages of a notebook, a board or a map.
     var isNotebook: Bool { SubjectFiles.notebookExtensions.contains(url.pathExtension.lowercased()) }
     var isBoard: Bool { url.pathExtension.lowercased() == SubjectFiles.boardExtension }
