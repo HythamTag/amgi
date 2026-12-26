@@ -178,18 +178,8 @@ package struct LibraryView<AllCards: View, Stats: View>: View {
     }
 
     private func opener(_ place: LibraryPlace, _ title: String, _ symbol: String, id: String) -> some View {
-        Button { path.append(place) } label: {
-            if isPhone {
-                Label(title, systemImage: symbol)
-            } else {
-                // The bar would show only the symbol of a label.
-                HStack(spacing: AmgiSpacing.xs) {
-                    Image(systemName: symbol).accessibilityHidden(true)
-                    Text(title)
-                }
-            }
-        }
-        .accessibilityIdentifier(id)
+        Button { path.append(place) } label: { BarLabel(title, systemImage: symbol) }
+            .accessibilityIdentifier(id)
     }
 
     // MARK: - Pages

@@ -13,14 +13,8 @@ import ReviewCore
 import ReviewFeature
 
 struct ReviewSettingsView: View {
-    @Shared(.appStorage(ReviewPreferences.Keys.openLinksExternally))
-    private var openLinksExternally: Bool = true
-
     @Shared(.appStorage(ReviewPreferences.Keys.cardContentAlignment))
     private var cardContentAlignment: String = CardWebViewContentAlignment.center.rawValue
-
-    @Shared(.appStorage(ReviewPreferences.Keys.autoMatchCardBackground))
-    private var autoMatchCardBackground: Bool = true
 
     @Shared(.appStorage(ReviewPreferences.Keys.showRemainingDays))
     private var showRemainingDays: Bool = true
@@ -50,26 +44,24 @@ struct ReviewSettingsView: View {
 
     private var cardDisplaySection: some View {
         Section {
-            Toggle(L("Show simple cards in the app's style"), isOn: Binding($simpleCardStyle))
-            Toggle(L("Match toolbar to card background"), isOn: Binding($autoMatchCardBackground))
-            Toggle(L("Open links externally"), isOn: Binding($openLinksExternally))
-            Picker(L("Content alignment"), selection: Binding($cardContentAlignment)) {
-                Text("Center", bundle: .module).tag(CardWebViewContentAlignment.center.rawValue)
-                Text("Top", bundle: .module).tag(CardWebViewContentAlignment.top.rawValue)
+            Toggle(L("Simple cards in the look of the app"), isOn: Binding($simpleCardStyle))
+            Picker(L("Where the words stand"), selection: Binding($cardContentAlignment)) {
+                Text("In the middle", bundle: .module).tag(CardWebViewContentAlignment.center.rawValue)
+                Text("At the top", bundle: .module).tag(CardWebViewContentAlignment.top.rawValue)
             }
         } header: {
-            Text(L("Card Display"))
+            Text(L("Cards"))
         } footer: {
-            Text(L("Cards with plain text only are drawn by the app. Turn this off to see every card exactly as its template describes it. Cards you write on always use their template."))
+            Text(L("For cards with words only. Turn this off to see every card exactly as its template describes it."))
         }
     }
 
     private var answerButtonsSection: some View {
         Section {
-            Toggle(L("Show remaining counts"), isOn: Binding($showRemainingDays))
-            Toggle(L("Show next review time"), isOn: Binding($showNextReviewTime))
+            Toggle(L("How many cards are left"), isOn: Binding($showRemainingDays))
+            Toggle(L("When the card comes back"), isOn: Binding($showNextReviewTime))
         } header: {
-            Text(L("Answer Buttons"))
+            Text(L("Show Me"))
         }
     }
 

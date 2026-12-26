@@ -28,12 +28,26 @@ public struct DeckInfo: Sendable, Equatable, Identifiable, Hashable {
         self.isFiltered = isFiltered
     }
 
-    /// The name without the decks above it.
+    /// The name without the decks above it, for the eye only.
     public var title: String { Self.title(of: name) }
 
     public static func title(of name: String) -> String {
-        name.components(separatedBy: "::").last ?? name
+        readable(name.components(separatedBy: "::").last ?? name)
     }
+
+    /// "Robotics › Motion Planning", for the eye only.
+    public static func path(of name: String) -> String {
+        name.components(separatedBy: "::").map(readable).joined(separator: " › ")
+    }
+
+    /// A name that comes from a file has "_" in the place of each space.
+    private static func readable(_ part: String) -> String {
+        part.contains(where: \.isWhitespace) ? part : part.split(separator: "_").joined(separator: " ").ifEmpty(part)
+    }
+}
+
+private extension String {
+    func ifEmpty(_ other: String) -> String { isEmpty ? other : self }
 }
 
 public struct DeckTreeNode: Sendable, Equatable, Identifiable {
@@ -59,6 +73,9 @@ public struct DeckTreeNode: Sendable, Equatable, Identifiable {
         self.isFiltered = isFiltered
         self.children = children
     }
+
+    /// The name for the eye.
+    public var title: String { DeckInfo.title(of: name) }
 }
 
 public struct DeckCounts: Sendable, Equatable, Hashable {

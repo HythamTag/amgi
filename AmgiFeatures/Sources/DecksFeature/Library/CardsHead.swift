@@ -50,7 +50,7 @@ struct CardsHead: View {
         guard let first else { return L("New cards come tomorrow.") }
         let time = minutes.map { L("About \($0) minutes") }
         guard hasMore else { return time }
-        let begin = L("Begins with \(first.name)")
+        let begin = L("Begins with \(first.title)")
         return time.map { "\($0). \(begin)." } ?? begin
     }
 }

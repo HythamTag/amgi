@@ -38,9 +38,22 @@ struct SubjectContents: Equatable, Sendable {
 
     var all: [SubjectFile] { documents + notebooks + oldVersions }
 
-    /// The folders that hold documents, the top level first.
+    /// The folders that hold documents, the top level first, then the lectures.
     var folders: [String] {
-        Set(documents.map(\.folder)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        Set(documents.map(\.folder)).sorted {
+            let first = Self.rank($0), second = Self.rank($1)
+            return first == second ? $0.localizedStandardCompare($1) == .orderedAscending : first < second
+        }
+    }
+
+    private static let lectureWords = ["lecture", "slide", "vorlesung", "folien"]
+
+    /// Lectures are what one comes for. A number in front of a name is an own
+    /// order, and that stays.
+    private static func rank(_ folder: String) -> Int {
+        guard let start = folder.first else { return 0 }
+        let top = folder.prefix { $0 != "/" }.lowercased()
+        return !start.isNumber && lectureWords.contains(where: top.contains) ? 1 : 2
     }
 }
 

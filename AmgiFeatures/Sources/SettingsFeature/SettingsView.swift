@@ -89,7 +89,7 @@ package struct SettingsView: View {
             }
             .groupedRows()
         }
-        .groupedPage()
+        .groupedPage(isLeading: true)
         .navigationTitle(L("Settings"))
         .sideMenuButton()
         .toolbar {

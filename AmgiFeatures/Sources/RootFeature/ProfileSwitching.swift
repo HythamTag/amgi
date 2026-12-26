@@ -53,9 +53,9 @@ func switchProfile(to account: AmgiAccount) async {
         )
     } catch CollectionTransition.Failure.rollback {
         store.switchFailure = L("""
-            Couldn't open either profile's collection. Quit and reopen \
-            Amgi. If that doesn't help, reset the collection from \
-            Settings > Maintenance.
+            The cards of both profiles couldn't be opened. Close and open \
+            Amgi. If that doesn't help, go to Settings, Files and Space, \
+            Check and Reset.
             """)
     } catch {
         store.switchFailure = error.localizedDescription

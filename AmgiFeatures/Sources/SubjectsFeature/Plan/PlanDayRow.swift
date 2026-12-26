@@ -99,17 +99,24 @@ struct PlanDayRow: View {
         } else if let count = numbers.cards(on: offset) {
             Button { showsCards = true } label: {
                 VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                    Label(count == 0 ? L("No cards") : L("\(count) cards"), systemImage: "rectangle.stack")
-                        .amgiFont(.bodyEmphasis)
-                        .foregroundStyle(count == 0 ? palette.textSecondary : palette.accent)
-                    if count > 0, let minutes = numbers.minutes(on: offset) {
+                    if count == 0 {
+                        Text("No cards", bundle: .module)
+                            .amgiFont(.body)
+                            .foregroundStyle(palette.textTertiary)
+                    } else {
+                        Label(L("\(count) cards"), systemImage: "rectangle.stack")
+                            .amgiFont(.bodyEmphasis)
+                            .foregroundStyle(palette.accent)
+                    }
+                    // With nothing else to do, it is the time of the day.
+                    if count > 0, let minutes = numbers.minutes(on: offset), minutes != total {
                         Text(PlanTime.text(minutes))
                             .amgiFont(.caption)
                             .foregroundStyle(palette.textSecondary)
                     }
                 }
                 .lineLimit(1)
-                .pill(count == 0 ? palette.surface : palette.accentSoft)
+                .pill(count == 0 ? .clear : palette.accentSoft)
             }
             .buttonStyle(.plain)
             .disabled(count == 0)

@@ -59,7 +59,7 @@ struct PracticeView: View {
                 sheets(loaded)
             }
         }
-        .groupedPage()
+        .groupedPage(isLeading: true)
         .navigationTitle(subject.name)
         .task(id: Key(documents: documents.map(\.id), changes: changes)) { await load() }
         .confirmationDialog(

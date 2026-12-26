@@ -87,9 +87,7 @@ package struct PlanView: View {
         .navigationTitle(L("Plan"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { showsExams = true } label: {
-                    Label(L("Exams and Days Off"), systemImage: "calendar")
-                }
+                Button { showsExams = true } label: { BarLabel(L("Exams and Days Off"), systemImage: "calendar") }
                 .accessibilityIdentifier("plan.exams")
             }
             ToolbarItem(placement: .topBarTrailing) {

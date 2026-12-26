@@ -136,7 +136,7 @@ struct DocumentView: View {
             }
             .sheet(item: $cardMaker) { maker in
                 CardMakerSheet(model: maker, tools: model.tools) { deck in
-                    let name = deck.name.components(separatedBy: "::").last ?? deck.name
+                    let name = deck.title
                     show(message: L("Card added to \(name)"))
                 }
             }

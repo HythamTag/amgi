@@ -31,7 +31,7 @@ struct LanguageSettingsView: View {
             } header: {
                 Text(L("Reader"))
             } footer: {
-                Text(L("Reads books from your collection and turns words into cards."))
+                Text(L("Reads books from your cards and turns words into cards."))
             }
 
             Section {

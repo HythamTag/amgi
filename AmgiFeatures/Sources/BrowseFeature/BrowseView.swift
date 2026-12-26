@@ -282,7 +282,7 @@ struct BrowseList: View {
                 ContentUnavailableView {
                     Label(L("Search Failed"), systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text("The collection couldn't be searched.", bundle: .module)
+                    Text("Your cards couldn't be searched.", bundle: .module)
                 } actions: {
                     Button(L("Try Again")) { Task { await model.performSearch(debounce: .zero) } }
                 }

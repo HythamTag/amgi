@@ -114,7 +114,7 @@ struct AddImageOcclusionContent: View {
             Section(L("Deck")) {
                 Picker(L("Deck"), selection: $model.selectedDeckId) {
                     ForEach(model.decks) { deck in
-                        Text(deck.name).tag(deck.id)
+                        Text(DeckInfo.path(of: deck.name)).tag(deck.id)
                     }
                 }
             }

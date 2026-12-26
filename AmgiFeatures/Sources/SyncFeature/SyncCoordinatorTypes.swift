@@ -37,12 +37,12 @@ struct SyncFullSyncRequirement: Sendable, Equatable {
 
 extension SyncFullSyncRequirement {
     static let diverged = SyncFullSyncRequirement(
-        reason: L("Your local and server collections have diverged. Choose how to reconcile them \u{2014} Merge is the safest option."),
+        reason: L("The cards on this device and on the server have both changed. Choose what to keep. \u{201C}Keep Both\u{201D} is the safest."),
         localIsEmpty: false
     )
 
     static let serverEmpty = SyncFullSyncRequirement(
-        reason: L("The server's collection is empty. Merge or \u{201C}Replace server\u{201D} keeps your cards; \u{201C}Replace local\u{201D} would erase them."),
+        reason: L("There are no cards on the server. \u{201C}Keep Both\u{201D} and \u{201C}Use This Device's Cards\u{201D} keep yours. \u{201C}Use the Server's Cards\u{201D} would delete them."),
         localIsEmpty: false
     )
 }

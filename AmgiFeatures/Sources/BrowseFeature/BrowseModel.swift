@@ -312,7 +312,7 @@ final class BrowseModel {
 
     /// The active filters in words, for the empty list.
     var filterSummary: String? {
-        let parts = [activeState?.title, activeDeck?.name.replacing("::", with: " › "), activeTag].compactMap(\.self)
+        let parts = [activeState?.title, activeDeck.map { DeckInfo.path(of: $0.name) }, activeTag].compactMap(\.self)
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

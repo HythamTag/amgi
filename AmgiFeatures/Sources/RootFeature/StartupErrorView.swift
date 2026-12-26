@@ -35,7 +35,7 @@ struct StartupErrorView: View {
                 .amgiFont(.displayHero)
                 .foregroundStyle(palette.textSecondary)
 
-            Text("Couldn't open your collection", bundle: .module)
+            Text("Couldn't open your cards", bundle: .module)
                 .amgiFont(.cardTitle)
 
             Text(message)
@@ -44,7 +44,7 @@ struct StartupErrorView: View {
                 .multilineTextAlignment(.center)
 
             if didReset {
-                Text("Collection removed. Quit and reopen Amgi, then sync to restore your cards.", bundle: .module)
+                Text("The cards were deleted. Close and open Amgi, then sync to get back what was synced.", bundle: .module)
                     .amgiStatusText(.info, font: .caption)
                     .multilineTextAlignment(.center)
             } else {
@@ -59,7 +59,7 @@ struct StartupErrorView: View {
                         .multilineTextAlignment(.center)
                 }
 
-                Button(L("Reset This Profile's Collection"), role: .destructive) {
+                Button(L("Delete This Profile's Cards…"), role: .destructive) {
                     showResetConfirm = true
                 }
                 .buttonStyle(.amgiProminent)
@@ -70,13 +70,13 @@ struct StartupErrorView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .themedRoot()
         .alert(
-            L("Reset this profile's collection?"),
+            L("Delete this profile's cards?"),
             isPresented: $showResetConfirm
         ) {
-            Button(L("Delete Collection"), role: .destructive) { reset() }
+            Button(L("Delete Cards"), role: .destructive) { reset() }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text("Deletes the local collection and sync credentials for this profile. Other profiles are untouched.", bundle: .module)
+            Text("All cards of this profile on this device are deleted, and it is signed out of syncing. Other profiles stay as they are. This cannot be undone.", bundle: .module)
         }
     }
 

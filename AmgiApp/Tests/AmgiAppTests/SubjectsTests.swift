@@ -104,7 +104,7 @@ struct SubjectsTests {
 
         try files.add(place.url.appending(path: "RL", directoryHint: .isDirectory), to: subject)
         var contents = files.contents(of: subject)
-        #expect(contents.folders == ["Exams", "Lectures"])
+        #expect(contents.folders == ["Lectures", "Exams"])
         #expect(contents.documents.map(\.name) == ["Exam", "Lecture 9", "Lecture 10"])
 
         // The same file once more changes nothing, another one of that name is kept too.

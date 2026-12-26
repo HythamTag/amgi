@@ -30,14 +30,8 @@ package struct ReviewView: View {
     let deckId: DeckID
     let onDismiss: () -> Void
 
-    @Shared(.appStorage(ReviewPreferences.Keys.openLinksExternally))
-    private var openLinksExternally: Bool = true
-
     @Shared(.appStorage(ReviewPreferences.Keys.cardContentAlignment))
     private var cardContentAlignment: String = CardWebViewContentAlignment.center.rawValue
-
-    @Shared(.appStorage(ReviewPreferences.Keys.autoMatchCardBackground))
-    private var autoMatchCardBackground: Bool = true
 
     @Shared(.appStorage(ReviewPreferences.Keys.showRemainingDays))
     private var showRemainingDays: Bool = true
@@ -66,8 +60,6 @@ package struct ReviewView: View {
         ReviewContent(
             session: session,
             showRemainingDays: showRemainingDays,
-            autoMatchCardBackground: autoMatchCardBackground,
-            openLinksExternally: openLinksExternally,
             cardContentAlignment: cardContentAlignment,
             tapLookup: tapLookup && hasDictionary,
             hasDictionary: hasDictionary,

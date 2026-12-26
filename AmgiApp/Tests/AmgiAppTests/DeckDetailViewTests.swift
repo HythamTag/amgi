@@ -27,6 +27,13 @@ import AnkiKit
     @Test func deeplyNestedPathReturnsOnlyTheLeaf() {
         #expect(DeckInfo.title(of: "A::B::C::D") == "D")
     }
+
+    @Test func aNameFromAFileIsReadable() {
+        #expect(DeckInfo.title(of: "RIG::01_Social_Signal_Analysis") == "01 Social Signal Analysis")
+        #expect(DeckInfo.title(of: "Value of x_t") == "Value of x_t")
+        #expect(DeckInfo.title(of: "_") == "_")
+        #expect(DeckInfo.path(of: "RIG Lectures::04_Event_Based::x") == "RIG Lectures › 04 Event Based › x")
+    }
 }
 
 @MainActor

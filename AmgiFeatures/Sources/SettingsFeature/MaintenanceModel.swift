@@ -41,10 +41,10 @@ final class MaintenanceModel {
             let service = collectionService
             let problems = try await backendOffload { try service.checkDatabase() }
             statusMessage = problems.isEmpty
-                ? L("Database check passed")
-                : L("Database check completed:\n\(problems.joined(separator: "\n"))")
+                ? L("All cards are in order.")
+                : L("This was found:\n\(problems.joined(separator: "\n"))")
         } catch {
-            statusMessage = L("Database check error: \(error.localizedDescription)")
+            statusMessage = L("The check did not work: \(error.localizedDescription)")
         }
     }
 

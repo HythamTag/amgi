@@ -27,7 +27,7 @@ struct SlideCardReader: Sendable {
                 for id in try await noteClient.searchIDs(DeckSearch.term(deck), .created) { lectures[id] = number }
             }
             notes = try await noteClient.searchAll(DeckSearch.term(root.name), nil)
-            whole = LectureNumber(name: DeckInfo.title(of: root.name))
+            whole = LectureNumber(name: root.name.components(separatedBy: "::").last ?? root.name)
         }
         let elsewhere = Set(linked).subtracting(notes.map(\.id)).map { String($0.rawValue) }
         if !elsewhere.isEmpty { notes += try await noteClient.searchAll("nid:\(elsewhere.joined(separator: ","))", nil) }

@@ -93,6 +93,11 @@ struct TaskSheet: View {
             }
         }
         .onAppear(perform: start)
+        // Only the plan has them already.
+        .task {
+            guard !numbers.hasLoaded else { return }
+            await numbers.load(folders: store.active, settings: store.settings, days: store.plan.days)
+        }
         .onChange(of: task.kind) { guess() }
         .onChange(of: first) { guess() }
         .onChange(of: last) { guess() }
@@ -184,7 +189,7 @@ struct TaskSheet: View {
             }
             .accessibilityIdentifier("plan.minutes")
         } footer: {
-            Text(load)
+            if let load { Text(load) }
         }
     }
 
@@ -196,11 +201,13 @@ struct TaskSheet: View {
     }
 
     /// What the first day looks like with this in it.
-    private var load: String {
-        guard let part = parts.first else { return "" }
+    /// `nil` as long as nobody knows how long the cards take.
+    private var load: String? {
+        guard let part = parts.first else { return nil }
         let day = part.day, offset = StudyDay.today().days(to: day)
+        guard let cards = numbers.minutes(on: offset) else { return nil }
         let others = store.plan.plan.tasks(on: day).filter { $0.done == nil && $0.id != task.id }.reduce(0) { $0 + $1.minutes }
-        let all = PlanTime.text(part.minutes + others + (numbers.minutes(on: offset) ?? 0))
+        let all = PlanTime.text(part.minutes + others + cards)
         return offset == 0 ? L("With your cards, today takes about \(all).") : L("With your cards, that day takes about \(all).")
     }
 

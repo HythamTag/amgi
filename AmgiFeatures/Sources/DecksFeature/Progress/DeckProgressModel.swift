@@ -58,7 +58,7 @@ final class DeckProgressModel {
     func load() async {
         do {
             let graphs = try await statsClient.fetchGraphs(DeckSearch.term(deck.name), 30)
-            whole = Self.part(deck.id, name: deck.name, graphs)
+            whole = Self.part(deck.id, name: deck.title, graphs)
             minutesPerDay = Self.minutesPerDay(graphs.reviews)
             let counts = graphs.cardCounts
             paused = counts.includingInactive.suspended
@@ -69,7 +69,7 @@ final class DeckProgressModel {
                 names[child.id] = child.fullName
                 let graphs = try await statsClient.fetchGraphs(DeckSearch.term(child.fullName), 30)
                 try Task.checkCancellation()
-                found.append(Self.part(child.id, name: child.name, graphs))
+                found.append(Self.part(child.id, name: child.title, graphs))
             }
             parts = found.filter { $0.progress.total > 0 }
         } catch is CancellationError {

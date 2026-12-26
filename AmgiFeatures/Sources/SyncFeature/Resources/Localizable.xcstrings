@@ -485,34 +485,6 @@
         }
       }
     },
-    "Collection synced, but media failed: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コレクションは同期されましたが、メディアの同期に失敗しました: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컬렉션은 동기화되었지만 미디어 동기화에 실패했습니다: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "集合已同步，但媒体同步失败：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "集合已同步，但媒體同步失敗：%@"
-          }
-        }
-      }
-    },
     "Collection synced; media sync failed: %@" : {
       "localizations" : {
         "ja" : {
@@ -709,34 +681,6 @@
         }
       }
     },
-    "Downloading collection" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コレクションをダウンロード中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컬렉션 다운로드 중"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在下载集合"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在下載集合"
-          }
-        }
-      }
-    },
     "Everything up to date" : {
       "localizations" : {
         "ja" : {
@@ -845,34 +789,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完整同步失敗：%@"
-          }
-        }
-      }
-    },
-    "Full Sync Required" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完全同期が必要です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "전체 동기화 필요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要完整同步"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要完整同步"
           }
         }
       }
@@ -1017,34 +933,6 @@
         }
       }
     },
-    "Keeps cards from both sides; conflicts use newest" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "両方のカードを残し、競合時は新しいほうを使います"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "양쪽 카드를 모두 유지하고, 충돌 시 최신 것을 씁니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保留双方的卡片；冲突时以最新的为准"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保留雙方的卡片；衝突時以最新的為準"
-          }
-        }
-      }
-    },
     "Last synced %@" : {
       "localizations" : {
         "ja" : {
@@ -1097,34 +985,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一起養成習慣吧。"
-          }
-        }
-      }
-    },
-    "Local-only changes will be lost" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ローカルのみの変更は失われます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로컬에만 있는 변경 사항이 사라집니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅存在于本地的更改将会丢失"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "僅存在於本地的更改將會丟失"
           }
         }
       }
@@ -1241,34 +1101,6 @@
         }
       }
     },
-    "Merge (combine both)" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "マージ（両方を統合）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "병합 (양쪽 합치기)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合并（保留双方）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合併（保留雙方）"
-          }
-        }
-      }
-    },
     "Merge failed: %@" : {
       "localizations" : {
         "ja" : {
@@ -1349,34 +1181,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從未同步"
-          }
-        }
-      }
-    },
-    "No Server Configured" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サーバーが未設定です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "설정된 서버 없음"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未配置服务器"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未配置伺服器"
           }
         }
       }
@@ -1489,118 +1293,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "記住你學過的一切——卡片會自動安排複習。"
-          }
-        }
-      }
-    },
-    "Replace Local" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ローカルを置き換え"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로컬 덮어쓰기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "替换本地"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "替換本地"
-          }
-        }
-      }
-    },
-    "Replace local with server" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サーバーでローカルを置き換え"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서버로 로컬 대체"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用服务器替换本地"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用伺服器替換本地"
-          }
-        }
-      }
-    },
-    "Replace Server" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サーバーを置き換え"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서버 덮어쓰기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "替换服务器"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "替換伺服器"
-          }
-        }
-      }
-    },
-    "Replace server with local" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ローカルでサーバーを置き換え"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로컬로 서버 대체"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用本地替换服务器"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用本地替換伺服器"
           }
         }
       }
@@ -1797,62 +1489,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器 URL"
-          }
-        }
-      }
-    },
-    "Server-only changes will be lost" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サーバーのみの変更は失われます"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서버에만 있는 변경 사항이 사라집니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅存在于服务器的更改将会丢失"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "僅存在於伺服器的更改將會丟失"
-          }
-        }
-      }
-    },
-    "Set up a sync server to keep your collection in sync across devices." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同期サーバーを設定すると、コレクションを複数の端末で同期できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동기화 서버를 설정하면 여러 기기에서 컬렉션을 동기화할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置同步服务器，让你的集合在各设备间保持同步。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定同步伺服器，讓你的集合在各裝置間保持同步。"
           }
         }
       }
@@ -2529,62 +2165,6 @@
         }
       }
     },
-    "The server's collection is empty. Merge or “Replace server” keeps your cards; “Replace local” would erase them." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サーバーのコレクションは空です。「マージ」または「サーバーを置き換え」ならカードは残りますが、「ローカルを置き換え」ではカードが消えます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서버의 컬렉션이 비어 있습니다. '병합'이나 '서버 대체'는 카드를 유지하지만 '로컬 대체'는 카드를 지웁니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "服务器上的集合为空。“合并”或“替换服务器”会保留你的卡片；“替换本地”会将其清除。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "伺服器上的集合為空。「合併」或「替換伺服器」會保留你的卡片；「替換本地」會將其清除。"
-          }
-        }
-      }
-    },
-    "The server's collection will be permanently overwritten with your local copy. Any cards or reviews that exist only on the server will be lost." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サーバーのコレクションはローカルのコピーで完全に上書きされます。サーバーにしかないカードや復習記録は失われます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서버의 컬렉션이 로컬 사본으로 영구히 덮어쓰입니다. 서버에만 있는 카드나 복습 기록은 사라집니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "服务器上的集合将被你的本地副本永久覆盖。仅存在于服务器上的卡片或复习记录都将丢失。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "伺服器上的集合將被你的本地副本永久覆蓋。僅存在於伺服器上的卡片或複習記錄都將丟失。"
-          }
-        }
-      }
-    },
     "This cannot be undone" : {
       "localizations" : {
         "ja" : {
@@ -2637,34 +2217,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "時間 →"
-          }
-        }
-      }
-    },
-    "Uploading collection" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コレクションをアップロード中"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컬렉션 업로드 중"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在上传集合"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在上傳集合"
           }
         }
       }
@@ -2833,62 +2385,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "準備就緒"
-          }
-        }
-      }
-    },
-    "Your local and server collections have diverged. Choose how to reconcile them — Merge is the safest option." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ローカルとサーバーのコレクションが食い違っています。解決方法を選んでください。マージが最も安全です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로컬과 서버의 컬렉션이 서로 달라졌습니다. 해결 방법을 고르세요. 병합이 가장 안전합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本地和服务器上的集合已产生分歧。请选择如何处理——合并是最安全的选项。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本地和伺服器上的集合已產生分歧。請選擇如何處理——合併是最安全的選項。"
-          }
-        }
-      }
-    },
-    "Your local collection will be permanently overwritten with the server's copy. Any cards or reviews that exist only locally will be lost." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ローカルのコレクションはサーバーのコピーで完全に上書きされます。ローカルにしかないカードや復習記録は失われます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로컬 컬렉션이 서버의 사본으로 영구히 덮어쓰입니다. 로컬에만 있는 카드나 복습 기록은 사라집니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的本地集合将被服务器上的副本永久覆盖。仅存在于本地的卡片或复习记录都将丢失。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的本地集合將被伺服器上的副本永久覆蓋。僅存在於本地的卡片或複習記錄都將丟失。"
           }
         }
       }

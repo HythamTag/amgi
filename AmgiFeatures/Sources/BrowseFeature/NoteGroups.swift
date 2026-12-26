@@ -16,7 +16,7 @@ struct NoteGroup: Identifiable, Equatable {
 
     var id: DeckID { deck.id }
     private var path: [String] { deck.name.components(separatedBy: "::") }
-    var title: String { path.last ?? deck.name }
+    var title: String { deck.title }
 
     /// The decks above it, below `root`. `nil` when there are none.
     func parents(below root: DeckInfo?) -> String? {

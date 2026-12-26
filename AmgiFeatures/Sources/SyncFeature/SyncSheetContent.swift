@@ -69,7 +69,7 @@ struct SyncSheetContent: View {
         .alert(
             L("This cannot be undone"), isPresented: Binding($pendingChoice), presenting: pendingChoice
         ) { choice in
-            Button(choice == .download ? L("Replace Local") : L("Replace Server"), role: .destructive) {
+            Button(choice == .download ? L("Use the Server's Cards") : L("Use This Device's Cards"), role: .destructive) {
                 onFullSync(choice)
             }
             Button(L("Cancel"), role: .cancel) {}
@@ -120,17 +120,17 @@ struct SyncSheetContent: View {
             }
         case .needsFullSync(let requirement):
             ContentUnavailableView {
-                Label(L("Full Sync Required"), systemImage: "arrow.triangle.2.circlepath")
+                Label(L("What Should Be Kept?"), systemImage: "arrow.triangle.2.circlepath")
             } description: {
                 Text(requirement.reason)
             }
         case .noServer:
             ContentUnavailableView {
-                Label(L("No Server Configured"), systemImage: "server.rack")
+                Label(L("No Sync Server Yet"), systemImage: "server.rack")
             } description: {
                 Text(
                     KeychainHelper.migrationNotice
-                        ?? L("Set up a sync server to keep your collection in sync across devices.")
+                        ?? L("Set up a sync server to have the same cards on all your devices.")
                 )
             } actions: {
                 Button(L("Set Up Server")) { onChangeServer() }
@@ -153,15 +153,15 @@ struct SyncSheetContent: View {
     private var fullSyncChoices: some View {
         Section {
             choice(
-                L("Merge (combine both)"), L("Keeps cards from both sides; conflicts use newest"),
+                L("Keep Both"), L("The cards of both sides come together. Where both changed one card, the newer change stays."),
                 systemImage: "arrow.triangle.merge"
             ) { onMerge() }
             choice(
-                L("Replace local with server"), L("Local-only changes will be lost"),
+                L("Use the Server's Cards"), L("What is only on this device will be lost."),
                 systemImage: "arrow.down.circle", role: .destructive
             ) { pendingChoice = .download }
             choice(
-                L("Replace server with local"), L("Server-only changes will be lost"),
+                L("Use This Device's Cards"), L("What is only on the server will be lost."),
                 systemImage: "arrow.up.circle", role: .destructive
             ) { pendingChoice = .upload }
         }
@@ -189,9 +189,9 @@ struct SyncSheetContent: View {
     private func warning(before choice: SyncDirection) -> String {
         switch choice {
         case .download:
-            return L("Your local collection will be permanently overwritten with the server's copy. Any cards or reviews that exist only locally will be lost.")
+            return L("The cards on this device are replaced by those on the server. Cards and reviews that are only on this device will be lost.")
         case .upload:
-            return L("The server's collection will be permanently overwritten with your local copy. Any cards or reviews that exist only on the server will be lost.")
+            return L("The cards on the server are replaced by those on this device. Cards and reviews that are only on the server will be lost.")
         }
     }
 

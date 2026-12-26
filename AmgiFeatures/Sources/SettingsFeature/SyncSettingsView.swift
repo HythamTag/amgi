@@ -42,13 +42,13 @@ struct SyncSettingsView: View {
         .syncLoginSheet(isPresented: $showLogin, onSuccess: refreshAccount)
         .onAppear(perform: refreshAccount)
         .alert(
-            L("Disable Sync?"),
+            L("Stop syncing?"),
             isPresented: $showDisableConfirm
         ) {
-            Button(L("Disable"), role: .destructive) { disableSync() }
+            Button(L("Stop Syncing"), role: .destructive) { disableSync() }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text("Removes the server, credentials, and switches the app to local-only mode.", bundle: .module)
+            Text("The app forgets the server and signs you out. Your cards stay on this device.", bundle: .module)
         }
     }
 
@@ -101,17 +101,17 @@ struct SyncSettingsView: View {
                     Button(L("Log Out"), role: .destructive) { logout() }
                     Button(L("Cancel"), role: .cancel) {}
                 } message: {
-                    Text("Removes the stored credentials for this server. Your local collection is unaffected; you can sign in again at any time.", bundle: .module)
+                    Text("Your cards stay on this device. You can sign in again at any time.", bundle: .module)
                 }
             }
         }
 
         Section {
-            Button(L("Disable Sync (Local Only)…"), role: .destructive) {
+            Button(L("Stop Syncing…"), role: .destructive) {
                 showDisableConfirm = true
             }
         } footer: {
-            Text(L("Stops syncing. Your local collection is unaffected."))
+            Text(L("Your cards stay on this device."))
         }
     }
 

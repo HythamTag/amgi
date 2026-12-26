@@ -26,7 +26,7 @@ struct MaintenancePathTests {
         } operation: {
             let model = MaintenanceModel()
             await model.checkDatabase()
-            #expect(model.statusMessage == "Database check passed")
+            #expect(model.statusMessage == "All cards are in order.")
             #expect(!model.isChecking)
             try backend.closeCollection()
             var nativeError: String?
@@ -38,7 +38,7 @@ struct MaintenancePathTests {
             }
             let expected = try #require(nativeError)
             await model.checkDatabase()
-            #expect(model.statusMessage == "Database check error: \(expected)")
+            #expect(model.statusMessage == "The check did not work: \(expected)")
             #expect(!model.isChecking)
         }
     }

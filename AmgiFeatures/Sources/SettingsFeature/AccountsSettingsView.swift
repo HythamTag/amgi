@@ -69,7 +69,7 @@ struct AccountsSettingsView: View {
             }
             Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
-            Text("Files include the Anki collection, media, and per-profile sync state. Deleting only the profile leaves the files on disk; you can re-add the profile to recover.", bundle: .module)
+            Text("The files are its cards, pictures, sounds and reviews. If you delete only the profile, they stay on this device and come back when you add the profile again.", bundle: .module)
         }
         .alert(
             L("Couldn't delete profile"),
@@ -136,7 +136,7 @@ struct AccountsSettingsView: View {
             }
             .listRowBackground(palette.surfaceElevated)
         } footer: {
-            Text("Each profile keeps its own collection, sync login, and review history. Switching applies immediately.", bundle: .module)
+            Text("Each profile has its own cards, reviews and sync account. Switching applies immediately.", bundle: .module)
                 .amgiFont(.caption)
                 .foregroundStyle(palette.textSecondary)
         }

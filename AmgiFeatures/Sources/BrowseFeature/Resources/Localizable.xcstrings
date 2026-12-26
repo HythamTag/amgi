@@ -1409,34 +1409,6 @@
         }
       }
     },
-    "Every tag in your collection is still in use." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コレクション内のタグはすべて使用中です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컬렉션의 모든 태그가 아직 사용 중입니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "集合中的每个标签都仍在使用中。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "集合中的每個標籤都仍在使用中。"
-          }
-        }
-      }
-    },
     "Existing tags" : {
       "localizations" : {
         "ja" : {
@@ -3141,34 +3113,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字顏色"
-          }
-        }
-      }
-    },
-    "The collection couldn't be searched." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コレクションを検索できませんでした。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컬렉션을 검색할 수 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法搜索集合。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法搜尋集合。"
           }
         }
       }

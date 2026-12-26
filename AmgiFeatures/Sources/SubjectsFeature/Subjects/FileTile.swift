@@ -16,7 +16,15 @@ struct PaperPicture: View {
     /// Counted from zero.
     let page: Int
     var written: Date?
+    /// The most it can have.
     let height: CGFloat
+    /// The height that a sheet of this form takes, if it may be `full` high.
+    var full: CGFloat = 0
+    var onHeight: (CGFloat) -> Void = { _ in }
+
+    /// Width by height of the sheet. Zero until there is one.
+    @State private var form: CGFloat = 0
+    @State private var width: CGFloat = 0
 
     private static let shape = RoundedRectangle(cornerRadius: AmgiSpacing.xs, style: .continuous)
 
@@ -25,18 +33,52 @@ struct PaperPicture: View {
             .background(BookLook.print)
             .clipShape(Self.shape)
             .amgiChromeShadow(Self.shape, radius: 7, y: 4, opacity: 0.16)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height > 0 ? $0.size.width / $0.size.height : 0 } action: { form = $0 }
             // They all stand on the same line, as on a shelf.
             .frame(maxWidth: .infinity, maxHeight: height, alignment: .bottomLeading)
             .frame(height: height, alignment: .bottomLeading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onChange(of: wanted) { _, new in if new > 0 { onHeight(new) } }
     }
+
+    private var wanted: CGFloat { form > 0 && width > 0 ? min(full, (width / form).rounded(.up)) : 0 }
+}
+
+/// The tiles of one shelf. It is as high as its highest sheet: over slides,
+/// which are flat, there is no gap.
+struct TileShelf<Tile: View>: View {
+    let files: [SubjectFile]
+    /// Of a file, with the height for its picture and whom to tell the height
+    /// that it needs.
+    @ViewBuilder let tile: (SubjectFile, CGFloat, @escaping (CGFloat) -> Void) -> Tile
+
+    @State private var heights: [SubjectFile.ID: CGFloat] = [:]
+
+    private var height: CGFloat { files.compactMap { heights[$0.id] }.max() ?? TileSize.height }
+
+    var body: some View {
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: TileSize.width), spacing: AmgiSpacing.xl, alignment: .top)],
+            alignment: .leading, spacing: AmgiSpacing.xl
+        ) {
+            ForEach(files) { file in
+                tile(file, height) { new in
+                    // Not for a hair: the shelf would never stand still.
+                    if (new - (heights[file.id] ?? 0)).magnitude > 1 { heights[file.id] = new }
+                }
+            }
+        }
+    }
+}
+
+enum TileSize {
+    static let width: CGFloat = 172
+    static let height: CGFloat = 138
 }
 
 /// A file on the shelf of its folder: a sheet, or a notebook. What else can
 /// be done with it is behind the three dots, and behind a long press.
 struct FileTile<Items: View>: View {
-    static var width: CGFloat { 172 }
-    private static var height: CGFloat { 138 }
-
     let file: SubjectFile
     let folder: WritingFolder
     /// Where it was closed, counted from zero.
@@ -45,6 +87,8 @@ struct FileTile<Items: View>: View {
     /// Of a notebook. All others show their page.
     let cover: FolderTint?
     let isRow: Bool
+    var height = TileSize.height
+    var onHeight: (CGFloat) -> Void = { _ in }
     let onOpen: () -> Void
     @ViewBuilder let items: Items
 
@@ -63,7 +107,7 @@ struct FileTile<Items: View>: View {
                 .contentShape(.rect)
             } else {
                 VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-                    picture(height: Self.height)
+                    picture(height: height)
                     words.padding(.trailing, AmgiSpacing.xxl)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,7 +126,7 @@ struct FileTile<Items: View>: View {
                     .accessibilityLabel(L("More for “\(file.name)”"))
             }
             // Beside the first line of the name.
-            .padding(.top, isRow ? 0 : Self.height + AmgiSpacing.xxs)
+            .padding(.top, isRow ? 0 : height + AmgiSpacing.xxs)
             .offset(x: isRow ? 0 : AmgiSpacing.md)
             .accessibilityIdentifier("file.more.\(file.name)")
         }
@@ -94,8 +138,12 @@ struct FileTile<Items: View>: View {
             NotebookCover(tint: cover)
                 .frame(maxWidth: .infinity, maxHeight: height, alignment: .bottomLeading)
                 .frame(height: height, alignment: .bottomLeading)
+                .onAppear { if !isRow { onHeight(TileSize.height) } }
         } else {
-            PaperPicture(file: file, folder: folder, page: page, written: folder.lastChange, height: height)
+            PaperPicture(
+                file: file, folder: folder, page: page, written: folder.lastChange, height: height,
+                full: TileSize.height, onHeight: isRow ? { _ in } : onHeight
+            )
         }
     }
 

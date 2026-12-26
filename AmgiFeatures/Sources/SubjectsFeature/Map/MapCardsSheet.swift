@@ -138,7 +138,7 @@ struct MapCardsSheet: View {
 
     /// Cards that were made before something went wrong belong to their boxes too.
     private func close() {
-        if !model.saved.isEmpty { onSaved(model.saved, model.deck?.name.components(separatedBy: "::").last ?? "") }
+        if !model.saved.isEmpty { onSaved(model.saved, model.deck?.title ?? "") }
         dismiss()
     }
 }

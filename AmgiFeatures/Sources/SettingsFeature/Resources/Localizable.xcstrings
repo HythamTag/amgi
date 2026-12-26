@@ -447,34 +447,6 @@
         }
       }
     },
-    "Answer Buttons" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "解答ボタン"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "답변 버튼"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "答题按钮"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "答題按鈕"
-          }
-        }
-      }
-    },
     "App Font" : {
       "localizations" : {
         "ja" : {
@@ -867,34 +839,6 @@
         }
       }
     },
-    "Card Display" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードの表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "카드 표시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片显示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "卡片顯示"
-          }
-        }
-      }
-    },
     "Card Templates" : {
       "localizations" : {
         "ja" : {
@@ -923,34 +867,6 @@
         }
       }
     },
-    "Cards with plain text only are drawn by the app. Turn this off to see every card exactly as its template describes it. Cards you write on always use their template." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文字だけのカードはアプリが描画します。オフにすると、すべてのカードがテンプレートどおりに表示されます。書き込みをするカードには、常にテンプレートが使われます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "텍스트만 있는 카드는 앱이 직접 그립니다. 끄면 모든 카드가 템플릿 그대로 표시됩니다. 필기하는 카드는 항상 템플릿으로 표시됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "纯文本卡片由应用绘制。关闭后，每张卡片都会完全按照模板显示。可手写的卡片始终使用其模板。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "純文字卡片由 App 繪製。關閉後，每張卡片都會完全按照模板顯示。可手寫的卡片一律使用其模板。"
-          }
-        }
-      }
-    },
     "Celadon" : {
       "localizations" : {
         "ja" : {
@@ -975,34 +891,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "青瓷"
-          }
-        }
-      }
-    },
-    "Center" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "中央"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "가운데"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "居中"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "居中"
           }
         }
       }
@@ -1115,34 +1003,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更改整個 App使用的字型。卡片模板內容和大號數字保持各自的字型。"
-          }
-        }
-      }
-    },
-    "Check Database" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "データベースを検査"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데이터베이스 확인"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检查数据库"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "檢查資料庫"
           }
         }
       }
@@ -1311,34 +1171,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "緊湊釋義"
-          }
-        }
-      }
-    },
-    "Content alignment" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コンテンツの配置"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "내용 정렬"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "内容对齐"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "內容對齊"
           }
         }
       }
@@ -1819,90 +1651,6 @@
         }
       }
     },
-    "Database check completed:\n%@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "データベースの検査が完了しました:\n%@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데이터베이스 확인 완료:\n%@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数据库检查完成：\n%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料庫檢查完成：\n%@"
-          }
-        }
-      }
-    },
-    "Database check error: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "データベースの検査でエラー: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데이터베이스 확인 오류: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数据库检查出错：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料庫檢查出錯：%@"
-          }
-        }
-      }
-    },
-    "Database check passed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "データベースの検査に合格しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데이터베이스 확인 통과"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "数据库检查通过"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "資料庫檢查透過"
-          }
-        }
-      }
-    },
     "Deck: %@" : {
       "localizations" : {
         "ja" : {
@@ -2285,34 +2033,6 @@
         }
       }
     },
-    "Deletes this profile's collection and credentials. You will need to sync or re-import after." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このプロファイルのコレクションと認証情報を削除します。その後、同期または再読み込みが必要です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 프로필의 컬렉션과 자격 증명을 삭제합니다. 이후 동기화하거나 다시 가져와야 합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除此配置文件的集合和凭据。之后需要重新同步或导入。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刪除此設定檔的集合和憑證。之後需要重新同步或匯入。"
-          }
-        }
-      }
-    },
     "Dictionaries" : {
       "localizations" : {
         "ja" : {
@@ -2425,62 +2145,6 @@
         }
       }
     },
-    "Disable Sync (Local Only)…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同期をオフ（ローカルのみ）…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동기화 끄기 (로컬 전용)…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停用同步（仅本地）…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停用同步（僅本地）…"
-          }
-        }
-      }
-    },
-    "Disable Sync?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同期をオフにしますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동기화를 끌까요?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停用同步？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停用同步？"
-          }
-        }
-      }
-    },
     "Disabled" : {
       "localizations" : {
         "ja" : {
@@ -2561,34 +2225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dojang"
-          }
-        }
-      }
-    },
-    "Each profile keeps its own collection, sync login, and review history. Switching applies immediately." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プロファイルごとにコレクション、同期のログイン、復習履歴が別々に保存されます。切り替えはすぐに反映されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "프로필마다 컬렉션, 동기화 로그인, 복습 기록이 따로 있습니다. 전환하면 바로 적용됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每个配置文件都有独立的集合、同步登录和复习记录。切换会立即生效。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "每個設定檔都有獨立的集合、同步登入和複習記錄。切換會立即生效。"
           }
         }
       }
@@ -2953,34 +2589,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "護眼"
-          }
-        }
-      }
-    },
-    "Files include the Anki collection, media, and per-profile sync state. Deleting only the profile leaves the files on disk; you can re-add the profile to recover." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ファイルには Anki のコレクション、メディア、プロファイルごとの同期状態が含まれます。プロファイルのみを削除した場合はファイルが残り、プロファイルを再追加すると復元できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "파일에는 Anki 컬렉션, 미디어, 프로필별 동기화 상태가 포함됩니다. 프로필만 삭제하면 파일은 기기에 남아 있으며, 프로필을 다시 추가하면 복구할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文件包括 Anki 集合、媒体和各配置文件的同步状态。仅删除配置文件会将文件保留在磁盘上；重新添加该配置文件即可恢复。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "檔案包括 Anki 集合、媒體和各設定檔的同步狀態。僅刪除設定檔會將檔案保留在磁碟上；重新新增該設定檔即可恢復。"
           }
         }
       }
@@ -3713,34 +3321,6 @@
         }
       }
     },
-    "Match toolbar to card background" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ツールバーをカードの背景に合わせる"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "도구 막대를 카드 배경에 맞추기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "工具栏与卡片背景一致"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "工具欄與卡片背景一致"
-          }
-        }
-      }
-    },
     "Meaning" : {
       "localizations" : {
         "ja" : {
@@ -4245,34 +3825,6 @@
         }
       }
     },
-    "Open links externally" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "リンクを外部で開く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "링크를 외부에서 열기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在外部打开链接"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在外部開啟連結"
-          }
-        }
-      }
-    },
     "Optional, silent reminders. Open Amgi at least every two weeks to prepare more words. Time-zone changes take effect next time you open the app." : {
       "localizations" : {
         "ja" : {
@@ -4605,90 +4157,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讀音字級"
-          }
-        }
-      }
-    },
-    "Reads books from your collection and turns words into cards." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "コレクション内の本を読み、単語をカードにします。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "컬렉션의 책을 읽고 단어를 카드로 만듭니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "阅读收藏中的书籍，并将单词制成卡片。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "閱讀收藏中的書籍，並將單字製成卡片。"
-          }
-        }
-      }
-    },
-    "Removes the server, credentials, and switches the app to local-only mode." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サーバーと認証情報を削除し、アプリをローカルのみのモードに切り替えます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "서버와 자격 증명을 삭제하고 앱을 로컬 전용 모드로 전환합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将移除服务器和凭据，并把应用切换为仅本地模式。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將移除伺服器和憑證，並把應用切換為僅本地模式。"
-          }
-        }
-      }
-    },
-    "Removes the stored credentials for this server. Your local collection is unaffected; you can sign in again at any time." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このサーバーの保存済み認証情報を削除します。ローカルのコレクションには影響せず、いつでも再ログインできます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 서버에 저장된 자격 증명을 삭제합니다. 로컬 컬렉션은 영향을 받지 않으며 언제든 다시 로그인할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除此服务器已保存的凭据。本地集合不受影响，你可以随时重新登录。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除此伺服器已儲存的憑證。本地集合不受影響，你可以隨時重新登入。"
           }
         }
       }
@@ -5309,34 +4777,6 @@
         }
       }
     },
-    "Show next review time" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次回の復習時期を表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다음 복습 시간 표시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示下次复习时间"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示下次複習時間"
-          }
-        }
-      }
-    },
     "Show percentage" : {
       "localizations" : {
         "ja" : {
@@ -5361,62 +4801,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示百分比"
-          }
-        }
-      }
-    },
-    "Show remaining counts" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "残りの枚数を表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "남은 개수 표시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示剩余数量"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示剩餘數量"
-          }
-        }
-      }
-    },
-    "Show simple cards in the app's style" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シンプルなカードをアプリのスタイルで表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "간단한 카드를 앱 스타일로 표시"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以应用样式显示简单卡片"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以 App 樣式顯示簡單卡片"
           }
         }
       }
@@ -5613,34 +4997,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "狀態"
-          }
-        }
-      }
-    },
-    "Stops syncing. Your local collection is unaffected." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同期を停止します。ローカルのコレクションには影響しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "동기화를 멈춥니다. 로컬 컬렉션은 영향을 받지 않습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止同步。本地集合不受影响。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止同步。本地集合不受影響。"
           }
         }
       }
@@ -5981,34 +5337,6 @@
         }
       }
     },
-    "This deletes the active profile's collection database, media, and stored credentials. Other profiles are unaffected. The action cannot be undone." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在のプロファイルのコレクションデータベース、メディア、保存済みの認証情報が削除されます。ほかのプロファイルには影響しません。この操作は取り消せません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "현재 프로필의 컬렉션 데이터베이스, 미디어, 저장된 자격 증명이 삭제됩니다. 다른 프로필은 영향을 받지 않습니다. 이 작업은 되돌릴 수 없습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这将删除当前配置文件的集合数据库、媒体和已保存的凭据。其他配置文件不受影响。此操作无法撤销。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這將刪除當前設定檔的集合資料庫、媒體和已儲存的憑證。其他設定檔不受影響。此操作無法復原。"
-          }
-        }
-      }
-    },
     "This is a modified version, with handwriting and a new layout. It is not the version its original authors publish." : {
       "localizations" : {
         "ja" : {
@@ -6341,34 +5669,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用者名稱"
-          }
-        }
-      }
-    },
-    "Verifies the integrity of your local Anki collection." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ローカルの Anki コレクションの整合性を確認します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "로컬 Anki 컬렉션의 무결성을 확인합니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "验证本地 Anki 集合的完整性。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "驗證本地 Anki 集合的完整性。"
           }
         }
       }

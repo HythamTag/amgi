@@ -36,7 +36,7 @@ public struct DeckPickerSheet: View {
                         onPick(deck)
                         dismiss()
                     } label: {
-                        Text(deck.name.replacingOccurrences(of: "::", with: " › "))
+                        Text(DeckInfo.path(of: deck.name))
                             .foregroundStyle(palette.textPrimary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }

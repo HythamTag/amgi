@@ -53,6 +53,8 @@ let project = Project(
                 // otherwise be omitted when extracting members of this static archive.
                 "OTHER_LDFLAGS": "$(inherited) -Wl,-force_load,$(BUILT_PRODUCTS_DIR)/AnkiClients.framework/AnkiClients",
                 "ASSETCATALOG_COMPILER_APPICON_NAME": "Dojang",
+                // Where the system draws by itself, such as in alerts, it takes this blue.
+                "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
                 "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]": "Handwritten DeepTeal Midnight Celadon Persimmon",
             ]) { _, value in value })
         ),

@@ -49,7 +49,6 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     private(set) var showsLinkedPage = false
     var bodyPaddingBottom = 16
     var paddingScript: String { "amgiSetBodyPaddingBottom(\(bodyPaddingBottom));" }
-    var openLinksExternally: Bool = true
     weak var currentWebView: WKWebView?
     private(set) var inkLayer: InkWebLayer?
     private var paperInkBottom = 0
@@ -302,13 +301,9 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
             decisionHandler(.cancel)
             return
         }
-        if openLinksExternally {
-            decisionHandler(.cancel)
-            DispatchQueue.main.async { self.openExternally(url) }
-        } else {
-            // Keep http/https inside WKWebView when external opening is disabled.
-            decisionHandler(.allow)
-        }
+        // Not in here, where it would take the place of the card.
+        decisionHandler(.cancel)
+        DispatchQueue.main.async { self.openExternally(url) }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -433,14 +428,6 @@ private extension CardWebViewCoordinator {
             ?? URL(string: href)
 
         guard let url = resolvedURL else { return }
-
-        let scheme = url.scheme?.lowercased()
-        let isWebLink = scheme == "http" || scheme == "https"
-
-        if isWebLink, !openLinksExternally {
-            currentWebView?.load(URLRequest(url: url))
-            return
-        }
 
         DispatchQueue.main.async { self.openExternally(url) }
     }

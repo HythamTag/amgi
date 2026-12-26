@@ -251,7 +251,7 @@ struct DeckDetailView: View {
     private var toolbarContent: some ToolbarContent {
         if !deck.isFiltered {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(L("New Card…"), systemImage: "square.and.pencil") { destination = .sheet(.addNote) }
+                Button { destination = .sheet(.addNote) } label: { BarLabel(L("New Card…"), systemImage: "square.and.pencil") }
                     .keyboardShortcut("n", modifiers: .command)
             }
         }

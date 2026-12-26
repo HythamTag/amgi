@@ -29,8 +29,6 @@ import SwiftUINavigation
 struct ReviewContent: View {
     @Bindable var session: ReviewSession
     let showRemainingDays: Bool
-    let autoMatchCardBackground: Bool
-    let openLinksExternally: Bool
     let cardContentAlignment: String
     let tapLookup: Bool
     var hasDictionary = false
@@ -56,6 +54,8 @@ struct ReviewContent: View {
     @State private var showsSlideSheet = false
     /// The card on screen has no slide.
     @State private var isSlideMissing = false
+    /// The card whose slide is looked for by hand.
+    @State private var searchedSlide: NoteID?
     @State private var isReadingDocument = false
     @State private var showsEarlier = false
     @State private var hasEarlier = false
@@ -80,7 +80,7 @@ struct ReviewContent: View {
     }
 
     private var matchesCard: Bool {
-        guard autoMatchCardBackground, session.startError == nil, showsCard,
+        guard session.startError == nil, showsCard,
               session.currentCardId != nil else { return false }
         if ink.placement != .card, case .native = session.resolvedMode { return false }
         return session.cardChromeColor != .clear
@@ -154,7 +154,10 @@ struct ReviewContent: View {
             }
             .cardChromeToolbar(session: session, enabled: matchesCard)
             .onChange(of: session.showAnswer, initial: true) { _, isShown in lookForWriting(isShown) }
-            .onChange(of: session.currentCardId) { showsEarlier = false }
+            .onChange(of: session.currentCardId) {
+                showsEarlier = false
+                searchedSlide = nil
+            }
             .modifier(StudyHelp(
                 session: session, isCompact: isCompact, showsEarlier: $showsEarlier, showsOverlay: $showsOverlay, missedSlide: $missedSlide,
                 earlier: { earlierAnswers }, overlay: { overlay }, missed: { missedSheet($0) }, slide: { missedSlidePanel($0) },
@@ -206,13 +209,14 @@ private extension ReviewContent {
     /// The card stays the first child in both layouts, so that the slide never
     /// rebuilds its web view.
     var cardAndSlide: some View {
-        let isLine = showsSlide && isSlideMissing && !(showsEarlier && !isCompact)
-        let isBeside = isWide && !isLine
+        let looksForSlide = searchedSlide != nil && searchedSlide == session.currentNote?.id
+        // A card without a slide has all the room.
+        let isAlone = isSlideMissing && !looksForSlide
+        let isBeside = isWide && !(showsSlide && isAlone && !(showsEarlier && !isCompact))
         let layout = isBeside ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         return layout {
             ReviewCardArea(
                 session: session,
-                openLinksExternally: openLinksExternally,
                 cardContentAlignment: cardContentAlignment,
                 tapLookup: tapLookup,
                 showNextReviewTime: showNextReviewTime,
@@ -225,8 +229,13 @@ private extension ReviewContent {
                 palette.separator.frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
                 earlierAnswers.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if showsSlide {
-                palette.separator.frame(width: isBeside ? 1 : nil, height: isBeside ? nil : 1)
-                slide(isRevealed: session.showAnswer, isMissing: $isSlideMissing) { $keepsSlide.withLock { $0 = false } }
+                if !isAlone { palette.separator.frame(width: isBeside ? 1 : nil, height: isBeside ? nil : 1) }
+                slide(
+                    isRevealed: session.showAnswer || looksForSlide,
+                    isMissing: Binding(get: { isAlone }, set: { isSlideMissing = $0 })
+                ) {
+                    if looksForSlide, isSlideMissing { searchedSlide = nil } else { $keepsSlide.withLock { $0 = false } }
+                }
             }
         }
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide = $0 }
@@ -236,7 +245,7 @@ private extension ReviewContent {
     func slide(isRevealed: Bool, isMissing: Binding<Bool>? = nil, onClose: @escaping () -> Void) -> some View {
         if let cardSlides, let note = session.currentNote?.id {
             cardSlides.panel(note: note, isRevealed: isRevealed, isCovering: $isReadingDocument, isMissing: isMissing, onClose: onClose)
-                .frame(maxWidth: .infinity, maxHeight: isMissing?.wrappedValue == true ? nil : .infinity)
+                .frame(maxWidth: .infinity, maxHeight: isMissing?.wrappedValue == true ? 0 : .infinity)
         }
     }
 
@@ -296,11 +305,24 @@ private extension ReviewContent {
         }
     }
 
+    @ViewBuilder
     var slideButton: some View {
-        Toggle(L("Slide"), systemImage: "doc.text.image", isOn: Binding(
-            get: { keepsSlide }, set: { new in $keepsSlide.withLock { $0 = new } }
-        ))
-        .accessibilityIdentifier("review.slide")
+        if showsSlide, isSlideMissing, searchedSlide == nil || searchedSlide != session.currentNote?.id {
+            Menu {
+                Section(L("No Slide for This Card")) {
+                    Button(L("Look for It Myself"), systemImage: "doc.text.magnifyingglass") { searchedSlide = session.currentNote?.id }
+                    Button(L("Hide the Slides"), systemImage: "eye.slash") { $keepsSlide.withLock { $0 = false } }
+                }
+            } label: {
+                Label(L("Slide"), systemImage: "doc.questionmark")
+            }
+            .accessibilityIdentifier("review.slide")
+        } else {
+            Toggle(L("Slide"), systemImage: "doc.text.image", isOn: Binding(
+                get: { keepsSlide }, set: { new in $keepsSlide.withLock { $0 = new } }
+            ))
+            .accessibilityIdentifier("review.slide")
+        }
     }
 }
 
@@ -688,8 +710,6 @@ private struct ReviewFinishedView: View {
     ReviewContent(
         session: .preview(showAnswer: false),
         showRemainingDays: true,
-        autoMatchCardBackground: false,
-        openLinksExternally: true,
         cardContentAlignment: CardWebViewContentAlignment.center.rawValue,
         tapLookup: true,
         showNextReviewTime: true,
@@ -702,8 +722,6 @@ private struct ReviewFinishedView: View {
     ReviewContent(
         session: .preview(showAnswer: true),
         showRemainingDays: true,
-        autoMatchCardBackground: false,
-        openLinksExternally: true,
         cardContentAlignment: CardWebViewContentAlignment.center.rawValue,
         tapLookup: true,
         showNextReviewTime: true,
@@ -716,8 +734,6 @@ private struct ReviewFinishedView: View {
     ReviewContent(
         session: .preview(isFinished: true),
         showRemainingDays: true,
-        autoMatchCardBackground: false,
-        openLinksExternally: true,
         cardContentAlignment: CardWebViewContentAlignment.center.rawValue,
         tapLookup: true,
         showNextReviewTime: true,

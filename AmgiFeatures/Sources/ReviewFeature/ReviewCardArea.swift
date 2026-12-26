@@ -32,7 +32,6 @@ import UIKit
 /// audio player, which is only relevant here.
 struct ReviewCardArea: View {
     let session: ReviewSession
-    let openLinksExternally: Bool
     let cardContentAlignment: String
     let tapLookup: Bool
     let showNextReviewTime: Bool
@@ -242,7 +241,6 @@ struct ReviewCardArea: View {
                     stopAudioRequestID: session.stopAudioRequestID,
                     replayMode: !isBack ? .question
                         : session.options.replaysQuestionWithAnswer ? .answerWithQuestion : .answerOnly,
-                    openLinksExternally: openLinksExternally,
                     lookupPopupEnabled: tapLookup && !session.requiresTypedAnswerInput,
                     dictionaryScanLength: dictionaryScanLength,
                     lookupHighlight: lookupHighlight,

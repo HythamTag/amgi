@@ -21,16 +21,16 @@ struct MaintenanceView: View {
             Section {
                 Button { Task { await model.checkDatabase() } } label: {
                     HStack {
-                        Text("Check Database", bundle: .module)
+                        Text("Check My Cards", bundle: .module)
                         Spacer()
                         if model.isChecking { ProgressView() }
                     }
                 }
                 .disabled(model.isChecking || model.isResetting)
             } header: {
-                Text(L("Collection"))
+                Text(L("Cards"))
             } footer: {
-                Text(L("Verifies the integrity of your local Anki collection."))
+                Text(L("Looks for damage in the file that holds your cards, and repairs it where it can."))
             }
 
             Section {
@@ -40,7 +40,7 @@ struct MaintenanceView: View {
                 }
                 .disabled(model.isChecking || model.isResetting)
             } footer: {
-                Text(L("Deletes this profile's collection and credentials. You will need to sync or re-import after."))
+                Text(L("Deletes the cards of this profile and signs it out of syncing. Only what was synced or saved in a backup can come back."))
             }
 
             if !model.statusMessage.isEmpty {
@@ -63,7 +63,7 @@ struct MaintenanceView: View {
             Button(L("Reset"), role: .destructive) { Task { await model.resetEverything(for: profileID) } }
             Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
-            Text("This deletes the active profile's collection database, media, and stored credentials. Other profiles are unaffected. The action cannot be undone.", bundle: .module)
+            Text("All cards of this profile are deleted, with their pictures, sounds and reviews. Other profiles stay as they are. This cannot be undone.", bundle: .module)
         }
     }
 }

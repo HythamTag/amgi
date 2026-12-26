@@ -122,7 +122,7 @@ struct DeckTile<Place: Hashable, Items: View>: View {
                     .foregroundStyle(palette.textTertiary)
                     .frame(width: 44, height: 44)
                     .contentShape(.rect)
-                    .accessibilityLabel(L("More for “\(deck.name)”"))
+                    .accessibilityLabel(L("More for “\(deck.title)”"))
             }
             .accessibilityIdentifier("deck.more.\(deck.name)")
         }
@@ -131,7 +131,7 @@ struct DeckTile<Place: Hashable, Items: View>: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-            Text(deck.name)
+            Text(deck.title)
                 .amgiFont(.bodyEmphasis)
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(2)

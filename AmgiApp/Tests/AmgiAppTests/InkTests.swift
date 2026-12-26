@@ -336,8 +336,8 @@ struct InkScreenTests {
         let session = ReviewSession.preview(showAnswer: true, front: question, back: question + answer)
         session.currentQueuedCard = QueuedReviewCard.preview(cardId: CardID(1), noteId: NoteID(1), ord: 0)
         let host = UIHostingController(rootView: ReviewContent(
-            session: session, showRemainingDays: true, autoMatchCardBackground: false,
-            openLinksExternally: true, cardContentAlignment: "center", tapLookup: false,
+            session: session, showRemainingDays: true,
+            cardContentAlignment: "center", tapLookup: false,
             showNextReviewTime: true, destination: .constant(nil), onDismiss: {}
         ))
         let window = try show(host, size: size)

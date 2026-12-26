@@ -247,7 +247,7 @@ package final class SyncCoordinator {
 
         guard admit() else { return }
         isAutomatic = false
-        let label = direction == .upload ? L("Uploading collection") : L("Downloading collection")
+        let label = direction == .upload ? L("Sending your cards") : L("Getting your cards")
         state = .syncing(message: label)
         if direction == .upload {
             appendLog("Full sync started: upload")
@@ -428,7 +428,7 @@ private extension SyncCoordinator {
             return
         }
         appendLog("Collection synced; media sync failed: \(mediaFailure)", level: .error)
-        state = isAutomatic ? .success(summary) : .error(L("Collection synced, but media failed: \(mediaFailure)"))
+        state = isAutomatic ? .success(summary) : .error(L("The cards are synced, but not all pictures and sounds: \(mediaFailure)"))
     }
 
     static func mediaProgressMessage(_ progress: MediaSyncProgress?) -> String {

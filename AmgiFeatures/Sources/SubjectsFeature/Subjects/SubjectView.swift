@@ -483,21 +483,18 @@ package struct SubjectView: View {
             .padding(.horizontal, AmgiSpacing.md)
             .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.inset))
         } else {
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: FileTile<EmptyView>.width), spacing: AmgiSpacing.xl, alignment: .top)],
-                alignment: .leading, spacing: AmgiSpacing.xl
-            ) {
-                ForEach(files) { tile($0) }
-            }
+            TileShelf(files: files) { file, height, onHeight in tile(file, height: height, onHeight: onHeight) }
         }
     }
 
-    private func tile(_ file: SubjectFile) -> some View {
+    private func tile(
+        _ file: SubjectFile, height: CGFloat = TileSize.height, onHeight: @escaping (CGFloat) -> Void = { _ in }
+    ) -> some View {
         let writing = files.writing(on: file, of: subject)
         let index = writing.loadIndex()
         return FileTile(
             file: file, folder: writing, page: index.lastPage, detail: detail(of: file, index), cover: file.kind == .pages ? index.notebook?.cover ?? .blue : nil,
-            isRow: isNarrow, onOpen: { show(file) }
+            isRow: isNarrow, height: height, onHeight: onHeight, onOpen: { show(file) }
         ) {
             items(of: file)
         }

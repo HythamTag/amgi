@@ -30,7 +30,6 @@ struct CardWebView {
     let stopAudioRequestID: Int
     let replayMode: CardWebViewReplayMode
     let showInlineAudioReplayButtons: Bool
-    let openLinksExternally: Bool
     let lookupPopupEnabled: Bool
     let dictionaryScanLength: Int
     let lookupHighlight: LookupHighlight
@@ -54,7 +53,6 @@ struct CardWebView {
         stopAudioRequestID: Int = 0,
         replayMode: CardWebViewReplayMode = .question,
         showInlineAudioReplayButtons: Bool = true,
-        openLinksExternally: Bool = true,
         lookupPopupEnabled: Bool = false,
         dictionaryScanLength: Int = 16,
         lookupHighlight: LookupHighlight = LookupHighlight(),
@@ -77,7 +75,6 @@ struct CardWebView {
         self.stopAudioRequestID = stopAudioRequestID
         self.replayMode = replayMode
         self.showInlineAudioReplayButtons = showInlineAudioReplayButtons
-        self.openLinksExternally = openLinksExternally
         self.lookupPopupEnabled = lookupPopupEnabled
         self.dictionaryScanLength = dictionaryScanLength
         self.lookupHighlight = lookupHighlight
@@ -166,7 +163,6 @@ struct CardWebView {
         let contentSignature = "\(autoplayEnabled)|\(isAnswerSide)|\(lookupPopupEnabled)|\(dictionaryScanLength)|\(replayMode.rawValue)|\(cardOrdinal)|\(alignTop)|\(showInlineAudioReplayButtons)|\(cardCSS.hashValue)|\(html.hashValue)|\(prefetchHTML?.hashValue ?? 0)"
 
         // Bookkeeping that has to track every render, expensive or not.
-        coordinator.openLinksExternally = openLinksExternally
         coordinator.onLookupRequested = onLookupRequested
         coordinator.currentWebView = webView
         webView.overrideUserInterfaceStyle = isDarkMode ? .dark : .light

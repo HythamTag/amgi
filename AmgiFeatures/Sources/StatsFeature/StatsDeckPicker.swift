@@ -20,11 +20,11 @@ struct StatsDeckPicker: View {
         NavigationStack {
             List {
                 if searchText.isEmpty {
-                    row(L("Whole Collection"), level: 0, isSelected: selection == nil) { selection = nil }
+                    row(L("All Decks"), level: 0, isSelected: selection == nil) { selection = nil }
                 }
                 ForEach(matches) { deck in
                     row(
-                        searchText.isEmpty ? deck.shortName : deck.name.replacingOccurrences(of: "::", with: " › "),
+                        searchText.isEmpty ? deck.title : DeckInfo.path(of: deck.name),
                         level: searchText.isEmpty ? deck.level : 0,
                         isSelected: selection?.id == deck.id
                     ) { selection = deck }
@@ -72,6 +72,5 @@ struct StatsDeckPicker: View {
 
 extension DeckInfo {
     /// The deck's own name, without its parents.
-    var shortName: String { name.components(separatedBy: "::").last ?? name }
     var level: Int { name.components(separatedBy: "::").count - 1 }
 }

@@ -9,8 +9,11 @@ import Theme
 extension View {
     /// A system grouped list in the app's theme. On a wide window the rows
     /// keep a readable width instead of stretching across the screen.
-    public func groupedPage() -> some View {
-        modifier(GroupedPageModifier())
+    ///
+    /// Below a large title the rows begin where the title does:
+    /// `groupedPage(isLeading: true)`.
+    public func groupedPage(isLeading: Bool = false) -> some View {
+        modifier(GroupedPageModifier(isLeading: isLeading))
     }
 
     /// Row background for the sections of a `groupedPage()`.
@@ -20,6 +23,7 @@ extension View {
 }
 
 private struct GroupedPageModifier: ViewModifier {
+    let isLeading: Bool
     @Environment(\.palette) private var palette
     @State private var width: CGFloat = 0
     private let readableWidth: CGFloat = 720
@@ -29,16 +33,18 @@ private struct GroupedPageModifier: ViewModifier {
             #if os(iOS)
             .listStyle(.insetGrouped)
             #endif
-            .contentMargins(.horizontal, margin, for: .scrollContent)
+            .contentMargins(.leading, margins?.leading, for: .scrollContent)
+            .contentMargins(.trailing, margins?.trailing, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .background(palette.background)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     /// `nil` keeps the system's own margin.
-    private var margin: CGFloat? {
-        let extra = (width - readableWidth) / 2
-        return extra > AmgiSpacing.xl ? extra : nil
+    private var margins: (leading: CGFloat, trailing: CGFloat)? {
+        let extra = width - readableWidth
+        guard extra > 2 * AmgiSpacing.xl else { return nil }
+        return isLeading ? (AmgiSpacing.xl, extra - AmgiSpacing.xl) : (extra / 2, extra / 2)
     }
 }
 

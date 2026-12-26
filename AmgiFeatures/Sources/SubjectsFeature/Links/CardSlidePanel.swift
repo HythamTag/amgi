@@ -160,7 +160,8 @@ private struct CardSlidePanel: View {
     var body: some View {
         VStack(spacing: 0) {
             if isMissing?.wrappedValue == true {
-                missingLine
+                // With nothing in it, it might not look for the next slide.
+                Color.clear.frame(height: 0)
             } else {
                 bar
                 Divider()
@@ -193,24 +194,6 @@ private struct CardSlidePanel: View {
         case .page, .guesses: true
         case .noSlide, .unknown, .noFolder: false
         }
-    }
-
-    /// One line instead of half a screen with nothing in it.
-    private var missingLine: some View {
-        HStack(spacing: AmgiSpacing.lg) {
-            Text("No slide for this card", bundle: .module)
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
-            Spacer(minLength: 0)
-            documentsMenu
-            Button(L("Close"), systemImage: "xmark", action: onClose)
-                .labelStyle(.iconOnly)
-                .frame(minWidth: 44, minHeight: 44)
-        }
-        .padding(.horizontal, AmgiSpacing.lg)
-        .background(palette.surface)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("slide.missing")
     }
 
     private var bar: some View {

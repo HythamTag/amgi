@@ -132,7 +132,7 @@ private struct DeckName: View {
     var body: some View {
         let path = deck.name.components(separatedBy: "::")
         VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-            Text(path.last ?? deck.name)
+            Text(deck.title)
             if showsPath, path.count > 1 {
                 Text(path.dropLast().joined(separator: " › "))
                     .amgiFont(.caption)
