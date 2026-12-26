@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import SwiftUI
 import Theme
 

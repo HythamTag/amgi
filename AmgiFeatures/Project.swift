@@ -196,6 +196,7 @@ let project = AmgiModule.project(
             dependencies: [
                 .target(name: "AppCore"),
                 .target(name: "AppShared"),
+                .target(name: "Handwriting"),
                 .target(name: "ReviewCore"),
                 .target(name: "BrowseFeature"),
                 .target(name: "TemplatesFeature"),

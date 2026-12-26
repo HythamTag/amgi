@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import PencilKit
 import SwiftUI
 import Theme
@@ -152,6 +153,7 @@ struct SummarySheet: View {
                 }
             }
         }
+        .penBar(document.tools, isShown: model.side == .written)
         // A stroke of the pen near the edge must not throw it away.
         .interactiveDismissDisabled(!model.isEmpty)
         .task { picture = await document.picture(page: model.piece.page, rect: model.piece.rect) }

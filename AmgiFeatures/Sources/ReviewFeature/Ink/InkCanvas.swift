@@ -4,6 +4,7 @@
 //
 
 import AppShared
+import Handwriting
 import PencilKit
 import SwiftUI
 import UIKit
@@ -15,10 +16,12 @@ import UIKit
 final class InkCanvasView: PKCanvasView {
     private let history = UndoManager()
     var onWindowChange: (() -> Void)?
+    var onNewHistory: (() -> Void)?
 
     override var undoManager: UndoManager? { history }
 
-    // The canvas is the first responder for the pens only.
+    // The lasso makes the canvas the first responder. That is no reason for a
+    // keyboard.
     private let noKeyboard = UIView()
     override var inputView: UIView? { noKeyboard }
 
@@ -31,6 +34,7 @@ final class InkCanvasView: PKCanvasView {
     func startOver(with newDrawing: PKDrawing) {
         drawing = newDrawing
         history.removeAllActions()
+        onNewHistory?()
     }
 
     /// A change by the app that the user can take back.
@@ -77,8 +81,9 @@ final class InkCanvasDriver: NSObject {
         canvas.contentInsetAdjustmentBehavior = .never
         canvas.accessibilityIdentifier = surface == .page ? "review.ink.page" : "review.ink.card"
         canvas.delegate = self
-        canvas.onWindowChange = { [weak self] in self?.updatePalette() }
-        ink.picker.addObserver(canvas)
+        canvas.onWindowChange = { [weak self] in self?.activate() }
+        canvas.onNewHistory = { [weak ink] in ink?.tools.lookAtHistory() }
+        ink.tools.attach(canvas)
     }
 
     func apply(_ state: InkCanvasState) {
@@ -89,10 +94,9 @@ final class InkCanvasDriver: NSObject {
         canvas.overrideUserInterfaceStyle = state.style
         canvas.isHidden = !state.isVisible
         if old?.generation != state.generation { reload() }
-        guard old?.showsPalette != state.showsPalette || old?.style != state.style else { return }
-        // SwiftUI is in the middle of an update here. Who gets the keyboard can
-        // only change after it: before, both would wait for each other.
-        Task { [weak self] in self?.updatePalette() }
+        guard old?.isVisible != state.isVisible || old?.style != state.style else { return }
+        // SwiftUI is in the middle of an update here.
+        Task { [weak self] in self?.activate() }
     }
 
     private func reload() {
@@ -107,29 +111,22 @@ final class InkCanvasDriver: NSObject {
         onInkChange?(true)
     }
 
-    /// The system shows the palette for the first responder only.
-    private func updatePalette() {
-        guard let applied, canvas.window != nil else { return }
-        if applied.showsPalette { ink.picker.colorUserInterfaceStyle = applied.style }
-        ink.picker.setVisible(applied.showsPalette, forFirstResponder: canvas)
-        if applied.showsPalette {
-            ink.activate(canvas)
-            canvas.becomeFirstResponder()
-        } else if canvas.isFirstResponder {
-            canvas.resignFirstResponder()
-        }
+    /// The pens write here now.
+    private func activate() {
+        guard applied?.isVisible == true, canvas.window != nil else { return }
+        ink.activate(canvas)
     }
 }
 
 extension InkCanvasDriver: PKCanvasViewDelegate {
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         isWriting = true
-        // A text field may have taken the palette away in between.
-        if applied?.showsPalette == true, !canvas.isFirstResponder { updatePalette() }
+        ink.tools.began(on: canvas)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         isWriting = false
+        ink.tools.ended()
         ink.strokeEnded(on: canvas)
         onWritingEnd?()
     }

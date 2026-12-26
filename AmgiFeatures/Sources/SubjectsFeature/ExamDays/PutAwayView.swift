@@ -76,7 +76,7 @@ struct PutAwayRow: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Section {
+        RowGroup {
             HStack(spacing: AmgiSpacing.md) {
                 Label(L("This folder is put away. No cards come from it."), systemImage: "archivebox")
                     .foregroundStyle(palette.textSecondary)
@@ -86,6 +86,5 @@ struct PutAwayRow: View {
                     .buttonBorderShape(.capsule)
             }
         }
-        .groupedRows()
     }
 }

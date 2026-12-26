@@ -24,7 +24,7 @@ final class PhoneTourUITests: TourCase {
         let folder = app.descendants(matching: .any)["home.folder.Reinforcement Learning"].firstMatch
         tap(folder)
         shot("phone-5-folder", settle: 2)
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         shot("phone-6-slides", settle: 3)
         tap(app.buttons["subjects.document.menu"].firstMatch)

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Handwriting
 import SwiftUI
 import Theme
 import UI

@@ -149,6 +149,14 @@ struct SubjectFiles: Sendable {
         return (try? JSONDecoder().decode(SubjectSettings.self, from: data)) ?? .init()
     }
 
+    /// Settings that can't be read may still be worth something.
+    func canChangeSettings(of subject: Subject) -> Bool {
+        guard let data = try? Data(contentsOf: subject.url.appending(path: Self.settingsFile)) else {
+            return !FileManager.default.fileExists(atPath: subject.url.appending(path: Self.settingsFile).path(percentEncoded: false))
+        }
+        return (try? JSONDecoder().decode(SubjectSettings.self, from: data)) != nil
+    }
+
     func save(_ settings: SubjectSettings, of subject: Subject) throws {
         let data = try JSONEncoder().encode(settings)
         try data.write(to: subject.url.appending(path: Self.settingsFile), options: .atomic)

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Handwriting
 import Observation
 import PencilKit
 import Theme

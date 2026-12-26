@@ -25,19 +25,12 @@ struct TodayPanel: View {
 
     var body: some View {
         let today = StudyDay.today()
-        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
-            HStack {
-                Text("Today", bundle: .module)
-                    .amgiFont(.cardTitle)
-                    .foregroundStyle(palette.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
+        VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
+            HomeTitle(title: L("Today")) {
                 Button(L("See the Week"), action: onPlan)
-                    .amgiFont(.bodyEmphasis)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("home.week")
             }
-            .padding(.horizontal, AmgiSpacing.sm)
             LeftOverBanner(plan: store.plan, today: today)
             VStack(spacing: 0) {
                 ForEach(store.plan.plan.tasks(on: today)) { task in
@@ -54,15 +47,14 @@ struct TodayPanel: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("home.task")
             }
-            Spacer(minLength: 0)
+            // The signs stand below the title, not the space around them.
+            .padding(.leading, -AmgiSpacing.md)
         }
-        .padding(AmgiSpacing.md)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.hero))
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .sheet(item: $changing) { TaskSheet(store: store, numbers: numbers, draft: $0) }
     }
 
-    private var divider: some View { Divider().padding(.leading, 44 + AmgiSpacing.xs) }
+    private var divider: some View { Divider().padding(.leading, AmgiSpacing.md) }
 
     /// The symbol stands where the circle of the other things is.
     private func row(_ symbol: String, _ colour: Color, @ViewBuilder words: () -> some View) -> some View {
@@ -74,7 +66,7 @@ struct TodayPanel: View {
                 .accessibilityHidden(true)
             words()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
         .contentShape(.rect)
     }
 
@@ -92,14 +84,23 @@ struct TodayPanel: View {
             row("rectangle.stack", palette.textSecondary) { ProgressView() }
         } else if let next = model.due.first {
             row("rectangle.stack", palette.accent) {
-                lines(L("Study \(model.cards) cards"), detail)
+                lines(L("\(model.cards) cards"), detail)
                     .accessibilityIdentifier("home.today")
                 Spacer(minLength: 0)
                 if model.due.count > 1 { choice }
-                Button(L("Start")) { onStudy(next.id) }
-                    .buttonStyle(.amgiProminent)
-                    .accessibilityLabel(L("Study \(next.name)"))
-                    .accessibilityIdentifier("home.study")
+                Button { onStudy(next.id) } label: {
+                    Text("Start", bundle: .module)
+                        .amgiFont(.bodyEmphasis)
+                        .foregroundStyle(palette.accent)
+                        .padding(.horizontal, AmgiSpacing.lg)
+                        .frame(minHeight: 36)
+                        .background(palette.accentSoft, in: .capsule)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.pressScale)
+                .accessibilityLabel(L("Study \(next.name)"))
+                .accessibilityIdentifier("home.study")
             }
             .buttonBorderShape(.capsule)
         } else {

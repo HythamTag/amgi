@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import PencilKit
 import SwiftUI
 import Theme
@@ -72,6 +73,7 @@ struct DraftCover: View {
             Divider()
             DraftSheet(model: model, draft: draft)
         }
+        .penBar(model.tools)
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
     }

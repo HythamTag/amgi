@@ -71,12 +71,33 @@ class TourCase: XCTestCase {
         tap(app.buttons[deck].firstMatch)
     }
 
+    /// Words that a web view shows: how long they take, and that they come.
+    func waitForWords(_ words: String? = nil, _ name: String) {
+        let texts = app.webViews.staticTexts
+        let text = (words.map { texts.matching(NSPredicate(format: "label CONTAINS %@", $0)) } ?? texts).firstMatch
+        let start = Date.now
+        XCTAssertTrue(text.waitForExistence(timeout: 20), "No words: \(name)")
+        print("WORDS \(name) after \(Date.now.timeIntervalSince(start).formatted(.number.precision(.fractionLength(1)))) s")
+    }
+
     func tap(_ element: XCUIElement) {
         guard element.waitForExistence(timeout: 10), element.isHittable else {
             XCTFail("Cannot tap \(element)")
             return
         }
         element.tap()
+    }
+
+    /// A file of the open folder.
+    func openFile(_ name: String) { tapBelow(app.buttons["file.\(name)"].firstMatch) }
+
+    /// Something of a long page, which can be further down.
+    func tapBelow(_ element: XCUIElement) {
+        for _ in 0..<4 {
+            if element.waitForExistence(timeout: 4), element.isHittable { break }
+            app.swipeUp()
+        }
+        tap(element)
     }
 
     /// The button of the sheet on top, when the page below has the same one.

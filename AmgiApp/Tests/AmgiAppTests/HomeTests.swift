@@ -1,4 +1,5 @@
 import AnkiClients
+import SwiftUI
 import AnkiKit
 import AppCore
 import AppShared
@@ -8,6 +9,7 @@ import PencilKit
 import Testing
 import Theme
 @testable import DecksFeature
+@testable import Handwriting
 @testable import SubjectsFeature
 
 @MainActor
@@ -178,8 +180,65 @@ struct HomeTests {
         _ = try store.files.createNotebook("Week 1", in: folders[0])
         let inside = FolderInside(folders[0], in: store)
         #expect(inside.documents == 3 && inside.notebooks == 1)
-        #expect(inside.first.map(\.file.name) == ["1 Start", "2 More"])
         #expect(inside.text == "3 PDFs, 1 notebook")
+    }
+
+    @Test(arguments: [(4, "Good morning"), (11, "Good morning"), (12, "Good afternoon"), (16, "Good afternoon"), (17, "Good evening"), (2, "Good evening")])
+    func theGreetingFitsTheHour(hour: Int, words: String) throws {
+        let calendar = Calendar.current
+        let time = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 10, hour: hour, minute: 30)))
+        #expect(HomeHead.greeting(at: time, calendar: calendar) == words)
+    }
+
+    /// No two folders look the same, and each one keeps its colour.
+    @Test func everyFolderGetsItsOwnColour() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        for name in ["A", "B", "C"] { _ = try store.files.create(name) }
+        store.load()
+        let tints = store.subjects.map { store.tint(of: $0) }
+        #expect(Set(tints).count == 3)
+
+        let first = try #require(store.subjects.first)
+        store.delete(first)
+        store.load()
+        #expect(store.subjects.map { store.tint(of: $0) } == Array(tints.dropFirst()))
+        store.startNew()
+        store.nameField = "D"
+        let new = try #require(store.saveName(.new))
+        #expect(store.tint(of: new) == tints[0])
+    }
+
+    /// Settings that this version can't read are not written over.
+    @Test func aColourDoesNotReplaceDamagedSettings() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try store.files.create("A")
+        let file = folder.url.appending(path: "subject.json")
+        try Data("?".utf8).write(to: file)
+        store.load()
+        #expect(store.settings(of: folder).colorName != nil)
+        #expect(try Data(contentsOf: file) == Data("?".utf8))
+    }
+
+    @Test func aFolderKeepsItsPicture() {
+        #expect(CoverArt.Kind("Robotics III") == CoverArt.Kind("robotics iii"))
+        let size = CGSize(width: 158, height: 204)
+        for kind in CoverArt.Kind.allCases {
+            let lines = CoverArt.lines(kind, in: size).boundingRect
+            #expect(lines.width > 60 && lines.height > 60, "\(kind)")
+        }
+    }
+
+    @Test func aNotebookKnowsHowManyPagesItHas() async throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try store.files.create("RL")
+        let file = try store.files.createNotebook("Week 1", in: folder)
+        let writing = store.files.writing(on: file, of: folder)
+        #expect(await PageRenderer().pageCount(of: file, in: writing) == 1)
+        let board = try store.files.createNotebook("Ideas", .board(), in: folder)
+        #expect(await PageRenderer().pageCount(of: board, in: store.files.writing(on: board, of: folder)) == nil)
     }
 
     @Test func theDaysAwayAreThoseWithoutAnswers() {

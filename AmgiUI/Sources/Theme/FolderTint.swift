@@ -18,14 +18,14 @@ public enum FolderTint: String, CaseIterable, Identifiable, Sendable {
 
     private var hex: (light: String, dark: String) {
         switch self {
-        case .blue: ("#2F6FE0", "#5B92F2")
-        case .purple: ("#8E5BD6", "#AB82E8")
-        case .pink: ("#CF4A8C", "#E673AB")
-        case .red: ("#C93C37", "#EB6A64")
-        case .orange: ("#B8620B", "#E8953F")
-        case .green: ("#2C8443", "#56B870")
-        case .teal: ("#0F7F88", "#3FB4BE")
-        case .gray: ("#636366", "#98989D")
+        case .blue: ("#2F5BB8", "#7FA2EE")
+        case .purple: ("#7A4A91", "#BB91D0")
+        case .pink: ("#B24470", "#E588AC")
+        case .red: ("#B4472F", "#E5866E")
+        case .orange: ("#A0601A", "#E0A458")
+        case .green: ("#2F7350", "#6FBA91")
+        case .teal: ("#1C6C77", "#61B5C0")
+        case .gray: ("#625E57", "#A8A297")
         }
     }
 }

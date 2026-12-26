@@ -15,6 +15,7 @@ import AnkiClients
 import AnkiKit
 import Dependencies
 import BrowseFeature
+import Handwriting
 import TemplatesFeature
 import Sharing
 import ReviewCore
@@ -90,6 +91,10 @@ struct ReviewCardArea: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .overlay(alignment: .bottom) {
+            if ink.showsPens { InkBar(ink: ink).transition(AmgiMotion.slide(from: .bottom)) }
+        }
+        .animation(AmgiMotion.standard, value: ink.showsPens)
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide = $0 }
         .animation(AmgiMotion.quick, value: session.showAnswer)
         .onChange(of: inkPosition, initial: true) { _, position in ink.move(to: position, rating: session.tappedRating) }
@@ -133,8 +138,8 @@ struct ReviewCardArea: View {
             .contentMargins(.bottom, controlsHeight, for: .scrollContent)
             .overlay(alignment: .bottom) {
                 controls
-                    // The system palette floats above the bottom edge.
-                    .padding(.bottom, ink.showsPalette ? InkModel.paletteHeight : 0)
+                    // The pens lie below them.
+                    .padding(.bottom, ink.showsPens ? WritingTools.barHeight - AmgiSpacing.xl : 0)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { height in
                         controlsHeight = height
                     }

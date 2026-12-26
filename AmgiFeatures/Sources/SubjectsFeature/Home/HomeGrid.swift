@@ -11,6 +11,8 @@ struct HomeGrid<Content: View>: View {
     let isList: Bool
     /// Of a tile, at least.
     let width: CGFloat
+    /// Books are all of one size. Papers take the room there is.
+    var isFixed = false
     @ViewBuilder let content: Content
 
     @Environment(\.palette) private var palette
@@ -20,7 +22,10 @@ struct HomeGrid<Content: View>: View {
             VStack(spacing: 0) { content }
                 .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.inset))
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: AmgiSpacing.lg, alignment: .top)], spacing: AmgiSpacing.lg) { content }
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: width, maximum: isFixed ? width : .infinity), spacing: AmgiSpacing.xl, alignment: .topLeading)],
+                alignment: .leading, spacing: AmgiSpacing.xl
+            ) { content }
         }
     }
 }

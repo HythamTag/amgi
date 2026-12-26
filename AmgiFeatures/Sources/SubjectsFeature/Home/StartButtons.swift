@@ -6,32 +6,38 @@
 import SwiftUI
 import Theme
 
-/// Everything that someone can begin, in words. It asks for the folder when
-/// there are several.
+/// Everything that someone can begin. It asks for the folder when there are
+/// several.
 struct StartButtons: View {
     let store: FolderStore
-    let isWide: Bool
     let onNote: () -> Void
     let onNew: (FolderStore.Wish.Kind, Subject) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        // All in one row, or two rows without a hole in the middle.
-        let count = typeSize.isAccessibilitySize ? 2 : isWide ? 5 : 3
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: AmgiSpacing.md), count: count), spacing: AmgiSpacing.md) {
-            Button(action: onNote) { StartTile(title: L("Quick Note"), symbol: "square.and.pencil", tint: FolderTint.orange) }
-                .accessibilityIdentifier("home.quick")
-            tile(L("Add Lecture"), "doc.badge.plus", .red, .documents)
-            tile(NotebookKind.pages.newTitle, NotebookKind.pages.symbol, .blue, .notebook(.pages))
-            tile(NotebookKind.map.newTitle, NotebookKind.map.symbol, .green, .notebook(.map))
-            tile(NotebookKind.board.newTitle, NotebookKind.board.symbol, .purple, .notebook(.board))
+        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            HomeTitle(title: L("New"))
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: AmgiSpacing.xs, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 5),
+                spacing: AmgiSpacing.lg
+            ) {
+                Button(action: onNote) { StartTile(title: L("Quick Note"), picture: .note) }
+                    .accessibilityIdentifier("home.quick")
+                tile(L("Add Lecture"), .lecture, "doc.badge.plus", .documents)
+                tile(L("Notebook"), .notebook, NotebookKind.pages.symbol, .notebook(.pages))
+                    .accessibilityLabel(NotebookKind.pages.newTitle)
+                tile(L("Map"), .map, NotebookKind.map.symbol, .notebook(.map))
+                    .accessibilityLabel(NotebookKind.map.newTitle)
+                tile(L("Board"), .board, NotebookKind.board.symbol, .notebook(.board))
+                    .accessibilityLabel(NotebookKind.board.newTitle)
+            }
+            .buttonStyle(.pressScale)
         }
-        .buttonStyle(.plain)
     }
 
-    private func tile(_ title: String, _ symbol: String, _ tint: FolderTint, _ kind: FolderStore.Wish.Kind) -> some View {
-        let label = StartTile(title: title, symbol: symbol, tint: tint)
+    private func tile(_ title: String, _ picture: NewThing.Kind, _ id: String, _ kind: FolderStore.Wish.Kind) -> some View {
+        let label = StartTile(title: title, picture: picture)
         return Group {
             if store.active.count > 1 {
                 Menu {
@@ -49,34 +55,30 @@ struct StartButtons: View {
                 Button { if let only = store.active.first { onNew(kind, only) } else { store.startNew() } } label: { label }
             }
         }
-        .accessibilityIdentifier("home.new.\(symbol)")
+        .accessibilityIdentifier("home.new.\(id)")
     }
 }
 
-private struct StartTile: View {
+/// A drawing, and below it what it is.
+struct StartTile: View {
     let title: String
-    let symbol: String
-    let tint: FolderTint
+    let picture: NewThing.Kind
 
     @Environment(\.palette) private var palette
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack(spacing: AmgiSpacing.sm) {
-            Image(systemName: symbol)
-                .amgiFont(.sectionHeading)
-                .foregroundStyle(tint.color(in: scheme))
-                .accessibilityHidden(true)
+            NewThing(kind: picture)
             Text(title)
-                .amgiFont(.bodyEmphasis)
+                .amgiFont(.caption)
                 .foregroundStyle(palette.textPrimary)
-                .lineLimit(1)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
                 .minimumScaleFactor(0.8)
         }
-        .padding(.horizontal, AmgiSpacing.xs)
-        .frame(maxWidth: .infinity, minHeight: 92)
-        .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.inset))
-        .contentShape(.rect(cornerRadius: AmgiRadius.inset))
+        .padding(.vertical, AmgiSpacing.xs)
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect(cornerRadius: AmgiRadius.control))
         .hoverEffect(.highlight)
     }
 }

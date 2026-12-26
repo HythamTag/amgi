@@ -7,6 +7,7 @@ package import Foundation
 package import Observation
 package import SwiftUI
 import Theme
+import UIKit
 
 /// Whether the menu with all the places is there. On a wide screen it stands
 /// beside the page, on a narrow one it comes over it for one choice.
@@ -63,6 +64,49 @@ private struct SideMenuButton: ViewModifier {
                         .accessibilityIdentifier("menu.show")
                 }
             }
+        }
+        .background { if let menu { BarMargin(hasMenuBeside: menu.isBeside && menu.isVisible) } }
+    }
+}
+
+/// The system leaves no room before the title of a page that does not begin at
+/// the edge of the window, as beside the menu. This gives it the same room as
+/// at the other side.
+private struct BarMargin: UIViewControllerRepresentable {
+    /// Only so that it looks again when the menu comes or goes.
+    let hasMenuBeside: Bool
+
+    func makeUIViewController(context: Context) -> Watcher { Watcher() }
+
+    func updateUIViewController(_ watcher: Watcher, context: Context) { watcher.lookAgain() }
+
+    final class Watcher: UIViewController {
+        override func loadView() {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            self.view = view
+        }
+
+        override func viewDidLayoutSubviews() {
+            super.viewDidLayoutSubviews()
+            lookAgain()
+        }
+
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            lookAgain()
+        }
+
+        /// The bar gets its margins only after its pages.
+        func lookAgain() {
+            apply()
+            Task { [weak self] in self?.apply() }
+        }
+
+        private func apply() {
+            guard let bar = navigationController?.navigationBar else { return }
+            let margins = bar.directionalLayoutMargins
+            if margins.leading < margins.trailing { bar.directionalLayoutMargins.leading = margins.trailing }
         }
     }
 }

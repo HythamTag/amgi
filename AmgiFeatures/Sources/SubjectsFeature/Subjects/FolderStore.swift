@@ -82,12 +82,25 @@ package final class FolderStore {
         do {
             let found = try files.subjects()
             settings = Dictionary(uniqueKeysWithValues: found.map { ($0.id, files.settings(of: $0)) })
+            found.forEach { giveColour(to: $0) }
             subjects = found
             unsorted = files.unsortedFiles()
             trash = files.dropOldTrash()
         } catch {
             self.error = error.localizedDescription
         }
+    }
+
+    /// Every folder has its own colour from the start, so that it is known
+    /// without reading.
+    private func giveColour(to subject: Subject) {
+        guard settings[subject.id]?.colorName == nil else { return }
+        let used = settings.values.compactMap(\.colorName)
+        func times(_ tint: FolderTint) -> Int { used.count { $0 == tint.rawValue } }
+        guard let next = FolderTint.covers.min(by: { times($0) < times($1) }) else { return }
+        settings[subject.id, default: SubjectSettings()].colorName = next.rawValue
+        // Without this it could be another colour next time. Then it still works.
+        if let settings = settings[subject.id], files.canChangeSettings(of: subject) { try? files.save(settings, of: subject) }
     }
 
     func settings(of subject: Subject) -> SubjectSettings { settings[subject.id] ?? SubjectSettings() }

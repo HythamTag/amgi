@@ -13,6 +13,7 @@ import AnkiClients
 import Dependencies
 import Foundation
 import SyncFeature
+import Theme
 
 /// The app's dependency bootstrap. Called once from the host's `App.init`.
 public enum AmgiRoot {
@@ -28,6 +29,7 @@ public enum AmgiRoot {
 
     @MainActor
     private static func bootstrapBody() {
+        PageTitles.setUp()
         WordSpotlightController.shared.installNotificationDelegate()
         // Multi-profile bootstrap: migrate legacy single-collection layout
         // into the default profile, then open the selected profile's

@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import PencilKit
 import SwiftUI
 import Theme
@@ -254,7 +255,7 @@ struct DerivationPanel: View {
                 }
                 .padding(AmgiSpacing.lg)
             }
-            .contentMargins(.bottom, WritingTools.paletteHeight, for: .scrollContent)
+            .contentMargins(.bottom, WritingTools.barHeight, for: .scrollContent)
             .background(palette.background)
         }
     }

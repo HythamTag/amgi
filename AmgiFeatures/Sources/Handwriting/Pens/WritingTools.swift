@@ -1,0 +1,141 @@
+//
+//  WritingTools.swift
+//  Handwriting
+//
+
+package import Foundation
+package import Observation
+package import PencilKit
+import UIKit
+
+/// The pens on one screen: which paper they write on, and what can be undone
+/// there.
+@Observable @MainActor
+package final class WritingTools {
+    package enum Keys {
+        package static let allowsFinger = "subjects.allowsFinger"
+    }
+
+    /// Room for the pen bar below the last line.
+    package static let barHeight: CGFloat = 96
+
+    package let box: PenBox
+    package private(set) var allowsFinger: Bool
+    /// Off while someone only reads: then there is no bar.
+    package private(set) var isInUse = true
+    package private(set) var canUndo = false
+    package private(set) var canRedo = false
+    /// Black ink is white there, and the pens in the bar show it.
+    package private(set) var isOnDarkPaper = false
+
+    /// The pen is down. Saving waits for it: a full page takes a moment to
+    /// write, and the line under the pen would wait for that.
+    @ObservationIgnored package private(set) var isWriting = false
+
+    /// What the bar covers at the lower edge.
+    package var room: CGFloat { isInUse ? Self.barHeight : 0 }
+
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let fingerKey: String
+    @ObservationIgnored private let canvases = NSHashTable<PKCanvasView>.weakObjects()
+    @ObservationIgnored private weak var active: PKCanvasView?
+    @ObservationIgnored private var watching: HistoryWatch?
+
+    package init(
+        defaults: UserDefaults = .standard,
+        supportsPencil: Bool = UIDevice.current.userInterfaceIdiom == .pad,
+        fingerKey: String = Keys.allowsFinger
+    ) {
+        self.defaults = defaults
+        self.fingerKey = fingerKey
+        box = defaults === UserDefaults.standard ? .shared : PenBox(defaults: defaults)
+        allowsFinger = defaults.object(forKey: fingerKey) as? Bool ?? !supportsPencil
+    }
+
+    package func attach(_ canvas: PKCanvasView) {
+        canvases.add(canvas)
+        canvas.drawingPolicy = allowsFinger ? .anyInput : .pencilOnly
+        box.attach(canvas)
+    }
+
+    /// The pens follow the paper that is written on.
+    package func activate(_ canvas: PKCanvasView) {
+        active = canvas
+        box.activate(canvas)
+        if watching?.history !== canvas.undoManager {
+            watching = canvas.undoManager.map { HistoryWatch($0) { [weak self] in self?.lookAtHistory() } }
+        }
+        lookAtHistory()
+        let isDark = (canvas.overrideUserInterfaceStyle == .unspecified ? canvas.traitCollection.userInterfaceStyle : canvas.overrideUserInterfaceStyle) == .dark
+        if isOnDarkPaper != isDark { isOnDarkPaper = isDark }
+    }
+
+    package func isActive(_ canvas: PKCanvasView) -> Bool { active === canvas }
+
+    /// Who writes doesn't type any more.
+    package func began(on canvas: PKCanvasView) {
+        isWriting = true
+        activate(canvas)
+        if !canvas.isFirstResponder { canvas.window?.endEditing(true) }
+    }
+
+    package func ended() {
+        isWriting = false
+        guard box.held == .eraser, box.eraser.givesBackPen else { return }
+        // First the paper has to take away what was touched.
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            if !isWriting { box.ended() }
+        }
+    }
+
+    package func setInUse(_ new: Bool) {
+        if new != isInUse { isInUse = new }
+    }
+
+    package func setAllowsFinger(_ new: Bool) {
+        allowsFinger = new
+        defaults.set(new, forKey: fingerKey)
+        for canvas in canvases.allObjects { canvas.drawingPolicy = new ? .anyInput : .pencilOnly }
+    }
+
+    // MARK: Undo
+
+    package func undo() {
+        active?.undoManager?.undo()
+        lookAtHistory()
+    }
+
+    package func redo() {
+        active?.undoManager?.redo()
+        lookAtHistory()
+    }
+
+    /// Also after another page or card came onto the same paper.
+    package func lookAtHistory() {
+        let history = active?.undoManager
+        let undo = history?.canUndo == true, redo = history?.canRedo == true
+        if canUndo != undo { canUndo = undo }
+        if canRedo != redo { canRedo = redo }
+    }
+}
+
+/// Tells when something can be undone that couldn't before.
+@MainActor
+private final class HistoryWatch {
+    private(set) weak var history: UndoManager?
+    private var signs: [any NSObjectProtocol] = []
+
+    init(_ history: UndoManager, onChange: @escaping @MainActor () -> Void) {
+        self.history = history
+        let names: [Notification.Name] = [.NSUndoManagerDidCloseUndoGroup, .NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange]
+        signs = names.map { name in
+            NotificationCenter.default.addObserver(forName: name, object: history, queue: nil) { _ in
+                // The group is on the list only when it is quite closed.
+                Task { @MainActor in onChange() }
+            }
+        }
+    }
+
+    isolated deinit { for sign in signs { NotificationCenter.default.removeObserver(sign) } }
+}

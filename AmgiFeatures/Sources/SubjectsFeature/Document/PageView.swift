@@ -4,6 +4,7 @@
 //
 
 import AppShared
+import Handwriting
 import PencilKit
 import Theme
 import UIKit
@@ -606,13 +607,12 @@ final class PageView: UIView, PKCanvasViewDelegate {
         isWriting = true
         model.endTyping()
         model.chosenItem = nil
-        model.tools.isWriting = true
-        model.tools.activate(canvas)
+        model.tools.began(on: canvas)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         isWriting = false
-        model.tools.isWriting = false
+        model.tools.ended()
         model.contentChanged(on: number)
         // On a map its boxes turn into type instead.
         if model.map == nil { model.liveType?.wrote(on: number) }

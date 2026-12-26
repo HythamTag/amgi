@@ -247,6 +247,12 @@ actor PageRenderer {
         )
     }
 
+    /// `nil` for a board or a map, which is one large paper.
+    func pageCount(of file: SubjectFile, in folder: WritingFolder) -> Int? {
+        if let notebook = folder.loadIndex().notebook { return notebook.isBoard ? nil : notebook.pages.count }
+        return artist.document(at: file.url)?.pageCount
+    }
+
     /// The page that was open last, without opening the whole document.
     func lastPage(of file: SubjectFile, in folder: WritingFolder, pixels: CGFloat) -> UIImage? {
         let index = folder.loadIndex()

@@ -8,6 +8,7 @@ import UIKit
 import AnkiClients
 import AnkiKit
 import Dependencies
+@testable import Handwriting
 @testable import SubjectsFeature
 
 @MainActor

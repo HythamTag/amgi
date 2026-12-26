@@ -6,6 +6,7 @@
 import AppShared
 import AVFoundation
 import Foundation
+import Handwriting
 import Observation
 import Theme
 

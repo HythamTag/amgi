@@ -124,21 +124,21 @@ struct InkNotebookTests {
 
         let ink = InkModel(defaults: defaults, supportsPencil: true)
         #expect(ink.placement == .card)
-        #expect(!ink.showsPalette)
+        #expect(!ink.showsPens)
         // The first stroke brings the tools up, putting them away keeps writing on.
         ink.strokeEnded(on: InkCanvasView())
-        #expect(ink.showsPalette)
-        ink.togglePalette()
-        #expect(!ink.showsPalette && ink.placement == .card)
+        #expect(ink.showsPens)
+        ink.togglePens()
+        #expect(!ink.showsPens && ink.placement == .card)
         ink.strokeEnded(on: InkCanvasView())
-        #expect(!ink.showsPalette)
+        #expect(!ink.showsPens)
 
         ink.setPlacement(.page)
         ink.setPlacement(.off)
         let next = InkModel(defaults: defaults, supportsPencil: true)
-        #expect(next.placement == .off && !next.showsPalette)
-        next.togglePalette()
-        #expect(next.placement == .page && next.showsPalette)
+        #expect(next.placement == .off && !next.showsPens)
+        next.togglePens()
+        #expect(next.placement == .page && next.showsPens)
     }
 
     @Test func clearingCanBeUndoneButNotAcrossCards() {

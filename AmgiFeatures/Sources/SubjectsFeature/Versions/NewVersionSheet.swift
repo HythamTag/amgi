@@ -191,7 +191,7 @@ struct NewVersionRows: View {
 
     var body: some View {
         if !versions.isEmpty {
-            Section {
+            RowGroup {
                 ForEach(versions) { version in
                     Button { onCompare(version) } label: {
                         HStack(spacing: AmgiSpacing.md) {
@@ -211,10 +211,10 @@ struct NewVersionRows: View {
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("subjects.compareVersions")
                 }
             }
-            .groupedRows()
         }
     }
 }

@@ -3,11 +3,12 @@
 //  ReviewFeature
 //
 
+import Handwriting
 import SwiftUI
 import Theme
 
-/// Toolbar button: a tap shows or hides Apple's tool palette, a long press
-/// chooses where to write.
+/// Toolbar button: a tap shows or hides the pens, a long press chooses where
+/// to write.
 struct InkMenu: View {
     let ink: InkModel
 
@@ -21,24 +22,24 @@ struct InkMenu: View {
                 Text("Writing", bundle: .module)
             }
             .pickerStyle(.inline)
-
-            Section {
-                Toggle(isOn: Binding(get: { ink.allowsFinger }, set: { ink.setAllowsFinger($0) })) {
-                    Label(L("Draw with Finger"), systemImage: "hand.draw")
-                }
-                Button(role: .destructive) {
-                    ink.clear()
-                } label: {
-                    Label(L("Clear Writing"), systemImage: "trash")
-                }
-                .disabled(ink.placement == .off)
-            }
         } label: {
-            Label(L("Writing"), systemImage: ink.showsPalette ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle")
+            Label(L("Writing"), systemImage: ink.showsPens ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle")
         } primaryAction: {
-            ink.togglePalette()
+            ink.togglePens()
         }
         .accessibilityIdentifier("review.ink.menu")
+    }
+}
+
+/// The same pens as on slides and paper.
+struct InkBar: View {
+    let ink: InkModel
+
+    var body: some View {
+        PenBar(tools: ink.tools, onHide: ink.togglePens) {
+            Button(L("Clear Writing"), systemImage: "trash", role: .destructive) { ink.clear() }
+        }
+        .padding(.bottom, AmgiSpacing.sm)
     }
 }
 

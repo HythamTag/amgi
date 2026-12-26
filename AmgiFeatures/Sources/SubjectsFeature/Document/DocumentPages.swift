@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import PencilKit
 import SwiftUI
 import UIKit
@@ -106,7 +107,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         clipsToBounds = true
         scrollView.delegate = self
         scrollView.contentInsetAdjustmentBehavior = .never
-        scrollView.contentInset.bottom = WritingTools.paletteHeight
+        scrollView.contentInset.bottom = WritingTools.barHeight
         scrollView.alwaysBounceVertical = true
         scrollView.accessibilityIdentifier = "subjects.document"
         scrollView.pinchGestureRecognizer?.allowedTouchTypes = Self.hands
@@ -216,7 +217,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             show(BoardView(center: CGPoint(x: rect.midX, y: rect.midY), zoom: 0.7))
             noteBoardView()
         }
-        let room = isTyping ? max(bounds.height * 0.6, WritingTools.paletteHeight) : WritingTools.paletteHeight
+        let room = isTyping ? max(bounds.height * 0.6, WritingTools.barHeight) : WritingTools.barHeight
         if scrollView.contentInset.bottom != room { scrollView.contentInset.bottom = room }
         guard let page = pages.values.first(where: { $0.typingFrame != nil }), let frame = page.typingFrame else { return }
         let line = convert(frame, from: page), top: CGFloat = 60, end = bounds.height * 0.42

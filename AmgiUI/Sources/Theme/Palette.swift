@@ -50,6 +50,9 @@ public struct Palette: Sendable, Equatable {
         return Color(.sRGBLinear, red: parts[0] * scale, green: parts[1] * scale, blue: parts[2] * scale)
     }
 
+    /// Behind the menu at the side: the page in a bit of shade.
+    public var shade: Color { background.mix(with: textPrimary, by: 0.035) }
+
     /// Letters and signs on ``accentFill``.
     public var onAccent: Color { .white }
 

@@ -11,7 +11,7 @@ import SwiftUI
 
 @Suite("ThemeRegistry")
 struct ThemeRegistryTests {
-    @Test(arguments: ["vivid", "muted", "sepia"])
+    @Test(arguments: ["paper", "vivid", "muted", "sepia"])
     func bootLoadsBundledTheme(id: String) {
         #expect(ThemeRegistry.shared.allThemes().map(\.id).contains(id))
     }

@@ -28,7 +28,8 @@ final class ScreenTourUITests: TourCase {
             open(place)
             shot("menu-4-away-\(place.lowercased())", settle: 2)
         }
-        tap(app.buttons["menu.show"].firstMatch)
+        // `open` leaves the menu there, as a hand would.
+        XCTAssertTrue(app.buttons["menu.hide"].firstMatch.isHittable)
         XCUIDevice.shared.orientation = .portrait
         shot("menu-5-portrait", settle: 3)
         tap(app.buttons["menu.show"].firstMatch)
@@ -246,7 +247,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["Machine Learning"].firstMatch)
         shot("subjects-2c-cards", settle: 2)
         tap(app.segmentedControls.buttons["Files"].firstMatch)
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
         write(on: pages, from: 0.62, to: 0.82)
@@ -335,7 +336,7 @@ final class ScreenTourUITests: TourCase {
         shot("notebook-7-cornell", settle: 2)
 
         tap(app.buttons["subjects.document.menu"].firstMatch)
-        tap(app.buttons["All Pages"].firstMatch)
+        tap(app.buttons["subjects.pages"].firstMatch)
         shot("notebook-8-pages", settle: 2)
         tap(app.buttons["pages.select"].firstMatch)
         tap(app.buttons["pages.page.2"].firstMatch)
@@ -423,7 +424,7 @@ final class ScreenTourUITests: TourCase {
         shot("board-6-menu")
         tap(app.buttons["board.contents"].firstMatch)
         shot("board-7-find", settle: 2)
-        tap(app.buttons["Close"].firstMatch)
+        tapLast("Close")
         tap(app.buttons["Close"].firstMatch)
         shot("board-8-folder", settle: 2)
     }
@@ -553,7 +554,7 @@ final class ScreenTourUITests: TourCase {
     func testHighlights() {
         launch(.landscapeLeft, .light)
         open("Reinforcement Learning")
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
         tap(app.segmentedControls.buttons["Read"].firstMatch)
@@ -577,7 +578,7 @@ final class ScreenTourUITests: TourCase {
         shot("highlight-6-list", settle: 3)
         tapLast("Close")
         tap(app.buttons["Close"].firstMatch)
-        tap(app.buttons["subjects.marks"].firstMatch)
+        tapBelow(app.buttons["subjects.marks"].firstMatch)
         shot("highlight-7-folder", settle: 3)
     }
 
@@ -585,7 +586,7 @@ final class ScreenTourUITests: TourCase {
     func testPasswordAndSlideColours() {
         launch(.landscapeLeft, .light)
         open("Statistics")
-        tap(app.staticTexts["Handout"].firstMatch)
+        openFile("Handout")
         let field = app.secureTextFields["password.field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         shot("password-1-asks", settle: 2)
@@ -608,7 +609,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["White"].firstMatch)
         tap(app.buttons["Close"].firstMatch)
         // The app knows the password now.
-        tap(app.staticTexts["Handout"].firstMatch)
+        openFile("Handout")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
     }
 
@@ -617,7 +618,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light)
         open("Statistics")
         shot("version-1-question", settle: 2)
-        tap(app.staticTexts["Lecture 3"].firstMatch)
+        openFile("Lecture 3")
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
         tap(app.segmentedControls.buttons["Read"].firstMatch)
@@ -640,9 +641,9 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["version.use"].firstMatch)
         XCTAssertTrue(app.buttons["subjects.compareVersions"].firstMatch.waitForNonExistence(timeout: 20))
         shot("version-5-done", settle: 2)
-        tap(app.staticTexts["Old Versions"].firstMatch)
+        tapBelow(app.buttons["subjects.oldVersions"].firstMatch)
         shot("version-6-old", settle: 1)
-        tap(app.staticTexts["Lecture 3 (corrected)"].firstMatch)
+        openFile("Lecture 3 (corrected)")
         shot("version-7-new", settle: 3)
     }
 
@@ -650,7 +651,7 @@ final class ScreenTourUITests: TourCase {
     func testLectureVideo() {
         launch(.landscapeLeft, .light)
         open("Reinforcement Learning")
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         tap(app.buttons["subjects.document.menu"].firstMatch)
         shot("video-1-menu")
         tap(app.buttons["subjects.video"].firstMatch)
@@ -686,7 +687,8 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["practice.new"].firstMatch)
         shot("cardexam-1-setup", settle: 3)
         tap(app.buttons["exam.start"].firstMatch)
-        shot("cardexam-2-question", settle: 4)
+        waitForWords(nil, "first question of an exam")
+        shot("cardexam-2-question", settle: 1)
         let paper = app.scrollViews["subjects.paper"].firstMatch
         if paper.waitForExistence(timeout: 5) {
             let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2))
@@ -778,7 +780,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
         chooseDeck()
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         tap(app.buttons["subjects.cards"].firstMatch)
         shot("cards-1-none", settle: 2)
@@ -849,7 +851,8 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["check.later"].firstMatch)
         shot("check-2-third", settle: 3)
         tap(app.buttons["check.fix"].firstMatch)
-        shot("check-3-fix", settle: 3)
+        waitForWords("apprendre", "editor over the check of cards")
+        shot("check-3-fix", settle: 1)
         tapLast("Cancel")
         tap(app.buttons["check.delete"].firstMatch)
         shot("check-4-deleted", settle: 2)
@@ -907,7 +910,7 @@ final class ScreenTourUITests: TourCase {
     func testOlderWriting() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
         tap(app.segmentedControls.buttons["Write"].firstMatch)
@@ -1015,7 +1018,7 @@ final class ScreenTourUITests: TourCase {
         shot("pen-4-type", settle: 9)
         line((0.78, 0.48), (0.78, 0.68))
         shot("pen-5-branch", settle: 2)
-        tap(app.buttons["subjects.document.menu"].firstMatch)
+        tap(app.buttons["pens.more"].firstMatch)
         shot("pen-6-menu", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
         tap(app.segmentedControls["subjects.mode"].firstMatch.buttons.firstMatch)
@@ -1044,7 +1047,7 @@ final class ScreenTourUITests: TourCase {
         tapLast("Done")
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
         tap(app.buttons["Close"].firstMatch)
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
         pages.swipeUp()
@@ -1063,7 +1066,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-cards.kind", "written"])
         open("Reinforcement Learning")
         chooseDeck()
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         tap(app.buttons["subjects.cards"].firstMatch)
         tap(app.buttons["slide.cards.add"].firstMatch)
@@ -1073,8 +1076,8 @@ final class ScreenTourUITests: TourCase {
         write(on: papers.firstMatch, from: 0.1, to: 0.5)
         shot("pencard-2-reading")
         shot("pencard-3-read", settle: 6)
-        app.swipeUp()
-        shot("pencard-4-answer", settle: 2)
+        // The answer has room below the question, without scrolling.
+        XCTAssertEqual(papers.count, 2)
         write(on: papers.element(boundBy: papers.count - 1), from: 0.1, to: 0.6)
         tap(app.buttons["subjects.card.next"].firstMatch)
         XCTAssertTrue(app.descendants(matching: .any)["subjects.card.added"].firstMatch.waitForExistence(timeout: 20))
@@ -1085,7 +1088,7 @@ final class ScreenTourUITests: TourCase {
     func testSummary() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         loop(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.5))
         tap(app.buttons["My Summary…"].firstMatch)
@@ -1106,7 +1109,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-cards.kind", "typed"])
         open("Reinforcement Learning")
         chooseDeck()
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         loop(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.5))
         XCTAssertTrue(app.buttons["subjects.piece.explain"].firstMatch.waitForExistence(timeout: 10))
@@ -1117,8 +1120,7 @@ final class ScreenTourUITests: TourCase {
         shot("ask-3-computer", settle: 2)
         let link = app.textFields["computer.link"].firstMatch
         tap(link)
-        link.typeText("amgi://computer?host=127.0.0.1&port=8377&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8")
-        tap(app.buttons["computer.connect"].firstMatch)
+        link.typeText("amgi://computer?host=127.0.0.1&port=8377&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n")
         shot("ask-4-connected", settle: 3)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["ask.card"].firstMatch.waitForExistence(timeout: 20))
@@ -1198,11 +1200,97 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(app.buttons["search.part.slides"].firstMatch.waitForExistence(timeout: 15))
     }
 
+    /// The pens of the app: another one, another colour, the eraser, and the
+    /// same bar on a card.
+    func testPens() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-review_pref_ink_allows_finger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Notebook…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.typeText("Pens\n")
+        let paper = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["pens.0"].firstMatch.waitForExistence(timeout: 10))
+        shot("pens-1-bar", settle: 2)
+        func line(_ y: Double) {
+            paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: y))
+                .press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: y + 0.03)))
+        }
+        for pen in 0..<5 {
+            tap(app.buttons["pens.\(pen)"].firstMatch)
+            line(0.12 + Double(pen) * 0.09)
+        }
+        shot("pens-2-five", settle: 1)
+        // The pen in the hand opens what can be changed.
+        tap(app.buttons["pens.1"].firstMatch)
+        tap(app.buttons["pens.1"].firstMatch)
+        XCTAssertTrue(app.buttons["pens.kind.fountain"].firstMatch.waitForExistence(timeout: 5))
+        shot("pens-3-options", settle: 1)
+        tap(app.buttons["pens.kind.fountain"].firstMatch)
+        tap(app.buttons["pens.colour.8435C7"].firstMatch)
+        app.sliders["pens.width"].firstMatch.adjust(toNormalizedSliderPosition: 0.7)
+        shot("pens-4-changed", settle: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
+        line(0.6)
+        shot("pens-5-fountain", settle: 1)
+        tap(app.buttons["pens.undo"].firstMatch)
+        shot("pens-6-undone", settle: 1)
+        tap(app.buttons["pens.redo"].firstMatch)
+        tap(app.buttons["pens.eraser"].firstMatch)
+        tap(app.buttons["pens.eraser"].firstMatch)
+        shot("pens-7-eraser", settle: 1)
+        tap(app.buttons["Only Where I Touch"].firstMatch)
+        shot("pens-8-eraser-part", settle: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
+        let across = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+        across.press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
+        shot("pens-9-erased", settle: 1)
+        tap(app.buttons["pens.lasso"].firstMatch)
+        paper.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.1))
+            .press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+        shot("pens-10-lasso", settle: 1)
+        tap(app.buttons["subjects.loop"].firstMatch)
+        shot("pens-11-ai", settle: 1)
+        tap(app.buttons["pens.0"].firstMatch)
+        XCTAssertFalse(app.otherElements["subjects.formulaPicker"].firstMatch.isHittable)
+        tap(app.buttons["pens.more"].firstMatch)
+        shot("pens-12-more", settle: 1)
+        tap(app.buttons["pens.add"].firstMatch)
+        shot("pens-13-added", settle: 2)
+        tap(app.buttons["pens.remove"].firstMatch)
+        tap(app.buttons["pens.more"].firstMatch)
+        tap(app.buttons["pens.hide"].firstMatch)
+        shot("pens-14-hidden", settle: 1)
+        tap(app.buttons["pens.show"].firstMatch)
+        XCTAssertTrue(app.buttons["pens.0"].firstMatch.waitForExistence(timeout: 5))
+        XCUIDevice.shared.orientation = .portrait
+        shot("pens-15-upright", settle: 2)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        tap(app.buttons["Close"].firstMatch)
+
+        open("Decks")
+        tap(app.staticTexts["Machine Learning"].firstMatch)
+        tap(app.buttons["deck.study"].firstMatch)
+        XCTAssertTrue(app.buttons["Show Answer"].firstMatch.waitForExistence(timeout: 20))
+        let card = app.descendants(matching: .any)["review.ink.card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        write(on: card, from: 0.1, to: 0.5)
+        XCTAssertTrue(app.buttons["pens.0"].firstMatch.waitForExistence(timeout: 5))
+        shot("pens-16-card", settle: 1)
+        tap(app.buttons["Show Answer"].firstMatch)
+        shot("pens-17-answer", settle: 2)
+        tap(app.buttons["review.ink.menu"].firstMatch)
+        XCTAssertTrue(app.buttons["pens.0"].firstMatch.waitForNonExistence(timeout: 5))
+        shot("pens-18-put-away", settle: 1)
+    }
+
     /// Draft paper, the clock, and a piece of the page in large.
     func testWhileIWrite() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
-        tap(app.staticTexts["Policy Gradients"].firstMatch)
+        openFile("Policy Gradients")
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
         tap(app.segmentedControls.buttons["Write"].firstMatch)
@@ -1232,8 +1320,7 @@ final class ScreenTourUITests: TourCase {
     }
 
     private func whileWriting(_ item: String?) {
-        tap(app.buttons["subjects.document.menu"].firstMatch)
-        tap(app.buttons["subjects.whileWriting"].firstMatch)
+        tap(app.buttons["pens.more"].firstMatch)
         if let item { tap(app.buttons[item].firstMatch) }
     }
 

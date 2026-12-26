@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import Observation
 import PencilKit
 import SwiftUI
@@ -259,13 +260,12 @@ final class LargeCanvasView: UIView, PKCanvasViewDelegate {
         isWriting = true
         following?.cancel()
         model.endTyping()
-        model.tools.isWriting = true
-        model.tools.activate(canvas)
+        model.tools.began(on: canvas)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         isWriting = false
-        model.tools.isWriting = false
+        model.tools.ended()
         // The stroke is in the drawing a moment later. And someone who only
         // puts the dot on an i goes on at once.
         following?.cancel()

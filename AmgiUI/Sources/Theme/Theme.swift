@@ -17,6 +17,8 @@ public struct ThemeID: Hashable, Codable, Sendable, RawRepresentable {
         self.rawValue = rawValue
     }
 
+    /// Warm paper and deep ink: what the app comes with.
+    public static let paper = ThemeID(rawValue: "paper")
     public static let vivid = ThemeID(rawValue: "vivid")
     public static let muted = ThemeID(rawValue: "muted")
     public static let sepia = ThemeID(rawValue: "sepia")

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Handwriting
 import Observation
 import PencilKit
 import Theme
@@ -80,6 +81,7 @@ extension DocumentModel {
             large = nil
             draft = DraftPaper(folder: folder)
         }
+        pauseTools(false)
     }
 
     /// In a notebook the draft becomes its next page, elsewhere a notebook of

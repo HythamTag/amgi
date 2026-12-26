@@ -5,6 +5,7 @@
 
 import AnkiKit
 import AppShared
+import Handwriting
 import PencilKit
 import SwiftUI
 import Theme
@@ -61,6 +62,9 @@ struct CardMakerSheet: View {
                 }
             }
         }
+        .penBar(tools, isShown: model.answerKind == .written || (!model.hasPicture && model.questionKind == .written))
+        // The question and the answer both have room.
+        .presentationSizing(.page)
         // A stroke of the pen near the edge must not throw the answer away.
         .interactiveDismissDisabled(model.hasAnswer || model.isSaving)
         .sensoryFeedback(.success, trigger: model.added)

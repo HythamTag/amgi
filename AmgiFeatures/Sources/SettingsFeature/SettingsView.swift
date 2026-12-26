@@ -67,33 +67,30 @@ package struct SettingsView: View {
 
     private var list: some View {
         List(selection: $selection) {
-            Group {
-                Section {
-                    row(.profiles, detail: AccountStore.shared.current.displayName)
-                    row(.sync)
-                }
-                Section(L("Learning")) {
-                    row(.review)
-                    row(.reminder)
-                    row(.templates)
-                    row(.language)
-                }
-                Section(L("Slides and Writing")) {
-                    row(.paper)
-                    row(.handwriting)
-                    row(.assistant)
-                }
-                Section(L("Keep It Safe and Tidy")) {
-                    row(.backups)
-                    row(.storage)
-                }
-                Section(L("App")) {
-                    row(.appearance, detail: themeName)
-                    row(.howTo)
-                    row(.about, detail: appVersion)
-                }
+            Section {
+                row(.profiles, detail: AccountStore.shared.current.displayName)
+                row(.sync)
             }
-            .groupedRows()
+            Section(L("Learning")) {
+                row(.review)
+                row(.reminder)
+                row(.templates)
+                row(.language)
+            }
+            Section(L("Slides and Writing")) {
+                row(.paper)
+                row(.handwriting)
+                row(.assistant)
+            }
+            Section(L("Keep It Safe and Tidy")) {
+                row(.backups)
+                row(.storage)
+            }
+            Section(L("App")) {
+                row(.appearance, detail: themeName)
+                row(.howTo)
+                row(.about, detail: appVersion)
+            }
         }
         .groupedPage()
         .navigationTitle(L("Settings"))
@@ -113,7 +110,8 @@ package struct SettingsView: View {
         NavigationLink(value: category) {
             HStack(spacing: AmgiSpacing.md) {
                 SettingsIconTile(systemImage: category.symbol, tone: category.tone)
-                Text(category.title)
+                // The system would write the chosen one white on white.
+                Text(category.title).foregroundStyle(palette.textPrimary)
                 Spacer(minLength: AmgiSpacing.sm)
                 if let detail {
                     Text(detail)
@@ -123,6 +121,7 @@ package struct SettingsView: View {
             }
             .accessibilityElement(children: .combine)
         }
+        .listRowBackground(selection == category && sizeClass != .compact ? palette.accentSoft : palette.surfaceElevated)
         .accessibilityIdentifier("settings.\(category)")
     }
 

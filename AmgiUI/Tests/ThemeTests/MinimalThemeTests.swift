@@ -13,9 +13,9 @@ import SwiftUI
 @Suite("Minimal theme")
 struct MinimalThemeTests {
 
-    @Test func bundleShipsFourThemes() {
+    @Test func bundleShipsFiveThemes() {
         let ids = ThemeRegistry.shared.allThemes().map(\.id).sorted()
-        #expect(ids == ["minimal", "muted", "sepia", "vivid"])
+        #expect(ids == ["minimal", "muted", "paper", "sepia", "vivid"])
     }
 
     @Test func minimalUsesRingAndMonogram() {

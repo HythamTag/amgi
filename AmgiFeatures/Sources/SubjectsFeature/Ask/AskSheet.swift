@@ -36,6 +36,7 @@ struct AskSheet: View {
             .toolbar { toolbar }
             .navigationDestination(isPresented: $showsHelpers) { AssistantSettingsList() }
         }
+        .penBar(document.tools, isShown: model.isSetUp && !model.isWorking && model.side == .written && !showsHelpers)
         .task { await model.start() }
         .onDisappear { model.stop() }
         // A question that was written must not go with a stroke near the edge.

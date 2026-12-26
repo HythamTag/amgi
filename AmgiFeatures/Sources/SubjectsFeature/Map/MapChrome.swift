@@ -5,6 +5,7 @@
 
 import AnkiKit
 import AppShared
+import Handwriting
 import SwiftUI
 import Theme
 import UI

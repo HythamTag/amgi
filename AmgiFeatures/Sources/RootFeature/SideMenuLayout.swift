@@ -50,7 +50,8 @@ struct SideMenuLayout<Rows: View, Page: View>: View {
     private var list: some View {
         rows
             .frame(width: Self.width)
-            .background(palette.surface.ignoresSafeArea())
+            .background(palette.shade.ignoresSafeArea())
+            .overlay(alignment: .trailing) { palette.border.frame(width: 1).ignoresSafeArea() }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("menu")
     }

@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import PencilKit
 import SwiftUI
 import UIKit
@@ -43,7 +44,7 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
         super.init(frame: .zero)
         backgroundColor = .white
         canvas.alwaysBounceVertical = true
-        canvas.contentInset.bottom = WritingTools.paletteHeight
+        canvas.contentInset.bottom = WritingTools.barHeight
         canvas.accessibilityIdentifier = "subjects.paper"
         addSubview(canvas)
         canvas.delegate = self
@@ -82,13 +83,12 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         isWriting = true
-        tools.isWriting = true
-        tools.activate(canvas)
+        tools.began(on: canvas)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
         isWriting = false
-        tools.isWriting = false
+        tools.ended()
         updatePaper()
     }
 

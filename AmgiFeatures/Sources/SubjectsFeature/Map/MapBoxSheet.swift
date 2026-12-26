@@ -5,6 +5,7 @@
 
 import AnkiKit
 import BrowseFeature
+import Handwriting
 import PencilKit
 import SwiftUI
 import Theme
@@ -547,6 +548,7 @@ private struct MapWritingSheet: View {
         NavigationStack {
             PaperCanvas(drawing: first, tools: tools, width: DerivationPanel.paperWidth) { ink = $0 }
                 .ignoresSafeArea(edges: .bottom)
+                .penBar(tools)
                 .navigationTitle(L("My Writing"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -562,7 +564,5 @@ private struct MapWritingSheet: View {
         }
         // A stroke near the edge must not throw the writing away.
         .interactiveDismissDisabled()
-        .onAppear { tools.setInUse(true) }
-        .onDisappear { tools.setInUse(false) }
     }
 }

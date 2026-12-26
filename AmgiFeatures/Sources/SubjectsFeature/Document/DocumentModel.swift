@@ -5,6 +5,7 @@
 
 import AnkiKit
 import Foundation
+import Handwriting
 import Observation
 import PDFKit
 import PencilKit
@@ -179,7 +180,7 @@ final class DocumentModel: Identifiable {
 
     /// While something else is in front of its pages.
     func pauseTools(_ isPaused: Bool) {
-        tools.setInUse(!isPaused && (mode == .write || openDerivation != nil))
+        tools.setInUse(!isPaused && (mode == .write || openDerivation != nil || draft != nil))
     }
 
     private static func slides(of document: PDFDocument?) -> [CGSize] {

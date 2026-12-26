@@ -1,0 +1,60 @@
+{
+  "id": "paper",
+  "displayName": "Paper",
+  "light": {
+    "background": "#F7F5F0",
+    "surface": "#FCFBF8",
+    "surfaceElevated": "#FFFFFF",
+    "border": "#E6E1D7",
+    "textPrimary": "#1F1D1A",
+    "textSecondary": "#5C574E",
+    "textTertiary": "#706A60",
+    "accent": "#2A4B9B",
+    "link": "#2A4B9B",
+    "positive": "#2C6E4B",
+    "warning": "#8F5708",
+    "danger": "#AD3626",
+    "info": "#1C6874",
+    "customStudyBadge": "#8F5708",
+    "accentSoft": "#2A4B9B1F",
+    "separator": "#1F1D1A1F",
+    "cardStateNew": "#2F58B5",
+    "cardStateLearning": "#8F5708",
+    "cardStateReview": "#2C6E4B",
+    "cardStateMature": "#7A4A91",
+    "cardStateSuspended": "#6A655C",
+    "cardStateRelearn": "#AD3626",
+    "shadows": {
+      "sm": { "radius": 3, "dx": 0, "dy": 1, "opacity": 0.06 },
+      "md": { "radius": 18, "dx": 0, "dy": 8, "opacity": 0.1 }
+    }
+  },
+  "dark": {
+    "background": "#161513",
+    "surface": "#1E1D1A",
+    "surfaceElevated": "#282622",
+    "border": "#F4F1EA1F",
+    "textPrimary": "#F4F1EA",
+    "textSecondary": "#C2BCB0",
+    "textTertiary": "#958F84",
+    "accent": "#9DB4F2",
+    "link": "#9DB4F2",
+    "positive": "#74C795",
+    "warning": "#E8AE58",
+    "danger": "#F28474",
+    "info": "#74C6D0",
+    "customStudyBadge": "#E8AE58",
+    "accentSoft": "#9DB4F233",
+    "separator": "#F4F1EA21",
+    "cardStateNew": "#9DB4F2",
+    "cardStateLearning": "#E8AE58",
+    "cardStateReview": "#74C795",
+    "cardStateMature": "#C79ADB",
+    "cardStateSuspended": "#A39D92",
+    "cardStateRelearn": "#F28474",
+    "shadows": {
+      "sm": { "radius": 3, "dx": 0, "dy": 1, "opacity": 0.2 },
+      "md": { "radius": 20, "dx": 0, "dy": 8, "opacity": 0.34 }
+    }
+  }
+}

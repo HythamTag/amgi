@@ -4,6 +4,7 @@
 //
 
 import AppShared
+import Handwriting
 import SwiftUI
 import Theme
 

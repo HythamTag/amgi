@@ -35,7 +35,7 @@ struct LectureRows: View {
         if let exam {
             if let lectures = settings.lectures, lectures.left > 0 {
                 let new = documents.filter { !lectures.known.contains($0.id) }
-                Section {
+                RowGroup(title: L("Still to Come")) {
                     ForEach(new.prefix(Self.most)) { newFile($0) }
                     if new.count > 1 {
                         Button(L("None of the \(new.count) new files is a lecture")) { store.know(new, in: subject) }
@@ -47,10 +47,7 @@ struct LectureRows: View {
                     if days.count > Self.most {
                         Button(L("And \(days.count - Self.most) more"), action: onSet)
                     }
-                } header: {
-                    Text("Still to Come", bundle: .module)
                 }
-                .groupedRows()
             } else if settings.lectures == nil, !documents.isEmpty {
                 question
             }
@@ -77,6 +74,7 @@ struct LectureRows: View {
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("lectures.coming")
     }
 
@@ -104,7 +102,7 @@ struct LectureRows: View {
 
     /// Only once: "No" is an answer too.
     private var question: some View {
-        Section {
+        RowGroup {
             VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
                 Text("Will more lectures come?", bundle: .module)
                     .amgiFont(.bodyEmphasis)
@@ -123,7 +121,6 @@ struct LectureRows: View {
             }
             .padding(.vertical, AmgiSpacing.xs)
         }
-        .groupedRows()
     }
 }
 

@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import SwiftUI
 import Theme
 import UI
@@ -59,6 +60,12 @@ private struct SheetExamWriting: View {
         SlidePages(model: model)
             .ignoresSafeArea(edges: .bottom)
             .background(palette.background)
+            .overlay(alignment: .bottom) {
+                PenBar(tools: model.tools, onUndo: model.undo, onRedo: model.redo) {
+                    Button(L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") { model.addSpace(below: model.currentPage) }
+                }
+                .padding(.bottom, AmgiSpacing.sm)
+            }
             .overlay { if isPaused { ExamBreak { isPaused = false } } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
@@ -78,7 +85,7 @@ private struct SheetExamWriting: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
+        ToolbarItem(placement: .topBarLeading) {
             Button(L("Close"), systemImage: "xmark", action: onClose).labelStyle(.iconOnly)
                 .accessibilityHint(L("The clock stands still until you come back"))
         }
@@ -90,20 +97,12 @@ private struct SheetExamWriting: View {
                         .amgiFont(.micro, .monospacedDigits)
                         .foregroundStyle(palette.textSecondary)
                 }
+                .padding(.trailing, AmgiSpacing.md)
             }
         }
         ToolbarItem(placement: .principal) { ExamClockLabel(run: run) { isPaused = true } }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Group {
-                Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.undo() }
-                if sizeClass != .compact {
-                    Button(L("Pens"), systemImage: model.tools.showsPalette ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle") {
-                        model.tools.togglePalette()
-                    }
-                }
-                menu
-            }
-            .disabled(isPaused)
+            if !run.exam.questions.isEmpty { menu.disabled(isPaused) }
             Button(L("Hand In")) { asksToHandIn = true }
                 .accessibilityIdentifier("exam.handIn")
         }
@@ -111,25 +110,15 @@ private struct SheetExamWriting: View {
 
     private var menu: some View {
         Menu {
-            if !run.exam.questions.isEmpty {
-                Menu(L("Go to a Question"), systemImage: "list.number") {
-                    ForEach(run.exam.questions) { question in
-                        Button { model.show(page: question.page) } label: {
-                            Text(verbatim: "\(question.title), \(question.points.pointsText)")
-                        }
-                    }
+            ForEach(run.exam.questions) { question in
+                Button { model.show(page: question.page) } label: {
+                    Text(verbatim: "\(question.title), \(question.points.pointsText)")
                 }
             }
-            Button(L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") { model.addSpace(below: model.currentPage) }
-            Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() }
-            if sizeClass == .compact { Button(L("Pens"), systemImage: "pencil.tip.crop.circle") { model.tools.togglePalette() } }
-            Toggle(isOn: Binding(get: { model.tools.allowsFinger }, set: { model.tools.setAllowsFinger($0) })) {
-                Label(L("Draw with Finger"), systemImage: "hand.draw")
-            }
         } label: {
-            Label(L("More"), systemImage: "ellipsis")
+            Label(L("Go to a Question"), systemImage: "list.number")
         }
-        .accessibilityIdentifier("exam.more")
+        .accessibilityIdentifier("exam.questions")
     }
 
     private func handIn() {
@@ -159,14 +148,15 @@ private struct SheetExamCheck: View {
 
     var body: some View {
         sides
+            .overlay(alignment: .bottom) {
+                PenBar(tools: model.tools, onUndo: model.undo, onRedo: model.redo, more: {}).padding(.bottom, AmgiSpacing.sm)
+            }
             .background(palette.background)
             .safeAreaInset(edge: .bottom, spacing: 0) { ExamPointsBar(run: run) { showsPoints = true } }
             .navigationTitle(model.file.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.undo() }
-                    Button(L("Pens"), systemImage: "pencil.tip.crop.circle") { model.tools.togglePalette() }
                     Button(solution == nil ? L("Choose the Solution…") : L("Another Solution…"), systemImage: "doc.badge.gearshape") {
                         choosesSolution = true
                     }

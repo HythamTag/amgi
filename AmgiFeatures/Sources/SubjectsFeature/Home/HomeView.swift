@@ -37,6 +37,8 @@ package struct HomeView: View {
     @State private var writes = false
     @State private var showsHowTo = false
     @State private var isAlmostFull = false
+    /// For the greeting.
+    @State private var now = Date.now
     /// Two things fit beside each other.
     @State private var isWide = false
     @Environment(\.palette) private var palette
@@ -75,14 +77,17 @@ package struct HomeView: View {
     package var body: some View {
         ScrollView {
             content
-                .padding(.horizontal, AmgiSpacing.xl)
-                .padding(.vertical, AmgiSpacing.lg)
-                .frame(maxWidth: 1200)
+                .padding(.horizontal, isWide ? AmgiSpacing.xxl + AmgiSpacing.sm : AmgiSpacing.cardInset)
+                .padding(.bottom, AmgiSpacing.xxl)
+                .frame(maxWidth: 1160)
                 .frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 760 } action: { isWide = $0 }
         .background(palette.background)
+        // The greeting is the title. This one is for the button that goes back.
         .navigationTitle(L("Home"))
+        .toolbarTitleDisplayMode(.inline)
+        .toolbar(removing: .title)
         .toolbar {
             if let onSettings {
                 ToolbarItem(placement: .topBarLeading) {
@@ -115,7 +120,8 @@ package struct HomeView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: AmgiSpacing.xl) {
+        VStack(alignment: .leading, spacing: AmgiSpacing.xl + AmgiSpacing.xs) {
+            HomeHead(now: now)
             if isAlmostFull { StorageHint(onOpen: onStorage) }
             ForEach(ExamMoment.all(store.active.map { ($0, store.settings(of: $0)) })) { moment in
                 ExamMomentCard(
@@ -126,11 +132,12 @@ package struct HomeView: View {
             if let away = model.away {
                 WelcomeBack(away: away, free: store.plan.days.freeOffsets(), exam: nextExam, store: store)
             }
-            now
-            StartButtons(store: store, isWide: isWide, onNote: { writes = true }) { kind, subject in
-                store.wish = .init(folder: subject.id, kind: kind)
-                onOpenFolder(subject)
+            if let item = lastOpened.first ?? beginning {
+                KeepGoing(item: item, tint: store.tint(of: item.subject), isNew: lastOpened.isEmpty, isWide: isWide) {
+                    perform { opened = try store.open(item.file, of: item.subject) }
+                }
             }
+            begin
             folders
             if lastOpened.count > 1 { recentFiles }
             if let onPutAway, !store.putAway.isEmpty {
@@ -168,6 +175,7 @@ package struct HomeView: View {
     }
 
     private func reload() {
+        now = .now
         isAlmostFull = StorageUse.freeSpace().map { $0 < StorageUse.tight } ?? false
         store.load()
         look()
@@ -179,38 +187,30 @@ package struct HomeView: View {
         inside = Dictionary(uniqueKeysWithValues: store.active.map { ($0.id, FolderInside($0, in: store)) })
     }
 
-    // MARK: Now
+    // MARK: Today and new things
 
-    /// Go on where it ended, beside what there is to do today.
-    @ViewBuilder
-    private var now: some View {
-        if let item = lastOpened.first ?? beginning {
-            let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: AmgiSpacing.lg)) : AnyLayout(VStackLayout(spacing: AmgiSpacing.lg))
-            layout {
-                KeepGoing(item: item, isNew: lastOpened.isEmpty) { perform { opened = try store.open(item.file, of: item.subject) } }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                today
+    /// What there is to do, beside what someone can begin.
+    private var begin: some View {
+        let layout = isWide
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: AmgiSpacing.xxl + AmgiSpacing.xs))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: AmgiSpacing.xl))
+        return layout {
+            TodayPanel(store: store, model: model, onStudy: onStudy, onOpen: open, onPlan: onPlan) { Task { await load() } }
+            StartButtons(store: store, onNote: { writes = true }) { kind, subject in
+                store.wish = .init(folder: subject.id, kind: kind)
+                onOpenFolder(subject)
             }
-            .fixedSize(horizontal: false, vertical: true)
-        } else {
-            today
+            .frame(maxWidth: isWide ? 440 : .infinity)
         }
-    }
-
-    private var today: some View {
-        TodayPanel(store: store, model: model, onStudy: onStudy, onOpen: open, onPlan: onPlan) { Task { await load() } }
     }
 
     // MARK: Folders
 
     private var folders: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            HStack {
-                header(L("Folders"))
-                Spacer(minLength: 0)
+            HomeTitle(title: L("Folders")) {
                 if !store.active.isEmpty {
-                    Button(L("New Folder…"), systemImage: "plus") { store.startNew() }
-                        .amgiFont(.bodyEmphasis)
+                    Button(L("New Folder…")) { store.startNew() }
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("home.newFolder")
                 }
@@ -227,14 +227,14 @@ package struct HomeView: View {
                         .accessibilityIdentifier("home.howto")
                 }
             } else {
-                HomeGrid(isList: isNarrow, width: 210) {
+                HomeGrid(isList: isNarrow, width: BookCover.width, isFixed: true) {
                     ForEach(store.active) { subject in
                         folder(subject)
                         if isNarrow, subject.id != store.active.last?.id || store.unsortedCount > 0 { HomeRowDivider() }
                     }
                     if store.unsortedCount > 0 {
                         Button(action: onUnsorted) { UnsortedTile(count: store.unsortedCount, isRow: isNarrow) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressScale)
                     }
                 }
             }
@@ -252,7 +252,7 @@ package struct HomeView: View {
                 goal: model.goals[subject.id], isRow: isNarrow
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressScale)
         .contextMenu { FolderMenuItems(store: store, subject: subject) }
     }
 
@@ -261,23 +261,16 @@ package struct HomeView: View {
     /// The first of them is at the top already.
     private var recentFiles: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            header(L("Last Opened"))
-            HomeGrid(isList: isNarrow, width: 200) {
+            HomeTitle(title: L("Last Opened"))
+            HomeGrid(isList: isNarrow, width: 180) {
                 ForEach(lastOpened.dropFirst()) { item in
                     Button { perform { opened = try store.open(item.file, of: item.subject) } } label: {
                         LastOpenedTile(item: item, isRow: isNarrow)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressScale)
                     if isNarrow, item.id != lastOpened.last?.id { HomeRowDivider() }
                 }
             }
         }
-    }
-
-    private func header(_ title: String) -> some View {
-        Text(title)
-            .amgiFont(.cardTitle)
-            .foregroundStyle(palette.textPrimary)
-            .accessibilityAddTraits(.isHeader)
     }
 }

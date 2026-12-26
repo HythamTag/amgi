@@ -93,15 +93,17 @@ package struct LibraryView<AllCards: View, Stats: View>: View {
                 NavigationLink(value: LibraryPlace.allCards) {
                     Label(L("All Cards"), systemImage: "rectangle.and.text.magnifyingglass")
                 }
+                .listRowBackground(ChosenRow(isChosen: selection == .allCards))
                 .accessibilityIdentifier("library.all")
                 NavigationLink(value: LibraryPlace.stats) {
                     Label(L("Stats"), systemImage: "chart.bar")
                 }
+                .listRowBackground(ChosenRow(isChosen: selection == .stats))
                 .accessibilityIdentifier("library.stats")
             }
             Section(L("Decks")) {
                 ForEach(model.decks) { deck in
-                    DeckOutline(deck: deck, expanded: expanded, rename: { renaming = $0 }, delete: { deleting = $0 })
+                    DeckOutline(deck: deck, selection: selection, expanded: expanded, rename: { renaming = $0 }, delete: { deleting = $0 })
                 }
             }
         }
@@ -215,22 +217,41 @@ private extension Set {
 /// A deck and, when open, its subdecks.
 private struct DeckOutline: View {
     let deck: DeckTreeNode
+    let selection: LibraryPlace?
     @Binding var expanded: Set<DeckID>
     let rename: (DeckTreeNode) -> Void
     let delete: (DeckTreeNode) -> Void
 
     var body: some View {
         if deck.children.isEmpty {
-            DeckLink(deck: deck, rename: rename, delete: delete)
+            link
         } else {
             DisclosureGroup(isExpanded: $expanded[contains: deck.id]) {
                 ForEach(deck.children) { child in
-                    DeckOutline(deck: child, expanded: $expanded, rename: rename, delete: delete)
+                    DeckOutline(deck: child, selection: selection, expanded: $expanded, rename: rename, delete: delete)
                 }
             } label: {
-                DeckLink(deck: deck, rename: rename, delete: delete)
+                link
             }
         }
+    }
+
+    private var link: some View {
+        DeckLink(deck: deck, rename: rename, delete: delete)
+            .listRowBackground(ChosenRow(isChosen: selection == .deck(deck.id)))
+    }
+}
+
+/// The same look as in the menu at the side. The system's own leaves out a row
+/// that was chosen before the list was there.
+private struct ChosenRow: View {
+    let isChosen: Bool
+    @Environment(\.palette) private var palette
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: AmgiRadius.control)
+            .fill(isChosen && sizeClass != .compact ? palette.accentSoft : .clear)
     }
 }
 

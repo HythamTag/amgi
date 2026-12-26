@@ -264,6 +264,25 @@ struct DocumentView: View {
                     MapStyleView(model: model, map: map, onStudy: onStudy.map { start in { model.study(map.cards(in: $0), start) } })
                 }
             }
+            .overlay(alignment: .bottom) { pens }
+            .animation(AmgiMotion.standard, value: model.tools.isInUse)
+        }
+    }
+
+    /// Not while someone types: the keyboard needs the room.
+    @ViewBuilder
+    private var pens: some View {
+        if model.tools.isInUse, model.typing == nil {
+            if model.mode == .write {
+                PenBar(tools: model.tools, asks: $model.isLooping, onUndo: model.undo, onRedo: model.redo) { newItems } more: { writingItems }
+                    .padding(.bottom, AmgiSpacing.sm)
+                    .transition(AmgiMotion.slide(from: .bottom))
+            } else {
+                // On the paper beside a slide that is only read.
+                PenBar(tools: model.tools)
+                    .padding(.bottom, AmgiSpacing.sm)
+                    .transition(AmgiMotion.slide(from: .bottom))
+            }
         }
     }
 
@@ -273,7 +292,7 @@ struct DocumentView: View {
             pageArea(isWide: isWide)
             if let large = model.large {
                 LargeWritingPanel(model: model, large: large)
-                    .padding(.bottom, model.tools.showsPalette ? WritingTools.paletteHeight : AmgiSpacing.xl)
+                    .padding(.bottom, WritingTools.barHeight)
             }
         }
         .overlay {
@@ -282,7 +301,7 @@ struct DocumentView: View {
                     DraftPanel(model: model, draft: draft, screen: space.size) { keep(draft) }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }
-                .padding(.bottom, model.tools.showsPalette ? WritingTools.paletteHeight - AmgiSpacing.lg : 0)
+                .padding(.bottom, model.tools.room)
             }
         }
         .sheet(isPresented: Binding(get: { model.draft != nil && sizeClass == .compact }, set: { if !$0, model.draft != nil { model.toggleDraft() } })) {
@@ -340,7 +359,7 @@ struct DocumentView: View {
             }
             .overlay(alignment: .bottomLeading) {
                 StudyClock(clock: $model.clock)
-                    .padding(.bottom, model.large == nil && model.mode == .write && model.tools.showsPalette ? WritingTools.paletteHeight - AmgiSpacing.lg : 0)
+                    .padding(.bottom, model.large == nil ? model.tools.room : 0)
             }
             .overlay(alignment: .top) { if model.isLooping { loopHint } }
             .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil, model.found == nil { testHint } }
@@ -393,7 +412,8 @@ struct DocumentView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
+        // Before the name, not after it, where the system puts what cancels.
+        ToolbarItem(placement: .topBarLeading) {
             if let title = model.closeTitle {
                 Button(title, systemImage: "chevron.backward", action: close)
                     .labelStyle(.titleAndIcon)
@@ -425,6 +445,7 @@ struct DocumentView: View {
                 }
                 // The bar would leave only a few letters of it.
                 .fixedSize(horizontal: sizeClass != .compact, vertical: false)
+                .padding(.trailing, sizeClass == .compact ? 0 : AmgiSpacing.md)
             }
             .buttonStyle(.plain)
             .disabled(model.isLocked)
@@ -444,21 +465,21 @@ struct DocumentView: View {
     @ToolbarContentBuilder
     private var tools: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if model.mode == .write {
-                if hasUndoInBar {
-                    Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.undo() }
+            // Everything to write with is in the bar of the pens.
+            if model.mode != .write {
+                // Whoever arranges a map has its own button to choose boxes.
+                if model.map == nil {
+                    Button(L("AI Pen"), systemImage: "lasso.and.sparkles") { model.isLooping.toggle() }
+                        .accessibilityIdentifier("subjects.loop")
                 }
-                Button(L("Pens"), systemImage: model.tools.showsPalette ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle") {
-                    model.tools.togglePalette()
-                }
+            } else if model.typing != nil {
+                Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.undo() }
+                Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() }
             }
-            Button(L("Loop"), systemImage: "lasso.and.sparkles") { model.isLooping.toggle() }
-                .disabled(styled != nil)
-                .accessibilityIdentifier("subjects.loop")
             // A lecture that was watched here before is one tap away.
             if canShowVideo, sizeClass != .compact, video != nil || model.hasVideo { videoButton }
             if canAdd, sizeClass != .compact {
-                Menu { newItems } label: { Label(L("Add"), systemImage: "plus") }
+                Menu { newPageItems } label: { Label(L("Add"), systemImage: "plus") }
                     .accessibilityIdentifier("notebook.add")
             }
             if let cards = model.cards, sizeClass != .compact {
@@ -473,12 +494,6 @@ struct DocumentView: View {
                         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 }
         }
-    }
-
-    /// The pens have their own buttons for it, but not while someone types and
-    /// not on iPhone. What changes on a map is not in their hands.
-    private var hasUndoInBar: Bool {
-        !model.tools.showsPalette || sizeClass == .compact || model.typing != nil || model.map != nil
     }
 
     private var shortName: String {
@@ -573,7 +588,8 @@ struct DocumentView: View {
         }, onStudy: onStudy)
     }
 
-    private var canAdd: Bool { model.mode == .write || (model.isNotebook && !model.isBoard) }
+    /// While someone writes, this is in the bar of the pens.
+    private var canAdd: Bool { model.mode != .write && model.isNotebook && !model.isBoard }
 
     private var modePicker: some View {
         Picker(L("Mode"), selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
@@ -588,7 +604,7 @@ struct DocumentView: View {
         Menu {
             if sizeClass == .compact {
                 modePicker
-                if canAdd { Menu(L("Add"), systemImage: "plus") { newItems } }
+                if canAdd { Menu(L("Add"), systemImage: "plus") { newPageItems } }
                 if model.cards != nil {
                     Button(model.cardsTitle(page: model.currentPage), systemImage: "rectangle.stack") {
                         showCards()
@@ -620,8 +636,7 @@ struct DocumentView: View {
                     }
                 }
                 if !model.isBoard { spaceItems }
-                Menu(L("While I Write"), systemImage: "pencil.and.outline") { writingItems }
-                    .accessibilityIdentifier("subjects.whileWriting")
+                if model.mode != .write { helpers }
             }
             Section {
                 if let map = model.map {
@@ -658,21 +673,26 @@ struct DocumentView: View {
     }
 
     @ViewBuilder
+    private var helpers: some View {
+        Toggle(isOn: Binding(get: { model.draft != nil }, set: { _ in model.toggleDraft() })) {
+            Label(L("Draft Paper"), systemImage: "note")
+        }
+        .accessibilityIdentifier("subjects.draft")
+        Toggle(isOn: Binding(get: { model.clock != nil }, set: { startClock($0) })) { Label(L("Clock"), systemImage: "stopwatch") }
+            .accessibilityIdentifier("subjects.clock")
+    }
+
+    /// Behind the three dots of the pens.
+    @ViewBuilder
     private var writingItems: some View {
         Section {
-            Toggle(isOn: Binding(get: { model.draft != nil }, set: { _ in model.toggleDraft() })) {
-                Label(L("Draft Paper"), systemImage: "note")
-            }
-            .accessibilityIdentifier("subjects.draft")
+            helpers
             Toggle(isOn: Binding(get: { model.large != nil }, set: { _ in model.toggleLarge() })) {
                 Label(L("Write in Large"), systemImage: "plus.magnifyingglass")
             }
             .accessibilityIdentifier("subjects.large")
-            Toggle(isOn: Binding(get: { model.clock != nil }, set: { startClock($0) })) { Label(L("Clock"), systemImage: "stopwatch") }
-                .accessibilityIdentifier("subjects.clock")
         }
         Section {
-            if hasUndoInBar { Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.redo() } }
             if model.map == nil {
                 Toggle(isOn: $turnsIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
                     .accessibilityIdentifier("subjects.liveType")
@@ -681,9 +701,6 @@ struct DocumentView: View {
                     .accessibilityIdentifier("map.pen.draws")
                 Toggle(isOn: $turnsBoxesIntoType) { Label(L("Turn Boxes Into Type"), systemImage: "textformat") }
                     .accessibilityIdentifier("map.pen.types")
-            }
-            Toggle(isOn: Binding(get: { model.tools.allowsFinger }, set: { model.tools.setAllowsFinger($0) })) {
-                Label(L("Draw with Finger"), systemImage: "hand.draw")
             }
         }
     }
@@ -763,22 +780,20 @@ struct DocumentView: View {
 
     @ViewBuilder
     private var newItems: some View {
-        if model.mode == .write {
-            Section(model.map != nil ? L("On This Map") : model.isBoard ? L("On This Board") : L("On This Page")) {
-                Button(L("Text"), systemImage: "character.textbox") { model.addText() }
-                    .accessibilityIdentifier("subjects.add.text")
-                Button(L("Sticky Note"), systemImage: "note.text") { model.addNote() }
-                    .accessibilityIdentifier("subjects.add.note")
-                Button(L("Formula…"), systemImage: "function") {
-                    grant(.formula(model.middleSpot, item: nil))
-                }
-                .accessibilityIdentifier("subjects.add.formula")
-                Menu(L("Picture"), systemImage: "photo") { PageSourceButtons(isPicture: true) { choose($0, isForPicture: true) } }
-                Button(L("Paste"), systemImage: "doc.on.clipboard") {
-                    perform { if try !model.paste() { show(message: L("There is nothing to paste")) } }
-                }
-                .accessibilityIdentifier("subjects.add.paste")
+        Section(model.map != nil ? L("On This Map") : model.isBoard ? L("On This Board") : L("On This Page")) {
+            Button(L("Text"), systemImage: "character.textbox") { model.addText() }
+                .accessibilityIdentifier("subjects.add.text")
+            Button(L("Sticky Note"), systemImage: "note.text") { model.addNote() }
+                .accessibilityIdentifier("subjects.add.note")
+            Button(L("Formula…"), systemImage: "function") {
+                grant(.formula(model.middleSpot, item: nil))
             }
+            .accessibilityIdentifier("subjects.add.formula")
+            Menu(L("Picture"), systemImage: "photo") { PageSourceButtons(isPicture: true) { choose($0, isForPicture: true) } }
+            Button(L("Paste"), systemImage: "doc.on.clipboard") {
+                perform { if try !model.paste() { show(message: L("There is nothing to paste")) } }
+            }
+            .accessibilityIdentifier("subjects.add.paste")
         }
         if model.isNotebook, !model.isBoard { newPageItems }
     }

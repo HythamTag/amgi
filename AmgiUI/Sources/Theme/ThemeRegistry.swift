@@ -33,7 +33,8 @@ public final class ThemeRegistry: Sendable {
     }
 
     public func allThemes() -> [PaletteData] {
-        themesByID.values.sorted { $0.id < $1.id }
+        // The one the app comes with is the first.
+        themesByID.values.sorted { ($0.id == ThemeID.paper.rawValue ? "" : $0.id) < ($1.id == ThemeID.paper.rawValue ? "" : $1.id) }
     }
 
     public func palette(id: ThemeID, scheme: ColorScheme) -> Palette {

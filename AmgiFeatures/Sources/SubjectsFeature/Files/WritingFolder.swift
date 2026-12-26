@@ -116,6 +116,9 @@ struct WritingFolder: Sendable {
 
     private var indexURL: URL { url.appending(path: "index.json") }
 
+    /// `nil` before anything was written.
+    var lastChange: Date? { (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
+
     func loadIndex() -> WritingIndex {
         guard let data = try? Data(contentsOf: indexURL) else { return WritingIndex() }
         do {

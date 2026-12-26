@@ -50,6 +50,7 @@ package struct ComputerSetupView: View {
             TextField(L("Or paste the link here"), text: $pasted)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.go)
                 .onSubmit(connect)
                 .accessibilityIdentifier("computer.link")
             Button(L("Connect"), action: connect)

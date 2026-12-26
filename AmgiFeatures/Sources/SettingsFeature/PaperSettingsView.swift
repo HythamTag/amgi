@@ -4,6 +4,7 @@
 //
 
 import AppCore
+import Handwriting
 import SubjectsFeature
 import SwiftUI
 import Theme

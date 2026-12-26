@@ -25,6 +25,14 @@ enum NotebookKind: CaseIterable, Identifiable {
         }
     }
 
+    var picture: NewThing.Kind {
+        switch self {
+        case .pages: .notebook
+        case .board: .board
+        case .map: .map
+        }
+    }
+
     var newTitle: String {
         switch self {
         case .pages: L("New Notebook")

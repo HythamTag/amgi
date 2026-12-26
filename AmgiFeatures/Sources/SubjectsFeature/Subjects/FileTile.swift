@@ -1,0 +1,144 @@
+//
+//  FileTile.swift
+//  SubjectsFeature
+//
+
+import CoreGraphics
+import SwiftUI
+import Theme
+import UI
+
+/// The page of a file as a real sheet, as wide or as high as it is.
+struct PaperPicture: View {
+    let file: SubjectFile
+    let folder: WritingFolder
+    /// Counted from zero.
+    let page: Int
+    var written: Date?
+    let height: CGFloat
+
+    private static let shape = RoundedRectangle(cornerRadius: AmgiSpacing.xs, style: .continuous)
+
+    var body: some View {
+        FilePicture(file: file, folder: folder, page: page, written: written, pixels: 480, isWhole: true)
+            .background(BookLook.print)
+            .clipShape(Self.shape)
+            .amgiChromeShadow(Self.shape, radius: 7, y: 4, opacity: 0.16)
+            // They all stand on the same line, as on a shelf.
+            .frame(maxWidth: .infinity, maxHeight: height, alignment: .bottomLeading)
+            .frame(height: height, alignment: .bottomLeading)
+    }
+}
+
+/// A file on the shelf of its folder: a sheet, or a notebook. What else can
+/// be done with it is behind the three dots, and behind a long press.
+struct FileTile<Items: View>: View {
+    static var width: CGFloat { 172 }
+    private static var height: CGFloat { 138 }
+
+    let file: SubjectFile
+    let folder: WritingFolder
+    /// Where it was closed, counted from zero.
+    let page: Int
+    let detail: String?
+    /// Of a notebook. All others show their page.
+    let cover: FolderTint?
+    let isRow: Bool
+    let onOpen: () -> Void
+    @ViewBuilder let items: Items
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: onOpen) {
+            if isRow {
+                HStack(spacing: AmgiSpacing.md) {
+                    picture(height: 48).frame(width: 64)
+                    words
+                    Spacer(minLength: 0)
+                }
+                .padding(.trailing, 40)
+                .frame(minHeight: 60)
+                .contentShape(.rect)
+            } else {
+                VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+                    picture(height: Self.height)
+                    words.padding(.trailing, AmgiSpacing.xxl)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+        }
+        .buttonStyle(.pressScale)
+        .accessibilityIdentifier("file.\(file.name)")
+        .contextMenu { items }
+        .overlay(alignment: isRow ? .trailing : .topTrailing) {
+            Menu { items } label: {
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(palette.textTertiary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+                    .accessibilityLabel(L("More for “\(file.name)”"))
+            }
+            // Beside the first line of the name.
+            .padding(.top, isRow ? 0 : Self.height + AmgiSpacing.xxs)
+            .offset(x: isRow ? 0 : AmgiSpacing.md)
+            .accessibilityIdentifier("file.more.\(file.name)")
+        }
+    }
+
+    @ViewBuilder
+    private func picture(height: CGFloat) -> some View {
+        if let cover {
+            NotebookCover(tint: cover)
+                .frame(maxWidth: .infinity, maxHeight: height, alignment: .bottomLeading)
+                .frame(height: height, alignment: .bottomLeading)
+        } else {
+            PaperPicture(file: file, folder: folder, page: page, written: folder.lastChange, height: height)
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+            Text(file.name)
+                .amgiFont(isRow ? .body : .captionBold)
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(2)
+            if let detail {
+                Text(detail)
+                    .amgiFont(isRow ? .caption : .micro)
+                    .foregroundStyle(palette.textSecondary)
+                    .lineLimit(1)
+            }
+        }
+        .multilineTextAlignment(.leading)
+    }
+}
+
+/// A few rows on one paper, for a page that is not a list.
+struct RowGroup<Content: View>: View {
+    var title: String?
+    @ViewBuilder let content: Content
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
+            if let title { HomeTitle(title: title) }
+            VStack(alignment: .leading, spacing: 0) {
+                Group(subviews: content) { rows in
+                    ForEach(rows) { row in
+                        row
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.vertical, AmgiSpacing.xs)
+                        if row.id != rows.last?.id { Divider() }
+                    }
+                }
+            }
+            .padding(.horizontal, AmgiSpacing.lg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.inset))
+        }
+        .frame(maxWidth: 720, alignment: .leading)
+    }
+}

@@ -10,59 +10,61 @@ import UI
 /// The front of a notebook, as it lies in a folder.
 struct NotebookCover: View {
     let tint: FolderTint
-    /// Without a name it is only a small sign.
+    /// Without one there is an empty label on it.
     var name: String?
-
-    @Environment(\.palette) private var palette
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         GeometryReader { space in
-            let back = max(space.size.width * 0.1, 2)
-            tint.color(in: scheme)
-                .overlay(alignment: .leading) {
-                    palette.textPrimary.opacity(0.18).frame(width: back)
+            let width = space.size.width, back = max(width * 0.1, 2)
+            let shape = UnevenRoundedRectangle(
+                topLeadingRadius: width * 0.03, bottomLeadingRadius: width * 0.03,
+                bottomTrailingRadius: width * 0.08, topTrailingRadius: width * 0.08, style: .continuous
+            )
+            ZStack(alignment: .topLeading) {
+                tint.cover
+                BookLook.spine.frame(width: back)
+                if let name, !name.isEmpty {
+                    Text(name)
+                        .amgiFont(.coverTitle)
+                        .foregroundStyle(BookLook.print)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(4)
+                        .minimumScaleFactor(0.7)
+                        .padding([.top, .trailing], AmgiSpacing.md)
+                        .padding(.leading, back + AmgiSpacing.md)
+                } else {
+                    BookLook.print.opacity(0.92)
+                        .frame(width: width * 0.5, height: width * 0.24)
+                        .offset(x: width * 0.32, y: width * 0.24)
                 }
-                .overlay {
-                    if let name, !name.isEmpty {
-                        Text(name)
-                            .amgiFont(.captionBold)
-                            .foregroundStyle(palette.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(3)
-                            .padding(.horizontal, AmgiSpacing.sm)
-                            .padding(.vertical, AmgiSpacing.xs)
-                            .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiSpacing.xs))
-                            .padding(.leading, back + AmgiSpacing.sm)
-                            .padding(.trailing, AmgiSpacing.sm)
-                    }
-                }
-                .clipShape(.rect(cornerRadius: name == nil ? AmgiSpacing.xs : AmgiRadius.small))
+            }
+            .clipShape(shape)
+            .amgiChromeShadow(shape, radius: 7, y: 4, opacity: 0.2)
         }
         .aspectRatio(PaperLayout.pageWidth / NotebookPage.sheetHeight, contentMode: .fit)
         .accessibilityHidden(true)
     }
 }
 
-/// A board or a map in a folder: wide, without a back.
+/// A board or a map before it is made: wide, without a back.
 struct BoardCover: View {
     let tint: FolderTint
     var kind = NotebookKind.board
 
-    @Environment(\.palette) private var palette
-    @Environment(\.colorScheme) private var scheme
+    private static let shape = RoundedRectangle(cornerRadius: AmgiSpacing.sm, style: .continuous)
 
     var body: some View {
-        tint.color(in: scheme)
+        Self.shape
+            .fill(tint.cover)
             .overlay {
                 Image(systemName: kind.symbol)
                     .resizable()
                     .scaledToFit()
-                    .foregroundStyle(palette.textPrimary)
-                    .padding(AmgiSpacing.xs)
+                    .foregroundStyle(BookLook.print.opacity(0.85))
+                    .padding(AmgiSpacing.xl)
             }
             .aspectRatio(4 / 3, contentMode: .fit)
-            .clipShape(.rect(cornerRadius: AmgiSpacing.xs))
+            .amgiChromeShadow(Self.shape, radius: 7, y: 4, opacity: 0.2)
             .accessibilityHidden(true)
     }
 }

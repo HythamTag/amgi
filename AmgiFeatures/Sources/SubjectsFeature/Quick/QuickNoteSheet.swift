@@ -4,6 +4,7 @@
 //
 
 import AnkiKit
+import Handwriting
 import PencilKit
 import SwiftUI
 import Theme
@@ -28,6 +29,7 @@ struct QuickNoteSheet: View {
         NavigationStack {
             PaperCanvas(drawing: PKDrawing(), tools: model.tools, width: PaperLayout.pageWidth) { [model] in model.write($0) }
                 .ignoresSafeArea(edges: .bottom)
+                .penBar(model.tools)
                 .safeAreaInset(edge: .top, spacing: 0) { goesTo }
                 .navigationTitle(L("Quick Note"))
                 .navigationBarTitleDisplayMode(.inline)

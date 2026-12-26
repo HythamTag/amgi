@@ -54,17 +54,17 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
     var steps: [String] {
         switch self {
         case .loop: [
-            L("Open a slide and tap Loop."),
+            L("Open a slide and tap the AI Pen."),
             L("Draw around a formula, a sentence or a picture."),
             L("Tap Make a Card. The piece is the question, you write the answer."),
         ]
         case .beside: [
-            L("Loop the formula and tap Write Beside It."),
+            L("Take the AI Pen, loop the formula and tap Write Beside It."),
             L("Paper opens next to the slide. It grows as long as you write."),
             L("The slide shows a small line where the derivation is. Tap it to open it again."),
         ]
         case .cover: [
-            L("Loop a piece and tap Cover for Testing."),
+            L("Take the AI Pen, loop a piece and tap Cover for Testing."),
             L("Choose Test at the top of the page. The piece is hidden."),
             L("Say it to yourself, then tap the cover and look."),
         ]

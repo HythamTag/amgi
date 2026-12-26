@@ -14,8 +14,8 @@ final class PaperCanvasView: PKCanvasView {
 
     override var undoManager: UndoManager? { history }
 
-    // The canvas is the first responder for the pens only. Without this the
-    // system brings up a keyboard while a menu covers the pens.
+    // The lasso makes the canvas the first responder. That is no reason for a
+    // keyboard.
     private let noKeyboard = UIView()
     override var inputView: UIView? { noKeyboard }
 

@@ -6,6 +6,7 @@ import SwiftUI
 import Testing
 import Theme
 import UIKit
+@testable import Handwriting
 @testable import SubjectsFeature
 
 @MainActor

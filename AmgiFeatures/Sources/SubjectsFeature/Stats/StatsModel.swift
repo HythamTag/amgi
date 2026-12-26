@@ -41,6 +41,7 @@ final class StatsModel {
     @ObservationIgnored @Dependency(\.statsClient) private var statsClient
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
     @ObservationIgnored @Dependency(\.collectionStore) private var store
+    @ObservationIgnored private let forecasts = DeckForecasts()
 
     var generation: Int { store.generation }
 
@@ -55,11 +56,11 @@ final class StatsModel {
             for subject in folders {
                 guard let own = settings[subject.id], let deck = HomeNumbers.deck(of: own, in: tree)?.asDeckInfo else { continue }
                 let counts = try await statsClient.fetchGraphs(DeckSearch.term(deck.name), 1).cardCounts
-                let outlook = try await DeckForecasts().outlook(of: deck, free: days.freeOffsets(), lectures: own.lectures)
+                let outlook = try await forecasts.outlook(of: deck, free: days.freeOffsets(), lectures: own.lectures)
                 rows.append(Row(
                     subject: subject, deck: deck, exam: own.examDate, lectures: own.lectures?.left ?? 0,
                     progress: CardProgress(counts.includingInactive), outlook: outlook,
-                    goal: try await DeckForecasts().goal(of: deck, free: days.freeOffsets())
+                    goal: try await forecasts.goal(of: deck, free: days.freeOffsets())
                 ))
             }
             try Task.checkCancellation()

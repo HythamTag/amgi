@@ -33,7 +33,7 @@ final class ThemeManagerTests {
 
     @Test func defaultValuesOnEmptyStore() {
         let manager = ThemeManager(defaults: defaults)
-        #expect(manager.themeID == .vivid)
+        #expect(manager.themeID == .paper)
         #expect(manager.appearance == .system)
     }
 

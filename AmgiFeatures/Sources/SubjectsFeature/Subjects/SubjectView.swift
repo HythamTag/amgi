@@ -30,9 +30,12 @@ package struct SubjectView: View {
     private let subject: Subject
     private let store: FolderStore
     private let actions: LibraryActions
+    private let forecasts = DeckForecasts()
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Dependency(\.deckClient) private var deckClient
     @Dependency(\.collectionStore) private var collection
     @State private var part = Part.files
@@ -205,23 +208,12 @@ package struct SubjectView: View {
     private var page: some View {
         switch part {
         case .files:
-            List {
-                if settings.putAway != nil { PutAwayRow(store: store, subject: subject) }
-                examSection
-                documentSections
-                marksSection
-                LectureRows(
-                    store: store, subject: subject, documents: contents.documents, hasPlan: outlook != nil,
-                    onSet: { asksForLectures = true }, onArrived: { arrived = $0 }
-                )
-                notebookSection
-            }
-            .groupedPage()
-            .navigationTitle(subject.name)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { addMenu }
-                ToolbarItem(placement: .topBarTrailing) { moreMenu }
-            }
+            shelves
+                .navigationTitle(subject.name)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { addMenu }
+                    ToolbarItem(placement: .topBarTrailing) { moreMenu }
+                }
         case .practice:
             PracticeView(
                 store: store, subject: subject, documents: contents.documents, deck: deck, changes: examsClosed,
@@ -290,33 +282,74 @@ package struct SubjectView: View {
         .accessibilityIdentifier("subjects.more")
     }
 
-    /// Only when there is something in it.
+    // MARK: Files
+
+    private var shelves: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: AmgiSpacing.xl) {
+                examLine
+                if settings.putAway != nil { PutAwayRow(store: store, subject: subject) }
+                NewVersionRows(versions: files.versions(among: contents.documents, apart: settings.apart ?? [])) { version = $0 }
+                if contents == SubjectContents() {
+                    empty
+                } else {
+                    documentShelves
+                    notebookShelf
+                    marksRow
+                }
+                LectureRows(
+                    store: store, subject: subject, documents: contents.documents, hasPlan: outlook != nil,
+                    onSet: { asksForLectures = true }, onArrived: { arrived = $0 }
+                )
+                oldVersions
+            }
+            .padding(.horizontal, AmgiSpacing.xl)
+            .padding(.bottom, AmgiSpacing.xxl)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(palette.background)
+    }
+
+    /// Only when something was marked.
     @ViewBuilder
-    private var marksSection: some View {
+    private var marksRow: some View {
         let count = marks.reduce(0) { $0 + $1.marks.count }
         if count > 0 {
-            Section {
+            RowGroup {
                 Button { showsMarks = true } label: {
-                    row(L("Highlights and Derivations"), detail: count.formatted()) { symbol("highlighter") }
+                    HStack(spacing: AmgiSpacing.md) {
+                        Image(systemName: "highlighter").foregroundStyle(palette.accent).accessibilityHidden(true)
+                        Text("Highlights and Derivations", bundle: .module).foregroundStyle(palette.textPrimary)
+                        Spacer(minLength: 0)
+                        Text(count, format: .number).foregroundStyle(palette.textSecondary)
+                    }
+                    .amgiFont(.body)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("subjects.marks")
             }
-            .groupedRows()
         }
     }
 
     @ViewBuilder
-    private var examSection: some View {
+    private var examLine: some View {
         if let exam = settings.examDate, let short = ExamText.short(exam) {
-            Section {
-                Button { store.datingExam = subject } label: {
-                    LabeledContent(short) {
-                        Text(exam, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
-                    }
-                    .foregroundStyle(palette.textPrimary)
+            Button { store.datingExam = subject } label: {
+                HStack(spacing: AmgiSpacing.sm) {
+                    FolderMark(tint: settings.tint)
+                    Text(short).amgiFont(.bodyEmphasis).foregroundStyle(palette.textPrimary)
+                    Text(exam, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
+                        .amgiFont(.body)
+                        .foregroundStyle(palette.textSecondary)
                 }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
-            .groupedRows()
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("subjects.exam")
         }
     }
 
@@ -332,8 +365,8 @@ package struct SubjectView: View {
             goal = nil
             return
         }
-        goal = (try? await DeckForecasts().goal(of: deck.asDeckInfo, free: store.plan.days.freeOffsets())).flatMap(\.self)
-        let found = try? await DeckForecasts().outlook(
+        goal = (try? await forecasts.goal(of: deck.asDeckInfo, free: store.plan.days.freeOffsets())).flatMap(\.self)
+        let found = try? await forecasts.outlook(
             of: deck.asDeckInfo, free: store.plan.days.freeOffsets(), lectures: settings.lectures
         )
         if !Task.isCancelled { outlook = found }
@@ -398,146 +431,147 @@ package struct SubjectView: View {
 
     // MARK: Documents
 
-    @ViewBuilder
-    private var documentSections: some View {
-        NewVersionRows(versions: files.versions(among: contents.documents, apart: settings.apart ?? [])) { version = $0 }
-        if contents.documents.isEmpty {
-            Section {
-                Button(action: chooseFiles) {
-                    row(L("Add PDFs or a Folder…"), detail: nil) { symbol("doc.badge.plus") }
-                }
-            } header: {
-                Text("PDFs", bundle: .module)
-            } footer: {
-                Text("Amgi works on its own copy. What you write is kept beside the PDF and never changes it.", bundle: .module)
-            }
-            .groupedRows()
-        }
-        ForEach(contents.folders, id: \.self) { folder in
-            Section {
-                ForEach(contents.documents.filter { $0.folder == folder }) { file in
-                    fileRow(file, detail: derivations(of: file)) { page(of: file) }
-                }
-            } header: {
-                Text(folder.isEmpty ? L("PDFs") : folder.replacingOccurrences(of: "/", with: " › "))
-            }
-            .groupedRows()
-        }
-        if !contents.oldVersions.isEmpty {
-            Section {
-                DisclosureGroup(L("Old Versions"), isExpanded: $showsOldVersions) {
-                    ForEach(contents.oldVersions) { file in
-                        fileRow(file, detail: derivations(of: file)) { symbol("clock.arrow.circlepath") }
-                    }
-                }
-                .foregroundStyle(palette.textPrimary)
-                .accessibilityIdentifier("subjects.oldVersions")
-            }
-            .groupedRows()
+    /// Rows instead of sheets: on an iPhone, in a narrow window, and with very
+    /// large letters.
+    private var isNarrow: Bool { sizeClass == .compact || typeSize.isAccessibilitySize }
+
+    /// The same drawings as on Home.
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            HomeTitle(title: L("Put Something Into This Folder"))
+            things(all: true)
+            Text("Amgi works on its own copy. What you write is kept beside the PDF and never changes it.", bundle: .module)
+                .amgiFont(.caption)
+                .foregroundStyle(palette.textSecondary)
         }
     }
 
-    private func derivations(of file: SubjectFile) -> String? {
-        let count = files.writing(on: file, of: subject).loadIndex().derivations.count
-        return count == 0 ? nil : L("\(count) derivations")
+    private func things(all: Bool) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 120), spacing: AmgiSpacing.md, alignment: .top)], alignment: .leading, spacing: AmgiSpacing.lg) {
+            if all {
+                Button(action: chooseFiles) { StartTile(title: L("Add Lecture"), picture: .lecture) }
+            }
+            ForEach(NotebookKind.allCases) { kind in
+                Button { newNotebook = kind } label: { StartTile(title: kind.newTitle, picture: kind.picture) }
+            }
+        }
+        .buttonStyle(.pressScale)
+    }
+
+    private var documentShelves: some View {
+        ForEach(contents.folders, id: \.self) { folder in
+            shelf(folder.isEmpty ? L("PDFs") : folder.replacingOccurrences(of: "/", with: " › "), contents.documents.filter { $0.folder == folder })
+        }
+    }
+
+    private func shelf(_ title: String, _ files: [SubjectFile]) -> some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            HomeTitle(title: title)
+            tiles(files)
+        }
+    }
+
+    @ViewBuilder
+    private func tiles(_ files: [SubjectFile]) -> some View {
+        if isNarrow {
+            LazyVStack(spacing: 0) {
+                ForEach(files) { file in
+                    tile(file)
+                    if file.id != files.last?.id { Divider() }
+                }
+            }
+            .padding(.horizontal, AmgiSpacing.md)
+            .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.inset))
+        } else {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: FileTile<EmptyView>.width), spacing: AmgiSpacing.xl, alignment: .top)],
+                alignment: .leading, spacing: AmgiSpacing.xl
+            ) {
+                ForEach(files) { tile($0) }
+            }
+        }
+    }
+
+    private func tile(_ file: SubjectFile) -> some View {
+        let writing = files.writing(on: file, of: subject)
+        let index = writing.loadIndex()
+        return FileTile(
+            file: file, folder: writing, page: index.lastPage, detail: detail(of: file, index), cover: file.kind == .pages ? index.notebook?.cover ?? .blue : nil,
+            isRow: isNarrow, onOpen: { show(file) }
+        ) {
+            items(of: file)
+        }
+    }
+
+    private func detail(of file: SubjectFile, _ index: WritingIndex) -> String? {
+        switch file.kind {
+        case .pages: index.notebook.map { L("\($0.pages.count) pages") }
+        case .board: L("Board")
+        case .map: mapDetail(index.map)
+        case nil: index.derivations.isEmpty ? nil : L("\(index.derivations.count) derivations")
+        }
+    }
+
+    @ViewBuilder
+    private var oldVersions: some View {
+        if !contents.oldVersions.isEmpty {
+            VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+                Button { withAnimation(AmgiMotion.standard) { showsOldVersions.toggle() } } label: {
+                    HStack(spacing: AmgiSpacing.sm) {
+                        Text("Old Versions", bundle: .module).amgiFont(.serifHeading).foregroundStyle(palette.textPrimary)
+                        Image(systemName: "chevron.forward")
+                            .foregroundStyle(palette.textSecondary)
+                            .rotationEffect(.degrees(showsOldVersions ? 90 : 0))
+                            .accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("subjects.oldVersions")
+                if showsOldVersions { tiles(contents.oldVersions) }
+            }
+        }
     }
 
     // MARK: Notebooks
 
-    private var notebookSection: some View {
-        Section {
-            ForEach(contents.notebooks) { file in
-                let index = files.writing(on: file, of: subject).loadIndex(), notebook = index.notebook
-                if let kind = file.kind, kind != .pages {
-                    fileRow(file, detail: kind == .map ? mapDetail(index.map) : L("Board")) { BoardCover(tint: notebook?.cover ?? .blue, kind: kind) }
-                } else {
-                    fileRow(file, detail: notebook.map { L("\($0.pages.count) pages") }) {
-                        NotebookCover(tint: notebook?.cover ?? .blue).frame(width: 30, height: 38)
-                    }
-                }
-            }
-            if contents.notebooks.isEmpty {
-                ForEach(NotebookKind.allCases) { kind in
-                    Button { newNotebook = kind } label: { row(kind.newItem, detail: nil) { symbol(kind.symbol) } }
-                }
-            }
-        } header: {
-            Text("Notebooks, Boards and Maps", bundle: .module)
+    private var notebookShelf: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            HomeTitle(title: L("Notebooks, Boards and Maps"))
+            if contents.notebooks.isEmpty { things(all: false) } else { tiles(contents.notebooks) }
         }
-        .groupedRows()
     }
 
-    // MARK: Rows
-
-    private func fileRow(_ file: SubjectFile, detail: String?, @ViewBuilder picture: () -> some View) -> some View {
-        Button { show(file) } label: { row(file.name, detail: detail, picture: picture) }
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: subject) }
-            }
-            .contextMenu {
-                if !file.isNotebook {
-                    Button(L("Solve With a Clock…"), systemImage: "stopwatch") { solved = file }
-                        .accessibilityIdentifier("subjects.solve")
-                }
-                if !file.isNotebook, file.folder != SubjectFiles.oldVersionsFolder {
-                    Button(L("Add a New Version…"), systemImage: "arrow.triangle.2.circlepath") {
-                        chooseFiles()
-                        replaced = file
-                    }
-                    .accessibilityIdentifier("subjects.newVersion")
-                }
-                Button(L("Add to the Plan…"), systemImage: "calendar.badge.plus") { planned = .file(file, subject) }
-                    .accessibilityIdentifier("subjects.plan")
-                Button(L("Rename…"), systemImage: "pencil") {
-                    newName = file.name
-                    renamed = file
-                }
-                if store.subjects.count > 1 {
-                    Menu(L("Move To"), systemImage: "folder") {
-                        MoveItems(store: store, file: file, from: subject) { error = $0 }
-                    }
-                }
-                if file.isNotebook {
-                    Button(L("Make a Copy"), systemImage: "plus.square.on.square") { perform { _ = try files.copy(file, of: subject) } }
-                        .accessibilityIdentifier("subjects.copy")
-                }
-                Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: subject) }
-            }
-    }
-
-    /// A lecture is found faster by its picture than by its name.
-    private func page(of file: SubjectFile) -> some View {
-        let folder = files.writing(on: file, of: subject)
-        return FilePicture(file: file, folder: folder, page: folder.loadIndex().lastPage, pixels: 160)
-            .frame(width: 52, height: 39, alignment: .top)
-            .background(palette.surface)
-            .clipShape(.rect(cornerRadius: AmgiSpacing.xs))
-            .overlay { RoundedRectangle(cornerRadius: AmgiSpacing.xs).strokeBorder(palette.border) }
-    }
-
-    private func symbol(_ name: String) -> some View {
-        Image(systemName: name)
-            .foregroundStyle(palette.accent)
-            .accessibilityHidden(true)
-    }
-
-    private func row(_ title: String, detail: String?, @ViewBuilder picture: () -> some View) -> some View {
-        HStack(spacing: AmgiSpacing.md) {
-            picture().frame(width: 52)
-            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(title)
-                    .amgiFont(.body)
-                    .foregroundStyle(palette.textPrimary)
-                if let detail {
-                    Text(detail)
-                        .amgiFont(.caption)
-                        .foregroundStyle(palette.textSecondary)
-                }
-            }
-            Spacer(minLength: 0)
+    @ViewBuilder
+    private func items(of file: SubjectFile) -> some View {
+        if !file.isNotebook {
+            Button(L("Solve With a Clock…"), systemImage: "stopwatch") { solved = file }
+                .accessibilityIdentifier("subjects.solve")
         }
-        .frame(minHeight: 44)
-        .contentShape(.rect)
+        if !file.isNotebook, file.folder != SubjectFiles.oldVersionsFolder {
+            Button(L("Add a New Version…"), systemImage: "arrow.triangle.2.circlepath") {
+                chooseFiles()
+                replaced = file
+            }
+            .accessibilityIdentifier("subjects.newVersion")
+        }
+        Button(L("Add to the Plan…"), systemImage: "calendar.badge.plus") { planned = .file(file, subject) }
+            .accessibilityIdentifier("subjects.plan")
+        Button(L("Rename…"), systemImage: "pencil") {
+            newName = file.name
+            renamed = file
+        }
+        if store.subjects.count > 1 {
+            Menu(L("Move To"), systemImage: "folder") {
+                MoveItems(store: store, file: file, from: subject) { error = $0 }
+            }
+        }
+        if file.isNotebook {
+            Button(L("Make a Copy"), systemImage: "plus.square.on.square") { perform { _ = try files.copy(file, of: subject) } }
+                .accessibilityIdentifier("subjects.copy")
+        }
+        Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: subject) }
     }
 
     // MARK: Actions

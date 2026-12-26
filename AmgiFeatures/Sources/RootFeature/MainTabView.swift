@@ -37,7 +37,6 @@ struct MainTabView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.palette) private var palette
-    @Environment(\.colorScheme) private var scheme
     @Dependency(\.collectionStore) private var collection
 
     private enum Place: Hashable {
@@ -323,8 +322,9 @@ struct MainTabView: View {
     private var folderRows: some View {
         HStack {
             Text("Folders", bundle: .module)
-                .amgiFont(.captionBold)
-                .foregroundStyle(palette.textSecondary)
+                .textCase(.uppercase)
+                .amgiFont(.overline)
+                .foregroundStyle(palette.textTertiary)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             Button(L("New Folder…"), systemImage: "plus") {
@@ -342,7 +342,7 @@ struct MainTabView: View {
         .padding(.leading, AmgiSpacing.md)
         .padding(.top, AmgiSpacing.md)
         ForEach(folders.active) { subject in
-            row(subject.name, "folder.fill", .folder(subject.id), tint: folders.tint(of: subject).color(in: scheme))
+            row(subject.name, "folder.fill", .folder(subject.id), book: folders.tint(of: subject))
                 .contextMenu { FolderMenuItems(store: folders, subject: subject) }
         }
         // Only while there is something in it.
@@ -352,8 +352,8 @@ struct MainTabView: View {
         if !folders.putAway.isEmpty { row(L("Put Away"), "archivebox", .putAway) }
     }
 
-    private func row(_ title: String, _ symbol: String, _ place: Place, tint: Color? = nil, count: Int = 0) -> some View {
-        SideMenuRow(title: title, symbol: symbol, tint: tint, count: count, isChosen: selection == place) {
+    private func row(_ title: String, _ symbol: String, _ place: Place, book: FolderTint? = nil, count: Int = 0) -> some View {
+        SideMenuRow(title: title, symbol: symbol, book: book, count: count, isChosen: selection == place) {
             selection = place
             menu.close()
         }

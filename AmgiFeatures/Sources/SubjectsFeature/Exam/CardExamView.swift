@@ -5,6 +5,7 @@
 
 import AnkiKit
 import AppShared
+import Handwriting
 import PencilKit
 import SwiftUI
 import Theme
@@ -98,6 +99,7 @@ private struct CardExamWriting: View {
             if let question = run.question { page(question) }
         }
         .background(palette.background)
+        .overlay(alignment: .bottom) { PenBar(tools: tools).padding(.bottom, AmgiSpacing.sm) }
         .overlay { if isPaused { ExamBreak { isPaused = false } } }
         .toolbar { toolbar }
         .examClock(run, tools: tools, isPaused: $isPaused) { run.handIn() }
@@ -162,8 +164,8 @@ private struct CardExamWriting: View {
         .padding(AmgiSpacing.sm)
         .amgiMaterial(.regular, in: .capsule)
         .padding(AmgiSpacing.md)
-        // Above the palette of the pens.
-        .padding(.bottom, tools.showsPalette ? WritingTools.paletteHeight : AmgiSpacing.lg)
+        // Above the pens.
+        .padding(.bottom, WritingTools.barHeight)
     }
 
     @ToolbarContentBuilder
@@ -174,9 +176,6 @@ private struct CardExamWriting: View {
         }
         ToolbarItem(placement: .principal) { ExamClockLabel(run: run) { isPaused = true } }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button(L("Undo"), systemImage: "arrow.uturn.backward") { tools.undo() }.disabled(isPaused)
-            Button(L("Pens"), systemImage: tools.showsPalette ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle") { tools.togglePalette() }
-                .disabled(isPaused)
             Button(L("Hand In")) { asksToHandIn = true }
                 .accessibilityIdentifier("exam.handIn")
         }
