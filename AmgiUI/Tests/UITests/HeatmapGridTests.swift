@@ -101,17 +101,21 @@ struct HeatmapGridTests {
         #expect(short.weeks.suffix(5).map(\.id) == long.weeks.suffix(5).map(\.id))
     }
 
-    @Test("month labels mark exactly the columns where the month changes")
-    func monthLabelsMarkMonthBoundaries() {
+    @Test("month labels mark the columns where the month changes, with room between them", arguments: 0..<31)
+    func monthLabelsMarkMonthBoundaries(dayShift: Int) throws {
         let cal = Calendar.current
-        let grid = HeatmapGrid.build(weekCount: 26, counts: [:], today: Date())
+        let today = try #require(cal.date(from: DateComponents(year: 2026, month: 12, day: 1 + dayShift)))
+        let grid = HeatmapGrid.build(weekCount: 26, counts: [:], today: today)
 
-        var lastMonth = -1
-        for week in grid.weeks {
+        var lastMonth = cal.component(.month, from: grid.weeks[0].days[0].date)
+        for week in grid.weeks.dropFirst() {
             let month = cal.component(.month, from: week.days[0].date)
             #expect((week.monthLabel != nil) == (month != lastMonth))
             lastMonth = month
         }
+        let named = grid.weeks.indices.filter { grid.weeks[$0].monthLabel != nil }
+        #expect(zip(named, named.dropFirst()).allSatisfy { $1 - $0 > 2 })
+        #expect(named.first.map { $0 < 5 } == true)
     }
 
     @Test("non-positive week counts produce an empty grid rather than crashing")

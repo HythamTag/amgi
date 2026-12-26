@@ -105,6 +105,11 @@ public struct HeatmapGrid: Equatable, Sendable {
             cursor = next
         }
 
+        // The first column is often the end of a month. Two names so close to
+        // each other could not be read.
+        if weeks.count > 1, weeks.dropFirst().prefix(2).contains(where: { $0.monthLabel != nil }) {
+            weeks[0] = HeatmapWeek(days: weeks[0].days, monthLabel: nil)
+        }
         return HeatmapGrid(weeks: weeks)
     }
 }
