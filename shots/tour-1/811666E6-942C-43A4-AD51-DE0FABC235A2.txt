@@ -1,0 +1,301 @@
+Application, 0x105b80180, pid: 94593, label: 'Amgi' <App element pid: 94593>
+  Window (Main), 0x105b82be0, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4344527776.4>
+    Other, 0x105b824a0, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4320178640.5>
+      Other, 0x105b832b0, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4320200912.6>
+        Other, 0x105b82840, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4320202272.7>
+          Other, 0x105b81db0, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4320198048.8>
+            Other, 0x105b83620, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815264176.9>
+              Button, 0x105b7fe10, {{656.5, 273.0}, {63.0, 20.5}}, label: 'Settings' <AX element pid: 94593, elementOrHash.elementID: 4320549568.10>
+              Button, 0x105b804f0, {{661.5, 273.0}, {53.5, 20.5}}, label: 'Search' <AX element pid: 94593, elementOrHash.elementID: 4320550320.11>
+              Button, 0x105b80bb0, {{669.0, 273.0}, {38.0, 20.5}}, label: 'Sync' <AX element pid: 94593, elementOrHash.elementID: 4320551952.12>
+              Button, 0x105b78160, {{643.5, 273.0}, {89.5, 20.5}}, label: 'Show Menu' <AX element pid: 94593, elementOrHash.elementID: 4320552384.13>
+              Other, 0x105b77a60, {{0.0, 0.0}, {300.0, 1032.0}}, identifier: 'menu' <AX element pid: 94593, elementOrHash.elementID: 4815261360.14>
+                Button, 0x105b83d20, {{12.0, 32.0}, {44.0, 44.0}}, identifier: 'menu.hide', label: 'Hide Menu' <AX element pid: 94593, elementOrHash.elementID: 4320593696.16>
+                ScrollView, 0x105b82120, {{0.0, 76.0}, {300.0, 305.5}} <AX element pid: 94593, elementOrHash.elementID: 4363917312.17>
+                  Other, 0x105b80850, {{0.0, 76.0}, {300.0, 348.0}} <AX element pid: 94593, elementOrHash.elementID: 4344751888.23>
+                    Button, 0x105b73910, {{12.0, 76.0}, {276.0, 44.0}}, identifier: 'menu.Search', label: 'Search' <AX element pid: 94593, elementOrHash.elementID: 4344578592.32>
+                      Image, 0x105b72790, {{30.0, 90.0}, {16.5, 16.5}}, identifier: 'magnifyingglass', label: 'Search' <AX element pid: 94593, elementOrHash.elementID: 4344734688.42>
+                      StaticText, 0x105b7f760, {{12.0, 76.0}, {276.0, 44.0}}, label: 'Search' <AX element pid: 94593, elementOrHash.elementID: 4344731632.43>
+                    Button, 0x105b7fab0, {{12.0, 122.0}, {276.0, 44.0}}, identifier: 'menu.Home', label: 'Home' <AX element pid: 94593, elementOrHash.elementID: 4345123168.33>
+                      Image, 0x105b77700, {{28.0, 135.5}, {20.0, 17.5}}, identifier: 'house', label: 'Home' <AX element pid: 94593, elementOrHash.elementID: 4345121632.44>
+                      StaticText, 0x105b76ce0, {{12.0, 122.0}, {276.0, 44.0}}, label: 'Home' <AX element pid: 94593, elementOrHash.elementID: 4345122736.45>
+                    Button, 0x105b6fac0, {{12.0, 168.0}, {276.0, 44.0}}, identifier: 'menu.Plan', label: 'Plan' <AX element pid: 94593, elementOrHash.elementID: 4344631712.34>
+                      Image, 0x105b77dc0, {{29.5, 182.5}, {17.0, 15.5}}, identifier: 'calendar', label: 'Calendar' <AX element pid: 94593, elementOrHash.elementID: 4344652592.46>
+                      StaticText, 0x105b7f3e0, {{12.0, 168.0}, {276.0, 44.0}}, label: 'Plan' <AX element pid: 94593, elementOrHash.elementID: 4344631280.47>
+                    Button, 0x105b7e230, {{12.0, 214.0}, {276.0, 44.0}}, identifier: 'menu.Cards', label: 'Cards' <AX element pid: 94593, elementOrHash.elementID: 4344807936.35>
+                      Image, 0x105a684d0, {{28.0, 226.0}, {20.5, 20.0}}, identifier: 'rectangle.stack', label: 'rectangle.stack' <AX element pid: 94593, elementOrHash.elementID: 4344806400.48>
+                      StaticText, 0x105a69820, {{12.0, 214.0}, {276.0, 44.0}}, label: 'Cards' <AX element pid: 94593, elementOrHash.elementID: 4344807504.49>
+                    StaticText, 0x105a607a0, {{24.0, 286.8}, {61.5, 14.5}}, label: 'FOLDERS' <AX element pid: 94593, elementOrHash.elementID: 4345043600.36>
+                    Button, 0x105a667c0, {{244.0, 272.0}, {44.0, 44.0}}, identifier: 'menu.newFolder', label: 'New Folder…' <AX element pid: 94593, elementOrHash.elementID: 4345044704.37>
+                    Button, 0x105a94a00, {{12.0, 318.0}, {276.0, 44.0}}, identifier: 'menu.Reinforcement Learning', label: 'Reinforcement Learning', Selected <AX element pid: 94593, elementOrHash.elementID: 4344756816.38>
+                      Other, 0x105a956a0, {{30.0, 329.5}, {16.0, 21.0}} <AX element pid: 94593, elementOrHash.elementID: 4345174752.50>
+                      StaticText, 0x105a957c0, {{12.0, 318.0}, {276.0, 44.0}}, label: 'Reinforcement Learning' <AX element pid: 94593, elementOrHash.elementID: 4344756384.51>
+                    Button, 0x105a958e0, {{12.0, 364.0}, {276.0, 44.0}}, identifier: 'menu.Statistics', label: 'Statistics' <AX element pid: 94593, elementOrHash.elementID: 4344840368.39>
+                      Other, 0x105a95a00, {{30.0, 375.5}, {16.0, 21.0}} <AX element pid: 94593, elementOrHash.elementID: 4345104128.52>
+                      StaticText, 0x105a95b20, {{12.0, 364.0}, {276.0, 44.0}}, label: 'Statistics' <AX element pid: 94593, elementOrHash.elementID: 4345104560.53>
+                  Other, 0x105a95c40, {{267.0, 76.0}, {30.0, 305.5}}, label: 'Vertical scroll bar, 2 pages', value: 0% <AX element pid: 94593, elementOrHash.elementID: 4320477392.24>
+                    Other, 0x105a95d60, {{294.0, 514.5}, {3.0, 342.0}} <AX element pid: 94593, elementOrHash.elementID: 4320495104.40>
+                  Other, 0x105a95e80, {{267.0, 76.0}, {30.0, 305.5}}, label: 'Vertical scroll bar, 2 pages', value: 0% <AX element pid: 94593, elementOrHash.elementID: 4320477392.24>
+                    Other, 0x105a95fa0, {{294.0, 514.5}, {3.0, 342.0}} <AX element pid: 94593, elementOrHash.elementID: 4320495104.40>
+                Button, 0x105a960c0, {{12.0, 390.0}, {276.0, 44.0}}, identifier: 'menu.Trash', label: 'Trash' <AX element pid: 94593, elementOrHash.elementID: 4815242112.18>
+                  Image, 0x105a8f0c0, {{30.0, 403.0}, {16.5, 18.5}}, identifier: 'trash', label: 'Trash' <AX element pid: 94593, elementOrHash.elementID: 4815220896.25>
+                  StaticText, 0x105a8f1e0, {{12.0, 390.0}, {276.0, 44.0}}, label: 'Trash' <AX element pid: 94593, elementOrHash.elementID: 4815221328.26>
+                Button, 0x105a8f300, {{12.0, 436.0}, {276.0, 44.0}}, identifier: 'menu.Settings', label: 'Settings' <AX element pid: 94593, elementOrHash.elementID: 4815256464.19>
+                  Image, 0x105a8f420, {{29.0, 449.0}, {18.0, 18.0}}, identifier: 'gearshape', label: 'gearshape' <AX element pid: 94593, elementOrHash.elementID: 4815244032.27>
+                  StaticText, 0x105a8f540, {{12.0, 436.0}, {276.0, 44.0}}, label: 'Settings' <AX element pid: 94593, elementOrHash.elementID: 4815256032.28>
+                Button, 0x105a8f660, {{12.0, 482.0}, {276.0, 44.0}}, identifier: 'menu.sync', label: 'Sync' <AX element pid: 94593, elementOrHash.elementID: 4815259792.20>
+                  Image, 0x105a8f780, {{27.5, 495.5}, {21.0, 17.0}}, identifier: 'arrow.triangle.2.circlepath', label: 'Syncing' <AX element pid: 94593, elementOrHash.elementID: 4815258032.29>
+                  StaticText, 0x105a8f8a0, {{12.0, 482.0}, {276.0, 44.0}}, label: 'Sync' <AX element pid: 94593, elementOrHash.elementID: 4815259360.30>
+              Other, 0x105a8f9c0, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4319242016.15>
+                Other, 0x105a8fae0, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4319246784.21>
+                Other, 0x105a8fc00, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4320292992.22>
+                  Other, 0x105a8fd20, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4320217552.31>
+                    Other, 0x105a8fe40, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4319354240.141>
+                      Other, 0x105a8ff60, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4553153024.142>
+                        Other, 0x105a911a0, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4553152240.143>
+                          Other, 0x105a912c0, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815138368.144>
+                            NavigationBar, 0x105a913e0, {{300.0, 32.0}, {1076.0, 106.0}}, identifier: 'Reinforcement Learning' <AX element pid: 94593, elementOrHash.elementID: 4320988464.145>
+                              StaticText, 0x105a91500, {{725.5, 30.5}, {225.0, 47.0}}, label: 'Reinforcement Learning' <AX element pid: 94593, elementOrHash.elementID: 4357615616.148>
+                                Other, 0x105a91620, {{725.5, 30.5}, {225.0, 47.0}} <AX element pid: 94593, elementOrHash.elementID: 4829558960.155>
+                                  SegmentedControl, 0x105a91740, {{725.5, 30.5}, {225.0, 47.0}}, identifier: 'page.part' <AX element pid: 94593, elementOrHash.elementID: 4829417936.158>
+                                    Button, 0x105a91860, {{725.5, 30.5}, {75.0, 48.0}}, label: 'Files', Selected <AX element pid: 94593, elementOrHash.elementID: 4829423456.161>
+                                    Button, 0x105a91980, {{800.5, 30.5}, {75.0, 48.0}}, label: 'Cards' <AX element pid: 94593, elementOrHash.elementID: 4829429984.162>
+                                    Button, 0x105a91aa0, {{875.5, 30.5}, {75.0, 48.0}}, label: 'Practice' <AX element pid: 94593, elementOrHash.elementID: 4829434736.163>
+                              Other, 0x105a91bc0, {{1151.0, 36.0}, {104.0, 36.0}}, identifier: 'subjects.study', label: 'Study 31' <AX element pid: 94593, elementOrHash.elementID: 4356025856.149>
+                                Other, 0x105a91ce0, {{1151.0, 36.0}, {104.0, 36.0}} <AX element pid: 94593, elementOrHash.elementID: 4552951776.156>
+                                  Button, 0x105a91e00, {{1151.0, 36.0}, {104.0, 36.0}}, identifier: 'subjects.study', label: 'Study 31' <AX element pid: 94593, elementOrHash.elementID: 4553085760.159>
+                                    Image, 0x105a91f20, {{1160.5, 45.0}, {16.5, 18.5}}, identifier: 'play.fill', label: 'Play' <AX element pid: 94593, elementOrHash.elementID: 4553156448.164>
+                                    StaticText, 0x105a92040, {{1181.5, 43.8}, {66.5, 20.5}}, label: 'Study 31' <AX element pid: 94593, elementOrHash.elementID: 4553157232.165>
+                              Button, 0x105a92160, {{1271.0, 36.0}, {37.0, 36.0}}, identifier: 'subjects.add', label: 'Add' <AX element pid: 94593, elementOrHash.elementID: 4829085600.150>
+                              Button, 0x105a92280, {{1324.0, 36.0}, {38.0, 36.0}}, identifier: 'subjects.more', label: 'More' <AX element pid: 94593, elementOrHash.elementID: 4829500112.151>
+                              StaticText, 0x105a923a0, {{320.0, 89.5}, {389.5, 41.0}}, label: 'Reinforcement Learning' <AX element pid: 94593, elementOrHash.elementID: 4320444032.152>
+                            Other, 0x105a965e0, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815139328.146>
+                              Other, 0x105a96700, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4829090464.153>
+                                Other, 0x105a96820, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4320888192.157>
+                                  Other, 0x105a96940, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815476640.160>
+                                    Other, 0x105a92ce0, {{300.0, 138.0}, {1076.0, 396.0}} <AX element pid: 94593, elementOrHash.elementID: 4815087472.166>
+                                    ScrollView, 0x105a92e00, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4366280704.167>
+                                      Other, 0x105a92f20, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815162032.168>
+                                        Other, 0x105a93040, {{300.0, 0.0}, {1076.0, 142.3}} <AX element pid: 94593, elementOrHash.elementID: 4319411696.172>
+                                      Other, 0x105a93160, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4344951312.169>
+                                      Other, 0x105a93280, {{300.0, 138.0}, {1076.0, 690.0}} <AX element pid: 94593, elementOrHash.elementID: 4815161568.170>
+                                        Other, 0x105a933a0, {{324.0, 146.2}, {619.0, 649.8}} <AX element pid: 94593, elementOrHash.elementID: 4344965552.173>
+                                          StaticText, 0x105a934c0, {{324.0, 146.2}, {91.5, 27.5}}, label: 'Lectures' <AX element pid: 94593, elementOrHash.elementID: 4344723280.175>
+                                          Other, 0x105a935e0, {{324.0, 194.0}, {198.5, 152.0}} <AX element pid: 94593, elementOrHash.elementID: 4345131600.176>
+                                            Button, 0x105a93700, {{324.0, 194.0}, {186.5, 135.0}}, identifier: 'file.Policy Gradients', label: 'Policy Gradients' <AX element pid: 94593, elementOrHash.elementID: 4815152448.181>
+                                              Image, 0x105a93820, {{324.0, 194.5}, {186.5, 105.5}} <AX element pid: 94593, elementOrHash.elementID: 4815165488.191>
+                                              StaticText, 0x105a93940, {{324.0, 194.0}, {186.5, 135.0}}, label: 'Policy Gradients' <AX element pid: 94593, elementOrHash.elementID: 4815411504.192>
+                                            Button, 0x105a93a60, {{478.5, 302.0}, {44.0, 44.0}}, identifier: 'file.more.Policy Gradients', label: 'More for “Policy Gradients”' <AX element pid: 94593, elementOrHash.elementID: 4815520848.182>
+                                              Button, 0x105a93b80, {{478.5, 302.0}, {44.0, 44.0}} <AX element pid: 94593, elementOrHash.elementID: 4319558000.193>
+                                                Image, 0x105a93ca0, {{478.5, 302.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Policy Gradients”' <AX element pid: 94593, elementOrHash.elementID: 4815386432.208>
+                                          StaticText, 0x105a93dc0, {{324.0, 361.2}, {72.0, 27.5}}, label: 'Exams' <AX element pid: 94593, elementOrHash.elementID: 4815358816.177>
+                                          Other, 0x105a93ee0, {{324.0, 409.0}, {409.0, 184.0}} <AX element pid: 94593, elementOrHash.elementID: 4345129200.178>
+                                            Button, 0x105a94000, {{324.0, 409.0}, {186.5, 167.0}}, identifier: 'file.Exam Winter', label: 'Exam Winter' <AX element pid: 94593, elementOrHash.elementID: 4345285152.183>
+                                              Image, 0x105a94120, {{324.0, 409.0}, {97.5, 138.0}} <AX element pid: 94593, elementOrHash.elementID: 4340804736.194>
+                                              StaticText, 0x105a94240, {{324.0, 409.0}, {186.5, 167.0}}, label: 'Exam Winter' <AX element pid: 94593, elementOrHash.elementID: 4345089008.195>
+                                            Button, 0x105a94360, {{478.5, 549.0}, {44.0, 44.0}}, identifier: 'file.more.Exam Winter', label: 'More for “Exam Winter”' <AX element pid: 94593, elementOrHash.elementID: 4345287584.184>
+                                              Button, 0x105a96ca0, {{478.5, 549.0}, {44.0, 44.0}} <AX element pid: 94593, elementOrHash.elementID: 4829362784.196>
+                                                Image, 0x105a96dc0, {{478.5, 549.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Exam Winter”' <AX element pid: 94593, elementOrHash.elementID: 4345286720.209>
+                                            Button, 0x105a96ee0, {{534.5, 409.0}, {186.5, 167.0}}, identifier: 'file.Exam Winter Solution', label: 'Exam Winter Solution' <AX element pid: 94593, elementOrHash.elementID: 4345290704.185>
+                                              Image, 0x105a97000, {{534.5, 409.0}, {97.5, 138.0}} <AX element pid: 94593, elementOrHash.elementID: 4345288480.197>
+                                              StaticText, 0x105a97120, {{534.5, 409.0}, {186.5, 167.0}}, label: 'Exam Winter Solution' <AX element pid: 94593, elementOrHash.elementID: 4345290272.198>
+                                            Button, 0x105a97240, {{689.0, 549.0}, {44.0, 44.0}}, identifier: 'file.more.Exam Winter Solution', label: 'More for “Exam Winter Solution”' <AX element pid: 94593, elementOrHash.elementID: 4815348208.186>
+                                              Button, 0x105a97360, {{689.0, 549.0}, {44.0, 44.0}} <AX element pid: 94593, elementOrHash.elementID: 4829368288.199>
+                                                Image, 0x105a97480, {{689.0, 549.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Exam Winter Solution”' <AX element pid: 94593, elementOrHash.elementID: 4815347344.210>
+                                          StaticText, 0x105a975a0, {{324.0, 608.2}, {311.0, 27.5}}, label: 'Notebooks, Boards and Maps' <AX element pid: 94593, elementOrHash.elementID: 4345286048.179>
+                                          Other, 0x105a976c0, {{324.0, 656.0}, {619.0, 140.0}} <AX element pid: 94593, elementOrHash.elementID: 4815475520.180>
+                                            Button, 0x105a977e0, {{324.0, 656.0}, {186.5, 139.5}}, identifier: 'file.Bellman', label: 'Bellman, Map' <AX element pid: 94593, elementOrHash.elementID: 4743964800.480>
+                                              Image, 0x105a97900, {{324.0, 657.0}, {186.5, 93.0}} <AX element pid: 94593, elementOrHash.elementID: 4815830816.482>
+                                              StaticText, 0x105a97a20, {{324.0, 762.0}, {53.0, 17.0}}, label: 'Bellman' <AX element pid: 94593, elementOrHash.elementID: 4743964368.483>
+                                              StaticText, 0x105a97b40, {{324.0, 781.0}, {24.5, 14.5}}, label: 'Map' <AX element pid: 94593, elementOrHash.elementID: 4744063968.484>
+                                            Button, 0x105a97c60, {{478.5, 752.0}, {44.0, 44.0}}, identifier: 'file.more.Bellman', label: 'More for “Bellman”' <AX element pid: 94593, elementOrHash.elementID: 4744304736.481>
+                                              Button, 0x105a97d80, {{478.5, 752.0}, {44.0, 44.0}} <AX element pid: 94593, elementOrHash.elementID: 4744311968.485>
+                                                Image, 0x105a98080, {{478.5, 752.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Bellman”' <AX element pid: 94593, elementOrHash.elementID: 4744064864.486>
+                                            Button, 0x105a981a0, {{534.5, 656.0}, {186.5, 139.5}}, identifier: 'file.Monte Carlo', label: 'Monte Carlo, Map' <AX element pid: 94593, elementOrHash.elementID: 4815190864.187>
+                                              Image, 0x105a982c0, {{534.5, 657.0}, {186.5, 93.0}} <AX element pid: 94593, elementOrHash.elementID: 4815187552.200>
+                                              StaticText, 0x105a983e0, {{534.5, 762.0}, {80.0, 17.0}}, label: 'Monte Carlo' <AX element pid: 94593, elementOrHash.elementID: 4815188656.201>
+                                              StaticText, 0x105a98500, {{534.5, 781.0}, {24.5, 14.5}}, label: 'Map' <AX element pid: 94593, elementOrHash.elementID: 4815189088.202>
+                                            Button, 0x105a98620, {{689.0, 752.0}, {44.0, 44.0}}, identifier: 'file.more.Monte Carlo', label: 'More for “Monte Carlo”' <AX element pid: 94593, elementOrHash.elementID: 4815193296.188>
+                                              Button, 0x105a98740, {{689.0, 752.0}, {44.0, 44.0}} <AX element pid: 94593, elementOrHash.elementID: 4829374144.203>
+                                                Image, 0x105a98860, {{689.0, 752.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Monte Carlo”' <AX element pid: 94593, elementOrHash.elementID: 4815192432.211>
+                                            Button, 0x105a98980, {{745.0, 656.0}, {186.0, 139.5}}, identifier: 'file.Policy Gradient', label: 'Policy Gradient, Map' <AX element pid: 94593, elementOrHash.elementID: 4815176752.189>
+                                              Image, 0x105a98aa0, {{745.0, 657.0}, {186.0, 93.0}} <AX element pid: 94593, elementOrHash.elementID: 4815193728.204>
+                                              StaticText, 0x105a98bc0, {{745.0, 762.0}, {99.5, 17.0}}, label: 'Policy Gradient' <AX element pid: 94593, elementOrHash.elementID: 4815272592.205>
+                                              StaticText, 0x105a98ce0, {{745.0, 781.0}, {24.5, 14.5}}, label: 'Map' <AX element pid: 94593, elementOrHash.elementID: 4815531440.206>
+                                            Button, 0x105a98e00, {{899.0, 752.0}, {44.0, 44.0}}, identifier: 'file.more.Policy Gradient', label: 'More for “Policy Gradient”' <AX element pid: 94593, elementOrHash.elementID: 4815474624.190>
+                                              Button, 0x105a98f20, {{899.0, 752.0}, {44.0, 44.0}} <AX element pid: 94593, elementOrHash.elementID: 4829380000.207>
+                                                Image, 0x105a99100, {{899.0, 752.0}, {44.0, 44.0}}, identifier: 'ellipsis', label: 'More for “Policy Gradient”' <AX element pid: 94593, elementOrHash.elementID: 4815497632.212>
+                                      Other, 0x105a99220, {{1343.0, 86.0}, {30.0, 448.0}}, label: 'Vertical scroll bar, 2 pages', value: 0% <AX element pid: 94593, elementOrHash.elementID: 4829393280.171>
+                                        Other, 0x105a99340, {{1370.0, 89.0}, {3.0, 344.0}} <AX element pid: 94593, elementOrHash.elementID: 4829356656.174>
+                                      Other, 0x105a99460, {{1343.0, 86.0}, {30.0, 448.0}}, label: 'Vertical scroll bar, 2 pages', value: 0% <AX element pid: 94593, elementOrHash.elementID: 4829393280.171>
+                                        Other, 0x105a99580, {{1370.0, 89.0}, {3.0, 344.0}} <AX element pid: 94593, elementOrHash.elementID: 4829356656.174>
+                            Other, 0x105a996a0, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815141632.147>
+                              Other, 0x105a997c0, {{300.0, 0.0}, {1076.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815143552.154>
+    Other, 0x105a998e0, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4320554432.487>
+      Other, 0x105a99a00, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4829242464.488>
+        Other, 0x105a99b20, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815330160.489>
+          WebView, 0x105a99c40, {{0.0, 32.0}, {1376.0, 502.0}} <AX element pid: 94593, elementOrHash.elementID: 4355848704.490>
+            WebView, 0x105a99d60, {{0.0, 32.0}, {1376.0, 502.0}} <AX element pid: 94593, elementOrHash.elementID: 4348043776.492>
+              WebView, 0x105a99e80, {{0.0, 32.0}, {1376.0, 502.0}} <AX element pid: 94593, elementOrHash.elementID: 4369076736.543>
+                Other, 0x105a99fa0, {{0.0, 0.0}, {1376.0, 502.0}} <AX element pid: 94593, elementOrHash.elementID: 11488815586424176619.9999>
+                  Other, 0x105a9a0c0, {{0.0, 0.0}, {1376.0, 502.0}} <AX element pid: 95579, elementOrHash.elementID: 105553150871664.3>
+                    Other, 0x105a9a1e0, {{0.0, 32.0}, {1376.0, 502.0}} <AX element pid: 95579, elementOrHash.elementID: 105553118904160.4>
+                      Other, 0x105a9a300, {{0.0, 32.0}, {1376.0, 502.0}}, Focused <AX element pid: 95579, elementOrHash.elementID: 105553118904256.5>
+              Other, 0x105a9a420, {{1343.0, 32.0}, {30.0, 502.0}}, label: 'Vertical scroll bar, 1 page', value: 0% <AX element pid: 94593, elementOrHash.elementID: 4829532368.500>
+                Other, 0x105a9a540, {{1370.0, 1002.0}, {3.0, 7.0}} <AX element pid: 94593, elementOrHash.elementID: 4829532832.509>
+              Other, 0x105a9a660, {{0.0, 501.0}, {1376.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0% <AX element pid: 94593, elementOrHash.elementID: 4828861184.501>
+                Other, 0x105a9a780, {{1366.0, 528.0}, {7.0, 3.0}} <AX element pid: 94593, elementOrHash.elementID: 4829124000.510>
+              Other, 0x105a9a8a0, {{1343.0, 32.0}, {30.0, 502.0}}, label: 'Vertical scroll bar, 1 page', value: 0% <AX element pid: 94593, elementOrHash.elementID: 4829532368.500>
+                Other, 0x105a9a9c0, {{1370.0, 1002.0}, {3.0, 7.0}} <AX element pid: 94593, elementOrHash.elementID: 4829532832.509>
+              Other, 0x105a9aae0, {{0.0, 501.0}, {1376.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0% <AX element pid: 94593, elementOrHash.elementID: 4828861184.501>
+                Other, 0x105a9ac00, {{1366.0, 528.0}, {7.0, 3.0}} <AX element pid: 94593, elementOrHash.elementID: 4829124000.510>
+          Other, 0x105a9ad20, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815094608.491>
+            NavigationBar, 0x105a9ae40, {{0.0, 32.0}, {1376.0, 54.0}}, identifier: '_TtGC7SwiftUI32NavigationStackHosting' <AX element pid: 94593, elementOrHash.elementID: 4319273536.493>
+              Button, 0x105a9af60, {{14.0, 36.0}, {36.5, 36.0}}, identifier: 'xmark', label: 'Close' <AX element pid: 94593, elementOrHash.elementID: 4829410720.502>
+              Other, 0x105a9b080, {{66.5, 36.5}, {73.0, 35.0}}, label: 'Bellman, Map' <AX element pid: 94593, elementOrHash.elementID: 4350281216.503>
+                Other, 0x105a9b1a0, {{66.5, 36.5}, {73.0, 35.0}} <AX element pid: 94593, elementOrHash.elementID: 4553345472.511>
+                  Button, 0x105b7e590, {{66.5, 36.5}, {73.0, 35.0}}, label: 'Bellman, Map' <AX element pid: 94593, elementOrHash.elementID: 4553343424.515>
+                    StaticText, 0x105b7e8e0, {{66.5, 36.5}, {61.0, 20.5}}, label: 'Bellman' <AX element pid: 94593, elementOrHash.elementID: 4553341056.519>
+                    StaticText, 0x105b7ded0, {{66.5, 57.0}, {24.5, 14.5}}, label: 'Map' <AX element pid: 94593, elementOrHash.elementID: 4553341840.520>
+              Other, 0x105b6d840, {{640.0, 30.5}, {96.0, 47.0}} <AX element pid: 94593, elementOrHash.elementID: 4366167040.504>
+                Other, 0x105b78f70, {{640.0, 30.5}, {96.0, 47.0}} <AX element pid: 94593, elementOrHash.elementID: 4553020192.512>
+                  SegmentedControl, 0x105b7d7f0, {{640.0, 30.5}, {96.0, 47.0}}, identifier: 'subjects.mode' <AX element pid: 94593, elementOrHash.elementID: 4743838688.516>
+                    Button, 0x105b7db70, {{640.0, 30.5}, {48.0, 48.0}}, label: 'Map', Selected <AX element pid: 94593, elementOrHash.elementID: 4743843216.521>
+                    Button, 0x105b7d140, {{688.0, 30.5}, {48.0, 48.0}}, label: 'Test' <AX element pid: 94593, elementOrHash.elementID: 4744264096.522>
+              Other, 0x105b7d4a0, {{1265.5, 36.0}, {42.5, 36.0}}, identifier: 'subjects.cards', label: 'Cards of This Map', value: 0 <AX element pid: 94593, elementOrHash.elementID: 5595507200.505>
+                Other, 0x105b7ca70, {{1265.5, 36.0}, {42.5, 36.0}} <AX element pid: 94593, elementOrHash.elementID: 4815195488.513>
+                  Button, 0x105b7cde0, {{1265.5, 36.0}, {42.5, 36.0}}, identifier: 'subjects.cards', label: 'Cards of This Map', value: 0 <AX element pid: 94593, elementOrHash.elementID: 4815843056.517>
+                    Image, 0x105a9b2c0, {{1273.5, 41.0}, {26.5, 26.0}}, identifier: 'rectangle.stack', label: 'rectangle.stack' <AX element pid: 94593, elementOrHash.elementID: 4815689968.523>
+              Button, 0x105a9b3e0, {{1324.0, 36.0}, {38.0, 36.0}}, identifier: 'subjects.document.menu', label: 'More' <AX element pid: 94593, elementOrHash.elementID: 4743871632.506>
+            Other, 0x105a9b500, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815595648.494>
+              Other, 0x105a9b620, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4829081568.507>
+                Other, 0x105a9b740, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4743833520.514>
+                  Other, 0x105a9b860, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4320096544.518>
+                    Other, 0x105a9b980, {{0.0, 86.0}, {1376.0, 946.0}} <AX element pid: 94593, elementOrHash.elementID: 4368882176.524>
+                      ScrollView, 0x105a9baa0, {{0.0, 86.0}, {1376.0, 946.0}}, identifier: 'subjects.document' <AX element pid: 94593, elementOrHash.elementID: 4365754880.529>
+                        Other, 0x105a9bbc0, {{-7312.0, -7441.0}, {16000.0, 16000.0}} <AX element pid: 94593, elementOrHash.elementID: 4815384336.544>
+                          Other, 0x105a9bce0, {{-7312.0, -7441.0}, {16000.0, 16000.0}} <AX element pid: 94593, elementOrHash.elementID: 4346208256.556>
+                            Image, 0x105a9be00, {{-7312.0, -7441.0}, {16000.0, 16000.0}} <AX element pid: 94593, elementOrHash.elementID: 4744057472.561>
+                            Other, 0x105a9bf20, {{-7312.0, -7441.0}, {16000.0, 16000.0}}, identifier: 'map' <AX element pid: 94593, elementOrHash.elementID: 4744118208.562>
+                              Button, 0x105a9c040, {{577.3, 506.3}, {221.3, 105.3}}, identifier: 'map.box', label: 'Bellman' <AX element pid: 94593, elementOrHash.elementID: 4815796000.566>
+                              Button, 0x1058efad0, {{842.2, 264.2}, {448.0, 286.7}}, identifier: 'map.box', label: 'Empty Box', Selected <AX element pid: 94593, elementOrHash.elementID: 4553613376.580>
+                            Other, 0x105b7c390, {{-7312.0, -7441.0}, {16000.0, 16000.0}} <AX element pid: 94593, elementOrHash.elementID: 4744119488.563>
+                              TextField, 0x105b7c6f0, {{852.9, 274.8}, {440.0, 58.7}}, identifier: 'map.name', placeholderValue: 'Name', Keyboard Focused, Focused <AX element pid: 94593, elementOrHash.elementID: 4354781184.1237>
+                            Other, 0x105b78880, {{-359.6, -171.2}, {2127.0, 1460.3}} <AX element pid: 94593, elementOrHash.elementID: 4744117232.564>
+                            ScrollView, 0x105b78c00, {{-344.0, -151.0}, {2064.0, 1419.0}}, identifier: 'subjects.page.1', label: 'Page 1' <AX element pid: 94593, elementOrHash.elementID: 4359018496.565>
+                              Other, 0x105b7b230, {{1687.0, -121.0}, {30.0, 1359.0}}, label: 'Vertical scroll bar, 12 pages', value: 50% <AX element pid: 94593, elementOrHash.elementID: 4553430400.567>
+                                Other, 0x105b7bca0, {{1714.0, 495.5}, {3.0, 125.5}} <AX element pid: 94593, elementOrHash.elementID: 4553430864.569>
+                              Other, 0x105b7c040, {{-314.0, 1235.0}, {2004.0, 30.0}}, label: 'Horizontal scroll bar, 8 pages', value: 50% <AX element pid: 94593, elementOrHash.elementID: 4553416176.568>
+                                Other, 0x105b7b5b0, {{554.0, 1262.0}, {265.0, 3.0}} <AX element pid: 94593, elementOrHash.elementID: 4553921184.570>
+                        Other, 0x105b7b920, {{1343.0, 97.0}, {30.0, 905.0}}, label: 'Vertical scroll bar, 43 pages', value: 48% <AX element pid: 94593, elementOrHash.elementID: 4829053344.545>
+                          Other, 0x105b7aeb0, {{1370.0, 524.0}, {3.0, 53.5}} <AX element pid: 94593, elementOrHash.elementID: 4829053808.557>
+                        Other, 0x105b63580, {{30.0, 999.0}, {1316.0, 30.0}}, label: 'Horizontal scroll bar, 12 pages', value: 50% <AX element pid: 94593, elementOrHash.elementID: 4829579456.546>
+                          Other, 0x105b72eb0, {{631.0, 1026.0}, {114.5, 3.0}} <AX element pid: 94593, elementOrHash.elementID: 4829579920.558>
+                        Other, 0x105b6c6e0, {{1343.0, 97.0}, {30.0, 905.0}}, label: 'Vertical scroll bar, 43 pages', value: 48% <AX element pid: 94593, elementOrHash.elementID: 4829053344.545>
+                          Other, 0x105b79310, {{1370.0, 524.0}, {3.0, 53.5}} <AX element pid: 94593, elementOrHash.elementID: 4829053808.557>
+                        Other, 0x105b75f60, {{30.0, 999.0}, {1316.0, 30.0}}, label: 'Horizontal scroll bar, 12 pages', value: 50% <AX element pid: 94593, elementOrHash.elementID: 4829579456.546>
+                          Other, 0x105b7a7c0, {{631.0, 1026.0}, {114.5, 3.0}} <AX element pid: 94593, elementOrHash.elementID: 4829579920.558>
+                    Button, 0x105b75c20, {{1229.0, 996.5}, {18.0, 3.5}}, identifier: 'minus', label: 'Smaller' <AX element pid: 94593, elementOrHash.elementID: 4828757120.525>
+                    Button, 0x105b76620, {{1260.0, 976.0}, {60.0, 44.0}}, identifier: 'board.zoom', label: 'Size: 100 percent' <AX element pid: 94593, elementOrHash.elementID: 4828731488.526>
+                      Button, 0x105b6f740, {{1260.0, 976.0}, {60.0, 44.0}} <AX element pid: 94593, elementOrHash.elementID: 4553421568.530>
+                        StaticText, 0x105b6fe10, {{1265.8, 987.8}, {48.5, 20.5}}, label: '100 %' <AX element pid: 94593, elementOrHash.elementID: 4829183024.547>
+                    Button, 0x105a9c160, {{1333.0, 990.0}, {18.0, 16.0}}, identifier: 'plus', label: 'Larger' <AX element pid: 94593, elementOrHash.elementID: 4743903680.527>
+            Other, 0x105a9c280, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815456576.495>
+              Other, 0x105a9c3a0, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4815560480.508>
+  Window, 0x105a9c4c0, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4356376576.259>
+    Other, 0x105a9c5e0, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4744096672.262>
+      Other, 0x105a9c700, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4744055408.266>
+      Other, 0x105a9c820, {{0.0, 534.0}, {1376.0, 498.0}} <AX element pid: 94593, elementOrHash.elementID: 4744098496.267>
+        Other, 0x105a9c940, {{0.0, 534.0}, {1376.0, 498.0}}, identifier: 'inputView' <AX element pid: 94593, elementOrHash.elementID: 5671929104.1167>
+  Window, 0x105a9ca60, {{0.0, 0.0}, {1376.0, 1032.0}} <AX element pid: 94593, elementOrHash.elementID: 4345588736.605>
+    Other, 0x105a9cb80, {{0.0, 0.0}, {1032.0, 1376.0}} <AX element pid: 94593, elementOrHash.elementID: 4553673184.606>
+      Other, 0x105a9cca0, {{0.0, 0.0}, {498.0, 1376.0}} <AX element pid: 94593, elementOrHash.elementID: 4829626496.607>
+        Other, 0x105a9cdc0, {{443.0, 0.0}, {55.0, 1376.0}}, identifier: 'SystemInputAssistantView' <AX element pid: 94593, elementOrHash.elementID: 4815280352.272>
+          Other, 0x105a9cee0, {{443.0, 0.0}, {55.0, 1376.0}} <AX element pid: 94593, elementOrHash.elementID: 4320241696.277>
+            Other, 0x105a9d000, {{449.0, 0.0}, {49.0, 352.0}}, identifier: 'LeftButtonBar' <AX element pid: 94593, elementOrHash.elementID: 4829494608.281>
+              Other, 0x105a9d120, {{449.0, 28.0}, {49.0, 324.0}} <AX element pid: 94593, elementOrHash.elementID: 4829585904.291>
+                Other, 0x105a9d240, {{448.0, 28.0}, {49.0, 114.0}} <AX element pid: 94593, elementOrHash.elementID: 5627999632.1171>
+                  Other, 0x105a9d360, {{448.0, 28.0}, {49.0, 22.0}} <AX element pid: 94593, elementOrHash.elementID: 4815172672.1231>
+                    Button, 0x105a9d480, {{448.0, 28.0}, {49.0, 22.0}}, identifier: 'assistantUndo', label: 'undo', Disabled <AX element pid: 94593, elementOrHash.elementID: 4815235552.1234>
+                  Other, 0x105a9d5a0, {{448.0, 74.0}, {49.0, 22.0}} <AX element pid: 94593, elementOrHash.elementID: 4815829648.1232>
+                    Button, 0x105a9d6c0, {{448.0, 74.0}, {49.0, 22.0}}, identifier: 'assistantRedo', label: 'Redo', Disabled <AX element pid: 94593, elementOrHash.elementID: 4848759504.1235>
+                  Other, 0x105a9d7e0, {{448.0, 120.0}, {49.0, 22.0}} <AX element pid: 94593, elementOrHash.elementID: 4815955872.1233>
+                    Button, 0x105a9d900, {{448.0, 120.0}, {49.0, 22.0}}, identifier: 'assistantPaste:forEvent:', label: 'Paste' <AX element pid: 94593, elementOrHash.elementID: 4848790096.1236>
+            Other, 0x105a9da20, {{443.0, 352.0}, {49.0, 672.0}}, identifier: 'CenterPageView' <AX element pid: 94593, elementOrHash.elementID: 4552935904.282>
+              Other, 0x105a9db40, {{-157.0, 352.0}, {1249.0, 672.0}} <AX element pid: 94593, elementOrHash.elementID: 4553114240.292>
+                ScrollView, 0x105a9dc60, {{443.0, 352.0}, {49.0, 672.0}} <AX element pid: 94593, elementOrHash.elementID: 4349322240.298>
+              Other, 0x105a9dd80, {{443.0, 352.0}, {49.0, 672.0}} <AX element pid: 94593, elementOrHash.elementID: 4320688848.293>
+                Other, 0x105a9dea0, {{443.0, 352.0}, {49.0, 672.0}}, label: 'Typing Predictions' <AX element pid: 94593, elementOrHash.elementID: 4829181344.299>
+                  Other, 0x105a9dfc0, {{443.0, 352.0}, {49.0, 672.0}} <AX element pid: 94593, elementOrHash.elementID: 4828946288.363>
+                    Other, 0x105a9e0e0, {{443.0, 352.0}, {49.0, 672.0}} <AX element pid: 94593, elementOrHash.elementID: 4828947264.368>
+                      Other, 0x105a9e200, {{443.0, 352.0}, {49.0, 224.0}}, label: 'I' <AX element pid: 94593, elementOrHash.elementID: 4815282352.372>
+                      Other, 0x105a9e320, {{443.0, 576.0}, {49.0, 224.0}}, label: 'The' <AX element pid: 94593, elementOrHash.elementID: 4744123088.373>
+                      Other, 0x105a9e440, {{443.0, 800.0}, {49.0, 224.0}}, label: 'I’m' <AX element pid: 94593, elementOrHash.elementID: 4744161424.374>
+            Other, 0x105a9e560, {{449.0, 1024.0}, {49.0, 352.0}}, identifier: 'RightButtonBar' <AX element pid: 94593, elementOrHash.elementID: 4828797424.283>
+              Other, 0x105a9e680, {{449.0, 1024.0}, {49.0, 324.0}} <AX element pid: 94593, elementOrHash.elementID: 4828767744.294>
+        Other, 0x105a9e7a0, {{0.0, 0.0}, {498.0, 1376.0}} <AX element pid: 94593, elementOrHash.elementID: 4815767728.1168>
+          Other, 0x105a9e8c0, {{0.0, 0.0}, {498.0, 1376.0}} <AX element pid: 94593, elementOrHash.elementID: 4553838448.1169>
+            Other, 0x105a9e9e0, {{0.0, 0.0}, {498.0, 1376.0}} <AX element pid: 94593, elementOrHash.elementID: 4815219392.1170>
+        Other, 0x105a9eb00, {{3.0, 0.0}, {440.0, 1376.0}} <AX element pid: 94593, elementOrHash.elementID: 4744056368.274>
+          Keyboard, 0x105a9ec20, {{3.0, 0.0}, {440.0, 1376.0}} <AX element pid: 94593, elementOrHash.elementID: 4743889968.279>
+            Other, 0x105a9ed40, {{3.0, 0.0}, {440.0, 1376.0}} <AX element pid: 94593, elementOrHash.elementID: 4743892368.285>
+              Other, 0x105a9ee60, {{3.0, 0.0}, {440.0, 1376.0}}, identifier: 'UIKeyboardLayoutStar Preview' <AX element pid: 94593, elementOrHash.elementID: 4348948480.295>
+                Key, 0x105a9ef80, {{368.0, 2.0}, {68.0, 94.5}}, label: '`' <AX element pid: 94593, elementOrHash.elementID: 105553154726704.1172>
+                Key, 0x105a9f0a0, {{368.0, 96.5}, {68.0, 95.0}}, label: '1' <AX element pid: 94593, elementOrHash.elementID: 105553154726864.1173>
+                Key, 0x105a9f1c0, {{368.0, 191.5}, {68.0, 94.5}}, label: '2' <AX element pid: 94593, elementOrHash.elementID: 105553154727024.1174>
+                Key, 0x105a9f2e0, {{368.0, 286.0}, {68.0, 94.5}}, label: '3' <AX element pid: 94593, elementOrHash.elementID: 105553154727184.1175>
+                Key, 0x105a9f400, {{368.0, 380.5}, {68.0, 94.5}}, label: '4' <AX element pid: 94593, elementOrHash.elementID: 105553154727424.1176>
+                Key, 0x105a9f520, {{368.0, 475.0}, {68.0, 95.0}}, label: '5' <AX element pid: 94593, elementOrHash.elementID: 105553154727584.1177>
+                Key, 0x105a9f640, {{368.0, 570.0}, {68.0, 94.5}}, label: '6' <AX element pid: 94593, elementOrHash.elementID: 105553154727744.1178>
+                Key, 0x105a9f760, {{368.0, 664.5}, {68.0, 94.5}}, label: '7' <AX element pid: 94593, elementOrHash.elementID: 105553154727904.1179>
+                Key, 0x105a9f880, {{368.0, 759.0}, {68.0, 94.5}}, label: '8' <AX element pid: 94593, elementOrHash.elementID: 105553154728064.1180>
+                Key, 0x105a9f9a0, {{368.0, 853.5}, {68.0, 95.0}}, label: '9' <AX element pid: 94593, elementOrHash.elementID: 105553154728224.1181>
+                Key, 0x105a9fac0, {{368.0, 948.5}, {68.0, 94.5}}, label: '0' <AX element pid: 94593, elementOrHash.elementID: 105553154728384.1182>
+                Key, 0x105a9fbe0, {{368.0, 1043.0}, {68.0, 94.5}}, label: '-' <AX element pid: 94593, elementOrHash.elementID: 105553154728544.1183>
+                Key, 0x105a9fd00, {{368.0, 1137.5}, {68.0, 95.0}}, label: '=' <AX element pid: 94593, elementOrHash.elementID: 105553154728704.1184>
+                Key, 0x105a9fe20, {{368.0, 1232.5}, {68.0, 145.5}}, identifier: 'delete', label: 'delete' <AX element pid: 94593, elementOrHash.elementID: 105553154728864.1185>
+                Button, 0x105a9ff40, {{280.0, 2.0}, {88.0, 145.5}}, identifier: 'tab', label: 'Tab' <AX element pid: 94593, elementOrHash.elementID: 105553154729024.1186>
+                Key, 0x105aa0060, {{280.0, 147.5}, {88.0, 95.0}}, label: 'Q' <AX element pid: 94593, elementOrHash.elementID: 105553154729184.1187>
+                Key, 0x105aa0180, {{280.0, 242.5}, {88.0, 94.5}}, label: 'W' <AX element pid: 94593, elementOrHash.elementID: 105553154729264.1188>
+                Key, 0x105aa02a0, {{280.0, 337.0}, {88.0, 94.5}}, label: 'E' <AX element pid: 94593, elementOrHash.elementID: 105553154729504.1189>
+                Key, 0x105aa03c0, {{280.0, 431.5}, {88.0, 95.0}}, label: 'R' <AX element pid: 94593, elementOrHash.elementID: 105553154729664.1190>
+                Key, 0x105aa04e0, {{280.0, 526.5}, {88.0, 94.5}}, label: 'T' <AX element pid: 94593, elementOrHash.elementID: 105553154729824.1191>
+                Key, 0x105aa0600, {{280.0, 621.0}, {88.0, 94.5}}, label: 'Y' <AX element pid: 94593, elementOrHash.elementID: 105553154729984.1192>
+                Key, 0x105aa0720, {{280.0, 715.5}, {88.0, 94.5}}, label: 'U' <AX element pid: 94593, elementOrHash.elementID: 105553154730144.1193>
+                Key, 0x105aa0840, {{280.0, 810.0}, {88.0, 95.0}}, label: 'I' <AX element pid: 94593, elementOrHash.elementID: 105553154730304.1194>
+                Key, 0x105aa0960, {{280.0, 905.0}, {88.0, 94.5}}, label: 'O' <AX element pid: 94593, elementOrHash.elementID: 105553154730464.1195>
+                Key, 0x105aa0a80, {{280.0, 999.5}, {88.0, 94.5}}, label: 'P' <AX element pid: 94593, elementOrHash.elementID: 105553154730624.1196>
+                Key, 0x105aa0ba0, {{280.0, 1094.0}, {88.0, 94.5}}, label: '{' <AX element pid: 94593, elementOrHash.elementID: 105553154730784.1197>
+                Key, 0x105aa0cc0, {{280.0, 1188.5}, {88.0, 95.0}}, label: '}' <AX element pid: 94593, elementOrHash.elementID: 105553154730944.1198>
+                Key, 0x105aa0f30, {{280.0, 1283.5}, {88.0, 94.5}}, label: '\' <AX element pid: 94593, elementOrHash.elementID: 105553154731024.1199>
+                Key, 0x105aa1050, {{192.0, 2.0}, {88.0, 167.5}}, identifier: 'caps-lock', label: 'Caps Lock' <AX element pid: 94593, elementOrHash.elementID: 105553154731184.1200>
+                Key, 0x105aa1170, {{192.0, 169.5}, {88.0, 94.5}}, label: 'A' <AX element pid: 94593, elementOrHash.elementID: 105553154731344.1201>
+                Key, 0x105aa1290, {{192.0, 264.0}, {88.0, 95.0}}, label: 'S' <AX element pid: 94593, elementOrHash.elementID: 105553154731424.1202>
+                Key, 0x105aa13b0, {{192.0, 359.0}, {88.0, 94.5}}, label: 'D' <AX element pid: 94593, elementOrHash.elementID: 105553154731664.1203>
+                Key, 0x105aa14d0, {{192.0, 453.5}, {88.0, 94.5}}, label: 'F' <AX element pid: 94593, elementOrHash.elementID: 105553154731824.1204>
+                Key, 0x105aa15f0, {{192.0, 548.0}, {88.0, 94.5}}, label: 'G' <AX element pid: 94593, elementOrHash.elementID: 105553154731984.1205>
+                Key, 0x105aa1710, {{192.0, 642.5}, {88.0, 95.0}}, label: 'H' <AX element pid: 94593, elementOrHash.elementID: 105553154732144.1206>
+                Key, 0x105aa1830, {{192.0, 737.5}, {88.0, 94.5}}, label: 'J' <AX element pid: 94593, elementOrHash.elementID: 105553154732304.1207>
+                Key, 0x105aa1950, {{192.0, 832.0}, {88.0, 94.5}}, label: 'K' <AX element pid: 94593, elementOrHash.elementID: 105553154732464.1208>
+                Key, 0x105aa1a70, {{192.0, 926.5}, {88.0, 94.5}}, label: 'L' <AX element pid: 94593, elementOrHash.elementID: 105553154732624.1209>
+                Key, 0x105aa1b90, {{192.0, 1021.0}, {88.0, 95.0}}, label: ';' <AX element pid: 94593, elementOrHash.elementID: 105553154732784.1210>
+                Key, 0x105aa1cb0, {{192.0, 1116.0}, {88.0, 94.5}}, label: ''' <AX element pid: 94593, elementOrHash.elementID: 105553154732944.1211>
+                Button, 0x105aa1dd0, {{192.0, 1210.5}, {88.0, 167.5}}, identifier: 'Done', label: 'done' <AX element pid: 94593, elementOrHash.elementID: 105553154733024.1212>
+                Button, 0x105aa1ef0, {{104.0, 2.0}, {88.0, 215.0}}, identifier: 'shift', label: 'shift', Selected <AX element pid: 94593, elementOrHash.elementID: 105553154733184.1213>
+                Key, 0x105aa2010, {{104.0, 217.0}, {88.0, 94.5}}, label: 'Z' <AX element pid: 94593, elementOrHash.elementID: 105553154846592.1214>
+                Key, 0x105aa0de0, {{104.0, 311.5}, {88.0, 94.5}}, label: 'X' <AX element pid: 94593, elementOrHash.elementID: 105553154846752.1215>
+                Key, 0x105aa2350, {{104.0, 406.0}, {88.0, 94.5}}, label: 'C' <AX element pid: 94593, elementOrHash.elementID: 105553154846992.1216>
+                Key, 0x105aa2470, {{104.0, 500.5}, {88.0, 95.0}}, label: 'V' <AX element pid: 94593, elementOrHash.elementID: 105553154847152.1217>
+                Key, 0x105aa2590, {{104.0, 595.5}, {88.0, 94.5}}, label: 'B' <AX element pid: 94593, elementOrHash.elementID: 105553154847312.1218>
+                Key, 0x105aa26b0, {{104.0, 690.0}, {88.0, 94.5}}, label: 'N' <AX element pid: 94593, elementOrHash.elementID: 105553154847472.1219>
+                Key, 0x105aa27d0, {{104.0, 784.5}, {88.0, 95.0}}, label: 'M' <AX element pid: 94593, elementOrHash.elementID: 105553154847632.1220>
+                Key, 0x105aa28f0, {{104.0, 879.5}, {88.0, 94.5}}, label: ',' <AX element pid: 94593, elementOrHash.elementID: 105553154847792.1221>
+                Key, 0x105aa2a10, {{104.0, 974.0}, {88.0, 94.5}}, label: '.' <AX element pid: 94593, elementOrHash.elementID: 105553154847952.1222>
+                Key, 0x105aa2b30, {{104.0, 1068.5}, {88.0, 94.5}}, label: '/' <AX element pid: 94593, elementOrHash.elementID: 105553154848032.1223>
+                Key, 0x105aa2c50, {{104.0, 1163.0}, {88.0, 215.0}}, label: 'shift', Selected <AX element pid: 94593, elementOrHash.elementID: 105553154848192.1224>
+                Button, 0x105aa2d70, {{16.0, 2.0}, {88.0, 134.0}}, identifier: 'emoji', label: 'Emoji' <AX element pid: 94593, elementOrHash.elementID: 105553154848352.1225>
+                Key, 0x105aa2e90, {{16.0, 136.0}, {88.0, 133.5}}, identifier: 'more', label: 'numbers' <AX element pid: 94593, elementOrHash.elementID: 105553154848512.1226>
+                Button, 0x105aa2fb0, {{16.0, 269.5}, {88.0, 134.0}}, identifier: 'dictation', label: 'Dictate' <AX element pid: 94593, elementOrHash.elementID: 105553154848592.1227>
+                Key, 0x105aa30d0, {{16.0, 403.5}, {88.0, 571.5}}, label: ' ' <AX element pid: 94593, elementOrHash.elementID: 105553154848672.1228>
+                Key, 0x105aa31f0, {{16.0, 975.0}, {88.0, 201.5}}, identifier: 'more', label: 'numbers' <AX element pid: 94593, elementOrHash.elementID: 105553154848832.1229>
+                Button, 0x105aa3310, {{16.0, 1176.5}, {88.0, 201.5}}, label: 'Hide keyboard' <AX element pid: 94593, elementOrHash.elementID: 105553154848992.1230>

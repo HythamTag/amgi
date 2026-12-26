@@ -1,0 +1,65 @@
+{
+  "devicesAndConfigurations" : [
+    {
+      "device" : {
+        "architecture" : "arm64",
+        "deviceId" : "8D480244-9FA9-4171-AC1D-AF5BB496C7F2",
+        "deviceName" : "iPhone 16 Pro",
+        "modelName" : "iPhone 16 Pro",
+        "osBuildNumber" : "23C54",
+        "osVersion" : "26.2",
+        "platform" : "iOS Simulator"
+      },
+      "expectedFailures" : 0,
+      "failedTests" : 3,
+      "passedTests" : 0,
+      "skippedTests" : 0,
+      "testPlanConfiguration" : {
+        "configurationId" : "1",
+        "configurationName" : "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription" : "AmgiApp · Built with macOS 15.8.3",
+  "expectedFailures" : 0,
+  "failedTests" : 3,
+  "finishTime" : 1798271331.317,
+  "passedTests" : 0,
+  "result" : "Failed",
+  "skippedTests" : 0,
+  "startTime" : 1798270942.648,
+  "statistics" : [
+
+  ],
+  "testFailures" : [
+    {
+      "failureText" : "XCTAssertTrue failed",
+      "targetName" : "AmgiAppUITests",
+      "testIdentifier" : 1,
+      "testIdentifierString" : "PhoneTourUITests/testFolderAndSlides()",
+      "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/PhoneTourUITests/testFolderAndSlides",
+      "testName" : "testFolderAndSlides()"
+    },
+    {
+      "failureText" : "XCTAssertTrue failed",
+      "targetName" : "AmgiAppUITests",
+      "testIdentifier" : 2,
+      "testIdentifierString" : "PhoneTourUITests/testPlaces()",
+      "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/PhoneTourUITests/testPlaces",
+      "testName" : "testPlaces()"
+    },
+    {
+      "failureText" : "XCTAssertTrue failed",
+      "targetName" : "AmgiAppUITests",
+      "testIdentifier" : 3,
+      "testIdentifierString" : "PhoneTourUITests/testStudy()",
+      "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/PhoneTourUITests/testStudy",
+      "testName" : "testStudy()"
+    }
+  ],
+  "title" : "Test - AmgiApp",
+  "topInsights" : [
+
+  ],
+  "totalTestCount" : 3
+}

@@ -1,0 +1,6 @@
+Query chain:
+ →Find: Target Application 'com.amgiapp.AmgiApp'
+  ↪︎Find: Descendants matching type SegmentedControl
+    ↪︎Find: Descendants matching type Button
+      ↪︎Find: Elements matching predicate '"Files" IN identifiers'
+        ↪︎Find: First Match

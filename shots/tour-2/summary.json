@@ -1,0 +1,49 @@
+{
+  "devicesAndConfigurations" : [
+    {
+      "device" : {
+        "architecture" : "arm64",
+        "deviceId" : "ACDC0C34-EF2F-4C62-B4C6-CB3C10A3433A",
+        "deviceName" : "iPad Pro 13-inch (M4)",
+        "modelName" : "iPad Pro 13-inch (M4)",
+        "osBuildNumber" : "23C54",
+        "osVersion" : "26.2",
+        "platform" : "iOS Simulator"
+      },
+      "expectedFailures" : 0,
+      "failedTests" : 1,
+      "passedTests" : 7,
+      "skippedTests" : 0,
+      "testPlanConfiguration" : {
+        "configurationId" : "1",
+        "configurationName" : "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription" : "AmgiApp · Built with macOS 15.8.3",
+  "expectedFailures" : 0,
+  "failedTests" : 1,
+  "finishTime" : 1798267523.192,
+  "passedTests" : 7,
+  "result" : "Failed",
+  "skippedTests" : 0,
+  "startTime" : 1798266426.572,
+  "statistics" : [
+
+  ],
+  "testFailures" : [
+    {
+      "failureText" : "XCTAssertTrue failed",
+      "targetName" : "AmgiAppUITests",
+      "testIdentifier" : 3,
+      "testIdentifierString" : "ScreenTourUITests/testCardsOfASlide()",
+      "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testCardsOfASlide",
+      "testName" : "testCardsOfASlide()"
+    }
+  ],
+  "title" : "Test - AmgiApp",
+  "topInsights" : [
+
+  ],
+  "totalTestCount" : 8
+}
