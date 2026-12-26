@@ -273,7 +273,8 @@ final class MapPenModel {
             let marks = Set(recent.suffix(lines).map(\.mark)), old = pen.replaced(by: rect)
             var new: UUID?
             draw(marks, on: map) {
-                if let old { $0.put(old, in: rect) } else { new = $0.draw(rect) }
+                // The middle has its frame and its place already.
+                if let old { if old != $0.middle.id { $0.put(old, in: rect) } } else { new = $0.draw(rect) }
             }
             go(to: old ?? new)
         case .line(let from, let to):
@@ -306,7 +307,9 @@ final class MapPenModel {
 
     /// Drawn, with nothing in them.
     private func empty(on map: MapModel, _ paper: Paper) -> Set<UUID> {
-        let bare = map.map.boxes.filter { $0.room != nil && $0.title.isEmpty && $0.parts.isEmpty && $0.cards.isEmpty && $0.slide == nil && $0.inside == nil }
+        let bare = map.map.boxes.filter {
+            ($0.room != nil || $0.isTopic) && $0.title.isEmpty && $0.parts.isEmpty && $0.cards.isEmpty && $0.slide == nil && $0.inside == nil
+        }
         guard !bare.isEmpty else { return [] }
         let written = paper.lines.map(\.rect)
         return Set(bare.map(\.id).filter { id in
@@ -349,7 +352,7 @@ final class MapPenModel {
     private func makeRoom(for rect: CGRect, in id: UUID, on map: MapModel) {
         // On a tidy map the others would move away under the pen. There it
         // grows when the writing is type.
-        guard !map.map.isTidy, let box = map.plan.rects[id] else { return }
+        guard !map.map.isTidy || map.map.boxes.count == 1, let box = map.plan.rects[id] else { return }
         let wanted = rect.insetBy(dx: -10, dy: -8)
         guard wanted.maxX > box.maxX || wanted.maxY > box.maxY else { return }
         if drawn[id] == nil { drawn[id] = map.map[id]?.room ?? .zero }

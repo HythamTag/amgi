@@ -58,7 +58,10 @@ struct MapArtist {
             if !map.isTidy || isBare, shows || !hasContent { look.room = box.room }
             // The middle asks for its name with room for the pen, and is a
             // plain bar as soon as it has one.
-            if look.isMiddle { look.room = isBare ? MapBoxDrawing.topicRoom : nil }
+            if look.isMiddle {
+                let least = MapBoxDrawing.topicRoom, own = box.room ?? .zero
+                look.room = isBare ? CGSize(width: max(least.width, own.width), height: max(least.height, own.height)) : nil
+            }
             let before = old[box.id]
             boxes[box.id] = before?.look == look ? before : MapBoxDrawing(look)
         }

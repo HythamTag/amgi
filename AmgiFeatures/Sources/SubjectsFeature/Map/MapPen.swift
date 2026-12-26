@@ -232,6 +232,12 @@ extension MindMap {
 
     /// More room to the right and below. The corner stays where it is.
     mutating func makeRoom(for rect: CGRect, in id: UUID, _ old: CGRect) {
+        if id == middle.id {
+            // Its centre never moves, so it grows to both sides.
+            let half = CGSize(width: max(rect.maxX - old.midX, old.width / 2), height: max(rect.maxY - old.midY, old.height / 2))
+            change(id) { $0.room = CGSize(width: (half.width * 2).rounded(.up), height: (half.height * 2).rounded(.up)) }
+            return
+        }
         // Whole points, as it is drawn. Half a point more, and the corner moves.
         let size = CGSize(
             width: (max(rect.maxX, old.maxX) - old.minX).rounded(.up), height: (max(rect.maxY, old.maxY) - old.minY).rounded(.up)
