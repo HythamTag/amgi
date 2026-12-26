@@ -144,8 +144,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     private func apply(_ content: DocumentPages.Content) {
         // While someone writes, the pencil never scrolls. Otherwise it may.
         let isWritable = content.mode == .write
-        let isForHands = isWritable || (content.map != nil && content.mode == .read && model.map?.pen.draws == true)
-        scrollView.panGestureRecognizer.allowedTouchTypes = isForHands ? Self.hands : Self.handsAndPencil
+        scrollView.panGestureRecognizer.allowedTouchTypes = isWritable ? Self.hands : Self.handsAndPencil
         scrollView.panGestureRecognizer.minimumNumberOfTouches = isWritable && content.allowsFinger ? 2 : 1
         formulaPicker.isHidden = !content.isLooping
         tintColor = UIColor(content.accent)
@@ -282,7 +281,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         )
         page.show(words: content.words == nil ? [] : model.words.links(on: page.number, of: model))
         page.show(selected: content.selected?.page == page.number ? content.selected?.lines ?? [] : [])
-        if let map = content.map { page.show(map: map, isWriting: content.mode == .write) }
+        if let map = content.map { page.show(map: map) }
         page.canvas.isUserInteractionEnabled = content.mode == .write
         page.highlight(shownTarget?.page == page.number ? shownTarget?.rect : nil)
     }

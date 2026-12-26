@@ -49,18 +49,22 @@ struct MapBoxLook: Hashable, Sendable {
 struct MapBoxDrawing: Equatable, Sendable {
     let look: MapBoxLook
     let size: MapSize
+    /// A box without a name has no bar for one: what is in it stands alone.
+    let hasBar: Bool
     private let parts: [CGRect]
     /// Where the other map is, with a tap to go there.
     let inside: CGRect?
     /// The page that it is about, with a tap to go there.
     let page: CGRect?
-    /// How high the bar with its name is, without the page.
+    /// How high the bar with its name is, without the page. Zero without one.
     let name: CGFloat
     /// Where its content ends. Below that is room for more.
     let end: CGFloat
 
     static let usualWidth: CGFloat = usual
     private static let narrowest: CGFloat = 150, usual: CGFloat = 330, widest: CGFloat = 480
+    /// The bar of a name, and what is a good place to touch without one.
+    private static let bar: CGFloat = 44
     static let side: CGFloat = 14
     private static let gap: CGFloat = 10, foot: CGFloat = 30
     /// The line that opens a derivation.
@@ -72,7 +76,7 @@ struct MapBoxDrawing: Equatable, Sendable {
     private static let tallest: CGFloat = 360
     static let corner: CGFloat = 14
     private static let coverCorner: CGFloat = 8
-    /// A drawn box that is lower is only a name.
+    /// A drawn box that is lower has room for one line: that is its name.
     private static let low: CGFloat = 80
     /// The same with and without a map: nothing moves when it has been read.
     private static let insideSize = CGSize(width: 300, height: 170)
@@ -83,8 +87,10 @@ struct MapBoxDrawing: Equatable, Sendable {
         let drawn = look.room ?? .zero, wide = drawn.width - 2 * Self.side
         let most = max(Self.usual - 2 * Self.side, wide), widest = max(Self.widest - 2 * Self.side, wide)
         let opener = look.isMiddle ? 0 : Self.opener
-        let title = Self.title(look).size(within: most - opener)
-        var width = title.width + opener
+        let isBare = look.parts.isEmpty && look.inside == nil
+        hasBar = look.isMiddle || !look.title.isEmpty || (isBare && look.room == nil)
+        let title = hasBar ? Self.title(look).size(within: most - opener) : .zero
+        var width = title.width + (hasBar ? opener : 0)
         for part in look.parts {
             switch part.content {
             case .words(let text): width = max(width, min(text.width, most))
@@ -100,19 +106,18 @@ struct MapBoxDrawing: Equatable, Sendable {
         if look.inside != nil { width = max(width, Self.insideSize.width) }
         let shown = look.numbers.page.map { Self.words(page: $0).size().width + 34 }
         width = max(width, shown ?? 0)
-        width = max(width, max(least, Self.narrowest) - 2 * Self.side, wide).rounded(.up)
-        let isBare = look.parts.isEmpty && look.inside == nil, usualName = max(title.height + 20, 44)
+        width = max(width, max(least, look.room == nil ? Self.narrowest : MapPen.least.width) - 2 * Self.side, wide).rounded(.up)
+        let usualName = max(title.height + 20, Self.bar)
         if look.isMiddle {
             name = title.height + 34
+        } else if !hasBar {
+            name = 0
         } else if isBare, drawn.height > 0, drawn.height < Self.low {
             name = max(usualName, drawn.height)
-        } else if look.title.isEmpty, drawn.height > 0 {
-            // Room to write its name by hand.
-            name = min(max((drawn.height * 0.34).rounded(), 44), 90)
         } else {
             name = usualName
         }
-        page = shown.map { [name] in CGRect(x: Self.side, y: name - 6, width: $0.rounded(.up), height: Self.chip) }
+        page = shown.map { [name] in CGRect(x: Self.side, y: name > 0 ? name - 6 : 10, width: $0.rounded(.up), height: Self.chip) }
         let head = page.map { $0.maxY + 10 } ?? name
         var top = head, parts: [CGRect] = []
         if !look.parts.isEmpty { top += Self.gap }
@@ -142,7 +147,9 @@ struct MapBoxDrawing: Equatable, Sendable {
         end = top
         if !foot.isEmpty { top += look.parts.isEmpty && look.inside == nil ? Self.foot + 4 : Self.foot - 4 }
         self.parts = parts
-        size = MapSize(size: CGSize(width: width + 2 * Self.side, height: max(top, drawn.height).rounded(.up)), head: head)
+        let high = max(top, drawn.height, Self.bar).rounded(.up)
+        // Without a name the lines of the map arrive at the middle.
+        size = MapSize(size: CGSize(width: width + 2 * Self.side, height: high), head: hasBar ? head : high)
     }
 
     private static func fit(_ part: MapPart) -> CGFloat {
@@ -154,12 +161,19 @@ struct MapBoxDrawing: Equatable, Sendable {
 
     private var hasBody: Bool { size.size.height > size.head }
 
+    /// How far down writing can be its name: in the bar, or in a box that has
+    /// room for nothing else.
+    var nameRoom: CGFloat {
+        if hasBar { return name }
+        return look.parts.isEmpty && look.inside == nil && rect.height < Self.low ? rect.height : 0
+    }
+
     /// The end of the title bar shows what is in the box, or hides it.
     static let opener: CGFloat = 26
 
     /// Where a touch does that, larger than the arrow there.
     var openerRect: CGRect? {
-        look.isOpen == nil ? nil : CGRect(x: rect.maxX - 52, y: 0, width: 52, height: name)
+        look.isOpen == nil || !hasBar ? nil : CGRect(x: rect.maxX - 52, y: 0, width: 52, height: name)
     }
 
     /// The derivation whose line is there.
@@ -197,8 +211,7 @@ struct MapBoxDrawing: Equatable, Sendable {
     static func font(_ look: MapBoxLook) -> UIFont { .systemFont(ofSize: look.isMiddle ? 24 : 20, weight: .semibold) }
 
     private static func title(_ look: MapBoxLook) -> NSAttributedString {
-        // A box that was just drawn waits for its name.
-        let words = look.title.isEmpty && look.room == nil ? L("No Name") : look.title, black = PaperTint.white.color(of: WordTint.black)
+        let words = look.title.isEmpty ? L("Empty Box") : look.title, black = PaperTint.white.color(of: WordTint.black)
         return NSAttributedString(string: words, attributes: [
             .font: font(look), .foregroundColor: look.isMiddle ? UIColor.white : look.title.isEmpty ? black.withAlphaComponent(0.45) : black,
         ])
@@ -223,19 +236,22 @@ struct MapBoxDrawing: Equatable, Sendable {
 
         context.saveGState()
         shape.addClip()
-        (look.isMiddle ? tint : tint.withAlphaComponent(0.17)).setFill()
+        // Without a bar only a breath of its colour, so words stay easy to read.
+        (look.isMiddle ? tint : tint.withAlphaComponent(hasBar ? 0.17 : 0.05)).setFill()
         context.fill(CGRect(x: 0, y: 0, width: rect.width, height: hasBody ? size.head : rect.height))
         context.restoreGState()
         tint.withAlphaComponent(0.45).setStroke()
         shape.lineWidth = 1
         shape.stroke()
 
-        let title = Self.title(look), most = rect.width - 2 * Self.side - (look.isMiddle ? 0 : Self.opener), high = title.size(within: most).height
-        title.draw(
-            with: CGRect(x: Self.side, y: (name - high) / 2, width: most, height: high),
-            options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
-        )
-        if let isOpen = look.isOpen {
+        if hasBar {
+            let title = Self.title(look), most = rect.width - 2 * Self.side - (look.isMiddle ? 0 : Self.opener), high = title.size(within: most).height
+            title.draw(
+                with: CGRect(x: Self.side, y: (name - high) / 2, width: most, height: high),
+                options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
+            )
+        }
+        if hasBar, let isOpen = look.isOpen {
             draw(isOpen ? "chevron.up" : "chevron.down", at: CGPoint(x: rect.maxX - Self.side - 13, y: name / 2), PaperTint.white.color(of: PaperInk.word))
         }
         if let page, let number = look.numbers.page {
@@ -387,7 +403,8 @@ struct MapBoxDrawing: Equatable, Sendable {
         let inside = look.cover != nil ? [L("Covered")] : look.parts.map(\.words).filter { !$0.isEmpty }
         let map = if case .map(let preview) = look.inside { [L("Map with \(preview.count) boxes")] } else { [String]() }
         let page = look.numbers.page.map { [L("Page \($0)")] } ?? []
-        return ([look.title.isEmpty ? L("No Name") : look.title] + page + inside + map).joined(separator: ", ")
+        let name = look.title.isEmpty ? inside.isEmpty && map.isEmpty ? [L("Empty Box")] : [] : [look.title]
+        return (name + page + inside + map).joined(separator: ", ")
     }
 }
 

@@ -127,7 +127,7 @@ struct MapPen {
 
     /// The line arrives at the bar with its name, and no other box is below it.
     func place(from: UUID, end: CGPoint) -> CGRect {
-        let size = CGSize(width: min(max(240 / scale, Self.least.width), 600), height: min(max(96 / scale, 72), 260))
+        let size = Self.room(at: scale)
         let old = boxes[from] ?? CGRect(origin: end, size: .zero)
         let x = end.x < old.minX ? end.x - old.minX : max(end.x - old.maxX, 0), y = end.y < old.minY ? end.y - old.minY : max(end.y - old.maxY, 0)
         var rect = CGRect(origin: end, size: size)
@@ -141,7 +141,13 @@ struct MapPen {
     }
 
     /// No box is smaller.
-    static let least = CGSize(width: 150, height: 44)
+    static let least = CGSize(width: 80, height: 44)
+
+    /// For a box that nobody drew, but someone wants to write in: as large on
+    /// the screen on every map.
+    static func room(at scale: CGFloat) -> CGSize {
+        CGSize(width: min(max(240 / scale, 150), 600), height: min(max(96 / scale, 84), 260))
+    }
 
     // MARK: Measuring
 

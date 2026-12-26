@@ -55,7 +55,7 @@ struct MapTestBar: View {
     private func question(_ box: MapBox) -> some View {
         HStack(spacing: AmgiSpacing.md) {
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(box.title.isEmpty ? L("No Name") : box.title)
+                Text(box.shownName)
                     .amgiFont(.bodyEmphasis)
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(1)
@@ -139,7 +139,7 @@ private struct MapTestResult: View {
     private func row(_ box: MapBox) -> some View {
         Button { map.show([box.id]) } label: {
             HStack {
-                Text(box.title.isEmpty ? L("No Name") : box.title)
+                Text(box.shownName)
                     .foregroundStyle(palette.textPrimary)
                     .lineLimit(1)
                 Spacer(minLength: AmgiSpacing.md)

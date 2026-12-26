@@ -24,7 +24,6 @@ struct MapChrome: ViewModifier {
 
     let model: DocumentModel
     let onStudy: ((DeckID) -> Void)?
-    let onPaper: () -> Void
     let onCard: (MapBox) -> Void
     let onSlide: (PageItem.Source) -> Void
     let onTomorrow: ([Int64]) -> Void
@@ -48,7 +47,11 @@ struct MapChrome: ViewModifier {
             content
                 .overlay(alignment: .top) { if !model.isLooping, model.found == nil { hint(map) } }
                 .overlay(alignment: .bottom) { controls(map) }
-                .overlay(alignment: .bottomLeading) { if sizeClass != .compact { missingButton(map).padding(AmgiSpacing.md) } }
+                .overlay(alignment: .bottomLeading) {
+                    if sizeClass != .compact, model.clock == nil {
+                        missingButton(map).padding(.leading, AmgiSpacing.md).padding(.bottom, max(model.tools.room, AmgiSpacing.md))
+                    }
+                }
                 .sheet(isPresented: $showsMissing) {
                     NotOnMapSheet(map: map, about: map.map.about, cards: missing(on: map), lectures: map.map.missing(folder)) { put($0, on: map) }
                 }
@@ -85,25 +88,19 @@ struct MapChrome: ViewModifier {
 
     @ViewBuilder
     private func hint(_ map: MapModel) -> some View {
-        if model.mode == .write {
-            if !knowsPen, drawsBoxes, !model.isLooping, model.large == nil, model.found == nil {
-                DocumentHint(L("Draw a box and write in it. A line out of a box makes the next one.")) {
-                    Button(L("Got It")) { knowsPen = true }
-                }
-                .accessibilityIdentifier("map.pen.hint")
-            }
-        } else if !knowsPen, drawsBoxes, model.mode == .read, !model.tools.allowsFinger, map.map.boxes.count == 1, map.naming == nil {
-            DocumentHint(L("Draw a box with the pencil and write in it")) {
-                Button(L("Got It")) { knowsPen = true }
-            }
-        } else if map.connecting != nil {
+        if map.connecting != nil {
             DocumentHint(L("Tap the box to connect it with")) {
                 Button(L("Cancel")) { map.connecting = nil }
             }
         } else if let focus = map.map[map.focus] {
-            DocumentHint(L("Only “\(focus.title)”")) {
+            DocumentHint(L("Only “\(focus.shownName)”")) {
                 Button(L("Show All")) { map.setFocus(nil) }
             }
+        } else if model.mode == .write, !knowsPen, drawsBoxes, model.large == nil, map.naming == nil, !map.hasBar {
+            DocumentHint(L("Draw a box and write in it. A line out of a box makes the next one.")) {
+                Button(L("Got It")) { knowsPen = true }
+            }
+            .accessibilityIdentifier("map.pen.hint")
         }
     }
 
@@ -112,11 +109,14 @@ struct MapChrome: ViewModifier {
             FeedbackToast(feedback: map.note, onUndo: { map.undo() }, onDismiss: { map.note = nil })
                 .padding(.bottom, AmgiSpacing.md)
             if sizeClass == .compact { missingButton(map).padding(.bottom, AmgiSpacing.sm) }
-            if model.mode != .write, !model.isLooping, map.naming == nil, model.openDerivation == nil {
-                MapBar(model: model, map: map, onStudy: onStudy.map { start in { ids in model.study(map.cards(below: ids), start) } }, onPaper: onPaper,
+            if model.hasMapBar {
+                MapBar(model: model, map: map, onStudy: onStudy.map { start in { ids in model.study(map.cards(below: ids), start) } },
                        onTomorrow: model.cards == nil ? nil : onTomorrow)
+                    .transition(AmgiMotion.slide(from: .bottom))
             }
         }
+        .padding(.bottom, model.hasMapBar ? 0 : model.tools.room)
+        .animation(AmgiMotion.standard, value: model.hasMapBar)
         .animation(AmgiMotion.momentum, value: map.note)
     }
 
@@ -124,7 +124,7 @@ struct MapChrome: ViewModifier {
     @ViewBuilder
     private func missingButton(_ map: MapModel) -> some View {
         let count = missing(on: map).values.reduce(map.map.missing(folder).count) { $0 + $1.count }
-        if count > 0, model.mode == .read, !model.isLooping, model.openDerivation == nil, map.chosen.isEmpty, map.naming == nil, map.question == nil {
+        if count > 0, model.mode == .write, !model.isLooping, model.openDerivation == nil, !map.hasBar, map.naming == nil {
             Button { showsMissing = true } label: {
                 HStack(spacing: AmgiSpacing.sm) {
                     Image(systemName: "tray.and.arrow.down").foregroundStyle(palette.accent)
@@ -268,7 +268,7 @@ struct MapOutline: View {
                 Button { onChoose(row.box) } label: {
                     HStack(spacing: AmgiSpacing.md) {
                         Circle().fill(map.map.tint(of: row.box.id).color(in: scheme)).frame(width: 10, height: 10).accessibilityHidden(true)
-                        Text(row.box.title.isEmpty ? L("No Name") : row.box.title)
+                        Text(row.box.shownName)
                             .amgiFont(row.level == 0 ? .bodyEmphasis : .body)
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(2)

@@ -44,7 +44,7 @@ final class OlderWriting: Identifiable {
         preview = DocumentModel(file: model.file, folder: WritingFolder(url: folder), subject: model.subject)
         preview.keepsPlace = false
         preview.colour = model.colour
-        if preview.map == nil { preview.setMode(.read) }
+        preview.setMode(.read)
         preview.map?.isFixed = true
         if preview.pageCount > 0 { preview.show(page: min(model.currentPage, preview.pageCount - 1)) }
     }

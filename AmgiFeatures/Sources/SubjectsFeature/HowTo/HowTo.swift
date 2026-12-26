@@ -70,8 +70,8 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         ]
         case .map: [
             L("In a folder, tap Add and then New Map."),
-            L("Draw a box and write in it. The box closes by itself."),
-            L("Draw a line out of the box. It makes the next box."),
+            L("Draw a box and write in it. A line out of the box makes the next one."),
+            L("Tap a box with a finger to change it. Hold it to move it."),
         ]
         case .type: [
             L("Write as you always do. A formula can stand in the middle of a sentence."),

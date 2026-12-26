@@ -362,7 +362,7 @@ private struct CardSlidePanel: View {
     private func open(_ document: DocumentModel) {
         document.keepsPlace = true
         document.closeTitle = L("Back to Card")
-        document.setMode(document.map == nil ? .write : .read)
+        document.setMode(.write)
         document.map?.isFixed = false
         if document.map == nil { document.show(page: document.currentPage) }
         opened = document

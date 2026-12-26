@@ -6,7 +6,8 @@
 import Foundation
 import Theme
 
-/// A card that a box can become: its name is the question.
+/// A card that a box can become: its name is the question. Without a name the
+/// box above it asks.
 struct MapDraft: Identifiable, Hashable, Sendable {
     enum Answer: Hashable, Sendable {
         /// What is in the box.
@@ -51,7 +52,12 @@ extension MindMap {
         return all.compactMap { box -> MapDraft? in
             guard ids?.contains(box.id) ?? true, box.cards.isEmpty else { return nil }
             var name = plain(box)
-            guard !name.isEmpty || box.written != nil else { return nil }
+            guard !name.isEmpty || box.written != nil else {
+                let above = self[box.parent].map(plain) ?? ""
+                let same = (families[box.parent ?? box.id] ?? []).filter { plain($0).isEmpty && $0.written == nil && $0.parts.contains(where: \.isAnswer) }
+                guard !above.isEmpty, let place = same.firstIndex(where: { $0.id == box.id }) else { return nil }
+                return MapDraft(box: box, question: same.count == 1 ? above : L("\(above): point \(place + 1) of \(same.count)"), answer: .content)
+            }
             // Two boxes with the name "Definition" would ask the same.
             if names[name.lowercased()] ?? 0 > 1, let above = self[box.parent].map(plain), !above.isEmpty { name = "\(above): \(name)" }
             if box.parts.contains(where: \.isAnswer) { return MapDraft(box: box, question: name, answer: .content) }

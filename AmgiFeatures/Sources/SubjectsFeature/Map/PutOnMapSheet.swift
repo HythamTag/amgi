@@ -115,7 +115,7 @@ struct PutOnMapSheet: View {
                 Button { parent = row.box.id } label: {
                     HStack(spacing: AmgiSpacing.md) {
                         Circle().fill(map.tint(of: row.box.id).color(in: scheme)).frame(width: 10, height: 10).accessibilityHidden(true)
-                        Text(row.box.title.isEmpty ? L("No Name") : row.box.title)
+                        Text(row.box.shownName)
                             .foregroundStyle(palette.textPrimary)
                             .lineLimit(1)
                         Spacer(minLength: 0)

@@ -37,7 +37,9 @@ final class DocumentModel: Identifiable {
     /// Derivations with something on their paper, as far as they were opened.
     private(set) var writtenDerivations: Set<UUID> = []
     /// The next stroke is a loop around a piece of a slide.
-    var isLooping = false
+    var isLooping = false {
+        didSet { if !isLooping { map?.picksBoxes = false } }
+    }
     /// What was looped last, until its menu is closed.
     var piece: Piece?
     private(set) var mode = DocumentMode.write
@@ -147,10 +149,7 @@ final class DocumentModel: Identifiable {
         }
         guard index.map != nil, layout.isBoard else { return }
         map = MapModel(model: self)
-        // On a map the boxes come first, and then the pen.
-        mode = .read
         map?.fit()
-        updateTools()
     }
 
     /// Reads everything again, after an older version came back.
@@ -333,6 +332,23 @@ final class DocumentModel: Identifiable {
     }
 
     // MARK: Read, write, test
+
+    /// The bar for the boxes of a map is there instead of the pens. There is
+    /// never more than one of them.
+    var hasMapBar: Bool { map.map { $0.hasBar && $0.naming == nil } == true && !isLooping && openDerivation == nil }
+
+    var hasPens: Bool {
+        guard tools.isInUse, typing == nil else { return false }
+        guard let map, openDerivation == nil else { return true }
+        return !map.hasBar && map.naming == nil && (map.style == .map || mode == .test)
+    }
+
+    /// With a loop around them.
+    func pickBoxes() {
+        map?.stopChoosing()
+        map?.picksBoxes = true
+        isLooping = true
+    }
 
     func setMode(_ new: DocumentMode) {
         guard new != mode else { return }

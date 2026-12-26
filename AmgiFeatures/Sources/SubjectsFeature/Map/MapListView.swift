@@ -92,7 +92,7 @@ private struct MapListRow: View {
 
     /// Where it is, when the lines above it are not there.
     private var way: String {
-        map.map.parents(of: box.id).dropLast().reversed().map { $0.title.isEmpty ? L("No Name") : $0.title }.joined(separator: " › ")
+        map.map.parents(of: box.id).dropLast().reversed().map(\.shownName).joined(separator: " › ")
     }
 
     var body: some View {
@@ -105,7 +105,8 @@ private struct MapListRow: View {
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
                 field
                 if !isWhole, !way.isEmpty { caption(way) }
-                if let inside = box.firstLine { caption(inside) }
+                // Without a name it stands in the field already.
+                if !box.title.isEmpty, let inside = box.firstLine { caption(inside) }
             }
             numbers
             if level > 0 {
@@ -117,7 +118,7 @@ private struct MapListRow: View {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(L("Open \(box.title)"))
+                .accessibilityLabel(L("Open \(box.shownName)"))
             }
         }
         // Deeper ones would leave no room for the words.
@@ -127,7 +128,7 @@ private struct MapListRow: View {
     }
 
     private var field: some View {
-        TextField(L("No Name"), text: Binding(get: { words }, set: { new in
+        TextField(box.shownName, text: Binding(get: { words }, set: { new in
             words = new
             // With Scribble the words can be there before the line has its turn.
             if !isTyping { map.rename(box.id) }
@@ -262,4 +263,8 @@ extension MapBox {
         }
         return parts.isEmpty ? nil : hint
     }
+
+    /// What it is called in a list and in a sentence. A box can do without a
+    /// name.
+    var shownName: String { title.isEmpty ? firstLine ?? L("Empty Box") : title }
 }

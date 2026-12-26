@@ -150,7 +150,7 @@ final class MapPenModel {
     }
 
     /// The hand that writes also touches the paper. That means nothing.
-    var isResting: Bool { model?.tools.isWriting != true && Date.now.timeIntervalSince(lastTouch) > 1 }
+    var isResting: Bool { model?.tools.isWriting != true && Date.now.timeIntervalSince(lastTouch) > Self.still }
 
     var draws: Bool { defaults.object(forKey: Keys.draws) as? Bool ?? true }
     private var types: Bool { defaults.object(forKey: Keys.types) as? Bool ?? true }
@@ -189,6 +189,8 @@ final class MapPenModel {
         guard let last = fresh.last else { return rest() }
         model?.questions.penMoves()
         seen = last.mark.time
+        // Whoever draws on is done with the boxes they chose.
+        if map.hasBar || map.connecting != nil || map.naming != nil { map.stopChoosing() }
         var written: [Paper.Line] = []
         for line in fresh where line.stroke.ink.inkType != .marker {
             if draws, take(line, on: paper) { paper = Paper(map) } else { written.append(line) }
@@ -288,15 +290,17 @@ final class MapPenModel {
     }
 
     private func isNear(_ rect: CGRect, _ id: UUID, on map: MapModel) -> Bool {
-        guard let box = map.plan.rects[id], map.map[id]?.room != nil, !map.map.isTidy else { return false }
+        guard let box = map.plan.rects[id] else { return false }
         return box.insetBy(dx: -34 / scale, dy: -34 / scale).intersects(rect)
     }
 
     private func makeRoom(for rect: CGRect, in id: UUID, on map: MapModel) {
-        guard let box = map.plan.rects[id], let room = map.map[id]?.room, !map.map.isTidy else { return }
+        // On a tidy map the others would move away under the pen. There it
+        // grows when the writing is type.
+        guard !map.map.isTidy, let box = map.plan.rects[id] else { return }
         let wanted = rect.insetBy(dx: -10, dy: -8)
         guard wanted.maxX > box.maxX || wanted.maxY > box.maxY else { return }
-        if drawn[id] == nil { drawn[id] = room }
+        if drawn[id] == nil { drawn[id] = map.map[id]?.room ?? .zero }
         // Some more, or it would grow with every letter.
         let more = CGRect(x: wanted.minX, y: wanted.minY, width: wanted.width + (wanted.maxX > box.maxX ? 60 : 0), height: wanted.height + (wanted.maxY > box.maxY ? 30 : 0))
         map.change(ink: nil, isStep: false) { $0.makeRoom(for: more, in: id, box) }
@@ -394,7 +398,7 @@ final class MapPenModel {
         let lines = InkLines.split(bounds)
         let around = lines.map { line in line.dropFirst().reduce(bounds[line[0]]) { $0.around(bounds[$1]) }.offsetBy(dx: -rect.minX, dy: -rect.minY) }
         let space = MapBoxInk(
-            size: rect.size, bar: drawing.name, hasName: !box.title.isEmpty, nameEnd: drawing.nameEnd, end: drawing.end, beside: drawing.beside
+            size: rect.size, bar: drawing.nameRoom, hasName: !box.title.isEmpty, nameEnd: drawing.nameEnd, end: drawing.end, beside: drawing.beside
         )
         let sorted = space.sorted(around)
         guard !sorted.isEmpty else { return nil }
@@ -494,7 +498,7 @@ final class MapPenModel {
             used = []
         }
         guard !used.isEmpty else { return }
-        if let room = drawn.removeValue(forKey: id) { box.room = room }
+        if let room = drawn.removeValue(forKey: id) { box.room = room == .zero ? nil : room }
         box.staysWritten = nil
         let marks = Set(used.map(Mark.init))
         turned.formUnion(marks)

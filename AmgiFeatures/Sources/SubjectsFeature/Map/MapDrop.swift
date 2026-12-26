@@ -101,7 +101,8 @@ extension MindMap {
         }
         for number in all.indices {
             all[number].place = nil
-            all[number].room = nil
+            // What is written by hand still needs the room.
+            if !all[number].title.isEmpty || !all[number].parts.isEmpty { all[number].room = nil }
             all[number].isLoose = nil
         }
         setBoxes(all)

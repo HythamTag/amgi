@@ -100,7 +100,7 @@ struct NotOnMapSheet: View {
 
     private func target(of page: Int) -> String {
         guard let about, let box = map.map.home(of: page, in: about, title: newTitle) else { return newTitle(page) }
-        return box.title.isEmpty ? L("No Name") : box.title
+        return box.shownName
     }
 
     private func newTitle(_ page: Int) -> String { L("Page \(page + 1)") }

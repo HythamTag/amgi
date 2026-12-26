@@ -168,6 +168,41 @@ extension MindMap {
         setBoxes(all)
     }
 
+    /// The first line of what is in a box, when it can be its name. A formula
+    /// can't.
+    func firstLine(of id: UUID) -> String? {
+        guard case .words(let text)? = self[id]?.parts.first?.content, let line = text.lines.first, line.parts.allSatisfy({ $0.formula == nil }) else { return nil }
+        let words = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return words.isEmpty ? nil : words
+    }
+
+    /// Its first line goes up into the bar.
+    mutating func nameByFirstLine(_ id: UUID) {
+        guard let name = firstLine(of: id) else { return }
+        change(id) { box in
+            guard case .words(var text)? = box.parts.first?.content else { return }
+            text.lines.removeFirst()
+            if text.isEmpty { box.parts.removeFirst() } else { box.parts[0].content = .words(text) }
+            box.title = name
+        }
+    }
+
+    /// The name was no name: it is the first line of the rest again.
+    mutating func putNameIntoText(_ id: UUID) {
+        guard id != middle.id, let title = self[id]?.title, !title.isEmpty else { return }
+        change(id) { box in
+            let line = TypedText.Line(parts: [.init(text: title)])
+            if case .words(var text)? = box.parts.first?.content {
+                text.lines.insert(line, at: 0)
+                box.parts[0].content = .words(text)
+            } else {
+                box.parts.insert(MapPart(.words(TypedText(lines: [line])), written: box.written), at: 0)
+            }
+            box.title = ""
+            box.written = nil
+        }
+    }
+
     /// Two become one: what is in `id`, and what is below it, goes to `other`.
     mutating func join(_ id: UUID, into other: UUID) {
         guard let box = self[id], let target = self[other], id != other, id != middle.id else { return }

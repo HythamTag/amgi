@@ -8,7 +8,7 @@ import UIKit
 
 /// One box on screen.
 final class MapBoxView: UIView {
-    private struct Look: Equatable {
+    private struct Look: Equatable, Sendable {
         var drawing: MapBoxDrawing
         var scale: CGFloat
         var pixels: CGFloat
@@ -17,9 +17,10 @@ final class MapBoxView: UIView {
     let id: UUID
     private let folder: URL
     private var look: Look?
+    private var drawing: Task<Void, Never>?
     private let outline = UIView()
     /// Room for the shadow.
-    static let edge: CGFloat = 8
+    nonisolated static let edge: CGFloat = 8
     /// About 16 MB for one box.
     private static let maximumPixels: CGFloat = 4_000_000
 
@@ -29,7 +30,6 @@ final class MapBoxView: UIView {
         super.init(frame: .zero)
         backgroundColor = .clear
         isOpaque = false
-        contentMode = .redraw
         isUserInteractionEnabled = false
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -53,16 +53,42 @@ final class MapBoxView: UIView {
     }
 
     /// Draws again only when it looks different, not when it only moved.
-    func show(_ drawing: MapBoxDrawing, scale: CGFloat) {
+    /// - Parameter atOnce: otherwise the picture is made elsewhere and comes a
+    ///   moment later. Until then the old one is as large as the new one.
+    func show(_ drawing: MapBoxDrawing, scale: CGFloat, atOnce: Bool) {
         guard scale > 0 else { return }
         let points = drawing.size.size.width * drawing.size.size.height * scale * scale
         let most = (Self.maximumPixels / max(points, 1)).squareRoot()
         let new = Look(drawing: drawing, scale: scale, pixels: min(max(traitCollection.displayScale, 1), most))
         guard new != look else { return }
         look = new
-        contentScaleFactor = new.pixels
         accessibilityLabel = drawing.spoken
-        setNeedsDisplay()
+        self.drawing?.cancel()
+        if atOnce {
+            layer.contents = Self.picture(new, folder: folder)
+        } else {
+            self.drawing = Task { [weak self, folder] in
+                let picture = await Self.pictureElsewhere(new, folder: folder)
+                if !Task.isCancelled, let self, look == new { layer.contents = picture }
+            }
+        }
+    }
+
+    @concurrent
+    private nonisolated static func pictureElsewhere(_ look: Look, folder: URL) async -> CGImage? {
+        Task.isCancelled ? nil : picture(look, folder: folder)
+    }
+
+    private nonisolated static func picture(_ look: Look, folder: URL) -> CGImage? {
+        let paper = look.drawing.size.size, format = UIGraphicsImageRendererFormat()
+        format.scale = look.pixels
+        let size = CGSize(width: (paper.width + 2 * edge) * look.scale, height: (paper.height + 2 * edge) * look.scale)
+        return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            let context = renderer.cgContext
+            context.scaleBy(x: look.scale, y: look.scale)
+            context.translateBy(x: edge, y: edge)
+            look.drawing.draw(in: context, folder: folder)
+        }.cgImage
     }
 
     func setChosen(_ isChosen: Bool, accent: UIColor) {
@@ -72,18 +98,16 @@ final class MapBoxView: UIView {
         if isChosen { accessibilityTraits.insert(.selected) } else { accessibilityTraits.remove(.selected) }
     }
 
-    override func draw(_ rect: CGRect) {
-        guard let look, let context = UIGraphicsGetCurrentContext() else { return }
-        context.scaleBy(x: look.scale, y: look.scale)
-        context.translateBy(x: Self.edge, y: Self.edge)
-        look.drawing.draw(in: context, folder: folder)
-    }
 }
 
-/// A small round button on the map, 44 points to touch.
+/// A small round button on the map.
 final class MapRoundButton: UIButton {
+    /// How large it is to touch. Most of them lie where someone also draws, so
+    /// they take little of the paper around them.
+    var reach: CGFloat = 34
+
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.insetBy(dx: min((bounds.width - 44) / 2, 0), dy: min((bounds.height - 44) / 2, 0)).contains(point)
+        bounds.insetBy(dx: min((bounds.width - reach) / 2, 0), dy: min((bounds.height - reach) / 2, 0)).contains(point)
     }
 
     func show(_ title: String?, symbol: String?, color: UIColor, isFilled: Bool, height: CGFloat) {

@@ -51,6 +51,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private let selection = CAShapeLayer()
     private var selectionStart: CGPoint?
     private var selected: [CGRect] = []
+    private let tap = UITapGestureRecognizer()
+    private static let fingers = [UITouch.TouchType.direct, .indirectPointer].map { NSNumber(value: $0.rawValue) }
     private lazy var press: UILongPressGestureRecognizer = {
         let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed))
         press.minimumPressDuration = 0.35
@@ -97,20 +99,20 @@ final class PageView: UIView, PKCanvasViewDelegate {
         if let mapView {
             insertSubview(mapView, belowSubview: farInk)
             mapView.scroll = { [weak self] in self?.onScroll?($0) ?? .zero }
-            mapView.tool = { [canvas] in canvas.tool }
-            mapView.onLine = { [weak self] in self?.goOnWriting(after: $0) }
+            mapView.listen(on: self, below: canvas)
         }
         canvas.isScrollEnabled = false
         canvas.accessibilityIdentifier = "subjects.page.\(number + 1)"
         canvas.accessibilityLabel = L("Page \(number + 1)")
         addSubview(canvas)
+        if let mapView { addSubview(mapView.controls) }
         canvas.delegate = self
         canvas.load(model.drawing(for: key))
         isLoading = false
         colourPaper()
         model.tools.attach(canvas)
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
-        tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
+        tap.addTarget(self, action: #selector(tapped))
+        tap.allowedTouchTypes = Self.fingers
         tap.delegate = self
         addGestureRecognizer(tap)
         if model.canHighlight { addGestureRecognizer(press) }
@@ -373,10 +375,22 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     // MARK: Boxes
 
-    /// Someone who writes can write over them.
-    func show(map: MapShown, isWriting: Bool) {
-        mapView?.isUserInteractionEnabled = !isWriting && !map.isFixed
+    /// The pencil writes over them, only in a test it taps too.
+    func show(map: MapShown) {
+        tap.allowedTouchTypes = map.isTest ? Self.fingers + [NSNumber(value: UITouch.TouchType.pencil.rawValue)] : Self.fingers
         mapView?.show(map)
+    }
+
+    /// First what lies on the paper, and then the box below it.
+    private func tapped(on mapView: MapView, at place: CGPoint) {
+        guard model.mode == .write else { return mapView.tapped(at: place) }
+        model.endTyping()
+        let item = item(at: place)
+        model.chosenItem = item?.id
+        guard item != nil else { return mapView.tapped(at: place) }
+        model.map?.stopChoosing()
+        opensMenu = true
+        model.tools.activate(canvas)
     }
 
     // MARK: Items
@@ -506,6 +520,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        if let mapView { return tapped(on: mapView, at: gesture.location(in: self)) }
         guard model.mode == .write else {
             // In a test nothing happens by accident.
             guard model.mode == .read else { return }
@@ -520,12 +535,6 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         model.endTyping()
         let item = item(at: gesture.location(in: self))
-        // A finger never writes here, so it means the box.
-        if item == nil, model.chosenItem == nil, model.map?.pen.isResting == true, let box = mapView?.box(at: gesture.location(in: self)) {
-            model.setMode(.read)
-            model.map?.tapped(box)
-            return
-        }
         model.chosenItem = item?.id
         guard item != nil else {
             if let word = word(at: gesture.location(in: self)) {
@@ -615,17 +624,6 @@ final class PageView: UIView, PKCanvasViewDelegate {
         ).insetBy(dx: -5, dy: -5)
     }
 
-    /// A pencil drew on a map that someone arranges: from here on it writes.
-    private func goOnWriting(after line: PKStroke?) {
-        model.setMode(.write)
-        guard let line else { return }
-        canvas.drawing = PKDrawing(strokes: canvas.drawing.strokes + [line])
-        let time = line.path.creationDate
-        canvas.undoManager?.registerUndo(withTarget: canvas) { canvas in
-            MainActor.assumeIsolated { canvas.drawing = PKDrawing(strokes: canvas.drawing.strokes.filter { $0.path.creationDate != time }) }
-        }
-    }
-
     // MARK: PKCanvasViewDelegate
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
@@ -633,6 +631,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         model.chosenItem = nil
         model.tools.began(on: canvas)
         model.map?.pen.touched()
+        mapView?.penCameDown()
         stroke?.cancel()
         stroke = Task { [weak self] in
             repeat { try? await Task.sleep(for: .milliseconds(500)) } while !Task.isCancelled && self?.isWriting == true
@@ -677,10 +676,14 @@ extension PageView: UIGestureRecognizerDelegate {
             guard item == nil, model.mode != .test, model.typing == nil else { return false }
             return model.mode == .read || (touch.type != .pencil && !model.tools.allowsFinger && !(canvas.tool is PKLassoTool))
         }
+        if let mapView, let map = model.map {
+            // The hand that lies on the paper to write means nothing.
+            guard model.mode == .write else { return mapView.wantsTap(at: place) }
+            return map.pen.isResting && !MapView.isPalm(touch) && (item != nil || model.chosenItem != nil || model.typing != nil || mapView.wantsTap(at: place))
+        }
         return switch model.mode {
         case .write:
             item != nil || model.chosenItem != nil || model.typing != nil || word(at: place) != nil || highlight(at: place) != nil
-                || mapView?.box(at: place) != nil
         case .read: item?.source != nil || word(at: place) != nil || highlight(at: place) != nil
         case .test: false
         }

@@ -35,7 +35,7 @@ struct MapCardsSheet: View {
         NavigationStack {
             List {
                 deckSection
-                section(model.boxes, title: L("Name and Content"), footer: L("The name is the question, the content is the answer."))
+                section(model.boxes, title: L("What Is in the Box"), footer: L("The name is the question. A box without a name asks with the name of the box above it."))
                 section(model.lists, title: L("What Belongs to It"), footer: L("The answer is the names of the boxes below it."))
             }
             .groupedPage()
@@ -43,7 +43,7 @@ struct MapCardsSheet: View {
                 if model.boxes.isEmpty, model.lists.isEmpty {
                     ContentUnavailableView(
                         L("No Box to Make a Card Of"), systemImage: "rectangle.on.rectangle.slash",
-                        description: Text("A box needs a name and something in it. Boxes that have a card are not here.", bundle: .module)
+                        description: Text("A box needs something in it, and a name in it or above it. Boxes that have a card are not here.", bundle: .module)
                     )
                 }
             }

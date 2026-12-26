@@ -36,9 +36,11 @@ struct MapArtist {
             // In reading order the parent has its colour already.
             let own = box.colourName.flatMap(FolderTint.init(rawValue:)) ?? box.parent.flatMap { tints[$0] } ?? .blue
             tints[box.id] = own
-            let shows = isTest || !map.isClosed(box)
-            var look = MapBoxLook(title: box.title, parts: shows ? box.parts : [], tint: own, isMiddle: box.parent == nil)
-            if !isTest, box.parent != nil, !box.parts.isEmpty || map.holdsMap(box) { look.isOpen = shows }
+            let shows = isTest || !map.isClosed(box), hasContent = !box.parts.isEmpty || map.holdsMap(box)
+            // A closed box without a name shows its first words.
+            let title = box.title.isEmpty && !shows && hasContent ? box.shownName : box.title
+            var look = MapBoxLook(title: title, parts: shows ? box.parts : [], tint: own, isMiddle: box.parent == nil)
+            if !isTest, box.parent != nil, hasContent { look.isOpen = shows }
             if map.look.colours == .known, box.parent != nil { look.tint = (known[box.id]?.known ?? .new).tint }
             if map.look.showsNumbers {
                 look.numbers = .init(
@@ -50,8 +52,10 @@ struct MapArtist {
             }
             look.cover = look.parts.isEmpty ? nil : covers[box.id]
             if shows { look.inside = Self.inside(box, on: map, inside[box.id]) }
-            // Everything that is hidden needs no room.
-            if !map.isTidy, shows || (box.parts.isEmpty && !map.holdsMap(box)) { look.room = box.room }
+            // Everything that is hidden needs no room. On a tidy map a box is as
+            // large as what is in it, but someone may still want to write there.
+            let isBare = box.title.isEmpty && !hasContent
+            if !map.isTidy || isBare, shows || !hasContent { look.room = box.room }
             let before = old[box.id]
             boxes[box.id] = before?.look == look ? before : MapBoxDrawing(look)
         }

@@ -65,7 +65,7 @@ final class InkCanvasDriver: NSObject {
     /// `true` when the app put other ink on the canvas, `false` for a stroke.
     var onInkChange: ((_ isOtherInk: Bool) -> Void)?
     var onWritingEnd: (() -> Void)?
-    private(set) var isWriting = false
+    var isWriting: Bool { ink.tools.isWriting(on: canvas) }
 
     private let ink: InkModel
     private let surface: InkSurface
@@ -102,7 +102,6 @@ final class InkCanvasDriver: NSObject {
     private func reload() {
         isReloading = true
         defer { isReloading = false }
-        isWriting = false
         let drawing = ink.drawing(on: surface)
         canvas.startOver(with: drawing)
         if drawing.strokes.isEmpty, canvas.isScrollEnabled {
@@ -120,12 +119,10 @@ final class InkCanvasDriver: NSObject {
 
 extension InkCanvasDriver: PKCanvasViewDelegate {
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
-        isWriting = true
         ink.tools.began(on: canvas)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
-        isWriting = false
         ink.tools.ended()
         ink.strokeEnded(on: canvas)
         onWritingEnd?()

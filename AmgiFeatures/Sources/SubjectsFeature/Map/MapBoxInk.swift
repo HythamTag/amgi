@@ -5,8 +5,9 @@
 
 import CoreGraphics
 
-/// Where the lines that someone wrote in a box belong. What is written over
-/// its typed content is only a note there, and stays as it is.
+/// Where the lines that someone wrote in a box belong. A box needs no name, so
+/// everything is content, unless the first line stands apart from the rest. What
+/// is written over its typed content is only a note there, and stays as it is.
 struct MapBoxInk: Equatable {
     struct Sorted: Equatable {
         /// Which of the lines are its name.
@@ -22,7 +23,7 @@ struct MapBoxInk: Equatable {
     }
 
     var size: CGSize
-    /// How high the bar for its name is.
+    /// How high the bar for its name is. Zero without one.
     var bar: CGFloat
     var hasName: Bool
     /// Where its name ends, when it has one line.
@@ -38,6 +39,8 @@ struct MapBoxInk: Equatable {
         if !hasName, let number = divider(in: lines) {
             sorted.divider = number
             bar = lines[number].midY
+        } else if !hasName, bar == 0, end <= 0, let place = gap(in: lines) {
+            bar = place
         }
         let isOnlyName = bar >= size.height - 1
         for (number, line) in lines.enumerated() where number != sorted.divider {
@@ -56,11 +59,23 @@ struct MapBoxInk: Equatable {
         return sorted
     }
 
-    /// From side to side, with the name above it.
+    /// A flat line below the name: from side to side, or as long as the name.
     private func divider(in lines: [CGRect]) -> Int? {
         lines.firstIndex { line in
-            line.width >= size.width * 0.7 && line.height <= max(line.width * 0.08, 8) && line.midY >= 24 && line.midY <= max(bar * 1.6, size.height * 0.45)
-                && lines.contains { $0.midY < line.midY - 8 && $0.width < size.width }
+            guard line.width >= 40, line.height <= max(line.width * 0.08, 8), line.midY >= 24, line.midY <= max(bar * 1.6, size.height * 0.45) else { return false }
+            let above = lines.filter { $0.midY < line.midY - 8 }
+            guard let left = above.map(\.minX).min(), let right = above.map(\.maxX).max(), above.count < 3 else { return false }
+            return line.width >= min(size.width * 0.7, (right - left) * 0.8)
         }
+    }
+
+    /// The middle of the room below the first line, when that is much more than
+    /// between the others.
+    private func gap(in lines: [CGRect]) -> CGFloat? {
+        let rows = lines.sorted { $0.minY < $1.minY }
+        guard rows.count > 1, rows[0].midY < size.height * 0.5 else { return nil }
+        let gaps = zip(rows, rows.dropFirst()).map { $1.minY - $0.maxY }, high = max(rows[0].height, 16)
+        guard gaps[0] >= high * 1.2, gaps.dropFirst().allSatisfy({ gaps[0] >= $0 * 1.6 }) else { return nil }
+        return rows[0].maxY + gaps[0] / 2
     }
 }

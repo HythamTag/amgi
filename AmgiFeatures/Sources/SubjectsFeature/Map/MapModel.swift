@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Handwriting
 import Observation
 import PencilKit
 import Theme
@@ -41,6 +42,11 @@ final class MapModel {
     /// Only to look at, such as beside a card.
     var isFixed = false
     private(set) var style = MapStyle.map
+    /// The next loop chooses boxes, and asks nothing about what is in it.
+    var picksBoxes = false
+    /// Something is chosen, asked or tested. Then the bar for it takes the
+    /// place of the pens: there is never more than one.
+    var hasBar: Bool { test != nil || question != nil || isChoosing || !chosen.isEmpty }
     /// Every tap adds a box to the chosen ones, or takes it away.
     var isChoosing = false
     /// The next tap on a box draws a line to it from here.
@@ -284,6 +290,7 @@ final class MapModel {
         endNaming()
         guard let id, map[id] != nil else {
             connecting = nil
+            question = nil
             if !isChoosing { chosen = [] }
             return
         }
@@ -294,7 +301,8 @@ final class MapModel {
         } else if isChoosing {
             if chosen.remove(id) == nil { chosen.insert(id) }
         } else if chosen == [id], !wasNaming {
-            rename(id)
+            // Without a name there is none to change, so all of it opens.
+            if let box = map[id], box.title.isEmpty, !box.parts.isEmpty { open(id) } else { rename(id) }
         } else {
             chosen = [id]
         }
@@ -322,6 +330,7 @@ final class MapModel {
         endNaming()
         isChoosing = false
         connecting = nil
+        question = nil
         chosen = []
     }
 
@@ -343,16 +352,17 @@ final class MapModel {
 
     // MARK: New boxes and names
 
-    func addChild(of id: UUID? = nil) {
+    /// - Parameter types: with the keyboard, also for someone with a pencil.
+    func addChild(of id: UUID? = nil, types: Bool = false) {
         let parent = id ?? one?.id ?? map.middle.id
-        begin { $0.add(MapBox(title: ""), under: parent) }
+        begin(types: types) { $0.add(MapBox(title: ""), under: parent) }
     }
 
     /// The middle has nobody beside it, so it gets a branch.
-    func addNeighbour(of id: UUID) { begin { $0.add(MapBox(title: ""), beside: id) } }
+    func addNeighbour(of id: UUID, types: Bool = false) { begin(types: types) { $0.add(MapBox(title: ""), beside: id) } }
 
     /// In a list: the line after another one.
-    func addLine(after id: UUID) { begin { $0.addLine(after: id) } }
+    func addLine(after id: UUID) { begin(types: true) { $0.addLine(after: id) } }
 
     /// Moves a line. While someone types in it, that is one step for “Undo”
     /// together with the words.
@@ -360,10 +370,22 @@ final class MapModel {
         if naming?.box == id { apply(change) } else { self.change(change) }
     }
 
-    private func begin(_ add: (inout MindMap) -> UUID) {
+    /// With a pencil there is room to write in it. Otherwise someone types its
+    /// name.
+    private func begin(types: Bool, _ add: (inout MindMap) -> UUID) {
         endNaming()
         let before = state
         var new: UUID?
+        if !types, style == .map, !model.tools.allowsFinger {
+            let room = MapPen.room(at: pen.scale)
+            change { map in
+                let id = add(&map)
+                map.change(id) { $0.room = room }
+                new = id
+            }
+            if let new { chosen = [new] }
+            return
+        }
         apply { new = add(&$0) }
         guard let new else { return }
         beforeNaming = before

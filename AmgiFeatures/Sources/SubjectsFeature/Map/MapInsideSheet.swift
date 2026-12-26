@@ -20,7 +20,7 @@ struct MapInsideSheet: View {
     @Environment(\.palette) private var palette
     @State private var others: [SubjectMaps.Closed]?
 
-    private var name: String { box.title.isEmpty ? L("No Name") : box.title }
+    private var name: String { box.shownName }
     private var below: Int { map.map.hidden(below: box.id) }
 
     var body: some View {

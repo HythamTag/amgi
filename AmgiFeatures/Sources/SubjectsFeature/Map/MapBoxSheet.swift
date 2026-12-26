@@ -118,7 +118,7 @@ struct MapBoxSheet: View {
         Section {
             HStack(spacing: AmgiSpacing.md) {
                 Circle().fill(map.map.tint(of: box.id).color(in: scheme)).frame(width: 12, height: 12).accessibilityHidden(true)
-                TextField(L("Name"), text: $box.title)
+                TextField(L("Name, If It Needs One"), text: $box.title)
                     .amgiFont(.bodyEmphasis)
                     .focused($isNaming)
                     .submitLabel(.done)
@@ -371,7 +371,7 @@ struct MapBoxSheet: View {
                     LabeledContent {
                         Image(systemName: "chevron.forward").accessibilityHidden(true)
                     } label: {
-                        let other = map.map[line.from == box.id ? line.to : line.from]?.title ?? ""
+                        let other = map.map[line.from == box.id ? line.to : line.from]?.shownName ?? ""
                         Text(line.words.isEmpty ? other : line.from == box.id ? "\(line.words) \(other)" : "\(other) \(line.words)")
                             .foregroundStyle(palette.textPrimary)
                     }

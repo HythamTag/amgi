@@ -21,8 +21,10 @@ enum MapText {
         lines += ["  </head>", "  <body>"]
         func add(_ box: MapBox, _ level: Int) {
             let space = String(repeating: "  ", count: level + 2)
-            let words = box.parts.map(\.words).filter { !$0.isEmpty }.joined(separator: "\n")
-            var line = "\(space)<outline text=\"\(escaped(box.title))\""
+            var words = box.parts.map(\.words).filter { !$0.isEmpty }.joined(separator: "\n"), name = box.title
+            // Other apps know no box without a name.
+            if name.isEmpty { (name, words) = (words, "") }
+            var line = "\(space)<outline text=\"\(escaped(name))\""
             // Most apps show this as the note of a box.
             if !words.isEmpty { line += " _note=\"\(escaped(words))\"" }
             let below = families[box.id] ?? []

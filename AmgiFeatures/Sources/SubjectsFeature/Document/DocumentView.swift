@@ -20,6 +20,13 @@ struct DocumentView: View {
         let item: Any
     }
 
+    /// What a map looks like, from its menu.
+    private enum MapPanel: Int, Identifiable {
+        case shape, look
+
+        var id: Int { rawValue }
+    }
+
     /// The panel keeps the page it was opened for.
     private struct PaperPage: Identifiable {
         let id: Int
@@ -69,6 +76,7 @@ struct DocumentView: View {
     @State private var mapSummary: SummaryModel?
     @State private var makesMap = false
     @State private var paperPage: PaperPage?
+    @State private var mapPanel: MapPanel?
     @State private var cardsPage: CardsPage?
     @State private var changesCover = false
     @State private var pageSource: PageSource?
@@ -269,7 +277,7 @@ struct DocumentView: View {
             }
             // Below the pages, not on the buttons of the video.
             .overlay(alignment: .bottom) { pens.padding(video == nil || hidesVideo ? EdgeInsets() : VideoSplit<EmptyView>.room(in: space)) }
-            .animation(AmgiMotion.standard, value: model.tools.isInUse)
+            .animation(AmgiMotion.standard, value: model.hasPens)
         }
     }
 
@@ -278,9 +286,9 @@ struct DocumentView: View {
     /// Not while someone types: the keyboard needs the room.
     @ViewBuilder
     private var pens: some View {
-        if model.tools.isInUse, model.typing == nil {
+        if model.hasPens {
             if model.mode == .write {
-                PenBar(tools: model.tools, asks: $model.isLooping, onUndo: model.undo, onRedo: model.redo) { newItems } more: { writingItems }
+                PenBar(tools: model.tools, asks: asks, onUndo: model.undo, onRedo: model.redo) { newItems } more: { writingItems }
                     .padding(.bottom, AmgiSpacing.sm)
                     .transition(AmgiMotion.slide(from: .bottom))
             } else {
@@ -290,6 +298,14 @@ struct DocumentView: View {
                     .transition(AmgiMotion.slide(from: .bottom))
             }
         }
+    }
+
+    /// A loop around boxes is not the one that asks.
+    private var asks: Binding<Bool> {
+        Binding(get: { model.isLooping && model.map?.picksBoxes != true }, set: { isOn in
+            model.map?.picksBoxes = false
+            model.isLooping = isOn
+        })
     }
 
     /// Beside a video there is no room for a third column.
@@ -321,12 +337,11 @@ struct DocumentView: View {
             : AnyLayout(VStackLayout(spacing: 0))
         return layout {
             DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent), onPiece: { piece, frame in
-                guard let map = model.map, model.mode == .read else {
+                guard let map = model.map, map.picksBoxes else {
                     loopFrame = frame
                     model.take(piece)
                     return
                 }
-                // While someone arranges a map, a loop chooses boxes.
                 model.isLooping = false
                 map.choose(in: piece.rect)
             }, onWord: { word, frame in
@@ -354,7 +369,7 @@ struct DocumentView: View {
                 }
             }
             .modifier(MapChrome(
-                model: model, onStudy: onStudy, onPaper: { paperPage = PaperPage(id: 0) }, onCard: { makeCard(of: $0) },
+                model: model, onStudy: onStudy, onCard: { makeCard(of: $0) },
                 onSlide: { grant(.source($0)) }, onTomorrow: { askTomorrow($0) },
                 onDone: { show(message: $0, undo: $1) }
             ))
@@ -384,7 +399,7 @@ struct DocumentView: View {
     }
 
     /// The map while it is a list or a wall.
-    private var styled: MapModel? { model.map.flatMap { $0.style == .map || model.mode != .read ? nil : $0 } }
+    private var styled: MapModel? { model.map.flatMap { $0.style == .map || model.mode == .test ? nil : $0 } }
 
     private func askTomorrow(_ notes: [Int64]) {
         guard let cards = model.cards else { return }
@@ -395,7 +410,7 @@ struct DocumentView: View {
     }
 
     private var loopHint: some View {
-        DocumentHint(model.map != nil && model.mode == .read ? L("Draw a loop around the boxes you want") : L("Draw a loop around a piece")) {
+        DocumentHint(model.map?.picksBoxes == true ? L("Draw a loop around the boxes you want") : L("Draw a loop around a piece")) {
             Button(L("Cancel")) { model.isLooping = false }
         }
     }
@@ -473,7 +488,7 @@ struct DocumentView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             // Everything to write with is in the bar of the pens.
             if model.mode != .write {
-                // Whoever arranges a map has its own button to choose boxes.
+                // On a map it is always with the pens.
                 if model.map == nil {
                     Button(L("AI Pen"), systemImage: "lasso.and.sparkles") { model.isLooping.toggle() }
                         .accessibilityIdentifier("subjects.loop")
@@ -498,6 +513,14 @@ struct DocumentView: View {
                     PaperPanel(model: model, page: page.id) { error = $0.localizedDescription }
                         .presentationDetents([.medium, .large])
                         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                }
+                .popover(item: $mapPanel) { panel in
+                    if let map = model.map {
+                        switch panel {
+                        case .shape: MapShapePanel(map: map)
+                        case .look: MapLookPanel(map: map)
+                        }
+                    }
                 }
         }
     }
@@ -594,8 +617,13 @@ struct DocumentView: View {
 
     private var modePicker: some View {
         Picker(L("Mode"), selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
-            Text(model.map == nil ? L("Read") : L("Arrange")).tag(DocumentMode.read)
-            Text("Write", bundle: .module).tag(DocumentMode.write)
+            // On a map the pencil always writes, and a finger always moves.
+            if model.map == nil {
+                Text("Read", bundle: .module).tag(DocumentMode.read)
+                Text("Write", bundle: .module).tag(DocumentMode.write)
+            } else {
+                Text("Map", bundle: .module).tag(DocumentMode.write)
+            }
             Text("Test", bundle: .module).tag(DocumentMode.test)
         }
         .accessibilityIdentifier("subjects.mode")
@@ -686,6 +714,10 @@ struct DocumentView: View {
     /// Behind the three dots of the pens.
     @ViewBuilder
     private var writingItems: some View {
+        if model.map != nil {
+            Button(L("Choose Several Boxes"), systemImage: "checkmark.circle") { model.pickBoxes() }
+                .accessibilityIdentifier("map.select")
+        }
         Section {
             helpers
             Toggle(isOn: Binding(get: { model.large != nil }, set: { _ in model.toggleLarge() })) {
@@ -725,7 +757,7 @@ struct DocumentView: View {
     @ViewBuilder
     private func mapItems(_ maps: SubjectMaps) -> some View {
         if let map = model.map {
-            if model.mode == .read { MapStylePicker(map: map) }
+            if model.mode != .test { MapStylePicker(map: map) }
             Section {
                 if let onStudy {
                     let cards = map.cards(below: [map.map.middle.id])
@@ -742,8 +774,20 @@ struct DocumentView: View {
                     Button(L("Make Cards From This Map…"), systemImage: "rectangle.stack.badge.plus") { map.cardsWish = .init() }
                         .accessibilityIdentifier("map.cards")
                 }
-                Button(L("Tidy Up the Map"), systemImage: "wand.and.stars") { map.change { $0.tidyUp() } }
-                    .disabled(map.map.isTidy)
+            }
+            if model.mode != .test {
+                Section {
+                    Button(L("Shape of the Map…"), systemImage: "list.bullet.indent") {
+                        map.stopChoosing()
+                        mapPanel = .shape
+                    }
+                    .accessibilityIdentifier("map.shape")
+                    Button(L("What I See…"), systemImage: "eye") { mapPanel = .look }
+                        .accessibilityIdentifier("map.look")
+                    Button(L("Tidy Up the Map"), systemImage: "wand.and.stars") { map.setTidy(true) }
+                        .disabled(map.map.isTidy)
+                        .accessibilityIdentifier("map.tidy")
+                }
             }
         } else if !model.isNotebook {
             Section {
@@ -782,6 +826,10 @@ struct DocumentView: View {
     @ViewBuilder
     private var newItems: some View {
         Section(model.map != nil ? L("On This Map") : model.isBoard ? L("On This Board") : L("On This Page")) {
+            if let map = model.map {
+                Button(L("New Box"), systemImage: "plus.rectangle") { map.addChild() }
+                    .accessibilityIdentifier("map.new")
+            }
             Button(L("Text"), systemImage: "character.textbox") { model.addText() }
                 .accessibilityIdentifier("subjects.add.text")
             Button(L("Sticky Note"), systemImage: "note.text") { model.addNote() }

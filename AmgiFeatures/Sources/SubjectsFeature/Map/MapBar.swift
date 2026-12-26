@@ -7,15 +7,15 @@ import SwiftUI
 import Theme
 import UI
 
-/// What can be done now: with the map, with one box or with several.
+/// What can be done with the boxes that someone chose, in the place of the
+/// pens. The first line of the pen brings the pens back.
 struct MapBar: View {
-    private enum Panel: Hashable { case colour, shape, look }
+    private enum Panel: Hashable { case colour, shape }
 
     let model: DocumentModel
     @Bindable var map: MapModel
     /// `nil` where a round of cards can't start.
     let onStudy: ((Set<UUID>) -> Void)?
-    let onPaper: () -> Void
     let onTomorrow: (([Int64]) -> Void)?
 
     @State private var panel: Panel?
@@ -44,41 +44,9 @@ struct MapBar: View {
 
     private var buttons: some View {
         HStack(spacing: 0) {
-            if map.chosen.count > 1 || map.isChoosing { several } else if let box = map.one { single(box) } else { whole }
+            if map.chosen.count > 1 || map.isChoosing { several } else if let box = map.one { single(box) }
         }
         .padding(.horizontal, AmgiSpacing.md)
-    }
-
-    // MARK: The map
-
-    @ViewBuilder
-    private var whole: some View {
-        MapBarButton(title: L("Undo"), symbol: "arrow.uturn.backward") { map.undo() }
-        MapBarButton(title: L("Redo"), symbol: "arrow.uturn.forward") { map.redo() }
-        Divider().frame(height: 32)
-        MapBarButton(title: L("Draw"), symbol: "pencil.tip") { model.setMode(.write) }
-            .accessibilityIdentifier("map.draw")
-        MapBarButton(title: L("New Box"), symbol: "plus") { map.addChild() }
-            .accessibilityIdentifier("map.new")
-        MapBarButton(title: L("Select"), symbol: "lasso") { model.isLooping = true }
-            .accessibilityIdentifier("map.select")
-        if model.cards != nil, map.map.drafts().contains(where: { !$0.isList }) {
-            MapBarButton(title: L("Make Cards"), symbol: "rectangle.stack.badge.plus") { map.cardsWish = .init() }
-                .accessibilityIdentifier("map.cards.all")
-        }
-        shapeButton
-        if !map.map.isTidy {
-            MapBarButton(title: L("Tidy Up"), symbol: "wand.and.stars") { map.change { $0.tidyUp() } }
-                .accessibilityIdentifier("map.tidy")
-        }
-        MapBarButton(title: L("What I See"), symbol: "eye") { panel = .look }
-            .popover(isPresented: shows(.look)) {
-                MapLookPanel(map: map) {
-                    panel = nil
-                    onPaper()
-                }
-            }
-            .accessibilityIdentifier("map.look")
     }
 
     // MARK: One box
@@ -98,7 +66,18 @@ struct MapBar: View {
         colourButton
         shapeButton
         Menu {
-            Button(L("Rename"), systemImage: "pencil") { map.rename(box.id) }
+            Button(box.title.isEmpty ? L("Give It a Name") : L("Rename"), systemImage: "pencil") { map.rename(box.id) }
+            if box.title.isEmpty, map.map.firstLine(of: box.id) != nil {
+                Button(L("First Line Is Its Name"), systemImage: "arrow.up.to.line") { map.change { $0.nameByFirstLine(box.id) } }
+                    .accessibilityIdentifier("map.name.first")
+            } else if !box.title.isEmpty, !isMiddle {
+                Button(L("Its Name Is Only Text"), systemImage: "arrow.down.to.line") { map.change { $0.putNameIntoText(box.id) } }
+                    .accessibilityIdentifier("map.name.none")
+            }
+            if !isMiddle {
+                Button(L("Choose More Boxes"), systemImage: "checkmark.circle") { map.isChoosing = true }
+                    .accessibilityIdentifier("map.choose.more")
+            }
             if map.pen.hasWriting(in: box.id) {
                 Button(L("Turn the Writing in It Into Type"), systemImage: "textformat") { map.pen.turnIntoType(box.id) }
                     .accessibilityIdentifier("map.type")
@@ -244,8 +223,7 @@ private struct MapDropBar: View {
     }
 
     private func name(_ id: UUID?) -> String {
-        let title = map.map[id]?.title ?? ""
-        return title.isEmpty ? L("No Name") : title
+        map.map[id]?.shownName ?? ""
     }
 
     var body: some View {

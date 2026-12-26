@@ -97,6 +97,44 @@ struct MapCardsTests {
         #expect(map.drafts().isEmpty)
     }
 
+    /// A box can do without a name. Then the box above it asks.
+    @Test func aBoxWithoutANameAsksWithTheOneAbove() {
+        var map = MindMap(title: "", center: .zero), one = MapBox(title: ""), two = MapBox(title: "")
+        one.parts = [MapPart(.words(TypedText(plain: "Sums up all rewards")))]
+        two.parts = [MapPart(.words(TypedText(plain: "Later rewards count less")))]
+        let above = MapBox(title: "Return")
+        map.add(above, under: map.middle.id)
+        map.add(one, under: above.id)
+        #expect(map.drafts(in: [one.id]).map(\.question) == ["Return"])
+        map.add(two, under: above.id)
+        #expect(map.drafts(in: [one.id, two.id]).map(\.question) == ["Return: point 1 of 2", "Return: point 2 of 2"])
+        #expect(map[one.id]?.shownName == "Sums up all rewards")
+        // Below a box without a name there is no question.
+        var three = MapBox(title: "")
+        three.parts = one.parts
+        map.add(three, under: two.id)
+        #expect(map.drafts(in: [three.id]).isEmpty)
+    }
+
+    @Test func theFirstLineCanBeTheNameAndBack() {
+        var map = MindMap(title: "", center: .zero), box = MapBox(title: "")
+        box.parts = [MapPart(.words(TypedText(plain: "Return\nAll rewards")))]
+        map.add(box, under: map.middle.id)
+        #expect(map.firstLine(of: box.id) == "Return")
+        map.nameByFirstLine(box.id)
+        #expect(map[box.id]?.title == "Return")
+        #expect(map[box.id]?.parts.map(\.words) == ["All rewards"])
+        map.putNameIntoText(box.id)
+        #expect(map[box.id]?.title.isEmpty == true)
+        #expect(map[box.id]?.parts.map(\.words) == ["Return\nAll rewards"])
+        // With only one line nothing is left below the name.
+        map.change(box.id) { $0.parts = [MapPart(.words(TypedText(plain: "Return")))] }
+        map.nameByFirstLine(box.id)
+        #expect(map[box.id]?.parts.isEmpty == true)
+        map.putNameIntoText(box.id)
+        #expect(map[box.id]?.parts.map(\.words) == ["Return"])
+    }
+
     @Test func allOfThemAreSavedInOneGo() async {
         let desk = Desk(), drafts = document().map?.map.drafts() ?? []
         let maker = maker(drafts, desk)

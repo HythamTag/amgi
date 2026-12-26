@@ -106,9 +106,7 @@ struct MapWallView: View {
         switch kind {
         case .known(let known): return known.label
         case .noCards: return L("No Cards Yet")
-        case .topic(let id):
-            let title = map.map[id]?.title ?? ""
-            return title.isEmpty ? L("No Name") : title
+        case .topic(let id): return map.map[id]?.shownName ?? ""
         case .colour(let tint): return tint.label
         case .lecture(let name): return name
         case .noLecture: return L("No Slide")
@@ -138,7 +136,7 @@ struct MapBoxPicture: UIViewRepresentable {
 
     func updateUIView(_ view: MapBoxHolder, context: Context) {
         view.box.place(in: drawing.rect, scale: scale)
-        view.box.show(drawing, scale: scale)
+        view.box.show(drawing, scale: scale, atOnce: false)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: MapBoxHolder, context: Context) -> CGSize? {

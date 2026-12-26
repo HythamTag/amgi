@@ -172,7 +172,6 @@ private struct MapShapePicture: View {
 /// What the map shows. Nothing of it changes what is in the boxes.
 struct MapLookPanel: View {
     let map: MapModel
-    let onPaper: () -> Void
 
     @Environment(\.palette) private var palette
 
@@ -205,9 +204,6 @@ struct MapLookPanel: View {
                     caption(L("Open down to"))
                     MapLevels(map: map)
                 }
-                Divider()
-                Button(L("Paper…"), systemImage: "squareshape.split.3x3", action: onPaper)
-                    .frame(minHeight: 44)
             }
             .foregroundStyle(palette.textPrimary)
             .frame(width: 320)

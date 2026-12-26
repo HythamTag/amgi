@@ -88,10 +88,7 @@ struct MapLineSheet: View {
         }
     }
 
-    private func name(_ id: UUID) -> String {
-        let title = map.map[id]?.title ?? ""
-        return title.isEmpty ? L("No Name") : title
-    }
+    private func name(_ id: UUID) -> String { map.map[id]?.shownName ?? "" }
 
     private func save() {
         var new = line
