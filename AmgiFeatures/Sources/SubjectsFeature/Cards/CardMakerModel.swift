@@ -51,6 +51,14 @@ final class CardMakerModel: Identifiable {
     var link: CardPageLink?
     var isLinked = true
 
+    /// What someone can lose: words and lines of the pen on both sides.
+    private struct Work: Equatable {
+        var words: [String]
+        var lines: [Int]
+    }
+
+    /// What was there when the sheet came up.
+    @ObservationIgnored private var start: Work?
     @ObservationIgnored private var loadPicture: (@MainActor () async -> UIImage?)?
     @ObservationIgnored private let preferredDeck: DeckID?
     @ObservationIgnored private let saver = CardSaver()
@@ -87,6 +95,7 @@ final class CardMakerModel: Identifiable {
         (loadPicture, picture) = (nil, nil)
         questionKind = Self.lastKind
         answerKind = Self.lastKind
+        start = work
     }
 
     /// For both sides. An empty card starts the same way next time.
@@ -146,12 +155,18 @@ final class CardMakerModel: Identifiable {
         }
     }
 
+    private var work: Work { Work(words: [questionText, answerText], lines: [questionPen, answerPen].map(\.ink.strokes.count)) }
+
+    /// Someone wrote something themselves. What came with the sheet comes again.
+    var isChanged: Bool { start.map { $0 != work } ?? false }
+
     /// A card without an answer is allowed on no other screen either: there
     /// would be nothing to compare with.
     var canSave: Bool { hasLoaded && !isSaving && deck != nil && hasQuestion && hasAnswer }
 
     func load() async {
         guard !hasLoaded else { return }
+        start = start ?? work
         async let image = loadPicture?()
         decks = ((try? await deckClient.fetchAll()) ?? []).filter { !$0.isFiltered }
         // Never a silent guess: without the deck of the subject, people choose.

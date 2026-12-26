@@ -49,7 +49,9 @@ enum ExamReader {
 
     private static func lines(of pages: [String]) -> [Line] {
         pages.enumerated().flatMap { page, text in
-            text.split(whereSeparator: \.isNewline)
+            // Some PDFs put the head of the sheet and the first question in one line.
+            text.replacing(/(?i)(\d\s*(?:points?|pts?|marks?|punkte?|minutes?|minuten))\s*((?:question|exercise|problem|task|aufgabe|frage|übung)\s+\d{1,2}\s*[(\[]\s*\d)/) { "\($0.1)\n\($0.2)" }
+                .split(whereSeparator: \.isNewline)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
                 .map { Line(text: $0, page: page) }

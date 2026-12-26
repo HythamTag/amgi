@@ -48,7 +48,7 @@ final class ScreenTourUITests: TourCase {
         shot("home-1-landscape", settle: 4)
         tap(app.buttons["home.continue"].firstMatch)
         shot("home-2-lecture", settle: 4)
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         shot("home-3-after", settle: 3)
         tap(app.buttons["home.new.book.closed"].firstMatch)
         shot("home-4-which-folder", settle: 1)
@@ -103,11 +103,17 @@ final class ScreenTourUITests: TourCase {
     private func openFirstCard() -> Bool {
         let group = app.buttons["browse.group"].firstMatch
         guard group.waitForExistence(timeout: 15) else { return false }
-        let card = app.cells.firstMatch
-        if !card.waitForExistence(timeout: 2) { group.tap() }
-        guard card.waitForExistence(timeout: 10), card.isHittable else { return false }
-        card.tap()
-        return true
+        for _ in 0..<2 {
+            // The name of a group is a cell too.
+            let cells = app.cells.allElementsBoundByIndex.prefix(8)
+            if let card = cells.first(where: { $0.descendants(matching: .any).matching(identifier: "browse.group").count == 0 && $0.isHittable }) {
+                card.tap()
+                return true
+            }
+            group.tap()
+            _ = app.cells.element(boundBy: 1).waitForExistence(timeout: 5)
+        }
+        return false
     }
 
     /// The first button of the page on top.
@@ -343,8 +349,8 @@ final class ScreenTourUITests: TourCase {
         shot("notebook-10-deleted")
         tap(app.buttons["toast.undo"].firstMatch)
         XCTAssertTrue(app.buttons["pages.page.3"].firstMatch.waitForExistence(timeout: 10))
-        tap(app.buttons["Close"].firstMatch)
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
+        tapFront("Close")
         shot("notebook-11-folder", settle: 2)
     }
 
@@ -423,7 +429,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["board.contents"].firstMatch)
         shot("board-7-find", settle: 2)
         tapLast("Close")
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         shot("board-8-folder", settle: 2)
     }
 
@@ -480,15 +486,15 @@ final class ScreenTourUITests: TourCase {
     /// Plans a lecture over several days, does the first part, and makes a day
     /// free.
     func testTrash() {
-        launch(.landscapeLeft, .light)
-        open("Not Sorted")
-        tap(app.buttons["quick.new"].firstMatch)
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        tap(app.buttons["home.quick"].firstMatch)
         let paper = app.scrollViews["subjects.paper"].firstMatch
         if paper.waitForExistence(timeout: 5) {
             let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2))
             start.press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3)))
         }
         tap(app.buttons["quick.done"].firstMatch)
+        open("Not Sorted")
         let note = app.buttons["quick.note"].firstMatch
         guard note.waitForExistence(timeout: 5) else { return }
         note.press(forDuration: 1.2)
@@ -594,7 +600,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.segmentedControls.buttons["Highlights"].firstMatch)
         shot("highlight-6-list", settle: 3)
         tapLast("Close")
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         tapBelow(app.buttons["subjects.marks"].firstMatch)
         shot("highlight-7-folder", settle: 3)
     }
@@ -624,7 +630,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["subjects.document.menu"].firstMatch)
         tap(app.buttons["Slide Colour"].firstMatch)
         tap(app.buttons["White"].firstMatch)
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         // The app knows the password now.
         openFile("Handout")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
@@ -648,7 +654,7 @@ final class ScreenTourUITests: TourCase {
         loop(from: CGVector(dx: 0.2, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.55))
         tap(app.buttons["subjects.tint.green"].firstMatch)
         shot("version-2-marked", settle: 1)
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         tap(app.buttons["subjects.compareVersions"].firstMatch)
         XCTAssertTrue(app.buttons["version.page"].firstMatch.waitForExistence(timeout: 20))
         shot("version-3-overview", settle: 1)
@@ -727,17 +733,24 @@ final class ScreenTourUITests: TourCase {
     func testLecturesToCome() {
         launch(.landscapeLeft, .light)
         open("Reinforcement Learning")
+        // Without an exam there is nothing to keep room for.
+        setExam(daysFromNow: 4)
         shot("lectures-1-folder", settle: 3)
-        if app.buttons["lectures.set"].firstMatch.waitForExistence(timeout: 3) { tap(app.buttons["lectures.set"].firstMatch) }
+        tapBelow(app.buttons["lectures.set"].firstMatch)
         shot("lectures-2-form", settle: 3)
         tap(app.buttons["lectures.done"].firstMatch)
         shot("lectures-3-rows", settle: 3)
         tap(app.segmentedControls.buttons["Cards"].firstMatch)
         shot("lectures-4-way", settle: 3)
+        // The other tours know the folder without one.
+        tap(app.segmentedControls.buttons["Files"].firstMatch)
+        tap(app.buttons["subjects.more"].firstMatch)
+        tap(app.buttons["Exam Date…"].firstMatch)
+        tapBelow(app.buttons["Remove Exam Date"].firstMatch)
     }
 
     func testQuickNote() {
-        launch(.landscapeLeft, .light)
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         tap(app.buttons["home.quick"].firstMatch)
         shot("quick-1-empty", settle: 3)
         let paper = app.scrollViews["subjects.paper"].firstMatch
@@ -826,11 +839,11 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["Back to Card"].firstMatch)
         XCUIDevice.shared.orientation = .portrait
         shot("cards-7-portrait", settle: 3)
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         // The page whose cards were studied is there again.
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         shot("cards-7b-page-again", settle: 2)
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         tap(app.buttons["subjects.more"].firstMatch)
         tap(app.buttons["subjects.slides"].firstMatch)
         shot("cards-8-all", settle: 4)
@@ -893,7 +906,7 @@ final class ScreenTourUITests: TourCase {
         if app.buttons["exam.lastLook"].firstMatch.waitForExistence(timeout: 5) {
             tap(app.buttons["exam.lastLook"].firstMatch)
             shot("exam-days-2-last-look", settle: 5)
-            tap(app.buttons["Close"].firstMatch)
+            tapFront("Close")
         } else {
             XCTFail("No cards for a last look")
         }
@@ -905,7 +918,7 @@ final class ScreenTourUITests: TourCase {
         shot("exam-days-4-question", settle: 2)
         tap(app.buttons["afterExam.write"].firstMatch)
         shot("exam-days-5-asked", settle: 4)
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         tap(app.buttons["exam.answer"].firstMatch)
         tap(app.buttons["afterExam.done"].firstMatch)
         shot("exam-days-6-put-away", settle: 3)
@@ -916,7 +929,7 @@ final class ScreenTourUITests: TourCase {
         open("Statistics")
         tap(app.buttons["subjects.more"].firstMatch)
         tap(app.buttons["Exam Date…"].firstMatch)
-        tap(app.buttons["Remove Exam Date"].firstMatch)
+        tapBelow(app.buttons["Remove Exam Date"].firstMatch)
         tap(app.buttons["subjects.more"].firstMatch)
         tap(app.buttons["Take Deck Out"].firstMatch)
         shot("exam-days-9-folder", settle: 2)
@@ -1093,7 +1106,7 @@ final class ScreenTourUITests: TourCase {
         shot("stress-3-small", settle: 1)
         paper.pinch(withScale: 2, velocity: 1)
         shot("stress-4-large", settle: 1)
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         XCTAssertTrue(app.buttons["subjects.add"].firstMatch.waitForExistence(timeout: 10))
     }
 
@@ -1114,7 +1127,7 @@ final class ScreenTourUITests: TourCase {
         app.typeText("Says how good an action was, so the actor learns with less noise.")
         tapLast("Done")
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 2))
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         openFile("Policy Gradients")
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
@@ -1162,8 +1175,8 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["My Summary…"].firstMatch)
         XCTAssertTrue(app.descendants(matching: .any)["summary.kind"].firstMatch.waitForExistence(timeout: 10))
         shot("summary-1-pen", settle: 2)
-        tap(app.buttons["summary.side"].firstMatch)
         let words = app.descendants(matching: .any)["summary.text"].firstMatch
+        if !words.waitForExistence(timeout: 2) { tap(app.buttons["summary.side"].firstMatch) }
         tap(words)
         words.typeText("Good ways get more weight\nNo model is needed\nThe steps are noisy")
         shot("summary-2-typed", settle: 2)
@@ -1256,7 +1269,7 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(app.buttons["found.next"].firstMatch.waitForExistence(timeout: 10))
         shot("search-5-slide", settle: 2)
         tap(app.buttons["found.close"].firstMatch)
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12) + "gradeint")
@@ -1342,7 +1355,7 @@ final class ScreenTourUITests: TourCase {
         XCUIDevice.shared.orientation = .portrait
         shot("pens-15-upright", settle: 2)
         XCUIDevice.shared.orientation = .landscapeLeft
-        tap(app.buttons["Close"].firstMatch)
+        tapFront("Close")
 
         openDeck("Machine Learning")
         tap(app.buttons["deck.study"].firstMatch)
@@ -1430,7 +1443,7 @@ final class ScreenTourUITests: TourCase {
             shot("stats-2-day", settle: 3)
             if app.buttons["day.before"].firstMatch.isEnabled { tap(app.buttons["day.before"].firstMatch) }
             shot("stats-3-day-before", settle: 2)
-            tap(app.buttons["Close"].firstMatch)
+            tapFront("Close")
         } else {
             XCTFail("No study days")
         }
@@ -1450,7 +1463,7 @@ final class ScreenTourUITests: TourCase {
         format.locale = Locale(identifier: "en_US")
         format.dateFormat = "MMMM d"
         // The next month is behind an arrow.
-        if Calendar.current.component(.day, from: date) == 1, days > 0 { tap(app.buttons["Next Month"].firstMatch) }
+        if !Calendar.current.isDate(date, equalTo: .now, toGranularity: .month) { tap(app.buttons["Next Month"].firstMatch) }
         let day = app.datePickers.buttons.matching(NSPredicate(format: "label ENDSWITH %@", format.string(from: date))).firstMatch
         if day.waitForExistence(timeout: 5) { day.tap() } else { XCTFail("No day \(format.string(from: date))") }
         tap(app.buttons["Save"].firstMatch)
@@ -1504,7 +1517,7 @@ final class ScreenTourUITests: TourCase {
             shot("\(name)-4-answer", settle: 2)
             tap(app.buttons["review.ink.menu"].firstMatch)
             shot("\(name)-5-pencil", settle: 2)
-            tap(app.buttons["Close"].firstMatch)
+            tapFront("Close")
         } else {
             XCTFail("No card to study")
         }

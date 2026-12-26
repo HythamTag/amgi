@@ -140,8 +140,9 @@ final class MapPenModel {
     private static let rest = Duration.seconds(2), think = Duration.seconds(5)
     /// Nobody writes on after a moment as long as this.
     private static let still: TimeInterval = 0.5
-    /// Lines with more time between them are no rectangle together.
-    private static let together: TimeInterval = 3
+    /// Lines with more time between them are no rectangle together. The sides
+    /// of one that meet at a corner can take their time.
+    private static let together: TimeInterval = 3, sides: TimeInterval = 15
 
     init(map: MapModel, model: DocumentModel, defaults: UserDefaults = .standard) {
         self.map = map
@@ -206,10 +207,13 @@ final class MapPenModel {
         let points = InkStroke.strokes(of: stroke).flatMap(\.points)
         guard points.count > 1 else { return false }
         let end = time.addingTimeInterval(stroke.path.last?.timeOffset ?? 0)
-        if let last = recent.last, time.timeIntervalSince(last.end) > Self.together { recent = [] }
+        var pen = MapPen(boxes: map.plan.rects, scale: scale)
+        if let last = recent.last {
+            let gap = time.timeIntervalSince(last.end)
+            if gap > Self.sides || (gap > Self.together && !pen.isNextSide(points, after: recent.map(\.points))) { recent = [] }
+        }
         recent = (recent + [Recent(mark: mark, points: points, end: end)]).suffix(MapPen.mostLines)
 
-        var pen = MapPen(boxes: map.plan.rects, scale: scale)
         if let line = lastLine, time.timeIntervalSince(line.time) < 2.5, pen.isHead(points, ofLineTo: line.end) {
             map.change(ink: Self.without([mark]), isStep: false) { _ in }
             return true

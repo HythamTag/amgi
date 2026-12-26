@@ -42,7 +42,7 @@ struct CardMakerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(model.added > 0 && !model.hasAnswer ? L("Done") : L("Cancel")) {
-                        if model.hasAnswer { confirmsDiscard = true } else { dismiss() }
+                        if model.isChanged { confirmsDiscard = true } else { dismiss() }
                     }
                     .confirmationDialog(L("Discard this card?"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
                         Button(L("Discard"), role: .destructive) { dismiss() }
@@ -66,7 +66,7 @@ struct CardMakerSheet: View {
         // The question and the answer both have room.
         .presentationSizing(.page)
         // A stroke of the pen near the edge must not throw the answer away.
-        .interactiveDismissDisabled(model.hasAnswer || model.isSaving)
+        .interactiveDismissDisabled(model.isChanged || model.isSaving)
         .sensoryFeedback(.success, trigger: model.added)
         .task { await model.load() }
         .sheet(isPresented: $picksDeck) {

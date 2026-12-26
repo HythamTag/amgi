@@ -107,6 +107,16 @@ class TourCase: XCTestCase {
         element.tap()
     }
 
+    /// The one that can be reached, when the page below has the same button.
+    func tapFront(_ label: String) {
+        let all = app.buttons.matching(NSPredicate(format: "label == %@", label))
+        guard all.firstMatch.waitForExistence(timeout: 10), let front = all.allElementsBoundByIndex.last(where: \.isHittable) else {
+            XCTFail("Cannot tap \(label)")
+            return
+        }
+        front.tap()
+    }
+
     /// A file of the open folder.
     func openFile(_ name: String) { tapBelow(app.buttons["file.\(name)"].firstMatch) }
 

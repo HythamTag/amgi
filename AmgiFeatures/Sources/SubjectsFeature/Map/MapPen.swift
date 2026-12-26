@@ -46,6 +46,13 @@ struct MapPen {
         return isRectangle(points, rect) || (lines.count == 1 && isLoop(points, rect)) ? rect : nil
     }
 
+    /// The new line begins or ends where an earlier one does, like the next
+    /// side of a rectangle.
+    func isNextSide(_ line: [CGPoint], after before: [[CGPoint]]) -> Bool {
+        let ends = before.flatMap { [$0.first, $0.last].compactMap(\.self) }
+        return [line.first, line.last].compactMap(\.self).contains { end in ends.contains { Self.distance($0, end) * scale <= 40 } }
+    }
+
     /// All of it is close to the four sides, and no side has a large hole.
     private func isRectangle(_ points: [CGPoint], _ rect: CGRect) -> Bool {
         let near = min(max(min(rect.width, rect.height) * 0.18, 7 / scale), 36 / scale), parts = 10

@@ -30,6 +30,7 @@ struct PenOptions: View {
             .padding(AmgiSpacing.lg)
             .frame(width: 344)
             .presentationCompactAdaptation(.popover)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("pens.options")
         }
     }
