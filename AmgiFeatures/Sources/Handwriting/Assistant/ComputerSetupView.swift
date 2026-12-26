@@ -16,12 +16,20 @@ package struct ComputerSetupView: View {
     @Bindable private var inbox = ComputerLinkInbox.shared
     @Environment(\.palette) private var palette
 
-    package init() {}
+    /// Somebody waits for an answer: the way there is on this page too.
+    private let isAsked: Bool
+
+    package init(isAsked: Bool = false) { self.isAsked = isAsked }
 
     package var body: some View {
         Form {
             aboutSection
-            if let link { readySection(link) } else { connectSection }
+            if let link {
+                readySection(link)
+                if isAsked { GoOnButton() }
+            } else {
+                connectSection
+            }
         }
         .groupedPage()
         .navigationTitle(AssistantKind.computer.name)
@@ -100,6 +108,22 @@ package struct ComputerSetupView: View {
         pastedIsWrong = false
         pasted = ""
         link = new
+    }
+}
+
+/// From setting up a helper to the answer that somebody wanted.
+struct GoOnButton: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Section {
+            Button { dismiss() } label: { Text(L("Go On to the Answer")).frame(maxWidth: .infinity) }
+                .buttonStyle(.amgiProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("assistant.goOn")
+                .listRowInsets(EdgeInsets())
+        }
+        .listRowBackground(Color.clear)
     }
 }
 

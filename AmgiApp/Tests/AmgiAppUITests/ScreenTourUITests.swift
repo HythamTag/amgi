@@ -1118,7 +1118,7 @@ final class ScreenTourUITests: TourCase {
         tap(link)
         link.typeText("amgi://computer?host=127.0.0.1&port=8377&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n")
         shot("ask-4-connected", settle: 3)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        tap(app.buttons["assistant.goOn"].firstMatch)
         XCTAssertTrue(app.buttons["ask.card"].firstMatch.waitForExistence(timeout: 20))
         shot("ask-5-answer", settle: 3)
         tap(app.buttons["Give me an example"].firstMatch)

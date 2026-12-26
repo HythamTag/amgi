@@ -30,8 +30,8 @@ package struct AssistantSettingsList: View {
                 ForEach(AssistantKind.allCases) { kind in
                     NavigationLink {
                         switch kind {
-                        case .computer: ComputerSetupView()
-                        case .gemini: GeminiSetupView()
+                        case .computer: ComputerSetupView(isAsked: isInSheet)
+                        case .gemini: GeminiSetupView(isAsked: isInSheet)
                         }
                     } label: {
                         LabeledContent {

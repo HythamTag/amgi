@@ -15,12 +15,20 @@ package struct GeminiSetupView: View {
     @State private var confirmsRemoval = false
     @Environment(\.palette) private var palette
 
-    package init() {}
+    private let isAsked: Bool
+
+    /// - Parameter isAsked: somebody waits for an answer.
+    package init(isAsked: Bool = false) { self.isAsked = isAsked }
 
     package var body: some View {
         Form {
             aboutSection
-            if isSetUp { readySection } else { keySection }
+            if isSetUp {
+                readySection
+                if isAsked { GoOnButton() }
+            } else {
+                keySection
+            }
         }
         .groupedPage()
         .navigationTitle(AssistantKind.gemini.name)
