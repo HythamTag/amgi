@@ -27,6 +27,9 @@ struct DeckDetailView: View {
     @State private var destination: DeckDetailDestination?
     @State private var newSubdeckName = ""
     @State private var openedCard: NoteID?
+    @State private var showsAll = false
+    /// The pile and the words fit beside each other.
+    @State private var isWide = false
     @State private var checksCards = false
     /// A session Custom Study made, to open once its sheet is gone.
     @State private var newSession: DeckID?
@@ -81,132 +84,162 @@ struct DeckDetailView: View {
     }
 
     private var contentWithToolbar: some View {
-        List {
+        ScrollView {
             if model.hasLoaded {
-                Group {
-                    studySection
-                    if deck.isFiltered { filteredSection } else if !model.isEmpty { partsSection }
-                    if !model.childDecks.isEmpty { subdeckSection }
-                    if !model.isEmpty { cardsSection }
+                LazyVStack(alignment: .leading, spacing: AmgiSpacing.xxl) {
+                    head
+                    if deck.isFiltered { borrowed }
+                    if !model.childDecks.isEmpty { inside }
+                    if !model.isEmpty { DeckCards(deck: deck, opened: $openedCard) { showsAll = true } }
                 }
-                .groupedRows()
+                .padding(.horizontal, isWide ? AmgiSpacing.xxl : AmgiSpacing.cardInset)
+                .padding(.vertical, AmgiSpacing.lg)
+                .frame(maxWidth: 1160)
+                .frame(maxWidth: .infinity)
             }
         }
-        .groupedPage()
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 760 } action: { isWide = $0 }
+        .background(palette.background)
         .overlay { if !model.hasLoaded { ProgressView() } }
         .navigationDestination(item: $openedCard) { CardPage(id: $0, deck: deck).sideMenuButton() }
+        .navigationDestination(isPresented: $showsAll) { AllCardsOfDeck(deck: deck, onStudy: actions.study).sideMenuButton() }
         .fullScreenCover(isPresented: $checksCards) { CardCheckView(deck: deck) }
+        // The name stands beside the pile. This one is for the button that
+        // goes back.
         .navigationTitle(title ?? deck.title)
+        .toolbarTitleDisplayMode(.inline)
+        .toolbar(removing: .title)
         .toolbar { toolbarContent }
     }
 
-    // MARK: - Sections
+    // MARK: - Head
+
+    private var head: some View {
+        let layout = isWide
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: AmgiSpacing.xxl + AmgiSpacing.lg))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: AmgiSpacing.xl))
+        return layout {
+            DeckPile(deck: deck, tint: actions.cover(of: deck), size: isWide ? .page : .shelf)
+            VStack(alignment: .leading, spacing: AmgiSpacing.lg) {
+                today
+                begin
+                if !deck.isFiltered, !model.isEmpty { parts }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// The name, and what there is today in one or two sentences.
+    private var today: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
+            Text(title ?? deck.title)
+                .amgiFont(.serifHero)
+                .foregroundStyle(palette.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text(model.isEmpty ? L("No cards yet") : model.counts.total > 0 ? cardsToday : L("Done for today"))
+                .amgiFont(.body)
+                .foregroundStyle(palette.textSecondary)
+                .accessibilityIdentifier("deck.today")
+        }
+    }
+
+    private var cardsToday: String {
+        let kinds = [
+            model.counts.newCount > 0 ? L("\(model.counts.newCount) new") : nil,
+            model.counts.learnCount > 0 ? L("\(model.counts.learnCount) still learning") : nil,
+            model.counts.reviewCount > 0 ? L("\(model.counts.reviewCount) to repeat") : nil,
+        ].compactMap(\.self).joined(separator: ", ")
+        let cards = L("\(model.counts.total) cards today") + ": " + kinds + "."
+        return model.minutes.map { cards + "\n" + L("About \($0) minutes") + "." } ?? cards
+    }
 
     @ViewBuilder
-    private var studySection: some View {
-        Section {
-            if model.isEmpty {
-                Text("No cards yet. Add some to start studying.", bundle: .module)
-                    .foregroundStyle(palette.textSecondary)
-                if !deck.isFiltered {
-                    StudyButton(title: L("New Card…"), systemImage: "plus") { destination = .sheet(.addNote) }
-                }
-            } else {
-                DueSummary(
-                    newCount: model.counts.newCount,
-                    learnCount: model.counts.learnCount,
-                    reviewCount: model.counts.reviewCount
-                )
-                .padding(.vertical, AmgiSpacing.sm)
-                if model.counts.total > 0 {
-                    StudyButton(title: L("Study")) { actions.study(deck.id) }
-                        .accessibilityIdentifier("deck.study")
-                } else {
-                    Label(L("All done for today"), systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(palette.positive)
-                    if !deck.isFiltered {
-                        Button(L("Custom Study…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
-                    }
-                }
-                if model.buriedCount > 0 {
-                    Button(L("Bring Back \(model.buriedCount) Cards for Today"), systemImage: "arrow.uturn.up") {
-                        Task { await runUnbury() }
-                    }
-                    .disabled(model.actionInFlight)
-                }
-            }
-        } footer: {
-            if let subtitle = model.subtitle, !model.isEmpty { Text(subtitle) }
+    private var begin: some View {
+        if model.isEmpty {
+            if !deck.isFiltered { StudyButton(title: L("New Card…")) { destination = .sheet(.addNote) } }
+        } else if model.counts.total > 0 {
+            StudyButton(title: L("Start")) { actions.study(deck.id) }.accessibilityIdentifier("deck.study")
+        } else if !deck.isFiltered {
+            Button(L("Custom Study…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
+                .frame(minHeight: 44)
+        }
+        if model.buriedCount > 0 {
+            Button(L("Bring Back \(model.buriedCount) Cards for Today"), systemImage: "arrow.uturn.up") { Task { await runUnbury() } }
+                .frame(minHeight: 44)
+                .disabled(model.actionInFlight)
         }
     }
 
-    /// A filtered deck only borrows cards; their times belong to the decks
-    /// they come from.
-    private var partsSection: some View {
+    // MARK: - Parts
+
+    /// Not for a filtered deck: it only borrows cards, and their times belong
+    /// to the decks they come from.
+    private var parts: some View {
         let isOpen = TimingModel.hasDraft(of: deck.id)
-        return Section {
+        return VStack(spacing: 0) {
             partRow(
-                .timing, "clock", isOpen ? L("Changed, but not saved yet") : timing?.text ?? L("When your cards come back"),
+                .timing, isOpen ? L("Changed, but not saved yet") : timing?.text ?? L("When your cards come back"),
                 isLate: isOpen || timing?.isLate == true
             )
-            partRow(.progress, "chart.bar", L("How well you know them"))
+            partRow(.progress, L("How well you know them"))
+            Divider()
         }
     }
 
-    private func partRow(_ part: DeckPart, _ symbol: String, _ detail: String, isLate: Bool = false) -> some View {
+    private func partRow(_ part: DeckPart, _ detail: String, isLate: Bool = false) -> some View {
         NavigationLink(value: DeckPartPage(deck: deck, title: title, part: part)) {
-            Label {
-                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+            VStack(spacing: 0) {
+                Divider()
+                HStack(spacing: AmgiSpacing.sm) {
                     Text(part.title).foregroundStyle(palette.textPrimary)
+                    Spacer(minLength: AmgiSpacing.md)
+                    if isLate {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(palette.warning).accessibilityHidden(true)
+                    }
                     Text(detail)
-                        .amgiFont(.caption)
                         .foregroundStyle(isLate ? palette.warning : palette.textSecondary)
+                        .multilineTextAlignment(.trailing)
+                    Image(systemName: "chevron.forward")
+                        .amgiFont(.caption)
+                        .foregroundStyle(palette.textTertiary)
+                        .accessibilityHidden(true)
                 }
-            } icon: {
-                Image(systemName: isLate ? "exclamationmark.triangle" : symbol).foregroundStyle(isLate ? palette.warning : palette.accent)
+                .amgiFont(.body)
+                .padding(.vertical, AmgiSpacing.sm)
+                .frame(minHeight: 50)
             }
+            .contentShape(.rect)
         }
+        .buttonStyle(.plain)
         .accessibilityIdentifier("deck.\(part)")
     }
 
-    private var filteredSection: some View {
-        Section {
-            Button(L("Rebuild"), systemImage: "arrow.clockwise") { Task { await runRebuild() } }
-            Button(L("Empty Deck"), systemImage: "tray") { destination = .alert(.empty) }
-        } footer: {
+    private var borrowed: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
             Text("This deck borrows cards from other decks. Emptying it gives them back.", bundle: .module)
-        }
-        .disabled(model.actionInFlight)
-    }
-
-    private var subdeckSection: some View {
-        Section(L("Subdecks")) {
-            ForEach(model.childDecks) { child in
-                NavigationLink(value: child.asDeckInfo) {
-                    HStack {
-                        Text(child.name)
-                        Spacer()
-                        DeckCountBadges(
-                            newCount: child.counts.newCount,
-                            learnCount: child.counts.learnCount,
-                            reviewCount: child.counts.reviewCount
-                        )
-                    }
-                }
+                .amgiFont(.body)
+                .foregroundStyle(palette.textSecondary)
+            HStack(spacing: AmgiSpacing.md) {
+                Button(L("Rebuild"), systemImage: "arrow.clockwise") { Task { await runRebuild() } }
+                Button(L("Empty Deck"), systemImage: "tray") { destination = .alert(.empty) }
             }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .disabled(model.actionInFlight)
         }
     }
 
-    @ViewBuilder
-    private var cardsSection: some View {
-        // A deck with decks inside keeps its page short.
-        if model.childDecks.isEmpty { DeckCards(deck: deck, opened: $openedCard) }
-        Section {
-            Button { actions.showCards(deck) } label: {
-                LabeledContent {
-                    Image(systemName: "rectangle.and.text.magnifyingglass").accessibilityHidden(true)
-                } label: {
-                    Text("Show in All Cards", bundle: .module)
+    private var inside: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
+            ShelfTitle(title: L("Inside"))
+            DeckShelf(size: .phone) {
+                ForEach(model.childDecks) { child in
+                    DeckTile(deck: child, tint: actions.cover(of: child.asDeckInfo), size: .phone, place: child.asDeckInfo) {
+                        Button(L("Study"), systemImage: "play") { actions.study(child.id) }
+                            .disabled(child.counts.total == 0)
+                        Button(L("Show Cards"), systemImage: "list.bullet.rectangle") { actions.showCards(child.asDeckInfo) }
+                    }
                 }
             }
         }
@@ -226,7 +259,7 @@ struct DeckDetailView: View {
             Menu {
                 if !deck.isFiltered {
                     Section {
-                        Button(L("Create Subdeck…"), systemImage: "folder.badge.plus") {
+                        Button(L("New Deck in Here…"), systemImage: "folder.badge.plus") {
                             newSubdeckName = ""
                             destination = .sheet(.createSubdeck)
                         }
@@ -267,9 +300,9 @@ private extension DeckDetailView {
             }
         case .createSubdeck:
             TextPromptSheet(
-                title: L("Create Subdeck"),
-                placeholder: L("Subdeck name"),
-                footer: L("Created inside \(deck.title)."),
+                title: L("New Deck"),
+                placeholder: L("Name"),
+                footer: L("It is made inside “\(deck.title)”."),
                 confirmLabel: L("Create"),
                 capitalization: .words,
                 isValid: { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
@@ -336,6 +369,14 @@ private extension DeckDetailView {
             destination = .alert(.error(title: L("Couldn't bring the cards back"), message: err))
         }
     }
+}
+
+/// The list of all cards, with only those of one deck.
+private struct AllCardsOfDeck: View {
+    @State var deck: DeckInfo?
+    let onStudy: (DeckID) -> Void
+
+    var body: some View { BrowseView(deckRequest: $deck, onStudy: onStudy) }
 }
 
 // MARK: - Preview

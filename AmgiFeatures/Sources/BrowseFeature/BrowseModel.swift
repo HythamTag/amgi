@@ -30,8 +30,6 @@ final class BrowseModel {
     var sortOrder: NoteSortOrder = .created
     /// The list in one piece, or by deck.
     var isGrouped = true
-    /// Leaves out the decks inside of `activeDeck`.
-    private let isDirect: Bool
     /// Set when a change could not be applied.
     var errorMessage: String?
 
@@ -69,11 +67,10 @@ final class BrowseModel {
     @ObservationIgnored @Dependency(\.cardClient) private var cardClient
     @ObservationIgnored @Dependency(\.tagClient) private var tagClient
 
-    init() { isDirect = false }
+    init() {}
 
-    /// The cards that lie directly in one deck, in the order they were added.
-    init(directlyIn deck: DeckInfo) {
-        isDirect = true
+    /// The cards of one deck, in the order they were added.
+    init(in deck: DeckInfo) {
         activeDeck = deck
         isGrouped = false
     }
@@ -333,7 +330,7 @@ final class BrowseModel {
     private func query(state: BrowseCardState?, deck: DeckID? = nil) -> String {
         var parts: [String] = []
         if let activeDeck {
-            parts.append(isDirect ? "did:\(activeDeck.id.rawValue)" : DeckSearch.term(activeDeck.name))
+            parts.append(DeckSearch.term(activeDeck.name))
         }
         if let deck { parts.append("did:\(deck.rawValue)") }
         if let activeTag { parts.append(DeckSearch.tagTerm(activeTag)) }

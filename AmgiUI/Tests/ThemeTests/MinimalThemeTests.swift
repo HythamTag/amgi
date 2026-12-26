@@ -31,10 +31,10 @@ struct MinimalThemeTests {
     }
 
     @MainActor
-    @Test func managerDefaultsToVividWhenNothingStored() {
+    @Test func managerDefaultsToPaperWhenNothingStored() {
         let suite = UserDefaults(suiteName: "MinimalThemeTests-\(UUID().uuidString)")!
         let manager = ThemeManager(defaults: suite)
-        #expect(manager.themeID == .vivid)
+        #expect(manager.themeID.rawValue == "paper")
     }
 
     @Test func minimalShadowsAreZeroed() {

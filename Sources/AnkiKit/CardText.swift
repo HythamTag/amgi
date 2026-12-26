@@ -72,6 +72,27 @@ public enum CardText {
         return out.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// A card side on one line, for lists and small cards. Where the card is
+    /// from ("Lecture 5, card 78") stands before its question and is left out.
+    public static func line(_ html: String) -> String {
+        var out = String(html.prefix(4000))
+        for (regex, words) in [(sourceRegex, ""), (lineEndRegex, " ")] {
+            guard let regex else { continue }
+            out = regex.stringByReplacingMatches(
+                in: out, range: NSRange(location: 0, length: (out as NSString).length), withTemplate: words
+            )
+        }
+        return String(readable(out).split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(300))
+    }
+
+    /// Only when something comes after it.
+    private static let sourceRegex = try? NSRegularExpression(
+        pattern: #"^\s*<(p|div)\b[^>]*\bclass="[^"]*source[^"]*"[^>]*>.*?</\1>(?=\s*\S)"#,
+        options: [.caseInsensitive, .dotMatchesLineSeparators]
+    )
+    private static let lineEndRegex = try? NSRegularExpression(
+        pattern: #"<br\s*/?>|</(?:div|p|li|tr|td|th|h[1-6])>"#, options: .caseInsensitive
+    )
     private static let formulaRegex = try? NSRegularExpression(
         pattern: #"\\\((.+?)\\\)|\\\[(.+?)\\\]|\[\$\$?\](.+?)\[/\$\$?\]|<anki-mathjax[^>]*>(.+?)</anki-mathjax>"#,
         options: [.caseInsensitive, .dotMatchesLineSeparators]
@@ -90,6 +111,28 @@ public enum CardText {
             let tex = plainText(ns.substring(with: part))
             return tex.isEmpty ? nil : tex
         }
+    }
+
+    /// A card side for a place that shows only letters: no gaps, formulas in
+    /// plain letters, no tags.
+    public static func readable(_ html: String) -> String {
+        guard html.contains("{{") || html.contains("\\") || html.contains("[$") || html.contains("<anki-mathjax") else { return plainText(html) }
+        let text = clozeRegex?.stringByReplacingMatches(
+            in: html, range: NSRange(location: 0, length: (html as NSString).length), withTemplate: "$1"
+        ) ?? html
+        guard let formulaRegex else { return plainText(text) }
+        let ns = text as NSString
+        var out = ""
+        var end = 0
+        for match in formulaRegex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            guard let part = (1..<match.numberOfRanges).map({ match.range(at: $0) }).first(where: { $0.location != NSNotFound }) else { continue }
+            out += ns.substring(with: NSRange(location: end, length: match.range.location - end))
+            // What looks like a tag would be taken out with the tags.
+            out += FormulaText.plain(plainText(ns.substring(with: part)))
+                .replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+            end = NSMaxRange(match.range)
+        }
+        return plainText(out + ns.substring(from: end))
     }
 
     private static let wordRegex = try? NSRegularExpression(pattern: #"\p{L}[\p{L}\-]{2,}\p{L}"#)

@@ -31,8 +31,8 @@ final class DeckDetailModel {
 
     var counts: DeckCounts = .zero
     var childDecks: [DeckTreeNode] = []
-    /// When it was studied last.
-    private(set) var subtitle: String?
+    /// How long the cards of today take.
+    private(set) var minutes: Int?
 
     private(set) var cardTotal: Int?
     private(set) var buriedCount = 0
@@ -98,9 +98,7 @@ final class DeckDetailModel {
             if let graphs {
                 self.cardTotal = graphs.cardCounts.includingInactive.total
                 self.buriedCount = graphs.cardCounts.excludingInactive.buried
-                self.subtitle = DeckDetailStats.buildSubtitle(graphs: graphs, isEmpty: self.isEmpty)
-            } else {
-                self.subtitle = nil
+                self.minutes = CardTime.minutes(for: self.counts.total, reviews: graphs.reviews)
             }
         }
     }
@@ -184,7 +182,7 @@ final class DeckDetailModel {
             store.apply(creation.changes)
             return nil
         } catch {
-            return L("Failed to create subdeck: \(error.localizedDescription)")
+            return L("Couldn\u{2019}t make the deck: \(error.localizedDescription)")
         }
     }
 }

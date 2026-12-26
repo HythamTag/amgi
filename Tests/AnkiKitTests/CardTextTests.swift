@@ -98,4 +98,22 @@ struct CardTextTests {
     func noMarkers() {
         #expect(CardText.soundFilenames(in: "plain text").isEmpty)
     }
+
+    @Test func aLineIsForTheEye() {
+        #expect(CardText.line(#"<p class="rl-source"><b>L05-U-078</b></p><p>Write \(r_{t+1} < 2\).</p><p>Why?</p>"#) == "Write rₜ₊₁ < 2. Why?")
+        #expect(CardText.line(#"<p class="source">Only this</p>"#) == "Only this")
+        #expect(CardText.line(#"Is {{c1::\(\frac{a}{b}\)::hint}} &lt; 1?"#) == "Is a/b < 1?")
+    }
+
+    @Test(arguments: [
+        (#"r_{t+1} + \gamma \max_{a} Q(s', a)"#, "rₜ₊₁ + γ maxₐ Q(s′, a)"),
+        (#"\nabla_\theta J(\theta) = \mathbb{E}\left[G_t\right]"#, "∇_θ J(θ) = 𝔼[Gₜ]"),
+        (#"\frac{a+b}{2} \le \sqrt{x^2+y^2}"#, "(a+b)/2 ≤ √(x²+y²)"),
+        (#"J^\top J, x^{*}, \hat{x}^2"#, "Jᵀ J, x*, x\u{302}²"),
+        (#"\begin{pmatrix} a & b \\ c & d \end{pmatrix}"#, "[a b ; c d]"),
+        (#"\frac"#, "/"), ("^", ""), ("{{", ""), (#"a\"#, "a"),
+    ])
+    func formulasInPlainLetters(tex: String, words: String) {
+        #expect(FormulaText.plain(tex) == words)
+    }
 }

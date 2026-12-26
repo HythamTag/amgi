@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import SwiftUI
 import Theme
 
@@ -17,7 +18,7 @@ struct StartButtons: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            HomeTitle(title: L("New"))
+            ShelfTitle(title: L("New"))
             LazyVGrid(
                 columns: Array(repeating: GridItem(.flexible(), spacing: AmgiSpacing.xs, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 5),
                 spacing: AmgiSpacing.lg

@@ -54,6 +54,9 @@ public enum BookLook {
     /// A sheet on the desk. At night it is not as bright.
     public static func paper(in scheme: ColorScheme) -> Color { .fromHex(scheme == .dark ? "#EFEBE2" : "#FFFFFF") }
 
+    /// Words on a sheet, at any time of day.
+    public static let ink = Color.fromHex("#22201C")
+
     /// Lines and words printed on a cover.
     public static let print = Color.white
 }

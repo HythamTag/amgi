@@ -79,5 +79,7 @@ struct BrowseActionTests {
 
         #expect(summary("The {{c1::mitochondria::organelle}} is").title == "The mitochondria is")
         #expect(summary("<img src=\"a.png\">", "Answer").title == "Answer")
+        #expect(summary(#"<p class="rl-source"><b>L05-U-078</b></p><p>Write \(r_{t+1} < 2\).</p>"#).title == "Write rₜ₊₁ < 2.")
+        #expect(summary(#"<p class="source">Only this</p>"#).title == "Only this")
     }
 }

@@ -33,8 +33,7 @@ final class PhoneTourUITests: TourCase {
 
     func testStudy() {
         launch(.portrait, .dark)
-        open("Decks")
-        tap(app.staticTexts["Machine Learning"].firstMatch)
+        openDeck("Machine Learning")
         shot("phone-8-deck", settle: 2)
         tap(app.buttons["deck.study"].firstMatch)
         XCTAssertTrue(app.buttons["Show Answer"].waitForExistence(timeout: 15))

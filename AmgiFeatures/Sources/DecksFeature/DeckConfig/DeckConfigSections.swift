@@ -403,9 +403,9 @@ struct ApplySection: View {
 
     var body: some View {
         Section {
-            Toggle(L("Apply to subdecks"), isOn: $applyToChildren)
+            Toggle(L("Also for the Decks Inside"), isOn: $applyToChildren)
         } footer: {
-            Text("Settings will be applied to this deck and any nested subdecks that share its preset.", bundle: .module)
+            Text("The decks inside this one get these times too, when they share its options.", bundle: .module)
         }
     }
 }

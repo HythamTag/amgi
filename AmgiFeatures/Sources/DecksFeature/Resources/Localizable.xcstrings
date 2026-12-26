@@ -277,34 +277,6 @@
         }
       }
     },
-    "Apply to subdecks" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サブデッキに適用"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "하위 덱에 적용"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "应用到子牌组"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "應用到子牌組"
-          }
-        }
-      }
-    },
     "Audio" : {
       "localizations" : {
         "ja" : {
@@ -1061,90 +1033,6 @@
         }
       }
     },
-    "Create Subdeck" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サブデッキを作成"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "하위 덱 만들기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建子牌组"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立子牌組"
-          }
-        }
-      }
-    },
-    "Create Subdeck…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サブデッキを作成…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "하위 덱 만들기…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建子牌组…"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立子牌組…"
-          }
-        }
-      }
-    },
-    "Created inside %@." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ の中に作成します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 안에 만듭니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建在 %@ 中。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立在 %@ 中。"
-          }
-        }
-      }
-    },
     "Custom Study" : {
       "localizations" : {
         "ja" : {
@@ -1337,34 +1225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "牌組名稱"
-          }
-        }
-      }
-    },
-    "Deck name, use :: for subdecks" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デッキ名（:: でサブデッキ）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "덱 이름 (하위 덱은 :: 사용)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "牌组名称，用 :: 表示子牌组"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "牌組名稱，用 :: 表示子牌組"
           }
         }
       }
@@ -1841,34 +1701,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "建立預設組失敗：%@"
-          }
-        }
-      }
-    },
-    "Failed to create subdeck: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サブデッキを作成できませんでした: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "하위 덱 만들기 실패: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "创建子牌组失败：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建立子牌組失敗：%@"
           }
         }
       }
@@ -2429,62 +2261,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "遺忘"
-          }
-        }
-      }
-    },
-    "Last studied %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最終学習: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "마지막 학습: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次学习：%@"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次學習：%@"
-          }
-        }
-      }
-    },
-    "Last studied %@ · %lld-day streak" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最終学習: %@ · %lld 日連続"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "마지막 학습: %@ · %lld일 연속"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次学习：%@ · 连续 %lld 天"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次學習：%@ · 連續 %lld 天"
           }
         }
       }
@@ -3101,34 +2877,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新卡片/複習卡片的先後順序"
-          }
-        }
-      }
-    },
-    "No reviews yet" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まだ復習していません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 복습 기록이 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有复习记录"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有複習記錄"
           }
         }
       }
@@ -4299,34 +4047,6 @@
         }
       }
     },
-    "Settings will be applied to this deck and any nested subdecks that share its preset." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定はこのデッキと、同じプリセットを使うすべてのサブデッキに適用されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 덱과 같은 사전 설정을 쓰는 모든 하위 덱에 설정이 적용됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置将应用到此牌组以及所有使用相同预设配置的子牌组。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定將應用到此牌組以及所有使用相同預設組的子牌組。"
-          }
-        }
-      }
-    },
     "Show answer" : {
       "localizations" : {
         "ja" : {
@@ -4519,34 +4239,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "答題後停止計時"
-          }
-        }
-      }
-    },
-    "Subdeck name" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サブデッキ名"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "하위 덱 이름"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "子牌组名称"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "子牌組名稱"
           }
         }
       }
@@ -5223,34 +4915,6 @@
         }
       }
     },
-    "No cards yet. Add some to start studying." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードはまだありません。追加すると学習を始められます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 카드가 없습니다. 추가하면 학습을 시작할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有卡片。添加后即可开始学习。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有卡片。新增後即可開始學習。"
-          }
-        }
-      }
-    },
     "Study" : {
       "localizations" : {
         "ja" : {
@@ -5275,34 +4939,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "學習"
-          }
-        }
-      }
-    },
-    "All done for today" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日の学習は完了です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘 학습을 모두 마쳤습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天已全部完成"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天已全部完成"
           }
         }
       }
@@ -5667,34 +5303,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "牌組及其所有卡片都將被刪除。"
-          }
-        }
-      }
-    },
-    "The deck, its subdecks and all their cards are deleted." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デッキ、サブデッキ、およびすべてのカードが削除されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "덱과 하위 덱, 모든 카드가 삭제됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "牌组、子牌组及其所有卡片都将被删除。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "牌組、子牌組及其所有卡片都將被刪除。"
           }
         }
       }
@@ -6638,6 +6246,50 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "exam in %lld days"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld cards today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards today"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "About %lld minutes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "About %lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "About %lld minutes"
                 }
               }
             }

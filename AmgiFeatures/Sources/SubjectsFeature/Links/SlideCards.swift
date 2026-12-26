@@ -12,21 +12,29 @@ struct SlideCard: Identifiable, Equatable, Sendable {
     let id: NoteID
     let question: String
     let answer: String
+    /// The question as the card has it.
+    private let front: String
     /// What its deck or its tags say.
     let lecture: LectureNumber?
     /// What it says itself, mostly in its last line.
     let mentions: [SlideMention]
 
-    var shownQuestion: String { question.isEmpty ? L("Picture or Sound Only") : question }
+    /// For the eye. The words to search with have their formulas as they are.
+    var shownQuestion: String {
+        let line = AnkiKit.CardText.line(front)
+        return line.isEmpty ? L("Picture or Sound Only") : line
+    }
 
     init(_ note: NoteRecord, lecture ofDeck: LectureNumber?) {
         id = note.id
-        let texts = note.flds.split(separator: "\u{1f}", omittingEmptySubsequences: false).map(Self.line)
+        let sides = note.flds.split(separator: "\u{1f}", omittingEmptySubsequences: false)
+        let texts = sides.map(Self.line)
         mentions = texts.reversed().flatMap(SlideMention.all)
         lecture = ofDeck ?? note.tags.split(separator: " ").lazy.compactMap { LectureNumber(tag: String($0)) }.first
         let words = texts.map(Self.withoutSource)
         let first = words.firstIndex { !$0.isEmpty } ?? 0
         question = words.indices.contains(first) ? words[first] : ""
+        front = sides.indices.contains(first) ? String(sides[first]) : ""
         answer = words.dropFirst(first + 1).joined(separator: " ")
     }
 

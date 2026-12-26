@@ -10,6 +10,7 @@ import UI
 import AnkiClients
 import AnkiKit
 import Dependencies
+import Foundation
 import XCTest
 @testable import DecksFeature
 
@@ -66,6 +67,7 @@ final class LibraryLoadTests: XCTestCase {
         deckClient.fetchTree = { tree }
         return withDependencies {
             $0.deckClient = deckClient
+            $0.statsClient.fetchGraphs = { _, _ in throw CancellationError() }
         } operation: {
             // Built *inside* the scope, not while assembling DependencyValues:
             // `@Dependency` captures the ambient context when the property
@@ -108,5 +110,25 @@ final class LibraryLoadTests: XCTestCase {
         XCTAssertEqual(model.phase, .loaded)
         XCTAssertEqual(model.decks.count, 7, "top-level decks")
         XCTAssertEqual(model.deck(model.decks[1].children[2].id)?.name, "sub2")
+    }
+
+    /// The nearest exam comes first, and one that is over counts like none.
+    @MainActor
+    func testTheDeckWithTheNearestExamBegins() async {
+        let model = Self.makeModel()
+        await model.load()
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let exams = ["Books": now + 900, "Music": now + 300, "English": now - 60]
+        let due = model.due(exam: { exams[$0.name] }, now: now)
+        XCTAssertEqual(due.map(\.name), ["Music", "Books", "ComputerScience", "English", "Français", "Español", "Filtered"])
+        XCTAssertEqual(model.cards, 7 * 127)
+    }
+
+    /// A formula in its written form says nothing on a small card.
+    func testAPileShowsAQuestionThatIsEasyToRead() {
+        let long = String(repeating: "word ", count: 30)
+        XCTAssertEqual(PileFront.pick(from: [#"What is \(x^2\)?"#, long, "What is a grasp?"]), "What is a grasp?")
+        XCTAssertEqual(PileFront.pick(from: ["[$]x[/$]", long]), long)
+        XCTAssertNil(PileFront.pick(from: [#"\(x\)"#]))
     }
 }

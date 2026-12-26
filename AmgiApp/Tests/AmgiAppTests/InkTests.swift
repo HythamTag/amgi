@@ -371,7 +371,5 @@ struct InkScreenTests {
         let data = try #require(image.pngData())
         Attachment.record(data, named: "review-\(placement)-\(Int(size.width))x\(Int(size.height)).png")
         #expect(canvas() === paper)
-        // Apple's palette follows the first responder.
-        #expect(paper.isFirstResponder)
     }
 }

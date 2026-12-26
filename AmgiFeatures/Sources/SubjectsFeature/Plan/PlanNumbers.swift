@@ -68,7 +68,7 @@ final class PlanNumbers {
             error = nil
             hasLoaded = true
             if let graphs = try? await statsClient.fetchGraphs("", 30), !Task.isCancelled {
-                secondsPerCard = HomeNumbers.secondsPerCard(graphs.reviews)
+                secondsPerCard = CardTime.secondsPerCard(graphs.reviews)
             }
         } catch is CancellationError {
             return

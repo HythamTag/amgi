@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import XCTest
 
 /// What the tours through the app have in common.
@@ -28,8 +29,17 @@ class TourCase: XCTestCase {
     /// iPad, which is behind a button when there is no room for it.
     func open(_ place: String) {
         // They are in one place.
-        let inside = ["All Cards": "library.all", "Stats": "library.stats"][place]
-        let place = inside != nil || place == "Decks" ? "Cards" : place
+        let inside = ["All Cards": "library.all", "Stats": "library.stats", "Decks": "library.all"][place]
+        openPlace(inside == nil ? place : "Cards")
+        guard let inside else { return }
+        let button = app.buttons[inside].firstMatch
+        // A page of it is still open: the same button leads to its beginning.
+        if !button.waitForExistence(timeout: 3) { openPlace("Cards") }
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Not at the beginning of the cards")
+        if place != "Decks" { tap(button) }
+    }
+
+    private func openPlace(_ place: String) {
         let inBar = app.tabBars.buttons[place].firstMatch
         if inBar.exists, inBar.isHittable {
             inBar.tap()
@@ -38,11 +48,20 @@ class TourCase: XCTestCase {
             if !row.waitForExistence(timeout: 3) { tap(app.buttons["menu.show"].firstMatch) }
             tap(row)
         }
-        guard let inside else { return }
-        let row = app.descendants(matching: .any)[inside].firstMatch
-        // On iPhone the list can be below another page.
-        if !row.waitForExistence(timeout: 3) { tap(app.navigationBars.buttons.firstMatch) }
-        tap(row)
+    }
+
+    /// The page of a deck, from anywhere.
+    func openDeck(_ name: String) {
+        open("Decks")
+        tapBelow(app.buttons["deck.\(name)"].firstMatch)
+    }
+
+    /// A page of the settings, from anywhere.
+    func openSetting(_ name: String) {
+        if !app.buttons["settings.\(name)"].firstMatch.exists { open("Settings") }
+        let row = app.buttons["settings.\(name)"].firstMatch
+        if !row.waitForExistence(timeout: 3) { open("Settings") }
+        tapBelow(row)
     }
 
     /// The times or the progress of the deck that is open. One of them can be
@@ -55,7 +74,7 @@ class TourCase: XCTestCase {
             let ways = names.map { app.navigationBars.buttons[$0].firstMatch }
             tap(ways.first { $0.exists && $0.isHittable } ?? ways[0])
         }
-        tap(row)
+        tapBelow(row)
     }
 
     /// Cards of the open folder go into this deck. An earlier tour may have
@@ -111,5 +130,8 @@ class TourCase: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+        // On iPad the menu at the side has all places.
+        let bar = app.tabBars.buttons["Home"].firstMatch
+        if UIDevice.current.userInterfaceIdiom == .pad, bar.exists, bar.isHittable { print("BAR is back at \(name)") }
     }
 }

@@ -7,7 +7,7 @@ package import AnkiKit
 package import Foundation
 package import SwiftUI
 import AppShared
-import Theme
+package import Theme
 
 /// What the page of a deck can show.
 package enum DeckPart: Hashable, CaseIterable, Sendable {
@@ -34,6 +34,8 @@ package struct LibraryActions {
     package var setLectures: (DeckInfo) -> ((ComingLectures) -> Void)?
     package var lectures: (DeckInfo) -> ComingLectures?
     package var importDeck: () -> Void
+    /// The colour of the folder that a deck belongs to.
+    package var tint: (DeckInfo) -> FolderTint?
     /// Free days, for the plans until an exam.
     package var days: () -> StudyDays
 
@@ -45,6 +47,7 @@ package struct LibraryActions {
         lectures: @escaping (DeckInfo) -> ComingLectures? = { _ in nil },
         setLectures: @escaping (DeckInfo) -> ((ComingLectures) -> Void)? = { _ in nil },
         days: @escaping () -> StudyDays = { StudyDays() },
+        tint: @escaping (DeckInfo) -> FolderTint? = { _ in nil },
         importDeck: @escaping () -> Void = {}
     ) {
         self.study = study
@@ -55,11 +58,21 @@ package struct LibraryActions {
         self.setLectures = setLectures
         self.days = days
         self.importDeck = importDeck
+        self.tint = tint
+    }
+
+    /// A deck without a folder gets its colour by its name, so that it is
+    /// always the same one. The decks inside have the colour of the whole.
+    func cover(of deck: DeckInfo) -> FolderTint {
+        if let own = tint(deck) { return own }
+        let whole = deck.name.prefix { $0 != ":" }
+        let sum = whole.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 9973 }
+        return FolderTint.covers[sum % FolderTint.covers.count]
     }
 }
 
 extension EnvironmentValues {
-    @Entry var libraryActions = LibraryActions()
+    @Entry package var libraryActions = LibraryActions()
 }
 
 /// The times or the progress of a deck, on a page of their own.

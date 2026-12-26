@@ -208,7 +208,7 @@ package struct HomeView: View {
 
     private var folders: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            HomeTitle(title: L("Folders")) {
+            ShelfTitle(title: L("Folders")) {
                 if !store.active.isEmpty {
                     Button(L("New Folder…")) { store.startNew() }
                         .frame(minHeight: 44)
@@ -261,7 +261,7 @@ package struct HomeView: View {
     /// The first of them is at the top already.
     private var recentFiles: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            HomeTitle(title: L("Last Opened"))
+            ShelfTitle(title: L("Last Opened"))
             HomeGrid(isList: isNarrow, width: 180) {
                 ForEach(lastOpened.dropFirst()) { item in
                     Button { perform { opened = try store.open(item.file, of: item.subject) } } label: {

@@ -165,7 +165,9 @@ struct PlanTests {
         let numbers = withDependencies {
             $0.deckClient.fetchTree = { tree }
             $0.deckClient.fetchDeckConfigContext = { _ in DeckConfigsForUpdate() }
-            $0.deckClient.getDeckConfig = { _ in DeckConfig(id: DeckConfigID(1), name: "Default") }
+            $0.deckClient.getDeckConfig = { _ in
+                DeckConfig(id: DeckConfigID(1), name: "Default", config: .init(newPerDay: 20, reviewsPerDay: 200))
+            }
             $0.statsClient.fetchGraphs = { search, _ in
                 var graphs = GraphsSnapshot()
                 if search.contains("RL") { graphs.futureDue.futureDue = [0: 9, 1: 10, 2: 4] }

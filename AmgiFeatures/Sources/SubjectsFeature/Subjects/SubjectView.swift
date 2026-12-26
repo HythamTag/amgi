@@ -438,7 +438,7 @@ package struct SubjectView: View {
     /// The same drawings as on Home.
     private var empty: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            HomeTitle(title: L("Put Something Into This Folder"))
+            ShelfTitle(title: L("Put Something Into This Folder"))
             things(all: true)
             Text("Amgi works on its own copy. What you write is kept beside the PDF and never changes it.", bundle: .module)
                 .amgiFont(.caption)
@@ -466,7 +466,7 @@ package struct SubjectView: View {
 
     private func shelf(_ title: String, _ files: [SubjectFile]) -> some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            HomeTitle(title: title)
+            ShelfTitle(title: title)
             tiles(files)
         }
     }
@@ -538,7 +538,7 @@ package struct SubjectView: View {
 
     private var notebookShelf: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            HomeTitle(title: L("Notebooks, Boards and Maps"))
+            ShelfTitle(title: L("Notebooks, Boards and Maps"))
             if contents.notebooks.isEmpty { things(all: false) } else { tiles(contents.notebooks) }
         }
     }

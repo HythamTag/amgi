@@ -8,21 +8,22 @@ import Theme
 
 /// The one prominent button of a page.
 struct StudyButton: View {
-    @Environment(\.palette) private var palette
     let title: String
-    var systemImage = "play.fill"
     let action: () -> Void
+
+    @Environment(\.palette) private var palette
 
     var body: some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
+            Text(title)
                 .amgiFont(.bodyEmphasis)
                 .foregroundStyle(palette.onAccent)
                 .lineLimit(1)
-                .frame(maxWidth: .infinity)
+                .padding(.horizontal, AmgiSpacing.xl)
+                .frame(minHeight: 48)
+                .background(palette.accentFill, in: .capsule)
+                .contentShape(.capsule)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(palette.accentFill)
-        .controlSize(.large)
+        .buttonStyle(.pressScale)
     }
 }

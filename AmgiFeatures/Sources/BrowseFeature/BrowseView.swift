@@ -13,8 +13,8 @@ package import AnkiKit
 import Theme
 import SwiftUINavigation
 
-/// Every card in the collection, as a list or as a table. The card opens on
-/// top of it: beside it stand the decks.
+/// Every card in the collection, as a list or as a table. A card opens on top
+/// of it, inside the navigation of the place that shows this.
 package struct BrowseView: View {
     @State private var model: BrowseModel
     @State private var selection: Set<NoteID> = []
@@ -55,6 +55,7 @@ package struct BrowseView: View {
                 model.activeTag = nil
                 model.activeState = nil
                 model.searchText = ""
+                selection = []
                 deckRequest = nil
             }
             .task(id: model.generation) { await model.loadContext() }
@@ -70,10 +71,8 @@ package struct BrowseView: View {
     private var isTable: Bool { canShowTable && prefersTable }
 
     private var columns: some View {
-        NavigationStack {
-            listColumn.navigationDestination(item: openedCard) { id in
-                CardDetail(model: model, id: id) { destination = $0 }
-            }
+        listColumn.navigationDestination(item: openedCard) { id in
+            CardDetail(model: model, id: id) { destination = $0 }.sideMenuButton()
         }
     }
 
@@ -356,7 +355,7 @@ struct BrowseNoteRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            marks(isMarked: summary?.isMarked == true)
+            CardMarks(model: model, id: id, isMarked: summary?.isMarked == true)
         }
     }
 
@@ -366,7 +365,7 @@ struct BrowseNoteRow: View {
                 HStack(spacing: AmgiSpacing.sm) {
                     CardStatusSign(status: status, isPaused: isPaused)
                     title(summary)
-                    marks(isMarked: summary?.isMarked == true)
+                    CardMarks(model: model, id: id, isMarked: summary?.isMarked == true)
                 }
             } else {
                 let text = status.map { column.text($0, isPaused: isPaused) } ?? ""
@@ -378,8 +377,17 @@ struct BrowseNoteRow: View {
         }
         .frame(minHeight: 44)
     }
+}
 
-    private func marks(isMarked: Bool) -> some View {
+/// The star and the flag of a card.
+struct CardMarks: View {
+    let model: BrowseModel
+    let id: NoteID
+    let isMarked: Bool
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
         HStack(spacing: AmgiSpacing.xs) {
             if isMarked {
                 Image(systemName: "star.fill")

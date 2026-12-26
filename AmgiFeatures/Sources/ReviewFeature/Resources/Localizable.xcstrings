@@ -1219,34 +1219,6 @@
         }
       }
     },
-    "Draw with Finger" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "指で描く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "손가락으로 그리기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用手指绘制"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用手指繪製"
-          }
-        }
-      }
-    },
     "Clear Writing" : {
       "localizations" : {
         "ja" : {

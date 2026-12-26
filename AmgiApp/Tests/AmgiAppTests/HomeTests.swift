@@ -63,8 +63,8 @@ struct HomeTests {
 
     @Test func minutesComeFromRealAnswersOrNotAtAll() {
         let reviews = ReviewCountsAndTimes(count: [0: .init(learn: 20)], time: [0: .init(learn: 400_000)])
-        #expect(HomeNumbers.minutes(for: 60, reviews: reviews) == 20)
-        #expect(HomeNumbers.minutes(for: 60, reviews: ReviewCountsAndTimes()) == nil)
+        #expect(CardTime.minutes(for: 60, reviews: reviews) == 20)
+        #expect(CardTime.minutes(for: 60, reviews: ReviewCountsAndTimes()) == nil)
     }
 
     @Test func homeShowsFoldersWithTheirCards() async {

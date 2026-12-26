@@ -196,6 +196,8 @@ package final class FolderStore {
     /// The exam of the folder whose deck this is, or that holds it.
     package func exam(of deck: DeckInfo) -> Date? { folder(of: deck)?.settings.examDate }
 
+    package func tint(of deck: DeckInfo) -> FolderTint? { folder(of: deck)?.settings.tint }
+
     /// The same, but not for a deck inside the deck of the folder: that one can
     /// have an exam of its own.
     package func ownExam(of deck: DeckInfo) -> Date? {

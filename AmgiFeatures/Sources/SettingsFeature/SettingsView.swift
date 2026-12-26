@@ -14,8 +14,8 @@ package import SubjectsFeature
 import TemplatesFeature
 import UI
 
-/// Settings the way the system app shows them: the categories in a list, the
-/// selected one beside it. On iPhone a category opens on top of the list.
+/// The settings as one list. A category opens on top of it, so that there is
+/// never a second list beside the menu.
 package struct SettingsView: View {
     private let onSwitchProfile: (AmgiAccount) async -> Void
     private let onDone: (() -> Void)?
@@ -39,25 +39,19 @@ package struct SettingsView: View {
         self.onDone = onDone
     }
 
-    @State private var selection: SettingsCategory?
+    /// Some pages have pages of their own.
+    @State private var path = NavigationPath()
     @Environment(\.palette) private var palette
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     package var body: some View {
-        NavigationSplitView(columnVisibility: .constant(.all)) {
-            list
-        } detail: {
-            NavigationStack { page }
-                .id(selection)
-        }
-        .navigationSplitViewStyle(.balanced)
-        .onAppear {
-            if sizeClass == .regular, selection == nil { selection = .review }
+        NavigationStack(path: $path) {
+            list.navigationDestination(for: SettingsCategory.self) { page($0).sideMenuButton() }
         }
         .onChange(of: request, initial: true) { _, new in
             guard let new else { return }
-            switch new {
-            case .storage: selection = .storage
+            path = switch new {
+            case .list: NavigationPath()
+            case .storage: NavigationPath([SettingsCategory.storage])
             }
             request = nil
         }
@@ -66,35 +60,37 @@ package struct SettingsView: View {
     // MARK: - List
 
     private var list: some View {
-        List(selection: $selection) {
-            Section {
-                row(.profiles, detail: AccountStore.shared.current.displayName)
-                row(.sync)
+        List {
+            Group {
+                Section {
+                    row(.profiles, detail: AccountStore.shared.current.displayName)
+                    row(.sync)
+                }
+                Section(L("Learning")) {
+                    row(.review)
+                    row(.reminder)
+                    row(.templates)
+                    row(.language)
+                }
+                Section(L("Slides and Writing")) {
+                    row(.paper)
+                    row(.handwriting)
+                    row(.assistant)
+                }
+                Section(L("Keep It Safe and Tidy")) {
+                    row(.backups)
+                    row(.storage)
+                }
+                Section(L("App")) {
+                    row(.appearance, detail: themeName)
+                    row(.howTo)
+                    row(.about, detail: appVersion)
+                }
             }
-            Section(L("Learning")) {
-                row(.review)
-                row(.reminder)
-                row(.templates)
-                row(.language)
-            }
-            Section(L("Slides and Writing")) {
-                row(.paper)
-                row(.handwriting)
-                row(.assistant)
-            }
-            Section(L("Keep It Safe and Tidy")) {
-                row(.backups)
-                row(.storage)
-            }
-            Section(L("App")) {
-                row(.appearance, detail: themeName)
-                row(.howTo)
-                row(.about, detail: appVersion)
-            }
+            .groupedRows()
         }
         .groupedPage()
         .navigationTitle(L("Settings"))
-        .toolbar(removing: .sidebarToggle)
         .sideMenuButton()
         .toolbar {
             if let onDone {
@@ -103,14 +99,12 @@ package struct SettingsView: View {
                 }
             }
         }
-        .navigationSplitViewColumnWidth(min: 300, ideal: 340, max: 420)
     }
 
     private func row(_ category: SettingsCategory, detail: String? = nil) -> some View {
         NavigationLink(value: category) {
             HStack(spacing: AmgiSpacing.md) {
                 SettingsIconTile(systemImage: category.symbol, tone: category.tone)
-                // The system would write the chosen one white on white.
                 Text(category.title).foregroundStyle(palette.textPrimary)
                 Spacer(minLength: AmgiSpacing.sm)
                 if let detail {
@@ -121,15 +115,14 @@ package struct SettingsView: View {
             }
             .accessibilityElement(children: .combine)
         }
-        .listRowBackground(selection == category && sizeClass != .compact ? palette.accentSoft : palette.surfaceElevated)
         .accessibilityIdentifier("settings.\(category)")
     }
 
     // MARK: - Page
 
     @ViewBuilder
-    private var page: some View {
-        switch selection ?? .review {
+    private func page(_ category: SettingsCategory) -> some View {
+        switch category {
         case .profiles: AccountsSettingsView(onSwitchProfile: onSwitchProfile)
         case .sync: SyncSettingsView()
         case .review: ReviewSettingsView()
@@ -162,7 +155,7 @@ package struct SettingsView: View {
 
 /// A page of the settings that another place of the app opens.
 package enum SettingsRequest: Equatable {
-    case storage
+    case list, storage
 }
 
 private enum SettingsCategory: Hashable {

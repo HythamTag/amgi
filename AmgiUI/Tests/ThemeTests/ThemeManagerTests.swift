@@ -61,7 +61,7 @@ final class ThemeManagerTests {
         manager.appearance = .light
         // Even with systemScheme=.dark, .light appearance should pick the light palette
         let palette = manager.palette(for: .dark)
-        let expected = ThemeRegistry.shared.palette(id: .vivid, scheme: .light)
+        let expected = ThemeRegistry.shared.palette(id: manager.themeID, scheme: .light)
         #expect(palette.background == expected.background)
     }
 

@@ -65,7 +65,7 @@ final class HomeModel {
         hasLoaded = true
 
         if let graphs = try? await statsClient.fetchGraphs("", 30), !Task.isCancelled {
-            minutes = HomeNumbers.minutes(for: cards, reviews: graphs.reviews)
+            minutes = CardTime.minutes(for: cards, reviews: graphs.reviews)
             await lookAtWaiting(HomeNumbers.daysAway(graphs.reviews))
         }
         for (folder, deck) in decks {

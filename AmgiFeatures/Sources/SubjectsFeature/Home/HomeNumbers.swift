@@ -5,6 +5,7 @@
 
 import AnkiKit
 import AppCore
+import DecksFeature
 import Foundation
 
 /// What Home and the folders count. No views and no database, so that every
@@ -79,29 +80,10 @@ enum HomeNumbers {
         return level
     }
 
-    /// About how many minutes `cards` take, from the last 30 days. `nil`
-    /// when there are too few answers to say.
-    static func minutes(for cards: Int, reviews: ReviewCountsAndTimes) -> Int? {
-        guard cards > 0, let seconds = secondsPerCard(reviews) else { return nil }
-        return max(1, Int((Double(cards) * seconds / 60).rounded()))
-    }
-
-    static func secondsPerCard(_ reviews: ReviewCountsAndTimes) -> Double? {
-        let days = -29...0
-        let answers = days.reduce(0) { $0 + (reviews.count[$1].map(total) ?? 0) }
-        let milliseconds = days.reduce(0) { $0 + (reviews.time[$1].map(total) ?? 0) }
-        guard answers >= 20, milliseconds > 0 else { return nil }
-        return Double(milliseconds) / Double(answers) / 1000
-    }
-
     /// The days before today without any answer. At most 30: earlier ones are
     /// not in the numbers.
     static func daysAway(_ reviews: ReviewCountsAndTimes) -> Int {
-        (1...29).prefix { (reviews.count[-$0].map(total) ?? 0) == 0 }.count
-    }
-
-    private static func total(_ day: ReviewCountsAndTimes.Reviews) -> Int {
-        day.learn + day.relearn + day.young + day.mature + day.filtered
+        (1...29).prefix { (reviews.count[-$0]?.all ?? 0) == 0 }.count
     }
 
     /// Whole days as people count them: tomorrow is 1, however late it is.

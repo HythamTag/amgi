@@ -30,7 +30,7 @@ struct CreateDeckSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(L("Deck name, use :: for subdecks"), text: $name)
+                    TextField(L("Name"), text: $name)
                         .autocorrectionDisabled()
                 }
             }

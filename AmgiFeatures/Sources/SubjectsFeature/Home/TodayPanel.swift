@@ -5,6 +5,7 @@
 
 import AnkiKit
 import AppCore
+import AppShared
 import DecksFeature
 import SwiftUI
 import Theme
@@ -26,7 +27,7 @@ struct TodayPanel: View {
     var body: some View {
         let today = StudyDay.today()
         VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
-            HomeTitle(title: L("Today")) {
+            ShelfTitle(title: L("Today")) {
                 Button(L("See the Week"), action: onPlan)
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("home.week")

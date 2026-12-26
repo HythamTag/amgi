@@ -61,7 +61,7 @@ package struct StatsOverview<Charts: View>: View {
             switch place {
             case .charts: charts().sideMenuButton()
             case .deck(let deck, let name, let part):
-                DeckPartView(deck: deck, title: name, part: part).deckPages(actions).sideMenuButton()
+                DeckPartView(deck: deck, title: name, part: part).environment(\.libraryActions, actions).sideMenuButton()
             }
         }
         .sheet(item: $day, onDismiss: runAfterSheet) { day in

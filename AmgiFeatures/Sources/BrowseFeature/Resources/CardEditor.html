@@ -223,7 +223,9 @@ const amgiEditor = (() => {
     }
 
     async function drawAll(root) {
-        for (const node of root.querySelectorAll('.amgi-math')) await draw(node);
+        const nodes = root.querySelectorAll('.amgi-math');
+        if (!nodes.length) return;
+        for (const node of nodes) await draw(node);
         const page = window.MathJax.startup.document;
         page.clear();
         page.updateDocument();
@@ -596,7 +598,9 @@ const amgiEditor = (() => {
     }, clean, deleteFormula: () => { if (open) { open.dataset.tex = ''; closeFormula(); } } };
 })();
 window.amgiEditor = amgiEditor;
-window.addEventListener('load', () => window.webkit?.messageHandlers?.amgiEditor?.postMessage({ type: 'ready' }));
+// Not after everything is loaded: the part that draws formulas is big, and the
+// fields must not wait for it.
+window.webkit?.messageHandlers?.amgiEditor?.postMessage({ type: 'ready' });
 </script>
 </body>
 </html>

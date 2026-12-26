@@ -124,7 +124,7 @@ private struct CardTextView: View {
     let html: String
 
     var body: some View {
-        Text(CardText.plainText(html))
+        Text(CardText.readable(html))
             .font(.title3)
             .multilineTextAlignment(.center)
     }

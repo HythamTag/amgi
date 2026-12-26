@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import CoreGraphics
 import SwiftUI
 import Theme
@@ -124,7 +125,7 @@ struct RowGroup<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
-            if let title { HomeTitle(title: title) }
+            if let title { ShelfTitle(title: title) }
             VStack(alignment: .leading, spacing: 0) {
                 Group(subviews: content) { rows in
                     ForEach(rows) { row in

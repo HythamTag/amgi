@@ -49,7 +49,7 @@ struct MainTabView: View {
     }
 
     @State private var selection: Place = .home
-    @State private var cardsPlace: LibraryPlace?
+    @State private var cardsPath = NavigationPath()
     /// A deck whose cards another screen asked to show.
     @State private var browseRequest: DeckInfo?
     @State private var folders = FolderStore()
@@ -214,7 +214,7 @@ struct MainTabView: View {
             Tab(L("Cards"), systemImage: "rectangle.stack", value: Place.cards) {
                 place {
                     LibraryView(
-                        selection: $cardsPlace,
+                        path: $cardsPath,
                         onSwitchProfile: { await switchProfile(to: $0) },
                         onSync: { startSync() },
                         onImport: onImport,
@@ -222,9 +222,7 @@ struct MainTabView: View {
                     ) {
                         BrowseView(deckRequest: $browseRequest, onStudy: onStudy)
                     } stats: {
-                        NavigationStack {
-                            StatsOverview(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }
-                        }
+                        StatsOverview(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }
                     }
                 }
             }
@@ -245,8 +243,13 @@ struct MainTabView: View {
         Tab(L("Settings"), systemImage: "gearshape", value: Place.settings) { place { settings(onDone: nil) } }
         Tab(L("Folders"), systemImage: "folder", value: Place.folder("")) {
             place {
-                if let openFolder {
-                    NavigationStack { folderPage(openFolder).sideMenuButton() }.id(openFolder.id)
+                ZStack {
+                    // With nothing here, the bar would come back for a moment
+                    // that does not end.
+                    palette.background.ignoresSafeArea()
+                    if let openFolder {
+                        NavigationStack { folderPage(openFolder).sideMenuButton() }.id(openFolder.id)
+                    }
                 }
             }
         }
@@ -354,8 +357,19 @@ struct MainTabView: View {
 
     private func row(_ title: String, _ symbol: String, _ place: Place, book: FolderTint? = nil, count: Int = 0) -> some View {
         SideMenuRow(title: title, symbol: symbol, book: book, count: count, isChosen: selection == place) {
+            if selection == place { goToFirstPage(of: place) }
             selection = place
             menu.close()
+        }
+    }
+
+    /// As in a bar at the bottom: the button of the open place leads back to
+    /// where it begins.
+    private func goToFirstPage(of place: Place) {
+        switch place {
+        case .cards: cardsPath = NavigationPath()
+        case .settings: settingsRequest = .list
+        default: break
         }
     }
 
@@ -369,7 +383,7 @@ struct MainTabView: View {
             study: onStudy, showCards: showCards,
             exam: { folders.exam(of: $0) }, setExam: { folders.setExam($1, of: $0) },
             lectures: { folders.lectures(of: $0) }, setLectures: { folders.setLectures(of: $0) },
-            days: { folders.plan.days }, importDeck: onImport
+            days: { folders.plan.days }, tint: { folders.tint(of: $0) }, importDeck: onImport
         )
     }
 
@@ -410,7 +424,7 @@ struct MainTabView: View {
 
     private func showCards(_ deck: DeckInfo) {
         browseRequest = deck
-        cardsPlace = .allCards
+        cardsPath = NavigationPath([LibraryPlace.allCards])
         selection = .cards
     }
 

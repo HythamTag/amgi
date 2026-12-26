@@ -77,8 +77,7 @@ final class ScreenTourUITests: TourCase {
     /// The sheets and pages behind the main screens.
     func testDetails() {
         launch(.landscapeLeft, .light)
-        open("Decks")
-        tap(app.staticTexts["Machine Learning"].firstMatch)
+        openDeck("Machine Learning")
         sheet("a-custom-study", menu: "More", item: "Custom Study…")
         sheet("c-add-note", menu: "New Card…", item: nil)
 
@@ -92,9 +91,10 @@ final class ScreenTourUITests: TourCase {
         sheet("g-filter", menu: "Filter", item: nil, close: "Done")
 
         open("Settings")
-        for page in ["Sync", "While I Study", "Card Templates", "Language Learning", "Pencil and Slides", "Backups", "Files and Space", "Appearance", "About Amgi"] {
-            tap(app.buttons[page].firstMatch)
-            shot("details-h-\(page.lowercased().replacingOccurrences(of: " ", with: "-"))")
+        shot("details-h-settings", settle: 2)
+        for page in ["sync", "review", "templates", "language", "paper", "backups", "storage", "appearance", "about"] {
+            openSetting(page)
+            shot("details-h-\(page)", settle: 2)
         }
     }
 
@@ -166,8 +166,7 @@ final class ScreenTourUITests: TourCase {
     /// The three ways to plan a deck, and the changes to all its cards.
     func testTiming() {
         launch(.landscapeLeft, .light)
-        open("Decks")
-        tap(app.staticTexts["Machine Learning"].firstMatch)
+        openDeck("Machine Learning")
         openPart("timing")
         shot("timing-1-automatic", settle: 2)
         tap(app.buttons["timing.way.exam"].firstMatch)
@@ -212,8 +211,7 @@ final class ScreenTourUITests: TourCase {
     /// going back and in again.
     func testDeckOptionsKeepChanges() {
         launch(.portrait, .light)
-        open("Decks")
-        tap(app.staticTexts["Machine Learning"].firstMatch)
+        openDeck("Machine Learning")
         openPart("timing")
         openAllOptions()
         let page = app.buttons["Sister Cards"].firstMatch
@@ -516,8 +514,7 @@ final class ScreenTourUITests: TourCase {
     /// missed often.
     func testStudyHelp() {
         launch(.landscapeLeft, .light, extra: ["-review_pref_ink_allows_finger", "<true/>"])
-        open("Decks")
-        tap(app.staticTexts["Robotics"].firstMatch)
+        openDeck("Robotics")
         tap(app.buttons["deck.study"].firstMatch)
         let hint = app.buttons["review.hint"].firstMatch
         XCTAssertTrue(hint.waitForExistence(timeout: 20))
@@ -822,8 +819,7 @@ final class ScreenTourUITests: TourCase {
     /// The reminder, what takes space, and the pages behind them.
     func testReminderAndSpace() {
         launch(.landscapeLeft, .light)
-        open("Settings")
-        tap(app.buttons["settings.reminder"].firstMatch)
+        openSetting("reminder")
         shot("space-1-reminder-off")
         let isOn = app.switches["reminder.on"].firstMatch
         tap(isOn.switches.firstMatch.exists ? isOn.switches.firstMatch : isOn)
@@ -831,7 +827,7 @@ final class ScreenTourUITests: TourCase {
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         shot("space-2-reminder-on", settle: 3)
         XCTAssertTrue(app.descendants(matching: .any)["reminder.next"].firstMatch.waitForExistence(timeout: 5))
-        tap(app.buttons["settings.storage"].firstMatch)
+        openSetting("storage")
         shot("space-3-overview", settle: 4)
         tap(app.buttons["storage.videos"].firstMatch)
         shot("space-4-videos", settle: 2)
@@ -1145,18 +1141,16 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["computer.connect"].firstMatch)
         shot("ask-10-linked", settle: 3)
         tap(app.buttons["Done"].firstMatch)
-        open("Settings")
-        tap(app.descendants(matching: .any)["settings.handwriting"].firstMatch)
+        openSetting("handwriting")
         shot("ask-11-readers", settle: 2)
-        tap(app.descendants(matching: .any)["settings.assistant"].firstMatch)
+        openSetting("assistant")
         shot("ask-12-helpers", settle: 2)
     }
 
     /// The short pictures in the settings, each at its best moment and moving.
     func testHowThingsWork() {
         launch(.landscapeLeft, .light)
-        open("Settings")
-        tap(app.descendants(matching: .any)["settings.howTo"].firstMatch)
+        openSetting("howTo")
         shot("howto-1-all", settle: 3)
         for topic in ["loop", "beside", "cover", "map", "type", "times", "exam", "search"] {
             let tile = app.buttons["howto.\(topic)"].firstMatch
@@ -1270,8 +1264,7 @@ final class ScreenTourUITests: TourCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         tap(app.buttons["Close"].firstMatch)
 
-        open("Decks")
-        tap(app.staticTexts["Machine Learning"].firstMatch)
+        openDeck("Machine Learning")
         tap(app.buttons["deck.study"].firstMatch)
         XCTAssertTrue(app.buttons["Show Answer"].firstMatch.waitForExistence(timeout: 20))
         let card = app.descendants(matching: .any)["review.ink.card"].firstMatch
@@ -1332,8 +1325,7 @@ final class ScreenTourUITests: TourCase {
     /// A number of cards until a date, and where a folder and Stats show it.
     func testGoal() {
         launch(.landscapeLeft, .light)
-        open("Decks")
-        tap(app.staticTexts["French"].firstMatch)
+        openDeck("French")
         openPart("timing")
         tap(app.buttons["timing.way.goal"].firstMatch)
         shot("goal-1-new", settle: 3)
@@ -1423,7 +1415,7 @@ final class ScreenTourUITests: TourCase {
         open("Decks")
         shot("\(name)-1b-decks")
 
-        tap(app.staticTexts["Machine Learning"].firstMatch)
+        openDeck("Machine Learning")
         shot("\(name)-2-deck")
         tap(app.buttons["deck.study"].firstMatch)
         if app.buttons["Show Answer"].waitForExistence(timeout: 15) {
