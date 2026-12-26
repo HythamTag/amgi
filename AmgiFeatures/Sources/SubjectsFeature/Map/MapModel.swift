@@ -227,8 +227,17 @@ final class MapModel {
         }
 
         var ink: [PKStroke] = [], items: [PageItem] = [], covers: [Cover] = []
+        // The same ink again would only make the paper blink.
+        var isOther = false
         for (number, stroke) in strokes.enumerated() {
-            if let (id, corner) = hiding(number) { tucked[id, default: ([], [], [])].ink.append(stroke.moved(corner)) } else { ink.append(stroke.moved(move(of: number))) }
+            if let (id, corner) = hiding(number) {
+                tucked[id, default: ([], [], [])].ink.append(stroke.moved(corner))
+                isOther = true
+                continue
+            }
+            let way = move(of: number), isMoved = abs(way.width) > 0.01 || abs(way.height) > 0.01
+            ink.append(isMoved ? stroke.moved(way) : stroke)
+            if isMoved { isOther = true }
         }
         for (place, item) in state.items.enumerated() {
             let number = strokes.count + place
@@ -257,12 +266,13 @@ final class MapModel {
                 // What can't be read stays with the box for another time.
                 guard let data = try? Data(contentsOf: model.folder.url.appending(path: file)), let drawing = try? PKDrawing(data: data) else { continue }
                 ink += drawing.strokes.map { $0.moved(corner) }
+                isOther = true
             }
             items += tucked.items.map { $0.moved(corner) }
             covers += tucked.covers.map { $0.moved(corner) }
             state.map.change(box.id) { $0.tucked = nil }
         }
-        state.ink = PKDrawing(strokes: ink)
+        if isOther { state.ink = PKDrawing(strokes: ink) }
         state.items = items
         state.covers = covers
     }

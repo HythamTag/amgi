@@ -30,7 +30,24 @@ package final class WritingTools {
 
     /// The pen is down. Saving waits for it: a full page takes a moment to
     /// write, and the line under the pen would wait for that.
-    @ObservationIgnored package private(set) var isWriting = false
+    ///
+    /// PencilKit says nothing when a line is cancelled, such as by new paper
+    /// under it. So the pen itself is asked too, or everything would wait
+    /// forever.
+    package var isWriting: Bool {
+        guard let down else { return false }
+        switch down.drawingGestureRecognizer.state {
+        case .began, .changed: lastMove = .now
+        default: if Date.now.timeIntervalSince(lastMove) > Self.patience { self.down = nil }
+        }
+        return self.down != nil
+    }
+
+    /// The paper below the pen.
+    @ObservationIgnored private weak var down: PKCanvasView?
+    @ObservationIgnored private var lastMove = Date.distantPast
+    /// Between the first touch and the first line.
+    private static let patience: TimeInterval = 0.35
 
     /// What the bar covers at the lower edge.
     package var room: CGFloat { isInUse ? Self.barHeight : 0 }
@@ -72,15 +89,18 @@ package final class WritingTools {
 
     package func isActive(_ canvas: PKCanvasView) -> Bool { active === canvas }
 
+    package func isWriting(on canvas: PKCanvasView) -> Bool { isWriting && down === canvas }
+
     /// Who writes doesn't type any more.
     package func began(on canvas: PKCanvasView) {
-        isWriting = true
+        down = canvas
+        lastMove = .now
         activate(canvas)
         if !canvas.isFirstResponder { canvas.window?.endEditing(true) }
     }
 
     package func ended() {
-        isWriting = false
+        down = nil
         guard box.held == .eraser, box.eraser.givesBackPen else { return }
         // First the paper has to take away what was touched.
         Task {

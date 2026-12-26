@@ -429,9 +429,15 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
             guard let old = field else { return }
             field = nil
             fieldBox = nil
-            old.resignFirstResponder()
-            old.removeFromSuperview()
-            if !new.isTest, !new.chosen.isEmpty { becomeFirstResponder() }
+            old.isHidden = true
+            let goesOn = !new.isTest && !new.chosen.isEmpty
+            // The keyboard moves after the update. In the middle of it the
+            // whole app can stop.
+            Task { [weak self] in
+                old.resignFirstResponder()
+                old.removeFromSuperview()
+                if goesOn, let self, field == nil, window != nil { becomeFirstResponder() }
+            }
             return
         }
         if field == nil || fieldBox != naming.box {
@@ -457,9 +463,15 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
             addSubview(made)
             field = made
             map.typed = made.text
-            made.becomeFirstResponder()
-            if !naming.isNew { made.selectAll(nil) }
-            old?.removeFromSuperview()
+            old?.isHidden = true
+            Task { [weak self] in
+                // Someone can be done with it already.
+                if self?.field === made, made.window != nil {
+                    made.becomeFirstResponder()
+                    if !naming.isNew { made.selectAll(nil) }
+                }
+                old?.removeFromSuperview()
+            }
         }
         let area = onScreen(rect)
         field?.font = MapBoxDrawing.font(drawing.look).withSize(MapBoxDrawing.font(drawing.look).pointSize * scale)

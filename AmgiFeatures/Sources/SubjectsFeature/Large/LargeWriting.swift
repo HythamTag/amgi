@@ -148,7 +148,6 @@ final class LargeCanvasView: UIView, PKCanvasViewDelegate {
     private var region = CGRect.null
     private var isLoading = true
     private var isOwn = false
-    private var isWriting = false
     private var loading: Task<Void, Never>?
     private var following: Task<Void, Never>?
 
@@ -217,7 +216,7 @@ final class LargeCanvasView: UIView, PKCanvasViewDelegate {
     }
 
     private func place(isAnimated: Bool) {
-        guard bounds.width > 0, paper.width > 0, !isWriting else { return }
+        guard bounds.width > 0, paper.width > 0, !model.tools.isWriting(on: canvas) else { return }
         canvas.setPaper(size: paper, scale: scale)
         let corner = CGPoint(x: spot.rect.minX * scale, y: spot.rect.minY * scale)
         canvas.setContentOffset(corner, animated: isAnimated && window != nil)
@@ -257,14 +256,12 @@ final class LargeCanvasView: UIView, PKCanvasViewDelegate {
     // MARK: Writing
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
-        isWriting = true
         following?.cancel()
         model.endTyping()
         model.tools.began(on: canvas)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
-        isWriting = false
         model.tools.ended()
         // The stroke is in the drawing a moment later. And someone who only
         // puts the dot on an i goes on at once.

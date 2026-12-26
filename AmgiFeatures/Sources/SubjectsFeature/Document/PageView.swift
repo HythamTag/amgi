@@ -16,8 +16,12 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// Tells pages of a notebook apart when their numbers change.
     let key: InkKey
     let canvas = PaperCanvasView()
-    private(set) var isWriting = false
+    var isWriting: Bool { model.tools.isWriting(on: canvas) }
     private(set) var showsInk = false
+    /// A line that is cancelled has no end for PencilKit, but it has one here.
+    private var stroke: Task<Void, Never>?
+    /// What was on the paper when other ink came during a line.
+    private var before: PKDrawing?
     var onWritingEnd: (() -> Void)?
     var onOpen: ((Derivation) -> Void)?
     /// Words that were selected, or a colour that was tapped.
@@ -163,6 +167,20 @@ final class PageView: UIView, PKCanvasViewDelegate {
         farInk.frame = onScreen(farRect)
         show(selected: selected)
         loadSlide()
+    }
+
+    /// Ink that did not come from the pen. New paper under a line that is being
+    /// drawn would end it, so it waits for the end of the line.
+    func show(ink: PKDrawing) {
+        if isWriting { before = canvas.drawing } else { canvas.drawing = ink }
+    }
+
+    /// The new ink together with the line that was drawn meanwhile.
+    private func showLateInk() {
+        guard let before else { return }
+        self.before = nil
+        let old = Set(before.strokes.map(\.path.creationDate))
+        canvas.drawing = PKDrawing(strokes: model.drawing(for: key).strokes + canvas.drawing.strokes.filter { !old.contains($0.path.creationDate) })
     }
 
     /// `visible` is the screen in the coordinates of this page.
@@ -435,8 +453,13 @@ final class PageView: UIView, PKCanvasViewDelegate {
             // Without a field of the page it does not end the new typing.
             textView = nil
             model.undoTyping = nil
-            old.resignFirstResponder()
-            old.removeFromSuperview()
+            old.isHidden = true
+            // The keyboard moves after the update. In the middle of it the
+            // whole app can stop.
+            Task {
+                old.resignFirstResponder()
+                old.removeFromSuperview()
+            }
         }
         typedItem = item?.id
         guard let item, let text = item.text else { return }
@@ -448,8 +471,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
             let view = ItemTextView(text, look: paper, cursor: model.typing?.start)
             if let note = item.noteTint { view.backgroundColor = note.color }
             view.onChange = { [weak self] in self?.model.typed($0) }
-            view.onEnd = { [weak self] in
-                if self?.textView != nil { self?.model.endTyping() }
+            view.onEnd = { [weak self, weak view] in
+                if let view, self?.textView === view { self?.model.endTyping() }
             }
             view.onFormula = { [weak self] old, place in
                 guard let model = self?.model, let item = model.item(model.typing?.item) else { return }
@@ -458,7 +481,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
             addSubview(view)
             textView = view
             model.undoTyping = { [weak view] isRedo in if isRedo { view?.redoTyping() } else { view?.undoTyping() } }
-            view.becomeFirstResponder()
+            Task { [weak self] in
+                if self?.textView === view, view.window != nil { view.becomeFirstResponder() }
+            }
         }
         textView?.tintColor = accent
         textView?.frame = onScreen(item.rect)
@@ -604,15 +629,27 @@ final class PageView: UIView, PKCanvasViewDelegate {
     // MARK: PKCanvasViewDelegate
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
-        isWriting = true
         model.endTyping()
         model.chosenItem = nil
         model.tools.began(on: canvas)
+        model.map?.pen.touched()
+        stroke?.cancel()
+        stroke = Task { [weak self] in
+            repeat { try? await Task.sleep(for: .milliseconds(500)) } while !Task.isCancelled && self?.isWriting == true
+            guard !Task.isCancelled else { return }
+            self?.showLateInk()
+            self?.wrote()
+        }
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
-        isWriting = false
+        stroke?.cancel()
+        wrote()
+    }
+
+    private func wrote() {
         model.tools.ended()
+        model.map?.pen.touched()
         model.contentChanged(on: number)
         // On a map its boxes turn into type instead.
         if model.map == nil { model.liveType?.wrote(on: number) }
@@ -621,6 +658,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard !isLoading else { return }
+        if before != nil { showLateInk() }
         model.record(canvasView.drawing, for: key)
         model.map?.pen.inkChanged()
         loadFarInk(after: 2.5)

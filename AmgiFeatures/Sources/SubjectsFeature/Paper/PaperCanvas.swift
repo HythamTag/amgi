@@ -32,7 +32,6 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
 
     private let tools: WritingTools
     private let paperWidth: CGFloat
-    private var isWriting = false
     private var isLoading = true
 
     private var scale: CGFloat { max(bounds.width, 1) / paperWidth }
@@ -74,7 +73,7 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
     /// Always a screen of free paper below the last line. Never during a
     /// stroke: a canvas that changes its size would drop it.
     private func updatePaper() {
-        guard !isWriting, bounds.width > 0 else { return }
+        guard !tools.isWriting(on: canvas), bounds.width > 0 else { return }
         let drawing = canvas.drawing
         let screen = bounds.height / scale
         let end = drawing.strokes.isEmpty ? 0 : drawing.bounds.maxY
@@ -82,12 +81,10 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
     }
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
-        isWriting = true
         tools.began(on: canvas)
     }
 
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
-        isWriting = false
         tools.ended()
         updatePaper()
     }
