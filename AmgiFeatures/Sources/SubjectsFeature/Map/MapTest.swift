@@ -53,7 +53,8 @@ struct MapTest: Equatable {
     func covers(on map: MindMap) -> [UUID: String] {
         guard !isOver else { return [:] }
         return Dictionary(uniqueKeysWithValues: map.boxes.filter { covered.contains($0.id) }.map {
-            ($0.id, showsHints ? $0.hint : L("Tap to check"))
+            // Without a name nobody could know what is asked.
+            ($0.id, showsHints || $0.title.isEmpty ? $0.hint : L("Tap to check"))
         })
     }
 

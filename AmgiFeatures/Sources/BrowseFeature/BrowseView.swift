@@ -245,6 +245,8 @@ struct BrowseList: View {
         }
         .animation(AmgiMotion.standard, value: model.groups.map(model.isOpen))
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(palette.background)
         .contextMenu(forSelectionType: NoteID.self) { ids in
             NoteActionButtons(model: model, ids: ids, present: present)
         }
@@ -256,6 +258,7 @@ struct BrowseList: View {
     private func rows(_ ids: [NoteID]) -> some View {
         ForEach(ids, id: \.self) { id in
             BrowseNoteRow(model: model, id: id, columns: columns)
+                .listRowBackground(Color.clear)
                 .listRowInsets(isTable ? EdgeInsets(top: 0, leading: AmgiSpacing.xl, bottom: 0, trailing: AmgiSpacing.xl) : nil)
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button(L("Delete"), systemImage: "trash", role: .destructive) { present(.delete([id])) }
