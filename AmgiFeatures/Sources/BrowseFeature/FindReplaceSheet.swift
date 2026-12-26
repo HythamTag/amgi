@@ -103,7 +103,7 @@ struct FindReplaceSheet: View {
                 Text("All Fields", bundle: .module).tag("")
                 ForEach(model.fieldNames, id: \.self) { Text($0).tag($0) }
             }
-            Toggle(L("Treat input as regular expression"), isOn: $model.useRegex)
+            Toggle(L("Search Patterns (Regular Expressions)"), isOn: $model.useRegex)
             Toggle(L("Match case"), isOn: $model.matchCase)
         }
     }

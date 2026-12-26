@@ -128,7 +128,7 @@ final class DeckProgressModel {
     }
 
     func askAllToday() async {
-        await change(repeats, .setDueDate("0")) { L("\($0) cards are due today") }
+        await change(repeats, .setDueDate("0")) { L("\($0) cards come today") }
     }
 
     func spread(over days: Int) async {

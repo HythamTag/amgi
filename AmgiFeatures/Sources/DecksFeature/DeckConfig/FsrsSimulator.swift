@@ -5,9 +5,11 @@
 //  Created by Vladimir Gusev on 14.05.2026.
 //
 
+import AnkiKit
+import Foundation
 import SwiftUI
 import Theme
-import AnkiKit
+import UI
 
 // MARK: - Context
 
@@ -45,41 +47,45 @@ struct FsrsSimulatorView: View {
 
     var body: some View {
         formBody
-            .navigationTitle(L("FSRS Simulator"))
+            .navigationTitle(L("A Look Ahead"))
             .navigationBarTitleDisplayMode(.inline)
     }
 
     private var formBody: some View {
         Form {
-            FsrsSimulatorModeSection(mode: $context.mode)
-            FsrsSimulatorSettingsSection(
-                daysToSimulate: $daysToSimulate,
-                additionalCards: $additionalCards,
-                mode: context.mode,
-                desiredRetentionPercent: $context.desiredRetentionPercent,
-                newCardsPerDay: $context.newCardsPerDay,
-                reviewsPerDay: $context.reviewsPerDay,
-                search: $context.search
-            )
-            FsrsSimulatorRunSection(
-                isRunning: model.isRunning,
-                onRun: {
-                    Task {
-                        await model.run(
-                            context: context,
-                            daysToSimulate: daysToSimulate,
-                            additionalCards: additionalCards
-                        )
-                    }
-                },
-                onCancel: { model.cancel() }
-            )
-            FsrsSimulatorResultsSections(
-                summary: model.summary,
-                workloadRows: model.workloadRows,
-                errorMessage: model.errorMessage
-            )
+            Group {
+                FsrsSimulatorModeSection(mode: $context.mode)
+                FsrsSimulatorSettingsSection(
+                    daysToSimulate: $daysToSimulate,
+                    additionalCards: $additionalCards,
+                    mode: context.mode,
+                    desiredRetentionPercent: $context.desiredRetentionPercent,
+                    newCardsPerDay: $context.newCardsPerDay,
+                    reviewsPerDay: $context.reviewsPerDay,
+                    search: $context.search
+                )
+                FsrsSimulatorRunSection(
+                    isRunning: model.isRunning,
+                    onRun: {
+                        Task {
+                            await model.run(
+                                context: context,
+                                daysToSimulate: daysToSimulate,
+                                additionalCards: additionalCards
+                            )
+                        }
+                    },
+                    onCancel: { model.cancel() }
+                )
+                FsrsSimulatorResultsSections(
+                    summary: model.summary,
+                    workloadRows: model.workloadRows,
+                    errorMessage: model.errorMessage
+                )
+            }
+            .groupedRows()
         }
+        .groupedPage()
     }
 
 }
@@ -91,9 +97,9 @@ struct FsrsSimulatorModeSection: View {
 
     var body: some View {
         Section {
-            Picker(L("Mode"), selection: $mode) {
-                Text("Review", bundle: .module).tag(FsrsSimulatorMode.review)
-                Text("Workload", bundle: .module).tag(FsrsSimulatorMode.workload)
+            Picker(L("Show"), selection: $mode) {
+                Text("Cards", bundle: .module).tag(FsrsSimulatorMode.review)
+                Text("Work", bundle: .module).tag(FsrsSimulatorMode.workload)
             }
             .pickerStyle(.segmented)
         }
@@ -110,21 +116,21 @@ struct FsrsSimulatorSettingsSection: View {
     @Binding var search: String
 
     var body: some View {
-        Section(L("Settings")) {
+        Section(L("What If")) {
             Stepper(L("Days: \(daysToSimulate)"), value: $daysToSimulate, in: 30...3650, step: 30)
-            Stepper(L("Additional cards: \(additionalCards)"), value: $additionalCards, in: 0...100000, step: 100)
+            Stepper(L("More cards: \(additionalCards)"), value: $additionalCards, in: 0...100000, step: 100)
             if mode == .review {
                 LabeledSlider(
-                    label: L("Desired retention"),
+                    label: L("How sure do you want to be?"),
                     value: $desiredRetentionPercent,
                     in: 70...99,
                     step: 1,
                     valueText: "\(Int(desiredRetentionPercent))%"
                 )
             }
-            Stepper(L("New/day: \(newCardsPerDay)"), value: $newCardsPerDay, in: 0...9999)
-            Stepper(L("Reviews/day: \(reviewsPerDay)"), value: $reviewsPerDay, in: 0...9999)
-            LabeledContent(L("Search")) {
+            Stepper(L("New cards a day: \(newCardsPerDay)"), value: $newCardsPerDay, in: 0...9999)
+            Stepper(L("Cards to repeat a day: \(reviewsPerDay)"), value: $reviewsPerDay, in: 0...9999)
+            LabeledContent(L("Which cards")) {
                 TextField(L("preset:\"…\" -is:suspended"), text: $search)
                     .multilineTextAlignment(.trailing)
                     .autocorrectionDisabled()
@@ -144,7 +150,7 @@ struct FsrsSimulatorRunSection: View {
             Button(action: onRun) {
                 HStack {
                     if isRunning { ProgressView().controlSize(.small) }
-                    Text(isRunning ? "Running…" : "Run Simulation", bundle: .module)
+                    Text(isRunning ? "Looking ahead…" : "Look Ahead", bundle: .module)
                 }
             }
             .disabled(isRunning)
@@ -164,14 +170,14 @@ struct FsrsSimulatorResultsSections: View {
 
     var body: some View {
         if !summary.isEmpty {
-            Section(L("Summary")) {
+            Section(L("What Comes Out")) {
                 ForEach(summary, id: \.label) { item in
                     LabeledContent(item.label, value: item.value)
                 }
             }
         }
         if !workloadRows.isEmpty {
-            Section(L("Retention vs cost")) {
+            Section(L("How Sure, How Much Work")) {
                 ForEach(workloadRows, id: \.label) { row in
                     LabeledContent(row.label, value: row.value)
                 }

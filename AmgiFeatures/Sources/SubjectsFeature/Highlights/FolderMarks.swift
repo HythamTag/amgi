@@ -76,7 +76,7 @@ struct FolderMarksSheet: View {
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: L("Search highlights"))
             .navigationTitle(L("Highlights"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } } }
         }
         .accessibilityIdentifier("folder.marks")
     }

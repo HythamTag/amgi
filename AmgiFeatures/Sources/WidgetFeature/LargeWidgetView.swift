@@ -71,7 +71,7 @@ private struct TodayProgress: View {
                 .gaugeStyle(.linearCapacity)
                 .tint(palette.accent)
                 .accessibilityHidden(true)
-            Text("\(reviewedToday) reviewed today · \(totalDue) remaining", bundle: .module)
+            Text("\(reviewedToday) done today · \(totalDue) to go", bundle: .module)
                 .amgiFont(.micro, .monospacedDigits)
                 .foregroundStyle(palette.textTertiary)
         }
@@ -97,8 +97,8 @@ private struct CountBreakdown: View {
     var body: some View {
         HStack(spacing: 0) {
             column(color: palette.cardStateNew, label: L("New"), count: newCount)
-            column(color: palette.cardStateLearning, label: L("Learn"), count: learnCount)
-            column(color: palette.cardStateReview, label: L("Review"), count: reviewCount)
+            column(color: palette.cardStateLearning, label: L("Learning"), count: learnCount)
+            column(color: palette.cardStateReview, label: L("To Repeat"), count: reviewCount)
         }
         .frame(maxWidth: .infinity)
     }
@@ -155,7 +155,7 @@ private struct WeekChart: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("Reviews in the last 7 days"))
+        .accessibilityLabel(L("Your answers in the last 7 days"))
         .accessibilityValue(
             counts.enumerated()
                 .map { "\(dayLabel($0.offset)) \($0.element)" }

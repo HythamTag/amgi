@@ -101,7 +101,7 @@ struct ReaderSettingsView: View {
             toolbarSection
             popupSection
         }
-        .navigationTitle(L("Reader Display"))
+        .navigationTitle(L("How Books Look"))
         .navigationBarTitleDisplayMode(.inline)
     }
 

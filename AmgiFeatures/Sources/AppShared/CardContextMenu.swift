@@ -33,7 +33,7 @@ public struct CardFlagPicker: View {
 
     public var body: some View {
         Section {
-            Picker(L("Flag"), selection: Binding(
+            Picker(L("Mark"), selection: Binding(
                 get: { model.currentFlag & 0b111 },
                 set: { value in
                     Task {
@@ -111,11 +111,11 @@ public struct CardActionSections: View {
 
         if let noteId {
             Section {
-                Button { act { await model.toggleMarked(noteId) } } label: {
-                    Label(
-                        model.isMarkedNote ? L("Remove Mark") : L("Mark"),
-                        systemImage: model.isMarkedNote ? "star.slash" : "star"
-                    )
+                // The star comes with cards from Anki. The colours are enough.
+                if model.isMarkedNote {
+                    Button { act { await model.toggleMarked(noteId) } } label: {
+                        Label(L("Take the Star Off"), systemImage: "star.slash")
+                    }
                 }
                 if model.hasSiblings {
                     Button { act { await model.suspendNote(noteId) } } label: {
@@ -180,10 +180,10 @@ private struct CardActionPresentations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(L("Action failed"), isPresented: $model.showError) {
+            .alert(L("That didn't work"), isPresented: $model.showError) {
                 Button(L("OK")) { }
             } message: {
-                Text(model.errorMessage ?? L("An unknown error occurred."))
+                Text(model.errorMessage ?? L("Please try it once more."))
             }
             .alert(
                 L("Delete this card?"),

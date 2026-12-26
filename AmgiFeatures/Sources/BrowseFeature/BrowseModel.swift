@@ -260,8 +260,6 @@ final class BrowseModel {
             switch action {
             case .delete:
                 try await noteClient.deleteMany(notes)
-            case .mark:
-                try await tagClient.addTagToNotes(NoteMark.tag, notes)
             case .unmark:
                 try await tagClient.removeTagFromNotes(NoteMark.tag, notes)
             case .cards(let change):
@@ -309,6 +307,9 @@ final class BrowseModel {
         activeTag = nil
         activeState = nil
     }
+
+    /// Only cards from Anki have a star. Here a card gets a coloured mark.
+    var hasStars: Bool { allTags.contains { $0.lowercased() == NoteMark.tag.lowercased() } }
 
     /// The active filters in words, for the empty list.
     var filterSummary: String? {
@@ -373,8 +374,8 @@ enum BrowseCardState: String, CaseIterable {
         case .due: L("Today")
         case .missed: L("Often Missed")
         case .new: L("New")
-        case .marked: L("Marked")
-        case .flagged: L("Flagged")
+        case .marked: L("With a Star")
+        case .flagged: L("Marked")
         case .suspended: L("Paused")
         }
     }
@@ -393,7 +394,6 @@ enum BrowseCardState: String, CaseIterable {
 
 enum NoteAction: Hashable {
     case cards(CardChange)
-    case mark
     case unmark
     case delete
 }

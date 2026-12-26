@@ -141,7 +141,7 @@ package final class SyncCoordinator {
 
     package func runShortcut() async throws -> SyncSummary {
         try Task.checkCancellation()
-        guard admit() else { throw SyncError(message: L("Sync already in progress")) }
+        guard admit() else { throw SyncError(message: L("Syncing is already going on.")) }
         let task = Task {
             try Task.checkCancellation()
             let summary = try await syncClient.sync()
@@ -193,7 +193,7 @@ package final class SyncCoordinator {
         guard admit() else {
             // Asked for by hand now, so the running one may show itself.
             if !automatic { isAutomatic = false }
-            appendLog("Sync already in progress", level: .warning)
+            appendLog("Syncing is already going on.", level: .warning)
             return
         }
 
@@ -229,7 +229,7 @@ package final class SyncCoordinator {
                 guard !self.finishCancellationIfNeeded() else { return }
                 self.appendLog("Authentication failed", level: .error)
                 self.requiresLogin = true
-                self.state = .error(L("Authentication failed — please sign in again"))
+                self.state = .error(L("The server does not know you any more. Please sign in again."))
             } catch {
                 guard !self.finishCancellationIfNeeded() else { return }
                 self.appendLog("Sync failed: \(error.localizedDescription)", level: .error)
@@ -282,7 +282,7 @@ package final class SyncCoordinator {
 
         guard admit() else { return }
         isAutomatic = false
-        state = .syncing(message: L("Preparing merge..."))
+        state = .syncing(message: L("Bringing both sides together…"))
         appendLog("Merge started")
 
         launch { [self] in
@@ -329,7 +329,7 @@ package final class SyncCoordinator {
         requiresLogin = false
         if needsFullSyncFlag {
             state = .needsFullSync(SyncFullSyncRequirement(
-                reason: L("A full sync was requested previously and not yet completed"),
+                reason: L("The last full sync did not come to its end."),
                 localIsEmpty: false
             ))
         } else {
@@ -432,7 +432,7 @@ private extension SyncCoordinator {
     }
 
     static func mediaProgressMessage(_ progress: MediaSyncProgress?) -> String {
-        guard let progress else { return L("Syncing media\u{2026}") }
+        guard let progress else { return L("Pictures and sounds…") }
         return "\(progress.checked) \u{00B7} \(progress.added)"
     }
 
@@ -473,7 +473,7 @@ private extension SyncCoordinator {
 
         if needsFullSyncFlag {
             state = .needsFullSync(SyncFullSyncRequirement(
-                reason: L("A full sync was requested previously and not yet completed"),
+                reason: L("The last full sync did not come to its end."),
                 localIsEmpty: false
             ))
         }

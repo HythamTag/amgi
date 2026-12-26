@@ -67,7 +67,7 @@ package struct DuplicatesView: View {
             } header: {
                 Text("\(groups.count) groups", bundle: .module)
             } footer: {
-                Text("Cards are the same when their first fields have the same text. Bold and colours do not count.", bundle: .module)
+                Text("Cards are the same when their questions have the same words. Bold and colours do not count.", bundle: .module)
             }
         }
         .scrollContentBackground(.hidden)

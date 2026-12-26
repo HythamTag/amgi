@@ -42,7 +42,7 @@ struct ResetSheet: View {
                     } header: {
                         Text("Also", bundle: .module)
                     } footer: {
-                        Text("Questions, answers and your statistics stay. Only the dates start again.", bundle: .module)
+                        Text("Questions, answers and your progress so far stay. Only the dates start again.", bundle: .module)
                     }
                     Section {
                         Button(role: .destructive) {
@@ -113,7 +113,7 @@ struct SpreadSheet: View {
             List {
                 Group {
                     Section {
-                        LabeledContent(L("Cards that are due or late")) {
+                        LabeledContent(L("Cards for today and late ones")) {
                             if let late { Text(late, format: .number) } else { ProgressView() }
                         }
                         Stepper(L("Spread over \(days) days"), value: $days, in: 2...30)

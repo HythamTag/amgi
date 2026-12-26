@@ -45,12 +45,12 @@ struct DeckConfigPresentations: ViewModifier {
                 isPresented: Binding($destination.prompt),
                 presenting: destination?[case: \.prompt]
             ) { prompt in
-                TextField(L("Preset name"), text: prompt == .createPreset ? $newPresetName : $renamePresetDraft)
+                TextField(L("Name"), text: prompt == .createPreset ? $newPresetName : $renamePresetDraft)
                 Button(L("Cancel"), role: .cancel) {}
                 Button(prompt == .createPreset ? L("Create") : L("Rename")) { confirm(prompt) }
             } message: { prompt in
                 if prompt == .createPreset {
-                    Text("Cloned from \(currentPresetName.map { "\"\($0)\"" } ?? L("the current preset")) and selected for this deck.", bundle: .module)
+                    Text("A copy of \(currentPresetName.map { "\"\($0)\"" } ?? L("this set")). This deck uses it from now on.", bundle: .module)
                 }
             }
             .navigationDestination(item: $destination.route) { route in
@@ -62,7 +62,7 @@ struct DeckConfigPresentations: ViewModifier {
     }
 
     private var promptTitle: String {
-        destination?[case: \.prompt] == .renamePreset ? L("Rename Preset") : L("Add Preset")
+        destination?[case: \.prompt] == .renamePreset ? L("Rename This Set") : L("New Set")
     }
 
     private func confirm(_ prompt: DeckConfigPrompt) {
@@ -86,7 +86,7 @@ struct DeckConfigAlertActions: View {
             Button(L("Delete"), role: .destructive) { onDelete() }
             Button(L("Cancel"), role: .cancel) {}
         case .discardChanges:
-            Button(L("Discard"), role: .destructive) { onDiscard() }
+            Button(L("Leave Without Saving"), role: .destructive) { onDiscard() }
             Button(L("Cancel"), role: .cancel) {}
         }
     }
@@ -103,12 +103,12 @@ struct DeckConfigAlertMessage: View {
             Text(msg)
         case .deletePresetConfirm:
             if let name = deletingPresetName, let fallback = fallbackPresetName {
-                Text("\"\(name)\" will be removed and decks using it will switch to \"\(fallback)\".", bundle: .module)
+                Text("\"\(name)\" will be gone. The decks that use it change to \"\(fallback)\".", bundle: .module)
             } else {
-                Text("This preset will be removed.", bundle: .module)
+                Text("This set will be gone.", bundle: .module)
             }
         case .discardChanges:
-            Text("You have unsaved changes to this deck's options. Discard them?", bundle: .module)
+            Text("What you changed here will be lost.", bundle: .module)
         }
     }
 }

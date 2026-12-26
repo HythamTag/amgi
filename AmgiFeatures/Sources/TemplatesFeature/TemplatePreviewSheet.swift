@@ -51,7 +51,7 @@ struct TemplatePreviewSheet: View {
     private var content: some View {
         if let errorMessage {
             ContentUnavailableView(
-                L("Template issue"),
+                L("Something Is Missing"),
                 systemImage: "exclamationmark.triangle",
                 description: Text(errorMessage)
             )
@@ -59,7 +59,7 @@ struct TemplatePreviewSheet: View {
             let html = showsBack ? card.backHTML : card.frontHTML
             if html.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 ContentUnavailableView(
-                    L("This card has no content to preview."),
+                    L("There is nothing on this card."),
                     systemImage: "rectangle.slash"
                 )
             } else {

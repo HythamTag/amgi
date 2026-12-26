@@ -11,8 +11,8 @@ public struct WordSpotlightWidget: Widget {
         StaticConfiguration(kind: WordSpotlightStore.widgetKind, provider: WordSpotlightProvider()) { entry in
             WordSpotlightWidgetView(entry: entry)
         }
-        .configurationDisplayName(L("Word Spotlight"))
-        .description(L("A word from your vocabulary cards, refreshed at your chosen interval."))
+        .configurationDisplayName(L("Word of the Day"))
+        .description(L("A word from one of your decks. It changes as often as you like."))
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }
@@ -73,7 +73,7 @@ private struct WordSpotlightWidgetView: View {
                         Text(word.term).amgiFont(.bodyEmphasis).lineLimit(1).minimumScaleFactor(0.8)
                         Text(word.meaning).amgiFont(.caption).foregroundStyle(palette.textSecondary).lineLimit(2)
                     } else {
-                        Text("Word Spotlight", bundle: .module).amgiFont(.bodyEmphasis)
+                        Text("Word of the Day", bundle: .module).amgiFont(.bodyEmphasis)
                         Text("Open Amgi to choose your words.", bundle: .module).amgiFont(.caption).lineLimit(2)
                     }
                 }
@@ -114,7 +114,7 @@ private struct WordSpotlightWidgetView: View {
                 }
                 .privacySensitive()
             } else {
-                Text(entry.hasSource ? "Open Amgi to refresh your words." : "Choose a vocabulary deck in Amgi.", bundle: .module)
+                Text(entry.hasSource ? "Open Amgi for new words." : "Choose a deck in Amgi.", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }

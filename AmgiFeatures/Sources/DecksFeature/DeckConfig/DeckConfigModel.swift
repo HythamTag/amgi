@@ -114,11 +114,11 @@ final class DeckConfigModel {
 
     var alertTitle: String {
         switch currentAlert {
-        case .saveFailed: L("Couldn't save deck options")
+        case .saveFailed: L("The options were not saved")
         case .fsrsError(let title, _): title
-        case .presetError: L("Couldn't change preset")
-        case .deletePresetConfirm: L("Delete \"\(currentPresetName ?? L("this preset"))\"?")
-        case .discardChanges: L("Unsaved changes")
+        case .presetError: L("That didn't work")
+        case .deletePresetConfirm: L("Delete \"\(currentPresetName ?? L("this set"))\"?")
+        case .discardChanges: L("Leave without saving?")
         case nil: ""
         }
     }
@@ -165,7 +165,7 @@ final class DeckConfigModel {
             apply(config: config, context: context)
             isLoading = false
         } catch {
-            loadError = L("Failed to load deck options: \(error.localizedDescription)")
+            loadError = L("The options could not be read: \(error.localizedDescription)")
             isLoading = false
         }
     }

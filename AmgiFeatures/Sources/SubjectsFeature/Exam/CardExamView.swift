@@ -307,7 +307,7 @@ private struct CardExamCheck: View {
             }
         }
         .background(palette.background)
-        .safeAreaInset(edge: .bottom, spacing: 0) { ExamPointsBar(run: run) { showsPoints = true } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { ExamPointsBar(run: run, showsSum: false) { showsPoints = true } }
         .navigationTitle(L("Check Your Answers"))
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

@@ -78,7 +78,7 @@ final class ScreenTourUITests: TourCase {
     func testDetails() {
         launch(.landscapeLeft, .light)
         openDeck("Machine Learning")
-        sheet("a-custom-study", menu: "More", item: "Custom Study…")
+        sheet("a-custom-study", menu: "More", item: "Study More…")
         sheet("c-add-note", menu: "New Card…", item: nil)
 
         open("All Cards")

@@ -35,11 +35,11 @@ public struct ReviewsChart: View {
 
     private func entries(in days: ClosedRange<Int>) -> [ReviewEntry] {
         let types: [(String, KeyPath<ReviewCountsAndTimes.Reviews, Int>, Color)] = [
-            (L("Learn"), \.learn, palette.cardStateNew),
-            (L("Relearn"), \.relearn, palette.cardStateRelearn),
-            (L("Young"), \.young, palette.cardStateLearning),
-            (L("Mature"), \.mature, palette.cardStateMature),
-            (L("Filtered"), \.filtered, palette.textTertiary),
+            (L("New"), \.learn, palette.cardStateNew),
+            (L("Learning Again"), \.relearn, palette.cardStateRelearn),
+            (L("Almost Known"), \.young, palette.cardStateLearning),
+            (L("Known"), \.mature, palette.cardStateMature),
+            (L("Extra Rounds"), \.filtered, palette.textTertiary),
         ]
         var result: [ReviewEntry] = []
         for (day, rev) in reviews.count where days.contains(day) {
@@ -75,10 +75,10 @@ public struct ReviewsChart: View {
             contentInsets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Reviews", bundle: .module).amgiFont(.bodyEmphasis)
+                ChartHead(title: L("Cards a Day"), about: L("How many cards you answered, and how well you knew them before."))
 
                 if entries.isEmpty {
-                    Text("No review data", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
+                    Text("Nothing here yet", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
                 } else {
                     Chart(entries) { entry in
                         BarMark(
@@ -90,11 +90,11 @@ public struct ReviewsChart: View {
                         .accessibilityValue(ChartSpeech.count(entry.count, .review))
                     }
                     .chartForegroundStyleScale([
-                        L("Learn"): palette.cardStateNew,
-                        L("Relearn"): palette.cardStateRelearn,
-                        L("Young"): palette.cardStateLearning,
-                        L("Mature"): palette.cardStateMature,
-                        L("Filtered"): palette.textTertiary,
+                        L("New"): palette.cardStateNew,
+                        L("Learning Again"): palette.cardStateRelearn,
+                        L("Almost Known"): palette.cardStateLearning,
+                        L("Known"): palette.cardStateMature,
+                        L("Extra Rounds"): palette.textTertiary,
                     ])
                     .chartXScale(domain: days.dayChartDomain)
                     .chartXAxis {
@@ -108,7 +108,7 @@ public struct ReviewsChart: View {
 
                 HStack(spacing: 16) {
                     footerItem(L("Total"), value: "\(totalReviews(entries))")
-                    footerItem(L("Avg/day"), value: String(format: "%.1f", avgPerDay(entries)))
+                    footerItem(L("A Day"), value: String(format: "%.1f", avgPerDay(entries)))
                 }
             }
         }

@@ -74,7 +74,7 @@ private extension RenameDeckSheet {
             store.apply(changes)
             onDone()
         } catch {
-            errorMessage = L("Failed to rename deck: \(error.localizedDescription)")
+            errorMessage = L("The name was not changed: \(error.localizedDescription)")
         }
         isSaving = false
     }

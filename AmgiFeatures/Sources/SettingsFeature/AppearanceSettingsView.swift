@@ -50,7 +50,7 @@ struct AppearanceSettingsView: View {
                     Text("Serif", bundle: .module).tag(AppFont.serif.rawValue)
                 }
             } footer: {
-                Text(L("Changes the font used throughout the app. Card-template content and hero numbers stay in their own typeface."))
+                Text(L("For the words of the app. Your cards keep their own font."))
             }
         }
         .navigationTitle(L("Appearance"))

@@ -42,8 +42,8 @@ struct MediumWidgetView: View {
             // Right: category breakdown + done today
             VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
                 CountLegendRow(color: palette.cardStateNew, label: L("New"), count: snapshot.newCount)
-                CountLegendRow(color: palette.cardStateLearning, label: L("Learn"), count: snapshot.learnCount)
-                CountLegendRow(color: palette.cardStateReview, label: L("Review"), count: snapshot.reviewCount)
+                CountLegendRow(color: palette.cardStateLearning, label: L("Learning"), count: snapshot.learnCount)
+                CountLegendRow(color: palette.cardStateReview, label: L("To Repeat"), count: snapshot.reviewCount)
 
                 Rectangle()
                     .fill(palette.separator)

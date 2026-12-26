@@ -47,52 +47,6 @@
         }
       }
     },
-    "%lld masks" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld mask"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld masks"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 個のマスク"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "마스크 %lld개"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个遮罩"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 個遮罩"
-          }
-        }
-      }
-    },
     "%lld of %lld items couldn't be deleted: %@" : {
       "localizations" : {
         "ja" : {
@@ -201,34 +155,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增"
-          }
-        }
-      }
-    },
-    "Add at least one mask before saving." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存する前にマスクを 1 つ以上追加してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "저장하기 전에 마스크를 하나 이상 추가하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请至少添加一个遮罩后再保存。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請至少新增一個遮罩後再儲存。"
           }
         }
       }
@@ -821,34 +747,6 @@
         }
       }
     },
-    "Clear flag" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フラグを解除"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "깃발 지우기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除旗标"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除旗標"
-          }
-        }
-      }
-    },
     "Clear Unused Tags" : {
       "localizations" : {
         "ja" : {
@@ -929,34 +827,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法檢查重複項"
-          }
-        }
-      }
-    },
-    "Couldn't update tags" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タグを更新できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "태그를 업데이트할 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法更新标签"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法更新標籤"
           }
         }
       }
@@ -1297,34 +1167,6 @@
         }
       }
     },
-    "Edit text" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テキストを編集"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "텍스트 편집"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "编辑文本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編輯文字"
-          }
-        }
-      }
-    },
     "Ellipse" : {
       "localizations" : {
         "ja" : {
@@ -1349,34 +1191,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "橢圓"
-          }
-        }
-      }
-    },
-    "Enter prompt text" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プロンプトのテキストを入力"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "프롬프트 텍스트 입력"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "输入提示文本"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輸入提示文字"
           }
         }
       }
@@ -2109,34 +1923,6 @@
         }
       }
     },
-    "No masks yet" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "マスクはまだありません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "아직 마스크가 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还没有遮罩"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有遮罩"
-          }
-        }
-      }
-    },
     "No other fields" : {
       "localizations" : {
         "ja" : {
@@ -2357,34 +2143,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "多邊形"
-          }
-        }
-      }
-    },
-    "Prompt" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プロンプト"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "프롬프트"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "提示"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "提示"
           }
         }
       }
@@ -2809,34 +2567,6 @@
         }
       }
     },
-    "Search Failed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検索に失敗しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "검색 실패"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索失败"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜尋失敗"
-          }
-        }
-      }
-    },
     "Select" : {
       "localizations" : {
         "ja" : {
@@ -2865,34 +2595,6 @@
         }
       }
     },
-    "Some changes didn't apply" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一部の変更が適用されませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "일부 변경 사항이 적용되지 않았습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分更改未能应用"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分更改未能應用"
-          }
-        }
-      }
-    },
     "Sort By" : {
       "localizations" : {
         "ja" : {
@@ -2917,34 +2619,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "排序方式"
-          }
-        }
-      }
-    },
-    "Space-separated" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スペース区切り"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "공백으로 구분"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以空格分隔"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以空格分隔"
           }
         }
       }
@@ -3033,34 +2707,6 @@
         }
       }
     },
-    "Tap and drag to draw a mask. Drag handles to resize." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タップしてドラッグするとマスクを描けます。ハンドルをドラッグするとサイズを変更できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "탭하고 드래그해서 마스크를 그리세요. 핸들을 드래그하면 크기를 조절할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点按并拖动以绘制遮罩。拖动控制点可调整大小。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點按並拖動以繪製遮罩。拖動控制點可調整大小。"
-          }
-        }
-      }
-    },
     "Text" : {
       "localizations" : {
         "ja" : {
@@ -3089,34 +2735,6 @@
         }
       }
     },
-    "Text color" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "テキストの色"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "텍스트 색상"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文本颜色"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文字顏色"
-          }
-        }
-      }
-    },
     "The new name applies to every note with this tag." : {
       "localizations" : {
         "ja" : {
@@ -3141,34 +2759,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新名稱會套用到所有帶此標籤的筆記。"
-          }
-        }
-      }
-    },
-    "Treat input as regular expression" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "入力を正規表現として扱う"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "입력을 정규식으로 처리"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "将输入视为正则表达式"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "將輸入視為正規表示式"
           }
         }
       }
@@ -3365,34 +2955,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "黃色"
-          }
-        }
-      }
-    },
-    "Their cards and review history are deleted too." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "カードと復習履歴も削除されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "카드와 복습 기록도 삭제됩니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "其卡片和复习记录也会被删除。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "其卡片和複習記錄也會被刪除。"
           }
         }
       }
@@ -3719,34 +3281,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "標記"
-          }
-        }
-      }
-    },
-    "Remove Mark" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "マークを外す"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "표시 제거"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除标记"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除標記"
           }
         }
       }
@@ -4199,34 +3733,6 @@
         }
       }
     },
-    "See Through Masks" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "マスクを透かす"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "마스크 투명하게 보기"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "半透明遮罩"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "半透明遮罩"
-          }
-        }
-      }
-    },
     "Align" : {
       "localizations" : {
         "ja" : {
@@ -4402,6 +3908,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld cards are still open."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld hidden parts" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hidden part"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hidden parts"
                 }
               }
             }

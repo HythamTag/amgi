@@ -51,6 +51,8 @@ struct PointsControl: View {
 /// One question after the other, with its points, below the answers.
 struct ExamPointsBar: View {
     let run: ExamRun
+    /// Not where the sum stands on the page already.
+    var showsSum = true
     let onList: () -> Void
 
     @Environment(\.palette) private var palette
@@ -84,10 +86,12 @@ struct ExamPointsBar: View {
                 Button(L("Add a Question"), systemImage: "plus") { run.addQuestion() }
                     .buttonStyle(.bordered)
             }
-            Text("\(run.exam.got.points) of \(run.exam.points.points) points", bundle: .module)
-                .amgiFont(.bodyEmphasis, .monospacedDigits)
-                .foregroundStyle(palette.textPrimary)
-                .fixedSize()
+            if showsSum {
+                Text("\(run.exam.got.points) of \(run.exam.points.points) points", bundle: .module)
+                    .amgiFont(.bodyEmphasis, .monospacedDigits)
+                    .foregroundStyle(palette.textPrimary)
+                    .fixedSize()
+            }
         }
         .padding(.horizontal, AmgiSpacing.lg)
         .padding(.vertical, AmgiSpacing.sm)

@@ -201,7 +201,7 @@ final class WordSpotlightSettingsModel {
             }
             if await controller.save(preferences, profileID: profileID) {
                 savedPreferences = preferences
-                sourceStatus = L("Source saved")
+                sourceStatus = L("Saved")
             } else if let message = controller.error {
                 failure = Failure(message: message, retry: .source)
             }

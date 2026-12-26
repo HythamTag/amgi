@@ -29,7 +29,7 @@ public struct StreakCard: View {
             HStack(spacing: AmgiSpacing.lg) {
                 flameDisc
                 VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                    Text("Streak", bundle: .module)
+                    Text("Days in a Row", bundle: .module)
                         .amgiFont(.captionBold)
                         .foregroundStyle(palette.textSecondary)
                     Text(streakLabel)
@@ -44,7 +44,7 @@ public struct StreakCard: View {
                 Spacer(minLength: 0)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L("Review streak"))
+            .accessibilityLabel(L("Days in a row"))
             .accessibilityValue(accessibilityValue)
         }
     }
@@ -70,7 +70,7 @@ public struct StreakCard: View {
 
     private var streakLabel: String {
         switch streak {
-        case 0: L("No streak")
+        case 0: L("None yet")
         case 1: L("1 day")
         default: L("\(streak) days")
         }
@@ -79,14 +79,14 @@ public struct StreakCard: View {
     private var comparisonLabel: String? {
         guard let comparison else { return nil }
         guard streak > 0 || comparison != 0 else {
-            return L("Review today to start one")
+            return L("Study today and it starts")
         }
         return switch comparison {
-        case 1: L("1 day ahead of last month")
-        case let n where n > 1: L("\(n) days ahead of last month")
-        case -1: L("1 day behind last month")
-        case let n where n < -1: L("\(-n) days behind last month")
-        default: L("Level with last month")
+        case 1: L("1 more than last month")
+        case let n where n > 1: L("\(n) more than last month")
+        case -1: L("1 less than last month")
+        case let n where n < -1: L("\(-n) less than last month")
+        default: L("The same as last month")
         }
     }
 

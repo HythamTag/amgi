@@ -61,18 +61,18 @@ struct AccountsSettingsView: View {
             isPresented: Binding($destination.confirmDelete),
             presenting: pendingDelete
         ) { account in
-            Button(L("Delete profile only"), role: .destructive) {
+            Button(L("Delete Only the Profile"), role: .destructive) {
                 attemptDelete(account, deleteFiles: false)
             }
-            Button(L("Delete profile and files"), role: .destructive) {
+            Button(L("Delete the Profile and Its Files"), role: .destructive) {
                 attemptDelete(account, deleteFiles: true)
             }
             Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
-            Text("The files are its cards, pictures, sounds and reviews. If you delete only the profile, they stay on this device and come back when you add the profile again.", bundle: .module)
+            Text("The files are its cards, pictures, sounds and your answers. If you delete only the profile, they stay on this device and come back when you add the profile again.", bundle: .module)
         }
         .alert(
-            L("Couldn't delete profile"),
+            L("The profile was not deleted"),
             isPresented: Binding($destination.deleteFailed)
         ) {
             Button(L("OK"), role: .cancel) {}
@@ -129,14 +129,14 @@ struct AccountsSettingsView: View {
             } label: {
                 HStack(spacing: AmgiSpacing.md) {
                     SettingsIconTile(systemImage: "plus", tone: .accent)
-                    Text("New profile", bundle: .module)
+                    Text("New Profile", bundle: .module)
                         .amgiFont(.body)
                         .foregroundStyle(palette.textPrimary)
                 }
             }
             .listRowBackground(palette.surfaceElevated)
         } footer: {
-            Text("Each profile has its own cards, reviews and sync account. Switching applies immediately.", bundle: .module)
+            Text("Each profile has its own cards and answers. Tap one to change to it.", bundle: .module)
                 .amgiFont(.caption)
                 .foregroundStyle(palette.textSecondary)
         }
@@ -147,7 +147,7 @@ struct AccountsSettingsView: View {
             SettingsPage {
                 Section {
                     TextField(
-                        L("Profile name"),
+                        L("Name"),
                         text: newName,
                         prompt: Text("e.g. Korean", bundle: .module).foregroundStyle(palette.textTertiary)
                     )
@@ -163,7 +163,7 @@ struct AccountsSettingsView: View {
                     if let addError { Text(addError).foregroundStyle(palette.danger) }
                 }
             }
-            .navigationTitle(L("New profile"))
+            .navigationTitle(L("New Profile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

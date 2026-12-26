@@ -42,15 +42,15 @@ final class WordSpotlightUITests: XCTestCase {
         let done = app.buttons["wordSpotlight.dismiss"]
         XCTAssertTrue(done.exists)
         done.tap()
-        XCTAssertTrue(app.navigationBars["Word Spotlight"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Word of the Day"].waitForNonExistence(timeout: 5))
     }
 
     func testForeignProfileWordLinkShowsUnavailableState() {
         let app = launchApp()
         let foreignProfile = UUID().uuidString
         app.open(URL(string: "amgi://word?profile=\(foreignProfile)&note=42")!)
-        XCTAssertTrue(app.staticTexts["Word unavailable"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["Next word"].exists)
+        XCTAssertTrue(app.staticTexts["This Word Is Gone"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Next Word"].exists)
         XCTAssertTrue(app.buttons["wordSpotlight.dismiss"].exists)
     }
 

@@ -58,7 +58,7 @@ final class MediaCheckModel {
         do {
             try await client.trashMediaFiles(filenames)
             currentResult = try await client.checkMedia()
-            actionMessage = L("Files moved to trash")
+            actionMessage = L("The files are in the trash.")
             actionFailed = false
         } catch {
             actionMessage = error.localizedDescription
@@ -80,7 +80,7 @@ final class MediaCheckModel {
         do {
             try await client.emptyTrash()
             currentResult = try await client.checkMedia()
-            actionMessage = L("Trash emptied")
+            actionMessage = L("The files are deleted.")
             actionFailed = false
         } catch {
             actionMessage = error.localizedDescription
@@ -102,7 +102,7 @@ final class MediaCheckModel {
         do {
             try await client.restoreTrash()
             currentResult = try await client.checkMedia()
-            actionMessage = L("Trash restored")
+            actionMessage = L("The files are back.")
             actionFailed = false
         } catch {
             actionMessage = error.localizedDescription

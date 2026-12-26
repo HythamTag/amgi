@@ -43,11 +43,11 @@ package struct OnboardingView: View {
                 .font(.system(size: 64))
                 .foregroundStyle(palette.accent)
 
-            Text("Stay in sync", bundle: .module)
+            Text("The Same Cards Everywhere", bundle: .module)
                 .amgiFont(.displayHero)
                 .foregroundStyle(palette.textPrimary)
 
-            Text("Study offline or use a compatible server you’re authorized to access.", bundle: .module)
+            Text("Use Amgi on this device only, or with a sync server of your own.", bundle: .module)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
                 .amgiFont(.body)
@@ -56,7 +56,7 @@ package struct OnboardingView: View {
             VStack(spacing: AmgiSpacing.md) {
                 if showServerSetup {
                     VStack(spacing: AmgiSpacing.md) {
-                        TextField(L("Server URL"), text: $serverURL)
+                        TextField(L("Address of the Server"), text: $serverURL)
                             .textFieldStyle(.roundedBorder)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
@@ -86,7 +86,7 @@ package struct OnboardingView: View {
                         Button {
                             withAnimation(AmgiMotion.standard) { showServerSetup = true }
                         } label: {
-                            Label(L("Custom Server"), systemImage: "server.rack")
+                            Label(L("My Own Server"), systemImage: "server.rack")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(AmgiPrimaryButtonStyle())
@@ -95,7 +95,7 @@ package struct OnboardingView: View {
                             $syncMode.withLock { $0 = .local }
                             $onboardingCompleted.withLock { $0 = true }
                         } label: {
-                            Label(L("Use Locally"), systemImage: "iphone")
+                            Label(L("Only This Device"), systemImage: "iphone")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(AmgiSecondaryButtonStyle())
@@ -106,7 +106,7 @@ package struct OnboardingView: View {
             .frame(maxWidth: 480)
             .padding(.horizontal, AmgiSpacing.xxl)
 
-            Text("You can change this anytime in sync settings", bundle: .module)
+            Text("You can change this at any time in the settings.", bundle: .module)
                 .amgiFont(.micro)
                 .foregroundStyle(palette.textTertiary)
 

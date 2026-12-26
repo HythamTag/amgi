@@ -64,11 +64,11 @@ final class FsrsSimulatorModel {
                 let memorized = result.accumulatedKnowledge.last ?? 0
                 let days = max(result.dailyReviewCount.count, 1)
                 summary = [
-                    (L("Total new"), "\(totalNew)"),
-                    (L("Total reviews"), "\(totalReview)"),
-                    (L("Avg reviews/day"), String(format: "%.1f", Double(totalReview) / Double(days))),
-                    (L("Total time (s)"), String(format: "%.1f", Double(totalTime))),
-                    (L("Memorized (end)"), String(format: "%.1f", Double(memorized)))
+                    (L("New cards"), "\(totalNew)"),
+                    (L("Cards to repeat"), "\(totalReview)"),
+                    (L("Cards to repeat a day"), String(format: "%.1f", Double(totalReview) / Double(days))),
+                    (L("Study time"), Self.hours(Double(totalTime))),
+                    (L("Cards you know at the end"), String(Int(memorized.rounded())))
                 ]
                 workloadRows = []
             case .workload:
@@ -79,15 +79,20 @@ final class FsrsSimulatorModel {
                     let cost = result.cost[retention] ?? 0
                     let count = result.reviewCount[retention] ?? 0
                     return (
-                        "\(retention)%",
-                        L("cost \(String(format: "%.2f", Double(cost))) · reviews \(Int(count))")
+                        L("\(retention) of 100 right"),
+                        "\(Self.hours(Double(cost))), \(L("\(Int(count)) answers"))"
                     )
                 }
-                summary = [(L("Points"), "\(workloadRows.count)")]
+                summary = []
             }
         } catch {
             guard generation == self.generation else { return }
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// The engine counts in seconds.
+    private static func hours(_ seconds: Double) -> String {
+        Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated, maximumUnitCount: 1))
     }
 }

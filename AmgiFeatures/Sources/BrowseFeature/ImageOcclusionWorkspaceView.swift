@@ -21,7 +21,7 @@ private enum IOMaskFillOption: CaseIterable {
 
     var label: String {
         switch self {
-        case .default: return L("Default")
+        case .default: return L("As Before")
         case .yellow:  return L("Yellow")
         case .red:     return L("Red")
         case .blue:    return L("Blue")
@@ -215,20 +215,20 @@ private struct IOTextEditorSheet: View {
     let onCancel: () -> Void
 
     private var title: String {
-        if case .insert = draft.target { return L("Prompt") }
-        return L("Edit text")
+        if case .insert = draft.target { return L("Words on the Picture") }
+        return L("Words on the Picture")
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section(L("Prompt")) {
-                    TextField(L("Enter prompt text"), text: $draft.text, axis: .vertical)
+                Section(L("Words")) {
+                    TextField(L("What should stand there?"), text: $draft.text, axis: .vertical)
                         .lineLimit(3...6)
                 }
 
-                Section(L("Text color")) {
-                    ColorPicker(L("Custom"), selection: $draft.color, supportsOpacity: true)
+                Section(L("Colour")) {
+                    ColorPicker(L("Another Colour"), selection: $draft.color, supportsOpacity: true)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -260,13 +260,13 @@ private struct IOFillEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(L("Custom")) {
-                    ColorPicker(L("Custom"), selection: $draft.color, supportsOpacity: true)
+                Section(L("Another Colour")) {
+                    ColorPicker(L("Another Colour"), selection: $draft.color, supportsOpacity: true)
                 }
             }
             .scrollContentBackground(.hidden)
             .background(palette.background)
-            .navigationTitle(L("Custom"))
+            .navigationTitle(L("Another Colour"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -274,7 +274,7 @@ private struct IOFillEditorSheet: View {
                         .amgiToolbarTextButton(tone: .neutral)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button(L("Default")) { onDefault() }
+                    Button(L("As Before")) { onDefault() }
                         .amgiToolbarTextButton(tone: .neutral)
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -356,8 +356,8 @@ private struct IOToolPalette: View, Equatable {
                     Button(option.label) { onApplyFill(option.hex) }
                 }
                 Divider()
-                Button(L("Custom")) { onCustomFill() }
-                Button(L("Default")) { onApplyFill(nil) }
+                Button(L("Another Colour")) { onCustomFill() }
+                Button(L("As Before")) { onApplyFill(nil) }
             } label: {
                 IOPaletteChip(title: L("Fill"), systemImage: "paintpalette", isSelected: false)
             }
@@ -433,7 +433,7 @@ private struct IOEditingToolbar: View, Equatable {
                     .disabled(!hasMasks)
 
                 IOToolbarIconButton(
-                    title: L("See Through Masks"),
+                    title: L("See Through"),
                     systemImage: showsTranslucentMasks ? "circle.lefthalf.filled" : "circle",
                     action: onToggleTranslucency
                 )

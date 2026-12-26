@@ -102,20 +102,19 @@ struct SyncSheetContent: View {
                 // Users who think the sync needs this sheet sit and watch it.
                 Text("You can close this \u{2014} syncing continues.", bundle: .module)
             }
-        case .success(let summary):
-            ContentUnavailableView {
-                Label(L("Sync Complete"), systemImage: "checkmark.circle")
-            } description: {
-                VStack(spacing: AmgiSpacing.xs) { counts(summary) }
-            }
+        case .success:
+            ContentUnavailableView(
+                L("All Synced"), systemImage: "checkmark.circle",
+                description: Text("This device and the server have the same cards now.", bundle: .module)
+            )
         case .error(let message):
             ContentUnavailableView {
-                Label(L("Sync Failed"), systemImage: "exclamationmark.triangle")
+                Label(L("That didn't work"), systemImage: "exclamationmark.triangle")
             } description: {
                 Text(message)
                     .textSelection(.enabled)
             } actions: {
-                Button(L("Retry")) { onStartSync() }
+                Button(L("Try Again")) { onStartSync() }
                     .buttonStyle(.amgiProminent)
             }
         case .needsFullSync(let requirement):
@@ -137,15 +136,6 @@ struct SyncSheetContent: View {
                     .buttonStyle(.amgiProminent)
             }
         }
-    }
-
-    @ViewBuilder
-    private func counts(_ summary: SyncSummary) -> some View {
-        if summary.cardsPulled > 0 { Text("\u{2193} \(summary.cardsPulled) cards received", bundle: .module) }
-        if summary.cardsPushed > 0 { Text("\u{2191} \(summary.cardsPushed) cards sent", bundle: .module) }
-        if summary.notesPulled > 0 { Text("\u{2193} \(summary.notesPulled) cards received", bundle: .module) }
-        if summary.notesPushed > 0 { Text("\u{2191} \(summary.notesPushed) cards sent", bundle: .module) }
-        if summary == SyncSummary() { Text("Everything up to date", bundle: .module) }
     }
 
     // MARK: - Full sync
@@ -189,9 +179,9 @@ struct SyncSheetContent: View {
     private func warning(before choice: SyncDirection) -> String {
         switch choice {
         case .download:
-            return L("The cards on this device are replaced by those on the server. Cards and reviews that are only on this device will be lost.")
+            return L("The cards on this device are replaced by those on the server. Cards and answers that are only on this device will be lost.")
         case .upload:
-            return L("The cards on the server are replaced by those on this device. Cards and reviews that are only on the server will be lost.")
+            return L("The cards on the server are replaced by those on this device. Cards and answers that are only on the server will be lost.")
         }
     }
 

@@ -81,34 +81,6 @@
     "%lld/%lld" : {
       "shouldTranslate" : false
     },
-    "Accuracy: %lld%%" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正答率: %lld%%"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "정확도: %lld%%"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正确率：%lld%%"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正確率：%lld%%"
-          }
-        }
-      }
-    },
     "Again" : {
       "localizations" : {
         "ja" : {
@@ -277,34 +249,6 @@
         }
       }
     },
-    "Cards related to the ones you studied are kept for tomorrow." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "学習したカードに関連するカードは明日に回されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "학습한 카드와 관련된 카드는 내일로 미뤄집니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "与已学卡片相关的卡片会留到明天。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "與已學卡片相關的卡片會留到明天。"
-          }
-        }
-      }
-    },
     "Close" : {
       "localizations" : {
         "ja" : {
@@ -357,90 +301,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恭喜！"
-          }
-        }
-      }
-    },
-    "Couldn't save that review" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この復習を保存できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 복습을 저장할 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法保存此次复习"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法儲存此次複習"
-          }
-        }
-      }
-    },
-    "Couldn't Start Reviewing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "復習を開始できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "복습을 시작할 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法开始复习"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法開始複習"
-          }
-        }
-      }
-    },
-    "Couldn't update the session" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "セッションを更新できませんでした"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "세션을 업데이트할 수 없습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法更新学习会话"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法更新學習會話"
           }
         }
       }
@@ -893,34 +753,6 @@
         }
       }
     },
-    "The next learning card is due in %@." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "次の学習カードは %@ 後です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다음 학습 카드는 %@ 후에 나옵니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下一张学习中的卡片将在 %@ 后到期。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "下一張學習中的卡片將在 %@ 後到期。"
-          }
-        }
-      }
-    },
     "Time: %@" : {
       "localizations" : {
         "ja" : {
@@ -945,34 +777,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用時：%@"
-          }
-        }
-      }
-    },
-    "Today's limit is reached. Custom Study on the deck's page shows more cards." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日の上限に達しました。デッキのページの「カスタム学習」でさらに学習できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "오늘 한도에 도달했습니다. 덱 페이지의 사용자 지정 학습에서 더 학습할 수 있습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已达到今天的上限。可在牌组页面的“自定义学习”中学习更多卡片。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已達到今天的上限。可在牌組頁面的「自訂學習」中學習更多卡片。"
           }
         }
       }
@@ -1057,52 +861,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "復原"
-          }
-        }
-      }
-    },
-    "You've reviewed %lld cards" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You've reviewed %lld card"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "You've reviewed %lld cards"
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 枚のカードを復習しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "카드 %lld장을 복습했습니다"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你已复习 %lld 张卡片"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你已複習 %lld 張卡片"
           }
         }
       }
@@ -1312,6 +1070,28 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld cards"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You answered %lld cards" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You answered %lld card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You answered %lld cards"
                 }
               }
             }

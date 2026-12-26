@@ -3,6 +3,7 @@
 //  ReviewFeature
 //
 
+import AppShared
 import AnkiKit
 import PencilKit
 import SwiftUI
@@ -24,9 +25,7 @@ struct EarlierAnswersPanel: View {
             HStack {
                 Text("My Earlier Answers", bundle: .module).amgiFont(.bodyEmphasis).foregroundStyle(palette.textPrimary)
                 Spacer()
-                Button(L("Close"), systemImage: "xmark", action: onClose)
-                    .labelStyle(.iconOnly)
-                    .frame(minWidth: 44, minHeight: 44)
+                PanelCloseButton(L("Close"), action: onClose)
                     .accessibilityIdentifier("review.earlier.close")
             }
             .padding(.leading, AmgiSpacing.lg)

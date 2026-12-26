@@ -43,7 +43,7 @@ struct ImageOcclusionMaskSummaryCard: View {
             .allowsHitTesting(false)
 
             HStack(spacing: 12) {
-                Text(masks.isEmpty ? "No masks yet" : "\(masks.count) masks", bundle: .module)
+                Text(masks.isEmpty ? "Nothing hidden yet" : "\(masks.count) hidden parts", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import SwiftUI
 import Theme
 import UI
@@ -58,9 +59,7 @@ struct FoundBar: View {
             }
             .disabled(found.hits.count < 2)
             .frame(width: 44, height: 44)
-            Button(L("Close"), systemImage: "xmark") { model.setFound(nil) }
-                .foregroundStyle(palette.textSecondary)
-                .frame(width: 44, height: 44)
+            PanelCloseButton(L("Close")) { model.setFound(nil) }
                 .accessibilityIdentifier("found.close")
         }
         .labelStyle(.iconOnly)

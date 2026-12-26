@@ -73,7 +73,7 @@ struct EmptyCardsView: View {
             try await model.loadEmptyCards()
         } catch {
             destination = .error(.init(
-                title: L("Couldn't load empty cards"),
+                title: L("That didn't work"),
                 message: error.localizedDescription
             ))
         }
@@ -85,7 +85,7 @@ struct EmptyCardsView: View {
             destination = .deleted
         } catch {
             destination = .error(.init(
-                title: L("Couldn't delete empty cards"),
+                title: L("The cards were not deleted"),
                 message: error.localizedDescription
             ))
         }
@@ -145,7 +145,7 @@ private struct EmptyCardsPrompts: ViewModifier {
             ) {
                 Button(L("OK"), role: .cancel) {}
             } message: {
-                Text(failure?.message ?? L("An unknown error occurred."))
+                Text(failure?.message ?? L("Please try it once more."))
             }
     }
 }
@@ -205,7 +205,7 @@ struct EmptyCardsContent: View {
             .listRowBackground(palette.surfaceElevated)
 
             if !model.report.isEmpty {
-                DisclosureGroup(L("Report")) {
+                DisclosureGroup(L("Details")) {
                     Text(model.report)
                         .amgiFont(.caption)
                         .foregroundStyle(palette.textSecondary)

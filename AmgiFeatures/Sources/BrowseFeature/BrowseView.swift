@@ -201,7 +201,7 @@ package struct BrowseView: View {
 extension NoteSortOrder {
     var title: String {
         switch self {
-        case .created: L("As Added")
+        case .created: L("In Order")
         case .modified: L("Last Changed")
         case .sortField: L("Question, A to Z")
         case .due: L("Comes Back First")
@@ -267,7 +267,7 @@ struct BrowseList: View {
     /// Mail's shape: one swipe sets the flag, another takes it off.
     private func flagButton(_ id: NoteID) -> some View {
         let isFlagged = model.flags[id] != nil
-        return Button(isFlagged ? L("Clear flag") : L("Flag"), systemImage: isFlagged ? "flag.slash" : "flag") {
+        return Button(isFlagged ? L("No Mark") : L("Mark"), systemImage: isFlagged ? "flag.slash" : "flag") {
             Task { await model.perform(.cards(.flag(isFlagged ? 0 : 1)), on: [id]) }
         }
         .tint(palette.warning)
@@ -280,7 +280,7 @@ struct BrowseList: View {
                 ProgressView()
             } else if model.searchFailed {
                 ContentUnavailableView {
-                    Label(L("Search Failed"), systemImage: "exclamationmark.triangle")
+                    Label(L("That didn't work"), systemImage: "exclamationmark.triangle")
                 } description: {
                     Text("Your cards couldn't be searched.", bundle: .module)
                 } actions: {
@@ -298,7 +298,7 @@ struct BrowseList: View {
                 ContentUnavailableView {
                     Label(L("No Cards Yet"), systemImage: "note.text")
                 } description: {
-                    Text("Cards you add or import appear here.", bundle: .module)
+                    Text("The cards you make or open from a file are here.", bundle: .module)
                 } actions: {
                     Button(L("New Card…")) { present(.addNote) }
                 }
@@ -392,7 +392,7 @@ struct CardMarks: View {
             if isMarked {
                 Image(systemName: "star.fill")
                     .foregroundStyle(palette.accent)
-                    .accessibilityLabel(L("Marked"))
+                    .accessibilityLabel(L("Has a star"))
             }
             if let flag = model.flags[id] {
                 Image(systemName: CardFlag.symbol(flag))

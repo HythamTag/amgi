@@ -140,9 +140,9 @@ package struct LibraryView<AllCards: View, Stats: View>: View {
             ContentUnavailableView {
                 Label(L("No Decks Yet"), systemImage: "rectangle.stack")
             } description: {
-                Text("Import a deck file, or make your own deck and add cards to it.", bundle: .module)
+                Text("Open a deck file, or make your own deck and add cards to it.", bundle: .module)
             } actions: {
-                Button(L("Import Deck…"), action: onImport).buttonStyle(.amgiProminent)
+                Button(L("Open a Deck File…"), action: onImport).buttonStyle(.amgiProminent)
                 Button(L("New Deck…")) { isCreating = true }
             }
         case .loaded:
@@ -170,7 +170,7 @@ package struct LibraryView<AllCards: View, Stats: View>: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button(L("New Deck…"), systemImage: "plus.rectangle.on.rectangle") { isCreating = true }
-                Button(L("Import Deck…"), systemImage: "square.and.arrow.down", action: onImport)
+                Button(L("Open a Deck File…"), systemImage: "square.and.arrow.down", action: onImport)
             } label: {
                 Label(L("Add"), systemImage: "plus")
             }

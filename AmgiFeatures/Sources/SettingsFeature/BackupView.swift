@@ -74,7 +74,7 @@ struct BackupView: View {
             } label: {
                 HStack(spacing: AmgiSpacing.md) {
                     SettingsIconTile(systemImage: "externaldrive.badge.plus", tone: .accent)
-                    Text(isCreating ? "Creating backup…" : "Create backup now", bundle: .module)
+                    Text(isCreating ? "Making a backup…" : "Make a Backup Now", bundle: .module)
                         .amgiFont(.body)
                         .foregroundStyle(palette.textPrimary)
                     Spacer(minLength: AmgiSpacing.sm)
@@ -84,7 +84,7 @@ struct BackupView: View {
             .disabled(isCreating)
             .listRowBackground(palette.surfaceElevated)
         } footer: {
-            Text("Backups live in this device's Documents folder for the current profile. Use Share to copy a backup to Files, iCloud Drive, or another device.", bundle: .module)
+            Text("A backup stays on this device until you delete the app. Share it to keep a copy somewhere else.", bundle: .module)
                 .amgiFont(.caption)
                 .foregroundStyle(palette.textSecondary)
         }
@@ -92,7 +92,7 @@ struct BackupView: View {
 
     private var emptySection: some View {
         Section {
-            Text("No backups yet. Use “Create backup now” above to make one.", bundle: .module)
+            Text("No backups yet", bundle: .module)
                 .amgiFont(.body)
                 .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -115,7 +115,7 @@ struct BackupView: View {
                     }
             }
         } header: {
-            Text(L("Available backups"))
+            Text(L("Your Backups"))
         }
     }
 
@@ -166,7 +166,7 @@ private extension BackupView {
                 throw NSError(
                     domain: "BackupView",
                     code: -1,
-                    userInfo: [NSLocalizedDescriptionKey: L("Cannot access backup directory.")]
+                    userInfo: [NSLocalizedDescriptionKey: L("The folder of the backups could not be opened.")]
                 )
             }
             let formatter = DateFormatter()
@@ -263,7 +263,7 @@ private struct BackupAlerts: ViewModifier {
             } message: {
                 Text(successMessage ?? "")
             }
-            .alert(L("Couldn't create backup"), isPresented: Binding($destination.failure)) {
+            .alert(L("No backup was made"), isPresented: Binding($destination.failure)) {
                 Button(L("OK"), role: .cancel) {}
             } message: {
                 Text(failureMessage ?? "")

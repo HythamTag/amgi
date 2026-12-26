@@ -30,3 +30,20 @@ For files under `AmgiUI/Sources/UI`, prefix the relative path with `UI/`.
   After a file move, update the path. Check the match count.
   Reduce or remove allowances when you correct violations.
   Correct new violations instead of increasing the count.
+
+## How the app looks and speaks
+
+These rules came from people using the app. Keep them when you add a screen.
+
+- **One way around.** The side menu is the only navigation. No second list
+  beside it, no tab bar, and nothing that is offered in two places.
+- **Closing.** What fills the screen has its X at the top left, before the
+  name. A panel beside or above a page uses `PanelCloseButton` at the right end
+  of its bar. "Done" is on the right, "Cancel" on the left.
+- **Paper, not boxes.** Titles of pages and shelves are serif, real covers and
+  real pages are the pictures, colour comes from the folder.
+- **Our own pen bar.** `.penBar(tools, isShown:)`; never Apple's tool picker.
+- **Plain words.** No words of the engine on a screen: say "comes again", not
+  "due"; "answers", not "reviews"; "times" or "breaks", not "intervals". An
+  error says what did not happen and what to do next.
+- **Never change the person's PDF.** Writing is stored beside it.

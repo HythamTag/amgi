@@ -216,11 +216,11 @@ private struct CardSlidePanel: View {
                     .accessibilityIdentifier("slide.open")
             }
             if isShown, model.subject != nil { menu }
-            Button(L("Close"), systemImage: "xmark", action: onClose)
-                .labelStyle(.iconOnly)
+            PanelCloseButton(L("Close"), action: onClose)
         }
         .frame(minHeight: 44)
-        .padding(.horizontal, AmgiSpacing.lg)
+        .padding(.leading, AmgiSpacing.lg)
+        .padding(.trailing, AmgiSpacing.sm)
         .background(palette.surface)
     }
 
@@ -261,13 +261,35 @@ private struct CardSlidePanel: View {
 
     // MARK: Content
 
+    /// The slide lies there with its face down, in the colour of its folder.
     private var waiting: some View {
-        ContentUnavailableView {
-            Label(L("The Slide Comes With the Answer"), systemImage: "eye.slash")
-        } actions: {
-            Button(L("Show It Now")) { early = note }
-                .accessibilityIdentifier("slide.early")
+        let shape = RoundedRectangle(cornerRadius: AmgiRadius.control, style: .continuous)
+        let tint = model.subject.map { model.store.settings(of: $0).tint } ?? .blue
+        return VStack(spacing: AmgiSpacing.lg) {
+            ZStack {
+                tint.banner
+                CoverArt(kind: .init(model.subject?.name ?? ""))
+            }
+            .aspectRatio(1.6, contentMode: .fit)
+            .clipShape(shape)
+            .amgiChromeShadow(shape, radius: 12, y: 8, opacity: 0.2)
+            .background {
+                shape.fill(BookLook.sheetBelow).rotationEffect(.degrees(2.5)).offset(x: AmgiSpacing.xs, y: AmgiSpacing.xs)
+            }
+            .frame(maxWidth: 360)
+            // Its colour is known as soon as the slide is found.
+            .opacity(model.subject == nil ? 0 : 1)
+            .accessibilityHidden(true)
+            VStack(spacing: AmgiSpacing.xs) {
+                Text("The slide comes with the answer.", bundle: .module)
+                    .amgiFont(.body)
+                    .foregroundStyle(palette.textSecondary)
+                Button(L("Show It Now")) { early = note }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("slide.early")
+            }
         }
+        .padding(AmgiSpacing.xl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

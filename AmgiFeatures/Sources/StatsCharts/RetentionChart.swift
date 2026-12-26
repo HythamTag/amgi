@@ -58,13 +58,13 @@ public struct RetentionChart: View {
             contentInsets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("True Retention", bundle: .module).amgiFont(.bodyEmphasis)
+                ChartHead(title: L("What You Remembered"), about: L("How many cards you still knew when they came back."))
 
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
                     GridRow {
-                        Text("Period", bundle: .module).amgiFont(.captionBold).foregroundStyle(palette.textSecondary)
-                        Text("Young", bundle: .module).amgiFont(.captionBold).foregroundStyle(palette.textSecondary)
-                        Text("Mature", bundle: .module).amgiFont(.captionBold).foregroundStyle(palette.textSecondary)
+                        Text("When", bundle: .module).amgiFont(.captionBold).foregroundStyle(palette.textSecondary)
+                        Text("Almost Known", bundle: .module).amgiFont(.captionBold).foregroundStyle(palette.textSecondary)
+                        Text("Known", bundle: .module).amgiFont(.captionBold).foregroundStyle(palette.textSecondary)
                     }
                     Divider()
                     ForEach(rows) { row in
@@ -76,7 +76,7 @@ public struct RetentionChart: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(row.label)
                         .accessibilityValue(
-                            L("Young \(retentionSpeech(row.youngRate)), mature \(retentionSpeech(row.matureRate))")
+                            L("Almost known: \(retentionSpeech(row.youngRate)). Known: \(retentionSpeech(row.matureRate)).")
                         )
                     }
                 }
@@ -87,14 +87,14 @@ public struct RetentionChart: View {
 
 private extension RetentionChart {
     func retentionBadge(_ rate: Double) -> some View {
-        Text(rate > 0 ? "\(Int(rate * 100))%" : "---")
+        Text(rate > 0 ? "\(Int(rate * 100))%" : "–")
             .amgiFont(.captionBold)
             .monospacedDigit()
             .foregroundStyle(retentionColor(rate))
     }
 
     func retentionSpeech(_ rate: Double) -> String {
-        rate > 0 ? ChartSpeech.percent(rate * 100) : L("no data")
+        rate > 0 ? ChartSpeech.percent(rate * 100) : L("nothing yet")
     }
 
     func retentionColor(_ rate: Double) -> Color {

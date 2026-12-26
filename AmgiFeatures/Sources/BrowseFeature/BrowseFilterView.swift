@@ -38,7 +38,7 @@ struct BrowseFilterView: View {
             List {
                 if searchText.isEmpty {
                     Section(L("Cards")) {
-                        ForEach(BrowseCardState.allCases, id: \.self) { state in
+                        ForEach(BrowseCardState.allCases.filter { $0 != .marked || model.hasStars }, id: \.self) { state in
                             row(isOn: model.activeState == state) {
                                 model.activeState = model.activeState == state ? nil : state
                             } label: {

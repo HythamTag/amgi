@@ -132,7 +132,7 @@ final class AddImageOcclusionModel {
             return false
         }
         guard !masks.isEmpty else {
-            errorMessage = L("Add at least one mask before saving.")
+            errorMessage = L("Hide at least one part of the picture first.")
             return false
         }
         isSaving = true

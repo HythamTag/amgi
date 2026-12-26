@@ -126,7 +126,7 @@ private struct TagDialogs: ViewModifier {
                     ? L("Every tag is still in use.")
                     : L("Removed \(count) tags that no card was using."))
             }
-            .alert(L("Couldn't update tags"), isPresented: Binding($model.errorMessage), presenting: model.errorMessage) { _ in
+            .alert(L("The tags were not changed"), isPresented: Binding($model.errorMessage), presenting: model.errorMessage) { _ in
                 Button(L("OK")) {}
             } message: { message in
                 Text(message)

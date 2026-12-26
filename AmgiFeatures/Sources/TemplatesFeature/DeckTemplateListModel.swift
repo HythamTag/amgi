@@ -46,7 +46,7 @@ final class DeckTemplateListModel {
             try await notetypesClient.update(notetype)
             await loadTemplates()
         } catch {
-            actionError = L("Rename failed: \(error.localizedDescription)")
+            actionError = L("The name was not changed: \(error.localizedDescription)")
         }
     }
 
@@ -57,7 +57,7 @@ final class DeckTemplateListModel {
             store.invalidateAll()
             await loadTemplates()
         } catch {
-            actionError = L("Delete failed: \(error.localizedDescription)")
+            actionError = L("It was not deleted: \(error.localizedDescription)")
         }
     }
 }

@@ -43,7 +43,7 @@ struct BrowsePresentations: ViewModifier {
     func body(content: Content) -> some View {
         dialogs(sheets(content))
             .alert(
-                L("Some changes didn't apply"),
+                L("Not everything was changed"),
                 isPresented: Binding(
                     get: { model.errorMessage != nil },
                     set: { if !$0 { model.errorMessage = nil } }
@@ -116,7 +116,7 @@ struct BrowsePresentations: ViewModifier {
                 Button(L("Delete"), role: .destructive) { run(.delete, on: ids) }
                 Button(L("Cancel"), role: .cancel) {}
             } message: { _ in
-                Text("Their cards and review history are deleted too.", bundle: .module)
+                Text("Your answers to them are deleted too.", bundle: .module)
             }
             .alert(
                 L("Reset these cards?"),
@@ -126,7 +126,7 @@ struct BrowsePresentations: ViewModifier {
                 Button(L("Reset"), role: .destructive) { run(.cards(.forget(keepOrder: true, forgetMisses: true)), on: ids) }
                 Button(L("Cancel"), role: .cancel) {}
             } message: { _ in
-                Text("They become new cards again. Your statistics stay.", bundle: .module)
+                Text("They become new cards again. Your answers so far stay.", bundle: .module)
             }
     }
 

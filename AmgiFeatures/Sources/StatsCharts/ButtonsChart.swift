@@ -46,8 +46,8 @@ public struct ButtonsChart: View {
         let bc = buttonCounts
         let sources: [(String, [Int])] = [
             (L("Learning"), bc.learning),
-            (L("Young"), bc.young),
-            (L("Mature"), bc.mature),
+            (L("Almost Known"), bc.young),
+            (L("Known"), bc.mature),
         ]
         var result: [ButtonEntry] = []
         for (typeName, counts) in sources {
@@ -72,10 +72,10 @@ public struct ButtonsChart: View {
             contentInsets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Answer Buttons", bundle: .module).amgiFont(.bodyEmphasis)
+                ChartHead(title: L("Your Answers"), about: L("How often you pressed each button."))
 
                 if entries.isEmpty {
-                    Text("No button data", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
+                    Text("Nothing here yet", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
                 } else {
                     Chart(entries) { entry in
                         BarMark(
@@ -88,8 +88,8 @@ public struct ButtonsChart: View {
                     }
                     .chartForegroundStyleScale([
                         L("Learning"): palette.cardStateNew,
-                        L("Young"): palette.cardStateLearning,
-                        L("Mature"): palette.cardStateMature,
+                        L("Almost Known"): palette.cardStateLearning,
+                        L("Known"): palette.cardStateMature,
                     ])
                     .frame(height: 180)
                 }

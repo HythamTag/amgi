@@ -12,10 +12,10 @@ import Foundation
 public struct DueCountIntent: AppIntent {
     public init() {}
 
-    public static let title: LocalizedStringResource = "Get Cards Due"
+    public static let title: LocalizedStringResource = "How Many Cards Today?"
     public static let description = IntentDescription(
-        "Reports how many cards are waiting for review.",
-        categoryName: "Review"
+        "Says how many cards are waiting for you.",
+        categoryName: "Cards"
     )
     public static let openAppWhenRun = false
 
@@ -23,7 +23,7 @@ public struct DueCountIntent: AppIntent {
     public var deck: AmgiDeckEntity?
 
     public static var parameterSummary: some ParameterSummary {
-        Summary("Get cards due in \(\.$deck)")
+        Summary("How many cards today in \(\.$deck)")
     }
 
     public func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
@@ -35,8 +35,8 @@ public struct DueCountIntent: AppIntent {
         return .result(
             value: due,
             dialog: due == 0
-                ? "Nothing due in \(snapshot.displayName)."
-                : "^[\(due) card](inflect: true) due in \(snapshot.displayName)."
+                ? "No cards today in \(snapshot.displayName)."
+                : "^[\(due) card](inflect: true) today in \(snapshot.displayName)."
         )
     }
 }

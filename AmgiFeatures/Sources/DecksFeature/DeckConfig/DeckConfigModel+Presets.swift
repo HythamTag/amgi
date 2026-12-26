@@ -19,7 +19,7 @@ extension DeckConfigModel {
             try await deckClient.selectDeckPreset(deckId, target, applyToChildren)
             await loadConfig()
         } catch {
-            destination = .alert(.presetError(L("Failed to switch preset: \(error.localizedDescription)")))
+            destination = .alert(.presetError(L("The set was not changed: \(error.localizedDescription)")))
         }
     }
 
@@ -34,7 +34,7 @@ extension DeckConfigModel {
             await loadConfig()
             return nil
         } catch {
-            return L("Failed to create preset: \(error.localizedDescription)")
+            return L("The set was not made: \(error.localizedDescription)")
         }
     }
 
@@ -52,7 +52,7 @@ extension DeckConfigModel {
             await loadConfig()
             return nil
         } catch {
-            return L("Failed to rename preset: \(error.localizedDescription)")
+            return L("The set was not renamed: \(error.localizedDescription)")
         }
     }
 
@@ -64,7 +64,7 @@ extension DeckConfigModel {
             try await deckClient.deleteDeckPreset(deckId, current.id, fallback, applyToChildren)
             await loadConfig()
         } catch {
-            destination = .alert(.presetError(L("Failed to delete preset: \(error.localizedDescription)")))
+            destination = .alert(.presetError(L("The set was not deleted: \(error.localizedDescription)")))
         }
     }
 
@@ -103,22 +103,22 @@ extension DeckConfigModel {
             guard generation == optimizeGeneration else { return }
             guard !result.weights.isEmpty else {
                 destination = .alert(.fsrsError(
-                    title: L("Not enough review history"),
-                    message: L("FSRS needs more reviews before it can optimize. Try lowering historical retention or expanding the search.")
+                    title: L("Too few answers"),
+                    message: L("There are too few answers yet. Try again in a few weeks.")
                 ))
                 return
             }
             fsrsWeightsText = formatWeights(result.weights.values)
             if result.healthCheck == .failed {
                 destination = .alert(.fsrsError(
-                    title: L("FSRS health check failed"),
-                    message: L("Review history may be inconsistent. Inspect the parameters before saving.")
+                    title: L("Your answers don't fit together"),
+                    message: L("The app learned from them, but the times may be wrong. Press Cancel to keep the old ones.")
                 ))
             }
         } catch {
             guard generation == optimizeGeneration else { return }
             destination = .alert(.fsrsError(
-                title: L("Couldn't optimize FSRS parameters"),
+                title: L("That didn't work"),
                 message: error.localizedDescription
             ))
         }
@@ -134,7 +134,7 @@ extension DeckConfigModel {
             await loadConfig()
         } catch {
             destination = .alert(.fsrsError(
-                title: L("Couldn't optimize all presets"),
+                title: L("That didn't work"),
                 message: error.localizedDescription
             ))
         }
@@ -149,8 +149,8 @@ extension DeckConfigModel {
         let weights = editedWeights.isEmpty ? currentWeights(from: cfg) : editedWeights
         guard !weights.isEmpty else {
             destination = .alert(.fsrsError(
-                title: L("Simulator needs FSRS weights"),
-                message: L("This preset has no weights yet. Run Optimize Weights first, or save the preset.")
+                title: L("No look ahead yet"),
+                message: L("Press “Fit the Times to My Answers” first.")
             ))
             return
         }

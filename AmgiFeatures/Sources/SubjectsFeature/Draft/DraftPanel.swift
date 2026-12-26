@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import Handwriting
 import PencilKit
 import SwiftUI
@@ -89,11 +90,6 @@ private struct DraftHeader: View {
 
     var body: some View {
         HStack(spacing: AmgiSpacing.sm) {
-            Button(L("Close Draft Paper"), systemImage: "xmark") { model.toggleDraft() }
-                .labelStyle(.iconOnly)
-                .frame(width: 44, height: 44)
-                .contentShape(.rect)
-                .accessibilityIdentifier("draft.close")
             Text("Draft Paper", bundle: .module)
                 .amgiFont(.bodyEmphasis)
                 .foregroundStyle(palette.textPrimary)
@@ -119,11 +115,13 @@ private struct DraftHeader: View {
                     .fontWeight(.semibold)
                     .disabled(draft.isEmpty)
                     .accessibilityIdentifier("draft.keep")
-                    .padding(.horizontal, AmgiSpacing.sm)
             }
+            PanelCloseButton(L("Close Draft Paper")) { model.toggleDraft() }
+                .accessibilityIdentifier("draft.close")
         }
         .frame(minHeight: 52)
-        .padding(.horizontal, AmgiSpacing.xs)
+        .padding(.leading, AmgiSpacing.lg)
+        .padding(.trailing, AmgiSpacing.xs)
     }
 }
 

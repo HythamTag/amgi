@@ -28,13 +28,13 @@ package struct WordSpotlightSettingsView: View {
             }
             if model.savedPreferences.isConfigured {
                 Section {
-                    Button(L("Turn Off Word Spotlight"), role: .destructive) {
+                    Button(L("Turn Off the Word of the Day"), role: .destructive) {
                         Task { await model.disable() }
                     }
                 }
             }
             Section {
-                Text("Home Screen: touch and hold → Edit → Add Widget → Amgi → Word Spotlight.", bundle: .module)
+                Text("Home Screen: touch and hold → Edit → Add Widget → Amgi → Word of the Day.", bundle: .module)
                 Text("Lock Screen: touch and hold → Customize → Lock Screen → Add Widgets → Amgi.", bundle: .module)
             }
             .foregroundStyle(palette.textSecondary)
@@ -42,7 +42,7 @@ package struct WordSpotlightSettingsView: View {
         .disabled(model.isLoading || model.isSaving || model.isAdvancing)
         .scrollContentBackground(.hidden)
         .background(palette.background)
-        .navigationTitle(L("Word Spotlight"))
+        .navigationTitle(L("Word of the Day"))
         .task { await model.load() }
         .task(id: model.preferences.notetypeID) { await model.loadFields() }
         .task(id: "\(model.preferences.sourceID)-\(model.isLoading)") { await model.loadPreview() }
@@ -59,12 +59,12 @@ package struct WordSpotlightSettingsView: View {
 
     @ViewBuilder private var currentWordSection: some View {
         if model.savedPreferences.isConfigured {
-            Section(L("Current word")) {
+            Section(L("The Word Now")) {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     if let word = model.controller.schedule?.word(on: context.date) {
                         wordContent(word)
                     } else {
-                        Text("No word is available. Refresh or check your vocabulary source.", bundle: .module)
+                        Text("No word yet. Choose a deck below.", bundle: .module)
                             .foregroundStyle(palette.textSecondary)
                     }
                 }
@@ -72,14 +72,14 @@ package struct WordSpotlightSettingsView: View {
                     Task { await model.advance() }
                 } label: {
                     HStack {
-                        Label(L("Next word"), systemImage: "arrow.forward")
+                        Label(L("Next Word"), systemImage: "arrow.forward")
                         Spacer()
                         if model.isAdvancing { ProgressView() }
                     }
                 }
                 .disabled(!model.controller.canAdvance || model.isAdvancing)
                 if model.controller.wordCount == 1 {
-                    Text("Only one eligible word. Add more vocabulary cards to see another.", bundle: .module)
+                    Text("There is only one word in this deck.", bundle: .module)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
@@ -90,29 +90,29 @@ package struct WordSpotlightSettingsView: View {
         if let error = model.error ?? model.controller.error {
             Section {
                 Text(error).foregroundStyle(palette.danger)
-                Button(L("Retry")) { Task { await model.retry() } }
+                Button(L("Try Again")) { Task { await model.retry() } }
             }
         }
     }
 
     private var sourceSection: some View {
         Section {
-            Picker(L("Vocabulary deck"), selection: $model.preferences.deckID) {
+            Picker(L("Deck"), selection: $model.preferences.deckID) {
                 Text("Choose a deck", bundle: .module).tag(Int64(0))
                 ForEach(model.decks) { Text($0.name).tag($0.id.rawValue) }
             }
             .accessibilityIdentifier("wordSpotlight.deck")
-            Picker(L("Card type"), selection: $model.preferences.notetypeID) {
-                Text("Choose a card type", bundle: .module).tag(Int64(0))
+            Picker(L("Kind of Card"), selection: $model.preferences.notetypeID) {
+                Text("Choose a kind", bundle: .module).tag(Int64(0))
                 ForEach(model.notetypes) { Text($0.name).tag($0.id.rawValue) }
             }
             fieldPicker(L("Word"), selection: $model.preferences.termField)
             fieldPicker(L("Meaning"), selection: $model.preferences.meaningField)
-            fieldPicker(L("Reading (optional)"), selection: $model.preferences.readingField)
+            fieldPicker(L("How to Say It (if you like)"), selection: $model.preferences.readingField)
 
             if model.needsSourceSave { sourcePreview }
 
-            Button(model.savedPreferences.isConfigured ? L("Save source") : L("Enable Word Spotlight")) {
+            Button(model.savedPreferences.isConfigured ? L("Use These Words") : L("Turn On the Word of the Day")) {
                 Task { await model.saveSource() }
             }
             .disabled(!model.canSaveSource)
@@ -121,66 +121,66 @@ package struct WordSpotlightSettingsView: View {
                 Text(sourceStatus).foregroundStyle(palette.textSecondary)
             }
         } header: {
-            Text("Your vocabulary", bundle: .module)
+            Text("Where the Words Come From", bundle: .module)
         } footer: {
-            Text("Uses up to 500 cards. Paused cards and cards without words are left out. Looking at a word does not count as an answer.", bundle: .module)
+            Text("Takes up to 500 cards. Looking at a word does not count as an answer.", bundle: .module)
         }
     }
 
     @ViewBuilder private var sourcePreview: some View {
         switch model.preview {
         case .loading:
-            ProgressView(L("Loading preview…"))
+            ProgressView(L("Looking for words…"))
         case .ready(_, let words) where !words.isEmpty:
             if let word = words.first { wordContent(word) }
-            Text("\(words.count) eligible words. Confirm that the word and meaning look right.", bundle: .module)
+            Text("\(words.count) words. Do the word and its meaning look right?", bundle: .module)
                 .amgiFont(.caption).foregroundStyle(palette.textSecondary)
         case .failed(let message):
             Text(message).foregroundStyle(palette.danger)
-            Button(L("Retry preview")) { Task { await model.loadPreview() } }
+            Button(L("Try Again")) { Task { await model.loadPreview() } }
         case .idle, .ready:
             Text(model.preferences.isConfigured
-                 ? "No eligible words found. Check the fields or add vocabulary cards to this deck."
-                 : "Choose a source to preview a word before enabling the widget.", bundle: .module)
+                 ? "No words found. Choose other fields or another deck."
+                 : "Choose a deck and a kind of card, and you see a word here.", bundle: .module)
                 .foregroundStyle(palette.textSecondary)
         }
     }
 
     private var rotationSection: some View {
         Section {
-            Picker(L("Change word"), selection: Binding(
+            Picker(L("A New Word"), selection: Binding(
                 get: { model.preferences.rotationHours }, set: { model.preferences.intervalHours = $0 }
             )) {
-                Text("Daily", bundle: .module).tag(24)
+                Text("Every day", bundle: .module).tag(24)
                 Text("Every hour", bundle: .module).tag(1)
                 Text("Every 3 hours", bundle: .module).tag(3)
                 Text("Every 6 hours", bundle: .module).tag(6)
                 Text("Every 12 hours", bundle: .module).tag(12)
             }
         } footer: {
-            Text("Changes save automatically for your active source. iOS schedules widget updates, which may appear later.", bundle: .module)
+            Text("The Home Screen may show the new word a little later.", bundle: .module)
         }
     }
 
     private var notificationsSection: some View {
         Section {
-            Toggle(L("Daily notification"), isOn: $model.preferences.notifications)
+            Toggle(L("Daily Message"), isOn: $model.preferences.notifications)
             if model.preferences.notifications {
                 DatePicker(L("Time"), selection: notificationTime, displayedComponents: .hourAndMinute)
-                Toggle(L("Show word in notification"), isOn: $model.preferences.showWord)
+                Toggle(L("Show the Word in It"), isOn: $model.preferences.showWord)
             }
             if model.controller.notificationsDenied {
-                Text("Notifications are disabled in system settings.", bundle: .module)
+                Text("Messages from Amgi are turned off in the Settings app.", bundle: .module)
                     .foregroundStyle(palette.textSecondary)
                 #if canImport(UIKit)
-                Button(L("Open Notification Settings")) {
+                Button(L("Open These Settings")) {
                     guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
                     UIApplication.shared.open(url)
                 }
                 #endif
             }
         } footer: {
-            Text("Optional, silent reminders. Open Amgi at least every two weeks to prepare more words. Time-zone changes take effect next time you open the app.", bundle: .module)
+            Text("Comes without a sound. Open Amgi every two weeks at least, so that it has new words.", bundle: .module)
         }
     }
 

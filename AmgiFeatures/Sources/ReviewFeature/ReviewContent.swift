@@ -79,18 +79,12 @@ struct ReviewContent: View {
         !isOnBreak && !isReadingDocument && !showsSlideSheet && !showsOverlay && session.missedCard == nil && destination == nil && !confirmDeleteNote && !cardActions.isPresenting
     }
 
-    private var matchesCard: Bool {
-        guard session.startError == nil, showsCard,
-              session.currentCardId != nil else { return false }
-        if ink.placement != .card, case .native = session.resolvedMode { return false }
-        return session.cardChromeColor != .clear
-    }
-
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 if showRemainingDays && session.startError == nil {
                     ReviewProgressBar(session: session)
+                        .padding(.horizontal, isCompact ? AmgiSpacing.md : AmgiSpacing.xl)
                 }
 
                 if let startError = session.startError {
@@ -103,7 +97,7 @@ struct ReviewContent: View {
                     cardAndSlide
                 }
             }
-            .background(matchesCard ? session.cardChromeColor : palette.background)
+            .background(palette.background)
             .onChange(of: session.sessionStats.reviewed) { old, new in
                 guard new > old else { return }
                 clock.answered()
@@ -152,7 +146,6 @@ struct ReviewContent: View {
                 guard let cardId = session.currentCardId else { return }
                 Task { await cardActions.load(cardId: cardId, noteId: session.currentNote?.id) }
             }
-            .cardChromeToolbar(session: session, enabled: matchesCard)
             .onChange(of: session.showAnswer, initial: true) { _, isShown in lookForWriting(isShown) }
             .onChange(of: session.currentCardId) {
                 showsEarlier = false
@@ -213,7 +206,8 @@ private extension ReviewContent {
         // A card without a slide has all the room.
         let isAlone = isSlideMissing && !looksForSlide
         let isBeside = isWide && !(showsSlide && isAlone && !(showsEarlier && !isCompact))
-        let layout = isBeside ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        let space = isAlone && showsSlide ? 0 : AmgiSpacing.lg
+        let layout = isBeside ? AnyLayout(HStackLayout(spacing: space)) : AnyLayout(VStackLayout(spacing: space))
         return layout {
             ReviewCardArea(
                 session: session,
@@ -226,18 +220,20 @@ private extension ReviewContent {
                 lookupQuery: $destination.lookupText
             )
             if showsEarlier, !isCompact {
-                palette.separator.frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
-                earlierAnswers.frame(maxWidth: .infinity, maxHeight: .infinity)
+                earlierAnswers.frame(maxWidth: .infinity, maxHeight: .infinity).deskSheet(palette.surface)
             } else if showsSlide {
-                if !isAlone { palette.separator.frame(width: isBeside ? 1 : nil, height: isBeside ? nil : 1) }
                 slide(
                     isRevealed: session.showAnswer || looksForSlide,
                     isMissing: Binding(get: { isAlone }, set: { isSlideMissing = $0 })
                 ) {
                     if looksForSlide, isSlideMissing { searchedSlide = nil } else { $keepsSlide.withLock { $0 = false } }
                 }
+                .deskSheet(palette.surface, isShown: !isAlone)
             }
         }
+        .padding(.horizontal, isCompact ? AmgiSpacing.sm : AmgiSpacing.lg)
+        .padding(.top, AmgiSpacing.md)
+        .padding(.bottom, AmgiSpacing.xs)
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { isWide = $0 }
     }
 
@@ -326,34 +322,7 @@ private extension ReviewContent {
     }
 }
 
-// MARK: - Toolbar chrome
-
-extension EnvironmentValues {
-    @Entry var reviewChromeForeground: Color? = nil
-}
-
-private struct CardChromeToolbar: ViewModifier {
-    let session: ReviewSession
-    let enabled: Bool
-
-    func body(content: Content) -> some View {
-        let foreground: Color? = enabled ? (session.cardChromeIsDark ? .white : .black) : nil
-        content
-            .environment(\.reviewChromeForeground, foreground)
-            .toolbarBackground(
-                enabled ? session.cardChromeColor : Color.clear,
-                for: .navigationBar
-            )
-            .toolbarBackground(
-                enabled ? .visible : .automatic,
-                for: .navigationBar
-            )
-            .toolbarColorScheme(
-                enabled ? (session.cardChromeIsDark ? .dark : .light) : nil,
-                for: .navigationBar
-            )
-    }
-}
+// MARK: - Haptics and notices
 
 private struct ReviewHaptics: ViewModifier {
     let session: ReviewSession
@@ -415,10 +384,6 @@ private struct ReviewStudyNotice: View {
 }
 
 private extension View {
-    func cardChromeToolbar(session: ReviewSession, enabled: Bool) -> some View {
-        modifier(CardChromeToolbar(session: session, enabled: enabled))
-    }
-
     func reviewHaptics(session: ReviewSession) -> some View {
         modifier(ReviewHaptics(session: session))
     }
@@ -460,13 +425,12 @@ private struct ReviewTitle: View {
     let showsPosition: Bool
 
     @Environment(\.palette) private var palette
-    @Environment(\.reviewChromeForeground) private var chromeForeground
 
     var body: some View {
         VStack(spacing: 0) {
             Text(DeckInfo.title(of: session.deckName))
                 .amgiFont(.bodyEmphasis)
-                .foregroundStyle(chromeForeground ?? palette.textPrimary)
+                .foregroundStyle(palette.textPrimary)
             if session.currentCardId != nil, !session.isFinished {
                 HStack(spacing: AmgiSpacing.xs) {
                     if showsPosition {
@@ -482,7 +446,7 @@ private struct ReviewTitle: View {
                 }
                 .amgiFont(.caption)
                 .monospacedDigit()
-                .foregroundStyle(chromeForeground ?? palette.textSecondary)
+                .foregroundStyle(palette.textSecondary)
             }
         }
         .lineLimit(1)
@@ -535,7 +499,6 @@ private struct CardActionsMenu: View {
     @Binding var confirmDeleteNote: Bool
 
     @Environment(\.palette) private var palette
-    @Environment(\.reviewChromeForeground) private var chromeForeground
 
     var body: some View {
         Menu {
@@ -609,7 +572,7 @@ private struct CardActionsMenu: View {
             Image(systemName: "ellipsis")
                 .foregroundStyle(
                     cardActions.currentFlag == 0
-                        ? (chromeForeground ?? palette.accent)
+                        ? palette.accent
                         : CardFlag.color(cardActions.currentFlag)
                 )
         }
@@ -623,12 +586,11 @@ private struct ReviewProgressBar: View {
     let session: ReviewSession
 
     @Environment(\.palette) private var palette
-    @Environment(\.reviewChromeForeground) private var chromeForeground
 
     var body: some View {
         let fraction = min(max(session.progressFraction, 0), 1)
         ProgressView(value: fraction)
-            .tint(chromeForeground ?? palette.accent)
+            .tint(palette.accent)
             .animation(AmgiMotion.standard, value: fraction)
             .accessibilityHidden(true)   // the title says "Card 3 of 20"
     }
@@ -642,7 +604,7 @@ private struct ReviewStartFailureView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(L("Couldn't Start Reviewing"), systemImage: "exclamationmark.triangle")
+            Label(L("That didn't work"), systemImage: "exclamationmark.triangle")
         } description: {
             Text(message)
         } actions: {
@@ -667,9 +629,9 @@ private struct ReviewFinishedView: View {
                     .foregroundStyle(palette.positive)
             }
         } description: {
-            Text("You've reviewed \(session.sessionStats.reviewed) cards", bundle: .module)
+            Text("You answered \(session.sessionStats.reviewed) cards", bundle: .module)
             if session.sessionStats.reviewed > 0 {
-                Text("Accuracy: \(Int(session.sessionStats.accuracy * 100))%", bundle: .module)
+                Text("\(Int(session.sessionStats.accuracy * 100)) % were right", bundle: .module)
                 Text("Time: \(timeText(seconds: session.sessionStats.totalTimeMs / 1000))", bundle: .module)
             }
             if let outlook = session.outlook {
@@ -687,13 +649,13 @@ private struct ReviewFinishedView: View {
         var reasons: [String] = []
         // The engine answers one day when no learning card is waiting.
         if outlook.learningCount > 0, outlook.secondsUntilNextLearning < 86_400 {
-            reasons.append(L("The next learning card is due in \(timeText(seconds: outlook.secondsUntilNextLearning))."))
+            reasons.append(L("The next card you are still learning comes in \(timeText(seconds: outlook.secondsUntilNextLearning))."))
         }
         if outlook.hasMoreNew || outlook.hasMoreReviews {
-            reasons.append(L("Today's limit is reached. Custom Study on the deck's page shows more cards."))
+            reasons.append(L("That is enough for today. “Study More” on the page of the deck has more cards."))
         }
         if outlook.hasBuried {
-            reasons.append(L("Cards related to the ones you studied are kept for tomorrow."))
+            reasons.append(L("Sister cards of the ones you studied come tomorrow."))
         }
         return reasons
     }

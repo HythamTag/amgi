@@ -27,7 +27,7 @@ enum ChartSpeech {
     static func count(_ value: Int, _ noun: Noun) -> String {
         switch noun {
         case .card: L("\(value) cards")
-        case .review: L("\(value) reviews")
+        case .review: L("\(value) answers")
         case .day: L("\(value) days")
         case .press: L("\(value) presses")
         }

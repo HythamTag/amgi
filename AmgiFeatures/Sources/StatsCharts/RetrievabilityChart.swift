@@ -47,7 +47,7 @@ public struct RetrievabilityChart: View {
     }
 
     private var averageLabel: String {
-        guard retrievability.average > 0 else { return "---" }
+        guard retrievability.average > 0 else { return "" }
         return String(format: "%.0f%%", retrievability.average)
     }
 
@@ -83,24 +83,10 @@ public struct RetrievabilityChart: View {
 
     private var retrievabilityCardContent: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
-            HStack {
-                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                    Text("Retrievability", bundle: .module)
-                        .amgiFont(.sectionHeading)
-                        .foregroundStyle(palette.textPrimary)
-
-                    Text("Distribution of card recall probability", bundle: .module)
-                        .amgiFont(.caption)
-                        .foregroundStyle(palette.textSecondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Text("Avg: \(averageLabel)", bundle: .module)
-                    .amgiFont(.captionBold)
-                    .foregroundStyle(palette.textSecondary)
-            }
+            ChartHead(title: L("What You Would Know Today"), about: L("The chance that you still know a card. Most cards should stand on the right."), value: averageLabel)
 
             if chartData.allSatisfy({ $0.count == 0 }) {
-                Text("No retrievability data yet", bundle: .module)
+                Text("Nothing here yet", bundle: .module)
                     .amgiFont(.body)
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: 180)
@@ -137,7 +123,7 @@ private extension RetrievabilityChart {
     @ChartContentBuilder
     private func retrievabilityBarMark(for item: Bucket) -> some ChartContent {
         BarMark(
-            x: .value(L("Retrievability"), item.center),
+            x: .value(L("Chance"), item.center),
             y: .value(L("Cards"), item.count)
         )
         .foregroundStyle(bucketColor(for: item.center).gradient)
@@ -150,7 +136,7 @@ private extension RetrievabilityChart {
         if let selectedBucket,
            selectedBucket.start == item.start {
             let countLabel = L("Cards")
-            RuleMark(x: .value(L("Selected Retrievability"), selectedBucket.center))
+            RuleMark(x: .value(L("Chance"), selectedBucket.center))
                 .foregroundStyle(palette.accent.opacity(0.35))
                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 .annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit, y: .fit)) {

@@ -165,7 +165,7 @@ final class DeckDetailModel {
             }.value
             return .success(url)
         } catch {
-            return .failure(L("Failed to export deck: \(error.localizedDescription)"))
+            return .failure(L("The file was not made: \(error.localizedDescription)"))
         }
     }
 

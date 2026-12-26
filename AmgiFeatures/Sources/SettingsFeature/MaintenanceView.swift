@@ -63,7 +63,7 @@ struct MaintenanceView: View {
             Button(L("Reset"), role: .destructive) { Task { await model.resetEverything(for: profileID) } }
             Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
-            Text("All cards of this profile are deleted, with their pictures, sounds and reviews. Other profiles stay as they are. This cannot be undone.", bundle: .module)
+            Text("All cards of this profile are deleted, with their pictures, sounds and your answers. Other profiles stay as they are. This cannot be undone.", bundle: .module)
         }
     }
 }

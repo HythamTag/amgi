@@ -24,32 +24,28 @@ struct LanguageSettingsView: View {
     var body: some View {
         SettingsPage {
             Section {
-                Toggle(L("Show Reader tab"), isOn: Binding($showTab))
+                Toggle(L("Read Books Here"), isOn: Binding($showTab))
                 if showTab {
-                    NavigationLink(L("Reader Display")) { ReaderSettingsView() }
+                    NavigationLink(L("How Books Look")) { ReaderSettingsView() }
                 }
-            } header: {
-                Text(L("Reader"))
             } footer: {
-                Text(L("Reads books from your cards and turns words into cards."))
+                Text(L("Puts “Read” into the menu: the books in your cards, and any word in them becomes a card."))
             }
 
             Section {
                 if let dictionarySettings {
                     NavigationLink(L("Dictionaries")) { dictionarySettings.settings() }
                 }
-                Toggle(L("Tap word to look up"), isOn: Binding($tapLookup))
-            } header: {
-                Text(L("Dictionary"))
+                Toggle(L("Tap a Word to Look It Up"), isOn: Binding($tapLookup))
             } footer: {
-                Text(L("Works on cards and in the reader once a dictionary is installed."))
+                Text(L("Works on cards and in books as soon as you have added a dictionary."))
             }
 
             Section {
-                NavigationLink(L("Word Spotlight")) { WordSpotlightSettingsView() }
+                NavigationLink(L("Word of the Day")) { WordSpotlightSettingsView() }
                     .accessibilityIdentifier("settings.wordSpotlight")
             } footer: {
-                Text(L("Shows words from a deck in a widget and in a daily notification."))
+                Text(L("A word from one of your decks on the Home Screen, and once a day as a message if you like."))
             }
         }
         .navigationTitle(L("Language Learning"))

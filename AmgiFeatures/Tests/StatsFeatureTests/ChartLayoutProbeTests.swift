@@ -88,8 +88,8 @@ struct ChartLayoutProbeTests {
             return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
         }.value
         let text = lines.joined(separator: " ")
-        #expect(text.contains("Future Due"))
-        #expect(text.contains("Hourly"))
+        #expect(text.contains("What Comes Next"))
+        #expect(text.contains("Best Hours"))
         #expect(text.contains("Tomorrow"))
         #expect(!text.contains("…") && !text.contains("..."))
         #expect(!lines.contains { $0.range(of: #"(?:12|[148])[ap]\s?(?:12|[148])[ap]"#, options: .regularExpression) != nil })

@@ -101,6 +101,7 @@ package struct CardCheckView: View {
         CardFace(card: detail.card.flatMap { detail.drawn[$0.id] }, ordinal: detail.card?.ordinal ?? 0)
             .frame(maxWidth: 900, maxHeight: .infinity)
             .id(round?.current)
+            .deskSheet(palette.surfaceElevated)
             .overlay(alignment: .topTrailing) {
                 if let id = round?.current, round?.checked.contains(id) == true {
                     Label(L("Checked"), systemImage: "checkmark.circle.fill")
@@ -109,6 +110,7 @@ package struct CardCheckView: View {
                         .padding(AmgiSpacing.md)
                 }
             }
+            .padding(AmgiSpacing.lg)
     }
 
     private func end(_ round: CheckRound) -> some View {
@@ -169,7 +171,7 @@ package struct CardCheckView: View {
         HStack(spacing: AmgiSpacing.sm) {
             Button(L("Delete"), systemImage: "trash", role: .destructive) { delete() }
                 .accessibilityIdentifier("check.delete")
-            Button(isFlagged ? L("Clear flag") : L("Later"), systemImage: isFlagged ? "flag.slash" : "flag") { flag() }
+            Button(isFlagged ? L("Not Later") : L("Later"), systemImage: isFlagged ? "flag.slash" : "flag") { flag() }
                 .accessibilityIdentifier("check.later")
             Button(L("Fix"), systemImage: "square.and.pencil") {
                 hideNote()
@@ -193,8 +195,7 @@ package struct CardCheckView: View {
         .disabled(round?.current == nil)
         .padding(AmgiSpacing.md)
         .frame(maxWidth: .infinity)
-        .background(palette.surface)
-        .overlay(alignment: .top) { Divider() }
+        .background(palette.background)
     }
 
     private var isFlagged: Bool { round?.current.map { model.flags[$0] != nil } ?? false }

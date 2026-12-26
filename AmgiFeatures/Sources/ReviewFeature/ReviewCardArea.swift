@@ -79,15 +79,14 @@ struct ReviewCardArea: View {
         // The card stays the first child in both layouts, so opening the page
         // never rebuilds the web view.
         let layout = isWide
-            ? AnyLayout(HStackLayout(spacing: 0))
-            : AnyLayout(VStackLayout(spacing: 0))
+            ? AnyLayout(HStackLayout(spacing: AmgiSpacing.lg))
+            : AnyLayout(VStackLayout(spacing: AmgiSpacing.lg))
         return layout {
             cardRegion
             if ink.placement == .page {
-                palette.separator
-                    .frame(width: isWide ? 1 : nil, height: isWide ? nil : 1)
                 InkPagePanel(ink: ink)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .deskSheet(palette.surface)
             }
         }
         .overlay(alignment: .bottom) {
@@ -115,6 +114,11 @@ struct ReviewCardArea: View {
         return ink.canvasState(for: .card, style: style)
     }
 
+    /// The card has its own colour; the desk around it is that of the app.
+    private var paper: Color {
+        session.cardChromeColor == .clear ? palette.surfaceElevated : session.cardChromeColor
+    }
+
     private var cardRegion: some View {
         cardFlipRegion
             .onChange(of: session.stopAudioRequestID) { _, _ in
@@ -134,7 +138,10 @@ struct ReviewCardArea: View {
             }
             .onDisappear { nativeAudioPlayer.stop() }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentMargins(.bottom, controlsHeight, for: .scrollContent)
+            // A native card draws its own sheet.
+            .deskSheet(paper, isShown: !isNativeMode)
+            // The answers lie below the card, not on it.
+            .padding(.bottom, controlsHeight)
             .overlay(alignment: .bottom) {
                 controls
                     // The pens lie below them.
@@ -172,7 +179,6 @@ struct ReviewCardArea: View {
             }
         }
         .frame(maxWidth: ReviewControl.maxWidth)
-        .padding(.horizontal, AmgiSpacing.lg)
         .padding(.vertical, AmgiSpacing.md)
     }
 
@@ -249,7 +255,6 @@ struct ReviewCardArea: View {
                     contentAlignment: ink.placement == .card
                         ? .top
                         : CardWebViewContentAlignment(rawValue: cardContentAlignment) ?? .center,
-                    bottomContentInset: controlsHeight,
                     ink: ink,
                     inkState: cardInkState,
                     onAudioStateChange: { playing in session.updateAudioPlaying(playing) },

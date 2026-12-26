@@ -104,10 +104,7 @@ struct VideoPanel: View {
             }
             .accessibilityIdentifier("video.menu")
             Spacer(minLength: 0)
-            Button(L("Close Video"), systemImage: "xmark.circle.fill", action: onClose)
-                .labelStyle(.iconOnly)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(.rect)
+            PanelCloseButton(L("Close Video"), action: onClose)
                 .accessibilityIdentifier("video.close")
         }
         .padding(.leading, AmgiSpacing.lg)

@@ -23,6 +23,9 @@ public struct StatsChartStack: View {
         self.isWide = isWide
     }
 
+    /// Only the older way of timing cards has it.
+    private var hasEase: Bool { !graphs.fsrs && !graphs.eases.eases.isEmpty }
+
     public var body: some View {
         if isWide {
             PeriodStatsCard(period: period, today: graphs.today, reviews: graphs.reviews)
@@ -31,7 +34,7 @@ public struct StatsChartStack: View {
                 LazyVStack(spacing: AmgiSpacing.lg) {
                     FutureDueChart(futureDue: graphs.futureDue, period: period)
                     CardCountsChart(cardCounts: graphs.cardCounts)
-                    EaseChart(eases: graphs.eases)
+                    if hasEase { EaseChart(eases: graphs.eases) }
                     ButtonsChart(buttons: graphs.buttons, period: period)
                     RetentionChart(trueRetention: graphs.trueRetention)
                 }
@@ -58,7 +61,7 @@ public struct StatsChartStack: View {
         ReviewsChart(reviews: graphs.reviews, period: period)
         CardCountsChart(cardCounts: graphs.cardCounts)
         IntervalsChart(intervals: graphs.intervals)
-        EaseChart(eases: graphs.eases)
+        if hasEase { EaseChart(eases: graphs.eases) }
         HourlyChart(hours: graphs.hours, period: period)
         ButtonsChart(buttons: graphs.buttons, period: period)
         AddedChart(added: graphs.added, period: period)

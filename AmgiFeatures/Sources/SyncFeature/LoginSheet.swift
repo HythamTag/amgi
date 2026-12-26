@@ -77,7 +77,7 @@ private extension LoginSheet {
             isPresented = false
             onSuccess()
         } catch let error as SyncError where error == .authFailed {
-            errorMessage = L("Login failed. Check your username and password.")
+            errorMessage = L("That did not work. Are the name and the password right?")
         } catch is CancellationError {
         } catch {
             errorMessage = error.localizedDescription

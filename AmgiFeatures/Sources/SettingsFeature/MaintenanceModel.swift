@@ -70,9 +70,9 @@ final class MaintenanceModel {
                 },
                 clearCredentials: KeychainHelper.removeAll(forProfile:)
             )
-            statusMessage = L("Reset complete. Please restart the app.")
+            statusMessage = L("Everything is reset. Please close the app and open it again.")
         } catch {
-            statusMessage = L("Reset failed: \(error.localizedDescription)")
+            statusMessage = L("Nothing was reset: \(error.localizedDescription)")
         }
     }
 }

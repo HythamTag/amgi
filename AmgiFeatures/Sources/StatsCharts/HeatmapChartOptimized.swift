@@ -100,10 +100,7 @@ private extension HeatmapChartOptimized {
     func heatmapContent() -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
-                Text("Heatmap", bundle: .module)
-                    .amgiFont(.sectionHeading)
-                    .foregroundStyle(palette.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                ChartHead(title: L("Your Study Days"), about: L("The darker a day, the more cards you answered."))
 
                 // Range picker and streak stack instead of sharing the title's
                 // row — on narrow widths all three together truncate the title.
@@ -127,7 +124,7 @@ private extension HeatmapChartOptimized {
                     #endif
 
                     if currentStreak > 0 {
-                        Label(L("\(currentStreak)-day streak"), systemImage: "flame.fill")
+                        Label(L("\(currentStreak) days in a row"), systemImage: "flame.fill")
                             .amgiFont(.micro)
                             .foregroundStyle(palette.warning)
                     }
@@ -135,15 +132,15 @@ private extension HeatmapChartOptimized {
             }
 
             if visibleData.isEmpty {
-                Text("No reviews yet", bundle: .module)
+                Text("Nothing here yet", bundle: .module)
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, minHeight: isCompact ? 72 : 100)
             } else {
                 if !isCompact {
                     HStack(spacing: 16) {
                         summaryItem(value: "\(totalReviews)", label: L("Total"))
-                        summaryItem(value: "\(reviewsThisMonth)", label: L("This month"))
-                        summaryItem(value: "\(reviewsThisWeek)", label: L("This week"))
+                        summaryItem(value: "\(reviewsThisMonth)", label: L("This Month"))
+                        summaryItem(value: "\(reviewsThisWeek)", label: L("This Week"))
                         summaryItem(value: "\(visibleData[0] ?? 0)", label: L("Today"))
                     }
                 }
@@ -224,7 +221,7 @@ private extension HeatmapChartOptimized {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("Review activity"))
+        .accessibilityLabel(L("Your Study Days"))
         .accessibilityValue(heatmapSummary)
     }
 
@@ -278,7 +275,7 @@ private extension HeatmapChartOptimized {
         case 30: return L("Last 30 days")
         case 90: return L("Last 90 days")
         case 180: return L("Last 6 months")
-        case 365: return L("Last 1 year")
+        case 365: return L("Last year")
         case 730: return L("Last 2 years")
         default: return L("\(days) days")
         }

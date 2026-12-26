@@ -30,7 +30,7 @@ struct ServerSetupSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField(L("Server URL"), text: $serverURL)
+                    TextField(L("Address of the Server"), text: $serverURL)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
@@ -41,10 +41,10 @@ struct ServerSetupSheet: View {
                 } header: {
                     Text("Sync Server", bundle: .module)
                 } footer: {
-                    Text("Enter the URL of a compatible sync server you’re authorized to use.", bundle: .module)
+                    Text("The address of your own Anki sync server.", bundle: .module)
                 }
             }
-            .navigationTitle(L("Server Setup"))
+            .navigationTitle(L("Sync Server"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

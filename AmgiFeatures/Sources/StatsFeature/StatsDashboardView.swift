@@ -46,7 +46,7 @@ package struct StatsDashboardView: View {
                     Label(selectedDeck?.title ?? L("All Decks"), systemImage: "rectangle.stack")
                         .labelStyle(.titleAndIcon)
                 }
-                .accessibilityLabel(L("Deck filter"))
+                .accessibilityLabel(L("Deck"))
                 .accessibilityValue(selectedDeck?.name ?? L("All Decks"))
                 .popover(isPresented: $isChoosingDeck) {
                     StatsDeckPicker(decks: model.decks, selection: $selectedDeck)

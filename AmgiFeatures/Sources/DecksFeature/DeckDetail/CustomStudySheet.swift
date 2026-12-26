@@ -50,7 +50,7 @@ struct CustomStudySheet: View {
             }
             .groupedPage()
             .disabled(isWorking)
-            .navigationTitle(L("Custom Study"))
+            .navigationTitle(L("Study More"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -62,7 +62,7 @@ struct CustomStudySheet: View {
                 }
             }
             .alert(
-                L("Couldn't Start Custom Study"),
+                L("That didn't work"),
                 isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
                 presenting: errorMessage
             ) { _ in
@@ -100,12 +100,12 @@ struct CustomStudySheet: View {
 
     private var footer: String {
         switch kind {
-        case .new: L("Available in this deck: \(defaults?.availableNew ?? 0). The higher limit is for today only.")
-        case .reviews: L("Due in this deck: \(defaults?.availableReviews ?? 0). The higher limit is for today only.")
-        case .forgotten: L("Cards you answered with Again. This does not change when they are due.")
-        case .ahead: L("Cards that would become due in the next days. Answering them sets their next date.")
-        case .preview: L("Shows new cards added in the last days. This does not change when they are due.")
-        case .random: L("Any cards of this deck in random order. This does not change when they are due.")
+        case .new: L("This deck still has \(defaults?.availableNew ?? 0) new cards. Tomorrow you get the usual number again.")
+        case .reviews: L("\(defaults?.availableReviews ?? 0) cards are waiting in this deck. Tomorrow you get the usual number again.")
+        case .forgotten: L("Cards you did not know. Their dates stay as they are.")
+        case .ahead: L("Cards that would come in the next days. Your answers give them a new date.")
+        case .preview: L("New cards you added in the last days. Their dates stay as they are.")
+        case .random: L("Any cards of this deck, mixed. Their dates stay as they are.")
         }
     }
 
@@ -133,18 +133,18 @@ private extension CustomStudySheet {
         var title: String {
             switch self {
             case .new: L("More New Cards Today")
-            case .reviews: L("More Reviews Today")
-            case .forgotten: L("Forgotten Cards")
-            case .ahead: L("Review Ahead")
-            case .preview: L("Preview New Cards")
-            case .random: L("Practice Before an Exam")
+            case .reviews: L("More Cards to Repeat Today")
+            case .forgotten: L("Cards I Forgot")
+            case .ahead: L("Cards of the Next Days")
+            case .preview: L("A First Look at New Cards")
+            case .random: L("Mixed Cards Before an Exam")
             }
         }
 
         var amountTitle: String {
             switch self {
-            case .new, .reviews, .random: L("Number of cards")
-            case .forgotten, .ahead, .preview: L("Number of days")
+            case .new, .reviews, .random: L("How Many Cards")
+            case .forgotten, .ahead, .preview: L("How Many Days")
             }
         }
 

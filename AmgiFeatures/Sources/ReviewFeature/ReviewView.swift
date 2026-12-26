@@ -72,12 +72,12 @@ package struct ReviewView: View {
             session.start()
         }
         .task { hasDictionary = await lookupPopup?.hasDictionary() == true }
-        .reviewSessionAlert(L("Couldn't save that review"), \ReviewSession.answerError, in: session)
+        .reviewSessionAlert(L("Your answer was not saved"), \ReviewSession.answerError, in: session)
         // The card-menu action itself did land in the collection; what failed was
         // reading the deck back, so the card stays on screen and the session keeps
         // its last known counts. `start()`'s failure is not here: that gets its own
         // retry surface in `ReviewContent`, because a failure is not a finished deck.
-        .reviewSessionAlert(L("Couldn't update the session"), \ReviewSession.requeueError, in: session)
+        .reviewSessionAlert(L("That didn't work"), \ReviewSession.requeueError, in: session)
         .onChange(of: playAudioInSilentMode) { _, newValue in
             ReviewAudioSession.apply(playInSilent: newValue)
         }

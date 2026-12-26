@@ -267,10 +267,10 @@ enum WordSpotlightError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidSource: L("Choose a deck, a card type, and the fields for word and meaning in Settings.")
-        case .missingWord: L("This word is no longer available. It may have been deleted or its fields changed.")
+        case .invalidSource: L("Choose a deck, a kind of card and the fields for the word and its meaning.")
+        case .missingWord: L("This card is not there any more, or it has no word.")
         case .differentProfile: L("This word belongs to another profile. Switch to that profile to view it.")
-        case .noWords: L("No eligible words found. Check the selected fields and add vocabulary cards to this deck.")
+        case .noWords: L("No words found. Choose other fields or another deck.")
         }
     }
 }

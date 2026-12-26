@@ -47,10 +47,10 @@ struct StatsDashboardContent: View {
 
                 switch state {
                 case .loading:
-                    ProgressView(L("Loading statistics...")).padding(.top, 40)
+                    ProgressView(L("Counting…")).padding(.top, 40)
                 case .failed(let message):
                     ContentUnavailableView {
-                        Label(L("Couldn't Load Stats"), systemImage: "exclamationmark.triangle")
+                        Label(L("That didn't work"), systemImage: "exclamationmark.triangle")
                     } description: {
                         Text(message)
                     } actions: {

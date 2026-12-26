@@ -94,32 +94,32 @@ public struct PeriodStatsCard: View {
 
             if period == .day {
                 HStack(spacing: AmgiSpacing.sm) {
-                    statItem(title: L("Reviewed"), value: "\(today.answerCount)", color: palette.textPrimary)
+                    statItem(title: L("Answers"), value: "\(today.answerCount)", color: palette.textPrimary)
                     statItem(title: L("Time"), value: formatMillis(UInt64(today.answerMillis)), color: palette.textPrimary)
-                    statItem(title: L("Correct"), value: todayAccuracy, color: palette.positive)
-                    statItem(title: L("Mature%"), value: todayMatureAccuracy, color: palette.cardStateMature)
+                    statItem(title: L("Right"), value: todayAccuracy, color: palette.positive)
+                    statItem(title: L("Right, Known Ones"), value: todayMatureAccuracy, color: palette.cardStateMature)
                 }
                 Divider()
                 HStack(spacing: AmgiSpacing.sm) {
                     statBadge(L("New"), count: today.learnCount, color: palette.cardStateNew)
-                    statBadge(L("Relearn"), count: today.relearnCount, color: palette.cardStateRelearn)
-                    statBadge(L("Review"), count: today.reviewCount, color: palette.cardStateLearning)
-                    statBadge(L("Again"), count: today.answerCount - today.correctCount, color: palette.danger)
+                    statBadge(L("Learning Again"), count: today.relearnCount, color: palette.cardStateRelearn)
+                    statBadge(L("Repeated"), count: today.reviewCount, color: palette.cardStateLearning)
+                    statBadge(L("Wrong"), count: today.answerCount - today.correctCount, color: palette.danger)
                 }
             } else {
                 let agg = aggregated
                 HStack(spacing: AmgiSpacing.sm) {
-                    statItem(title: L("Reviewed"), value: "\(agg.total)", color: palette.textPrimary)
+                    statItem(title: L("Answers"), value: "\(agg.total)", color: palette.textPrimary)
                     statItem(title: L("Time"), value: formatMillis(agg.timeMillis), color: palette.textPrimary)
-                    statItem(title: L("Young"), value: "\(agg.young)", color: palette.cardStateLearning)
-                    statItem(title: L("Mature"), value: "\(agg.mature)", color: palette.cardStateMature)
+                    statItem(title: L("Almost Known"), value: "\(agg.young)", color: palette.cardStateLearning)
+                    statItem(title: L("Known"), value: "\(agg.mature)", color: palette.cardStateMature)
                 }
                 Divider()
                 HStack(spacing: AmgiSpacing.sm) {
                     statBadge(L("New"), count: agg.learn, color: palette.cardStateNew)
-                    statBadge(L("Relearn"), count: agg.relearn, color: palette.cardStateRelearn)
-                    statBadge(L("Young"), count: agg.young, color: palette.cardStateLearning)
-                    statBadge(L("Mature"), count: agg.mature, color: palette.cardStateMature)
+                    statBadge(L("Learning Again"), count: agg.relearn, color: palette.cardStateRelearn)
+                    statBadge(L("Almost Known"), count: agg.young, color: palette.cardStateLearning)
+                    statBadge(L("Known"), count: agg.mature, color: palette.cardStateMature)
                 }
             }
         }

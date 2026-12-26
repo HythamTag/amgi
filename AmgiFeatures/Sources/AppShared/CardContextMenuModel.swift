@@ -59,7 +59,7 @@ public final class CardContextMenuModel {
     }
 
     func move(_ cardId: CardID, to deckId: DeckID) async -> Bool? {
-        await run(L("Moving the card failed")) { try await cardClient.change(.move(to: deckId), [cardId]); return true }
+        await run(L("Couldn't Move the Card")) { try await cardClient.change(.move(to: deckId), [cardId]); return true }
     }
 
     func setDueDate(_ cardId: CardID, _ spec: String) async -> Bool? {
@@ -96,7 +96,7 @@ public final class CardContextMenuModel {
     }
 
     func flag(_ cardId: CardID, _ value: UInt32) async -> Bool? {
-        await run(L("Flag failed")) {
+        await run(L("Couldn't Change the Mark")) {
             try await cardClient.flag(cardId, value)
             currentFlag = value
             return false

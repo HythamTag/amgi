@@ -40,7 +40,7 @@ package struct TemplateEditorView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(palette.background)
-                .navigationTitle(model.template?.name ?? L("Edit template"))
+                .navigationTitle(model.template?.name ?? L("Card Template"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbarContent }
                 .task { await model.loadNotetype(notetypeId: notetypeId, preferred: initialTemplateIndex) }
@@ -64,7 +64,7 @@ package struct TemplateEditorView: View {
             ProgressView()
         } else if let loadError = model.loadError {
             ContentUnavailableView(
-                L("Could not load templates"),
+                L("That didn't work"),
                 systemImage: "exclamationmark.triangle",
                 description: Text(loadError)
             )
@@ -152,7 +152,7 @@ private struct TemplateEditorPresentations<Preview: View>: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(
-                L("Save failed"),
+                L("It was not saved"),
                 isPresented: Binding($destination.saveError),
                 presenting: destination?.saveError
             ) { _ in

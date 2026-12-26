@@ -69,7 +69,7 @@ private extension CreateDeckSheet {
             store.apply(creation.changes)
             onDone()
         } catch {
-            errorMessage = L("Failed to create deck: \(error.localizedDescription)")
+            errorMessage = L("The deck was not made: \(error.localizedDescription)")
         }
         isSaving = false
     }

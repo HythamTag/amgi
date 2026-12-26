@@ -36,7 +36,7 @@ struct DeckConfigView: View {
 
     var body: some View {
         formContent
-            .navigationTitle(L("Deck Options"))
+            .navigationTitle(L("All Options"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbarContent }
             .interactiveDismissDisabled(model.hasUnsavedChanges)
@@ -76,11 +76,11 @@ struct DeckConfigView: View {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let loadError = model.loadError {
             ContentUnavailableView {
-                Label(L("Couldn't Load the Options"), systemImage: "exclamationmark.triangle")
+                Label(L("That didn't work"), systemImage: "exclamationmark.triangle")
             } description: {
                 Text(loadError)
             } actions: {
-                Button(L("Retry")) { Task { await model.loadConfig() } }
+                Button(L("Try Again")) { Task { await model.loadConfig() } }
             }
         } else {
             OptionsPage { mainSections }
@@ -145,7 +145,7 @@ struct DeckConfigView: View {
     /// What most decks never change, one page each.
     private var moreSection: some View {
         Section(L("More Options")) {
-            NavigationLink(L("Display Order")) { orderPage }
+            NavigationLink(L("Order of the Cards")) { orderPage }
             NavigationLink(L("Sister Cards")) {
                 OptionsPage {
                     BurySection(
@@ -163,8 +163,8 @@ struct DeckConfigView: View {
                         .navigationTitle(L("Easy Days"))
                 }
             }
-            NavigationLink(L("Timer and Audio")) { timerPage }
-            NavigationLink(L("Intervals")) {
+            NavigationLink(L("Clock and Sound")) { timerPage }
+            NavigationLink(L("Breaks")) {
                 OptionsPage {
                     AdvancedSection(
                         fsrsEnabled: model.fsrsEnabled,
@@ -174,7 +174,7 @@ struct DeckConfigView: View {
                         easyMultiplierPercent: $model.easyMultiplierPercent
                     )
                 }
-                .navigationTitle(L("Intervals"))
+                .navigationTitle(L("Breaks"))
             }
         }
     }
@@ -190,7 +190,7 @@ struct DeckConfigView: View {
                 interdayLearningMix: $model.interdayLearningMix
             )
         }
-        .navigationTitle(L("Display Order"))
+        .navigationTitle(L("Order of the Cards"))
     }
 
     private var timerPage: some View {
@@ -205,7 +205,7 @@ struct DeckConfigView: View {
                 replaysQuestionWithAnswer: $model.replaysQuestionWithAnswer
             )
         }
-        .navigationTitle(L("Timer and Audio"))
+        .navigationTitle(L("Clock and Sound"))
     }
 
     private func attemptDismiss() {

@@ -25,11 +25,11 @@ public struct CardCountsChart: View {
         return [
             (L("New"), Int(c.newCards), palette.cardStateNew),
             (L("Learning"), Int(c.learn), palette.cardStateLearning),
-            (L("Relearning"), Int(c.relearn), palette.cardStateRelearn),
-            (L("Young"), Int(c.young), palette.cardStateReview),
-            (L("Mature"), Int(c.mature), palette.cardStateMature),
+            (L("Learning Again"), Int(c.relearn), palette.cardStateRelearn),
+            (L("Almost Known"), Int(c.young), palette.cardStateReview),
+            (L("Known"), Int(c.mature), palette.cardStateMature),
             (L("Paused"), Int(c.suspended), palette.cardStateSuspended),
-            (L("Not today"), Int(c.buried), palette.textTertiary),
+            (L("Not Today"), Int(c.buried), palette.textTertiary),
         ].filter { $0.count > 0 }
     }
 
@@ -42,14 +42,10 @@ public struct CardCountsChart: View {
             contentInsets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Card Counts", bundle: .module).amgiFont(.bodyEmphasis)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("\(total) total", bundle: .module).amgiFont(.caption).foregroundStyle(palette.textSecondary)
-                }
+                ChartHead(title: L("All Your Cards"), about: L("How far each of them is. A known card stays away for three weeks or more."), value: L("\(total) cards"))
 
                 if chartData.isEmpty {
-                    Text("No cards", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
+                    Text("Nothing here yet", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
                 } else {
                     Chart(chartData, id: \.name) { item in
                         SectorMark(

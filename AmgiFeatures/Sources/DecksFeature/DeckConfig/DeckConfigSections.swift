@@ -32,10 +32,10 @@ struct PresetSection: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Section(L("Preset")) {
-            LabeledContent(L("Preset")) {
+        Section {
+            LabeledContent(L("Set of Options")) {
                 Menu {
-                    Picker(L("Preset"), selection: Binding(
+                    Picker(L("Set of Options"), selection: Binding(
                         get: { selectedPresetID },
                         set: { newID in
                             guard newID != selectedPresetID,
@@ -66,24 +66,26 @@ struct PresetSection: View {
 
             Menu {
                 Button { onAdd() } label: {
-                    Label(L("Add Preset…"), systemImage: "plus")
+                    Label(L("New Set…"), systemImage: "plus")
                 }
                 Button { onRename() } label: {
-                    Label(L("Rename Preset…"), systemImage: "pencil")
+                    Label(L("Rename This Set…"), systemImage: "pencil")
                 }
                 .disabled(!hasLoadedConfig)
                 Button(role: .destructive) { onDelete() } label: {
-                    Label(L("Delete Preset"), systemImage: "trash")
+                    Label(L("Delete This Set"), systemImage: "trash")
                 }
                 .disabled(!canDeletePreset)
             } label: {
                 if isPresetMutating {
                     HStack { ProgressView().controlSize(.small); Text("Working…", bundle: .module) }
                 } else {
-                    Label(L("Manage Preset"), systemImage: "slider.horizontal.below.rectangle")
+                    Label(L("Change the Sets"), systemImage: "slider.horizontal.below.rectangle")
                 }
             }
             .disabled(isPresetMutating)
+        } footer: {
+            Text("These options are kept as a set. Several decks can share one set: what you change here changes for all of them.", bundle: .module)
         }
     }
 }
@@ -95,11 +97,11 @@ struct DailyLimitsSection: View {
     @Binding var applyAllParentLimits: Bool
 
     var body: some View {
-        Section(L("Daily Limits")) {
-            NumberRow(title: L("New cards/day"), value: $newCardsPerDay, range: 0...9999)
-            NumberRow(title: L("Reviews/day"), value: $reviewsPerDay, range: 0...9999)
-            Toggle(L("New cards ignore review limit"), isOn: $newCardsIgnoreReviewLimit)
-            Toggle(L("Apply all parent limits"), isOn: $applyAllParentLimits)
+        Section(L("How Many Cards a Day")) {
+            NumberRow(title: L("New cards"), value: $newCardsPerDay, range: 0...9999)
+            NumberRow(title: L("Cards to repeat"), value: $reviewsPerDay, range: 0...9999)
+            Toggle(L("New cards even when many wait to be repeated"), isOn: $newCardsIgnoreReviewLimit)
+            Toggle(L("The limits of the decks above count too"), isOn: $applyAllParentLimits)
         }
     }
 }
@@ -112,8 +114,8 @@ struct NewCardsSection: View {
     @Binding var graduatingEasyDays: Int32
 
     var body: some View {
-        Section(L("New Cards")) {
-            LabeledContent(L("Learning steps")) {
+        Section {
+            LabeledContent(L("First times")) {
                 TextField("1m 10m", text: $learningStepsText)
                     .multilineTextAlignment(.trailing)
                     .amgiFont(.body, .monospaced)
@@ -121,9 +123,13 @@ struct NewCardsSection: View {
                     .textInputAutocapitalization(.never)
             }
             if !fsrsEnabled {
-                NumberRow(title: L("Graduating interval"), value: $graduatingGoodDays, range: 0...9999, unit: L("days"))
-                NumberRow(title: L("Easy interval"), value: $graduatingEasyDays, range: 0...9999, unit: L("days"))
+                NumberRow(title: L("Break after “Good”"), value: $graduatingGoodDays, range: 0...9999, unit: L("days"))
+                NumberRow(title: L("Break after “Easy”"), value: $graduatingEasyDays, range: 0...9999, unit: L("days"))
             }
+        } header: {
+            Text("New Cards", bundle: .module)
+        } footer: {
+            Text("When a new card comes again. 1m 10m means: after 1 minute, then after 10 minutes. Use h for hours and d for days.", bundle: .module)
         }
     }
 }
@@ -135,14 +141,14 @@ struct LapsesSection: View {
 
     var body: some View {
         Section(L("After a Wrong Answer")) {
-            LabeledContent(L("Steps")) {
+            LabeledContent(L("Comes again after")) {
                 TextField("10m", text: $relearningStepsText)
                     .multilineTextAlignment(.trailing)
                     .amgiFont(.body, .monospaced)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
             }
-            NumberRow(title: L("Often missed after"), value: $leechThreshold, range: 0...9999)
+            NumberRow(title: L("Often missed after"), value: $leechThreshold, range: 0...9999, unit: L("wrong answers"))
             Picker(L("An often missed card"), selection: $leechAction) {
                 Text("Is paused", bundle: .module).tag(LeechAction.suspend)
                 Text("Gets a tag", bundle: .module).tag(LeechAction.tagOnly)
@@ -160,44 +166,44 @@ struct OrderSection: View {
     @Binding var interdayLearningMix: ReviewMix
 
     var body: some View {
-        Section(L("Order")) {
-            Picker(L("New card insert order"), selection: $newCardInsertOrder) {
-                Text("Sequential (oldest first)", bundle: .module).tag(NewCardInsertOrder.due)
-                Text("Random", bundle: .module).tag(NewCardInsertOrder.random)
+        Section {
+            Picker(L("Added cards are put"), selection: $newCardInsertOrder) {
+                Text("In the order you add them", bundle: .module).tag(NewCardInsertOrder.due)
+                Text("Mixed", bundle: .module).tag(NewCardInsertOrder.random)
             }
-            Picker(L("New gather priority"), selection: $newCardGatherPriority) {
-                Text("Deck", bundle: .module).tag(NewCardGatherPriority.deck)
-                Text("Deck, then random questions", bundle: .module).tag(NewCardGatherPriority.deckThenRandomNotes)
-                Text("Position — lowest first", bundle: .module).tag(NewCardGatherPriority.lowestPosition)
-                Text("Position — highest first", bundle: .module).tag(NewCardGatherPriority.highestPosition)
-                Text("Random questions", bundle: .module).tag(NewCardGatherPriority.randomNotes)
-                Text("Random cards", bundle: .module).tag(NewCardGatherPriority.randomCards)
+            Picker(L("New cards are taken"), selection: $newCardGatherPriority) {
+                Text("Deck by deck", bundle: .module).tag(NewCardGatherPriority.deck)
+                Text("Deck by deck, mixed", bundle: .module).tag(NewCardGatherPriority.deckThenRandomNotes)
+                Text("First added first", bundle: .module).tag(NewCardGatherPriority.lowestPosition)
+                Text("Last added first", bundle: .module).tag(NewCardGatherPriority.highestPosition)
+                Text("Mixed, sister cards together", bundle: .module).tag(NewCardGatherPriority.randomNotes)
+                Text("Mixed", bundle: .module).tag(NewCardGatherPriority.randomCards)
             }
-            Picker(L("New card sort order"), selection: $newCardSortOrder) {
-                Text("Card template, then gather order", bundle: .module).tag(NewCardSortOrder.template)
-                Text("Gather order", bundle: .module).tag(NewCardSortOrder.noSort)
-                Text("Card template, then random", bundle: .module).tag(NewCardSortOrder.templateThenRandom)
-                Text("Random question, then its cards", bundle: .module).tag(NewCardSortOrder.randomNoteThenTemplate)
-                Text("Random", bundle: .module).tag(NewCardSortOrder.randomCard)
+            Picker(L("Then they are shown"), selection: $newCardSortOrder) {
+                Text("By kind of card", bundle: .module).tag(NewCardSortOrder.template)
+                Text("As they were taken", bundle: .module).tag(NewCardSortOrder.noSort)
+                Text("By kind of card, mixed", bundle: .module).tag(NewCardSortOrder.templateThenRandom)
+                Text("Mixed, sister cards one after the other", bundle: .module).tag(NewCardSortOrder.randomNoteThenTemplate)
+                Text("Mixed", bundle: .module).tag(NewCardSortOrder.randomCard)
             }
-            Picker(L("New/review mix"), selection: $newMix) {
-                Text("Mix with reviews", bundle: .module).tag(ReviewMix.mixWithReviews)
-                Text("After reviews", bundle: .module).tag(ReviewMix.afterReviews)
-                Text("Before reviews", bundle: .module).tag(ReviewMix.beforeReviews)
+            Picker(L("New cards come"), selection: $newMix) {
+                Text("Between the others", bundle: .module).tag(ReviewMix.mixWithReviews)
+                Text("After the others", bundle: .module).tag(ReviewMix.afterReviews)
+                Text("Before the others", bundle: .module).tag(ReviewMix.beforeReviews)
             }
-            Picker(L("Review order"), selection: $reviewOrder) {
-                Text("Mixed by day", bundle: .module).tag(ReviewCardOrder.day)
-                Text("Day, then deck", bundle: .module).tag(ReviewCardOrder.dayThenDeck)
-                Text("Deck, then day", bundle: .module).tag(ReviewCardOrder.deckThenDay)
+            Picker(L("Cards to repeat come"), selection: $reviewOrder) {
+                Text("By day, mixed", bundle: .module).tag(ReviewCardOrder.day)
+                Text("By day, then by deck", bundle: .module).tag(ReviewCardOrder.dayThenDeck)
+                Text("By deck, then by day", bundle: .module).tag(ReviewCardOrder.deckThenDay)
                 Text("Short breaks first", bundle: .module).tag(ReviewCardOrder.intervalsAscending)
                 Text("Long breaks first", bundle: .module).tag(ReviewCardOrder.intervalsDescending)
                 Text("Best known first", bundle: .module).tag(ReviewCardOrder.retrievabilityDescending)
-                Text("Random", bundle: .module).tag(ReviewCardOrder.random)
+                Text("Mixed", bundle: .module).tag(ReviewCardOrder.random)
             }
-            Picker(L("Cards in learning"), selection: $interdayLearningMix) {
-                Text("Mix with reviews", bundle: .module).tag(ReviewMix.mixWithReviews)
-                Text("After reviews", bundle: .module).tag(ReviewMix.afterReviews)
-                Text("Before reviews", bundle: .module).tag(ReviewMix.beforeReviews)
+            Picker(L("Cards you are still learning"), selection: $interdayLearningMix) {
+                Text("Between the others", bundle: .module).tag(ReviewMix.mixWithReviews)
+                Text("After the others", bundle: .module).tag(ReviewMix.afterReviews)
+                Text("Before the others", bundle: .module).tag(ReviewMix.beforeReviews)
             }
         }
     }
@@ -212,7 +218,7 @@ struct BurySection: View {
         Section {
             Toggle(L("New cards"), isOn: $buryNew)
             Toggle(L("Cards you know"), isOn: $buryReviews)
-            Toggle(L("Cards in learning"), isOn: $buryInterdayLearning)
+            Toggle(L("Cards you are still learning"), isOn: $buryInterdayLearning)
         } footer: {
             Text("One question can make several cards, for example forwards and backwards. On: only one of these sister cards comes on the same day.", bundle: .module)
         }
@@ -226,13 +232,13 @@ struct TimerSection: View {
 
     var body: some View {
         Section {
-            NumberRow(title: L("Max answer seconds"), value: $capAnswerTimeToSecs, range: 1...7200)
-            Toggle(L("Show answer timer"), isOn: $showTimer)
-            if showTimer { Toggle(L("Stop timer on answer"), isOn: $stopTimerOnAnswer) }
+            NumberRow(title: L("Longest time for a card"), value: $capAnswerTimeToSecs, range: 1...7200, unit: L("seconds"))
+            Toggle(L("Show a clock"), isOn: $showTimer)
+            if showTimer { Toggle(L("The clock stops at the answer"), isOn: $stopTimerOnAnswer) }
         } header: {
-            Text("Answer timer", bundle: .module)
+            Text("Clock", bundle: .module)
         } footer: {
-            Text("Time beyond the maximum does not count as study time, for example when a card stays open during a break.", bundle: .module)
+            Text("More than this does not count as study time, for example when a card stays open during a break.", bundle: .module)
         }
     }
 }
@@ -242,9 +248,9 @@ struct AudioSection: View {
     @Binding var replaysQuestionWithAnswer: Bool
 
     var body: some View {
-        Section(L("Audio")) {
-            Toggle(L("Play audio automatically"), isOn: $playsAudioAutomatically)
-            Toggle(L("Replay the question with the answer"), isOn: $replaysQuestionWithAnswer)
+        Section(L("Sound")) {
+            Toggle(L("Play the sound of a card at once"), isOn: $playsAudioAutomatically)
+            Toggle(L("Play the question again with the answer"), isOn: $replaysQuestionWithAnswer)
         }
     }
 }
@@ -258,32 +264,32 @@ struct AdvancedSection: View {
 
     var body: some View {
         Section {
-            NumberRow(title: L("Maximum review interval"), value: $maximumReviewIntervalDays, range: 1...36500, unit: L("days"))
+            NumberRow(title: L("Longest break"), value: $maximumReviewIntervalDays, range: 1...36500, unit: L("days"))
             if !fsrsEnabled {
                 LabeledSlider(
-                    label: L("Interval multiplier"),
+                    label: L("Length of all breaks"),
                     value: $intervalMultiplierPercent,
                     in: 50...200,
                     step: 1,
                     valueText: "\(Int(intervalMultiplierPercent))%"
                 )
                 LabeledSlider(
-                    label: L("Hard multiplier"),
+                    label: L("After “Hard”"),
                     value: $hardMultiplierPercent,
                     in: 80...200,
                     step: 1,
                     valueText: "\(Int(hardMultiplierPercent))%"
                 )
                 LabeledSlider(
-                    label: L("Easy multiplier"),
+                    label: L("More after “Easy”"),
                     value: $easyMultiplierPercent,
                     in: 100...300,
                     step: 1,
                     valueText: "\(Int(easyMultiplierPercent))%"
                 )
             }
-        } header: {
-            Text("Intervals", bundle: .module)
+        } footer: {
+            Text("A break is the time until a card comes again. 100% leaves it as it is.", bundle: .module)
         }
     }
 }
@@ -302,8 +308,8 @@ struct FsrsSection: View {
     let onOptimizeAll: () -> Void
 
     var body: some View {
-        Section(L("FSRS")) {
-            Toggle(L("Enable FSRS"), isOn: $fsrsEnabled)
+        Section(L("My Memory")) {
+            Toggle(L("Learn from my answers (FSRS)"), isOn: $fsrsEnabled)
             if fsrsEnabled { controls }
         }
     }
@@ -311,25 +317,25 @@ struct FsrsSection: View {
     @ViewBuilder
     private var controls: some View {
         LabeledSlider(
-            label: L("Desired retention"),
+            label: L("How sure do you want to be?"),
             value: $desiredRetentionPercent,
             in: 70...97,
             step: 1,
             valueText: "\(Int(desiredRetentionPercent))%"
         )
         LabeledSlider(
-            label: L("Historical retention"),
+            label: L("How much did you know before?"),
             value: $historicalRetentionPercent,
             in: 70...100,
             step: 1,
             valueText: "\(Int(historicalRetentionPercent))%"
         )
-        Toggle(L("Run FSRS health check on save"), isOn: $fsrsHealthCheck)
+        Toggle(L("Check my answers first"), isOn: $fsrsHealthCheck)
 
         VStack(alignment: .leading, spacing: 6) {
-            Text("Weights", bundle: .module).amgiFont(.body)
+            Text("The numbers behind it", bundle: .module).amgiFont(.body)
             TextField(
-                L("Space- or comma-separated parameters"),
+                L("Numbers with a space between them"),
                 text: $fsrsWeightsText,
                 axis: .vertical
             )
@@ -342,7 +348,7 @@ struct FsrsSection: View {
         Button(action: onOptimizeCurrent) {
             HStack {
                 if isOptimizingFsrs { ProgressView().controlSize(.small) }
-                Text(isOptimizingFsrs ? "Optimizing…" : "Optimize Weights", bundle: .module)
+                Text(isOptimizingFsrs ? "Reading your answers…" : "Fit the Times to My Answers", bundle: .module)
             }
         }
         .disabled(isOptimizingFsrs)
@@ -352,19 +358,19 @@ struct FsrsSection: View {
         }
 
         Button(action: onOpenSimulatorReview) {
-            Label(L("Open FSRS Simulator"), systemImage: "chart.line.uptrend.xyaxis")
+            Label(L("What the Next Months Look Like"), systemImage: "chart.line.uptrend.xyaxis")
         }
         .disabled(isOptimizingFsrs)
 
         Button(action: onOpenSimulatorWorkload) {
-            Label(L("Help Me Decide (Workload)"), systemImage: "scale.3d")
+            Label(L("How Much Work Is It?"), systemImage: "scale.3d")
         }
         .disabled(isOptimizingFsrs)
 
         Button(action: onOptimizeAll) {
             HStack {
                 if isOptimizingFsrs { ProgressView().controlSize(.small) }
-                Text("Optimize All Presets", bundle: .module)
+                Text("Fit the Times of All Sets", bundle: .module)
             }
         }
         .disabled(isOptimizingFsrs)
@@ -379,14 +385,14 @@ struct EasyDaysSection: View {
             ForEach(0..<7, id: \.self) { idx in
                 Picker(Self.weekdayLabel(idx), selection: workload(on: idx)) {
                     Text("Normal", bundle: .module).tag(100.0)
-                    Text("Reduced", bundle: .module).tag(50.0)
-                    Text("Minimum", bundle: .module).tag(0.0)
+                    Text("Fewer cards", bundle: .module).tag(50.0)
+                    Text("As few as possible", bundle: .module).tag(0.0)
                 }
             }
         } header: {
             Text("Easy Days", bundle: .module)
         } footer: {
-            Text("Choose the days on which you want fewer reviews.", bundle: .module)
+            Text("Choose the days on which you want fewer cards.", bundle: .module)
         }
     }
 
@@ -405,7 +411,7 @@ struct ApplySection: View {
         Section {
             Toggle(L("Also for the Decks Inside"), isOn: $applyToChildren)
         } footer: {
-            Text("The decks inside this one get these times too, when they share its options.", bundle: .module)
+            Text("The decks inside this one get these times too, when they share its set of options.", bundle: .module)
         }
     }
 }

@@ -137,7 +137,7 @@ struct DeckTile<Place: Hashable, Items: View>: View {
                 .lineLimit(2)
             HStack(spacing: AmgiSpacing.xs) {
                 if deck.isFiltered {
-                    Image(systemName: "line.3.horizontal.decrease.circle").accessibilityLabel(L("Filtered deck"))
+                    Image(systemName: "line.3.horizontal.decrease.circle").accessibilityLabel(L("A deck for one round"))
                 }
                 Text(deck.counts.total > 0 ? L("\(deck.counts.total) today") : L("Nothing today"))
             }

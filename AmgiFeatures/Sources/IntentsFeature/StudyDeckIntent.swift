@@ -12,10 +12,10 @@ import Foundation
 public struct StudyDeckIntent: AppIntent {
     public init() {}
 
-    public static let title: LocalizedStringResource = "Study Deck"
+    public static let title: LocalizedStringResource = "Study a Deck"
     public static let description = IntentDescription(
-        "Opens Amgi and starts reviewing a deck.",
-        categoryName: "Review"
+        "Opens Amgi and starts with the cards of a deck.",
+        categoryName: "Cards"
     )
     public static let openAppWhenRun = true
 

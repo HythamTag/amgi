@@ -51,7 +51,7 @@ struct AddImageOcclusionNoteView: View {
                 Button(L("Discard"), role: .destructive) { dismiss() }
                 Button(L("Cancel"), role: .cancel) {}
             } message: {
-                Text("The card isn't saved yet. The picture and its masks would be lost.", bundle: .module)
+                Text("The card isn't saved yet. The picture and its hidden parts would be lost.", bundle: .module)
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -160,16 +160,16 @@ struct AddImageOcclusionContent: View {
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
                 } header: {
-                    Text("Masks", bundle: .module)
+                    Text("Hidden Parts", bundle: .module)
                 } footer: {
-                    Text("Tap and drag to draw a mask. Drag handles to resize.", bundle: .module)
+                    Text("Draw over what you want to be asked. Drag the corners to change its size.", bundle: .module)
                         .amgiFont(.caption)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
 
-            Section(L("Content")) {
-                TextField(L("Header"), text: $model.header)
+            Section(L("Words")) {
+                TextField(L("Above the Picture"), text: $model.header)
                 TextField(L("Extra info shown on the back"), text: $model.backExtra)
             }
 
@@ -178,7 +178,7 @@ struct AddImageOcclusionContent: View {
             } header: {
                 Text("Tags", bundle: .module)
             } footer: {
-                Text("Space-separated", bundle: .module)
+                Text("With a space between two tags", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }

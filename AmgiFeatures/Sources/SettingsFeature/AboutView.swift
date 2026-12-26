@@ -22,7 +22,7 @@ struct AboutView: View {
                 LabeledContent(L("Version"), value: appVersion)
                 LabeledContent(L("Korean origin"), value: L("암기 — memorization"))
                 Link(destination: URL(string: "https://github.com/antigluten/amgi")!) {
-                    LabeledContent(L("Source code"), value: "antigluten/amgi")
+                    LabeledContent(L("Source Code"), value: "antigluten/amgi")
                 }
             } header: {
                 Text("Amgi")

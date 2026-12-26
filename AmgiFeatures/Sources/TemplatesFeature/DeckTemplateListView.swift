@@ -49,19 +49,19 @@ package struct DeckTemplateListView: View {
                 mode: .manager
             )
         }
-        .alert(L("Rename Card Type"), isPresented: Binding($renameTarget), presenting: renameTarget) { target in
+        .alert(L("New Name for This Kind of Card"), isPresented: Binding($renameTarget), presenting: renameTarget) { target in
             TextField(L("New name"), text: $newName)
             Button(L("Cancel"), role: .cancel) {}
             Button(L("Save")) { Task { await model.rename(target, to: newName) } }
         }
-        .alert(L("Delete Card Type"), isPresented: Binding($deleteTarget), presenting: deleteTarget) { target in
+        .alert(L("Delete This Kind of Card?"), isPresented: Binding($deleteTarget), presenting: deleteTarget) { target in
             Button(L("Delete"), role: .destructive) { Task { await model.delete(target) } }
             Button(L("Cancel"), role: .cancel) {}
         } message: { target in
             Text("Delete \"\(target.name)\"? Its cards are deleted too.", bundle: .module)
         }
         .alert(
-            L("Couldn't Change the Card Type"), isPresented: Binding($model.actionError), presenting: model.actionError
+            L("That didn't work"), isPresented: Binding($model.actionError), presenting: model.actionError
         ) { _ in
             Button(L("OK"), role: .cancel) {}
         } message: { reason in
@@ -99,15 +99,15 @@ package struct DeckTemplateListView: View {
             ProgressView()
         } else if let loadError = model.loadError {
             ContentUnavailableView(
-                L("Could not load templates"),
+                L("That didn't work"),
                 systemImage: "exclamationmark.triangle",
                 description: Text(loadError)
             )
         } else if model.entries.isEmpty {
             ContentUnavailableView(
-                L("No Card Types"),
+                L("No Card Templates"),
                 systemImage: "square.stack.3d.up.slash",
-                description: Text("Card types come with imported decks.", bundle: .module)
+                description: Text("They come with the decks you import.", bundle: .module)
             )
         } else if entries.isEmpty {
             ContentUnavailableView.search(text: searchText)

@@ -50,7 +50,7 @@ struct PageCardsView: View {
             .navigationTitle(model.cardsTitle(page: page))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Done")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } }
             }
             .safeAreaInset(edge: .bottom) {
                 if let onStudy, !linked.isEmpty { studyButton(onStudy) }

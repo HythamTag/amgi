@@ -38,24 +38,18 @@ public struct EaseChart: View {
             contentInsets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Card Ease", bundle: .module).amgiFont(.bodyEmphasis)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("Avg: \(averageEase)", bundle: .module)
-                        .amgiFont(.captionBold)
-                        .foregroundStyle(palette.textSecondary)
-                }
+                ChartHead(title: L("How Easy They Are"), about: L("Cards with a high number come back later."), value: averageEase)
 
                 if chartData.isEmpty {
-                    Text("No ease data", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
+                    Text("Nothing here yet", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
                 } else {
                     Chart(chartData, id: \.ease) { item in
                         BarMark(
-                            x: .value(L("Ease"), item.ease),
+                            x: .value(L("How Easy"), item.ease),
                             y: .value(L("Cards"), item.count)
                         )
                         .foregroundStyle(palette.accent.gradient)
-                        .accessibilityLabel(L("\(item.ease / 10)% ease"))
+                        .accessibilityLabel(L("\(item.ease / 10)%"))
                         .accessibilityValue(ChartSpeech.count(item.count, .card))
                     }
                     .chartXAxis {

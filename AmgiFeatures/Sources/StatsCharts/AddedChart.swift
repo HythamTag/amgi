@@ -33,10 +33,10 @@ public struct AddedChart: View {
             contentInsets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Cards Added", bundle: .module).amgiFont(.bodyEmphasis)
+                ChartHead(title: L("New Cards"), about: L("How many cards you added each day."))
 
                 if filteredData.isEmpty {
-                    Text("No cards added", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
+                    Text("Nothing here yet", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
                 } else {
                     Chart(filteredData, id: \.day) { item in
                         BarMark(
@@ -59,7 +59,7 @@ public struct AddedChart: View {
 
                 HStack(spacing: 16) {
                     footerItem(L("Total"), value: "\(totalAdded)")
-                    footerItem(L("Avg/day"), value: String(format: "%.1f", avgPerDay))
+                    footerItem(L("A Day"), value: String(format: "%.1f", avgPerDay))
                 }
             }
         }

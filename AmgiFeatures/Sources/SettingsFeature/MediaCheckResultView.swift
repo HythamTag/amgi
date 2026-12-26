@@ -31,9 +31,9 @@ package struct MediaCheckResultView: View {
                 contentList(result: result)
             } else {
                 ContentUnavailableView {
-                    Label(L("Media Check Unavailable"), systemImage: "exclamationmark.triangle")
+                    Label(L("That didn't work"), systemImage: "exclamationmark.triangle")
                 } description: {
-                    Text(model.actionMessage ?? L("Couldn't read the media database."))
+                    Text(model.actionMessage ?? L("The pictures and sounds could not be checked."))
                 } actions: {
                     Button(L("Try Again")) { Task { await model.runMediaCheck() } }
                 }
@@ -42,10 +42,10 @@ package struct MediaCheckResultView: View {
             }
         }
         .background(palette.background)
-        .navigationTitle(L("Media Check"))
+        .navigationTitle(L("Pictures and Sounds"))
         .navigationBarTitleDisplayMode(.inline)
         .alert(
-            Text(model.actionFailed ? "Couldn't update media" : "Media updated", bundle: .module),
+            Text(model.actionFailed ? "That didn't work" : "Done", bundle: .module),
             isPresented: $model.showActionAlert
         ) {
             Button(L("OK"), role: .cancel) {}
@@ -53,15 +53,15 @@ package struct MediaCheckResultView: View {
             Text(model.actionMessage ?? "")
         }
         .alert(
-            L("Empty trash?"),
+            L("Delete them for good?"),
             isPresented: $showEmptyTrashConfirm
         ) {
-            Button(L("Empty Trash"), role: .destructive) {
+            Button(L("Delete for Good"), role: .destructive) {
                 Task { await model.emptyTrash() }
             }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text("Permanently deletes the trashed media files. They can't be restored afterwards.", bundle: .module)
+            Text("The files in the trash are deleted. They cannot be brought back.", bundle: .module)
         }
         .task { await model.runMediaCheck() }
     }
@@ -82,21 +82,21 @@ private extension MediaCheckResultView {
     func summarySection(result: MediaCheckResult) -> some View {
         Section {
             Label(
-                L("\(result.missing.count) missing files"),
+                L("\(result.missing.count) files are missing"),
                 systemImage: "exclamationmark.triangle"
             )
             .amgiStatusText(result.missing.isEmpty ? .neutral : .danger)
             .listRowBackground(palette.surfaceElevated)
 
             Label(
-                L("\(result.unused.count) unused files"),
+                L("\(result.unused.count) files are not on any card"),
                 systemImage: "archivebox"
             )
             .amgiStatusText(result.unused.isEmpty ? .neutral : .warning)
             .listRowBackground(palette.surfaceElevated)
 
             if !result.report.isEmpty {
-                DisclosureGroup(L("Full report")) {
+                DisclosureGroup(L("Details")) {
                     Text(result.report)
                         .amgiFont(.caption)
                         .foregroundStyle(palette.textSecondary)
@@ -104,7 +104,7 @@ private extension MediaCheckResultView {
                 .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            Text(L("Summary"))
+            Text(L("What Was Found"))
         }
     }
 
@@ -122,7 +122,7 @@ private extension MediaCheckResultView {
                     .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            Text(L("Missing files"))
+            Text(L("Missing"))
         }
     }
 
@@ -140,7 +140,7 @@ private extension MediaCheckResultView {
                     .listRowBackground(palette.surfaceElevated)
             }
         } header: {
-            Text(L("Unused files"))
+            Text(L("Not on Any Card"))
         }
     }
 
@@ -152,12 +152,12 @@ private extension MediaCheckResultView {
                 } label: {
                     if model.isTrashingUnused {
                         HStack {
-                            Text("Trash unused files", bundle: .module)
+                            Text("Move These to the Trash", bundle: .module)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             ProgressView()
                         }
                     } else {
-                        Label(L("Trash unused files"), systemImage: "trash")
+                        Label(L("Move These to the Trash"), systemImage: "trash")
                     }
                 }
                 .disabled(model.isTrashingUnused)
@@ -170,12 +170,12 @@ private extension MediaCheckResultView {
                 } label: {
                     if model.isDeletingTrash {
                         HStack {
-                            Text("Empty trash", bundle: .module)
+                            Text("Deleting…", bundle: .module)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             ProgressView()
                         }
                     } else {
-                        Label(L("Empty trash…"), systemImage: "trash.slash")
+                        Label(L("Delete the Trash for Good…"), systemImage: "trash.slash")
                     }
                 }
                 .disabled(model.isDeletingTrash)
@@ -186,19 +186,17 @@ private extension MediaCheckResultView {
                 } label: {
                     if model.isRestoringTrash {
                         HStack {
-                            Text("Restore trash", bundle: .module)
+                            Text("Put the Files Back", bundle: .module)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             ProgressView()
                         }
                     } else {
-                        Label(L("Restore trash"), systemImage: "arrow.uturn.backward")
+                        Label(L("Put the Files Back"), systemImage: "arrow.uturn.backward")
                     }
                 }
                 .disabled(model.isRestoringTrash)
                 .listRowBackground(palette.surfaceElevated)
             }
-        } header: {
-            Text(L("Actions"))
         }
     }
 

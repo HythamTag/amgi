@@ -22,7 +22,7 @@ public enum CardFlag {
         case 5: return L("Pink")
         case 6: return L("Cyan")
         case 7: return L("Purple")
-        default: return L("No Flag")
+        default: return L("No Mark")
         }
     }
 

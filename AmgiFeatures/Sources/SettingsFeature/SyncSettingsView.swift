@@ -57,7 +57,7 @@ struct SyncSettingsView: View {
     @ViewBuilder
     private func configuredSections(endpoint: String) -> some View {
         Section {
-            LabeledContent("URL", value: endpoint)
+            LabeledContent(L("Address"), value: endpoint)
         } header: {
             Text(L("Server"))
         }
@@ -120,12 +120,12 @@ struct SyncSettingsView: View {
     @ViewBuilder
     private var disabledSection: some View {
         Section {
-            LabeledContent(L("Sync"), value: L("Disabled"))
+            LabeledContent(L("Sync"), value: L("Off"))
             Button(L("Set Up Server…")) {
                 showServerSetup = true
             }
         } footer: {
-            Text(KeychainHelper.migrationNotice ?? L("Amgi works offline. To sync across devices, add a compatible server you’re authorized to use."))
+            Text(KeychainHelper.migrationNotice ?? L("Amgi works without the internet. To have the same cards on all your devices, add a sync server of your own."))
         }
     }
 }
@@ -162,7 +162,7 @@ private struct ServerSetupView: View {
             SettingsPage {
                 Section {
                     TextField(
-                        L("Sync server URL"),
+                        L("Address of the Server"),
                         text: $url,
                         // Explicit prompt: the default placeholder picks up
                         // the tint and renders accent-blue inside the group.
@@ -175,9 +175,9 @@ private struct ServerSetupView: View {
                         .keyboardType(.URL)
                     .onSubmit(save)
                 } header: {
-                    Text(L("Sync Server URL"))
+                    Text(L("Address of the Server"))
                 } footer: {
-                    Text(endpointError ?? L("Enter the URL of your Anki-compatible sync server."))
+                    Text(endpointError ?? L("The address of your own Anki sync server."))
                 }
             }
             .navigationTitle(L("Sync Server"))

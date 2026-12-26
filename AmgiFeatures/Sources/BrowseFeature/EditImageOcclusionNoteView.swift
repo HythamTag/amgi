@@ -99,7 +99,7 @@ struct EditImageOcclusionContent: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let err = model.loadError {
             AmgiStatusMessageView(
-                title: L("Error"),
+                title: L("That didn't work"),
                 message: err,
                 systemImage: "exclamationmark.triangle",
                 tone: .warning
@@ -119,16 +119,16 @@ struct EditImageOcclusionContent: View {
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
                 } header: {
-                    Text("Masks", bundle: .module)
+                    Text("Hidden Parts", bundle: .module)
                 } footer: {
-                    Text("Tap and drag to draw a mask. Drag handles to resize.", bundle: .module)
+                    Text("Draw over what you want to be asked. Drag the corners to change its size.", bundle: .module)
                         .amgiFont(.caption)
                         .foregroundStyle(palette.textSecondary)
                 }
             }
 
-            Section(L("Content")) {
-                TextField(L("Header"), text: $model.header)
+            Section(L("Words")) {
+                TextField(L("Above the Picture"), text: $model.header)
                 TextField(L("Extra info shown on the back"), text: $model.backExtra)
             }
 
@@ -137,7 +137,7 @@ struct EditImageOcclusionContent: View {
             } header: {
                 Text("Tags", bundle: .module)
             } footer: {
-                Text("Space-separated", bundle: .module)
+                Text("With a space between two tags", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }

@@ -52,7 +52,7 @@ struct DeckProgressView: View {
             Button(L("Ask Again")) { Task { await model.askAllToday() } }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
-            Text("\(asksAll ?? 0) cards are due today. The app keeps what it knows about you, and you still get no more repeats a day than you allow.", bundle: .module)
+            Text("\(asksAll ?? 0) cards come today. The app keeps what it knows about you, and you still get no more repeats a day than you allow.", bundle: .module)
         }
         .alert(L("That Didn't Work"), isPresented: Binding { model.error != nil } set: { if !$0 { model.clearError() } }) {
             Button(L("OK"), role: .cancel) {}

@@ -54,11 +54,11 @@ private let specialTemplateFieldNames: Set<String> = [
 func templateValidationMessage(for notetype: Notetype) -> String? {
     switch templateValidationIssue(for: notetype) {
     case .noFrontField:
-        return L("The front template must reference at least one field.")
+        return L("The front needs at least one field, such as {{Front}}.")
     case .noSuchField(_, let fieldName):
-        return L("Field \"\(fieldName)\" doesn't exist on this notetype.")
+        return L("There is no field “\(fieldName)” on this card.")
     case .missingCloze:
-        return L("This template needs a {{cloze:...}} field.")
+        return L("This kind of card needs a field with a gap: {{cloze:Text}}.")
     case .none:
         return nil
     }

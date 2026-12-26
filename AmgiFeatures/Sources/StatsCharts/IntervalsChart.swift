@@ -57,14 +57,14 @@ public struct IntervalsChart: View {
             contentInsets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Review Intervals", bundle: .module).amgiFont(.bodyEmphasis)
+                ChartHead(title: L("How Long They Stay Away"), about: L("The better you know a card, the later it comes back."))
 
                 if buckets.isEmpty {
-                    Text("No interval data", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
+                    Text("Nothing here yet", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: 180)
                 } else {
                     Chart(buckets) { bucket in
                         BarMark(
-                            x: .value(L("Interval"), bucket.label),
+                            x: .value(L("Days Away"), bucket.label),
                             y: .value(L("Cards"), bucket.count)
                         )
                         .foregroundStyle(palette.accent.gradient)

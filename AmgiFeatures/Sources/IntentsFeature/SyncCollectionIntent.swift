@@ -15,26 +15,20 @@ import Foundation
 public struct SyncCollectionIntent: AppIntent {
     public init() {}
 
-    public static let title: LocalizedStringResource = "Sync Collection"
+    public static let title: LocalizedStringResource = "Sync My Cards"
     public static let description = IntentDescription(
-        "Syncs your collection with the sync server.",
-        categoryName: "Collection"
+        "Brings your cards here and on your server together.",
+        categoryName: "Cards"
     )
     public static let openAppWhenRun = false
 
     public func perform() async throws -> some IntentResult & ProvidesDialog {
-        let summary: SyncSummary
         do {
-            summary = try await SyncIntentRunner.run()
+            _ = try await SyncIntentRunner.run()
         } catch {
             throw AmgiIntentError.syncFailed(error.localizedDescription)
         }
-        let pushed = summary.cardsPushed + summary.notesPushed
-        let pulled = summary.cardsPulled + summary.notesPulled
-        let dialog: IntentDialog = pushed == 0 && pulled == 0
-            ? "Already up to date."
-            : "Synced — ^[\(pushed) change](inflect: true) up, ^[\(pulled) change](inflect: true) down."
-        return .result(dialog: dialog)
+        return .result(dialog: "Synced.")
     }
 }
 

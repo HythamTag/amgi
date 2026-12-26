@@ -16,11 +16,11 @@ enum AmgiIntentError: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .noSnapshot:
-            "Open Amgi once so it can publish its deck counts, then try again."
+            "Open Amgi once, then try again."
         case .badDeckId:
-            "That deck is no longer available."
+            "This deck is gone."
         case .syncFailed(let message):
-            "Sync failed: \(message)"
+            "Syncing did not work: \(message)"
         }
     }
 }

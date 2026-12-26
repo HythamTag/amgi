@@ -79,7 +79,7 @@ struct BatchTagSheet: View {
             }
             .task { await model.loadTags() }
             .alert(
-                L("Some changes didn't apply"),
+                L("Not everything was changed"),
                 isPresented: Binding(
                     get: { model.errorMessage != nil },
                     set: { if !$0 { model.errorMessage = nil } }

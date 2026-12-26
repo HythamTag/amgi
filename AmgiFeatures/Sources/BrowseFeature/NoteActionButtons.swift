@@ -38,8 +38,9 @@ struct NoteActionButtons: View {
                 Button(L("Reset…"), systemImage: "arrow.counterclockwise") { present(.forget(ids)) }
             }
             Section {
-                Button(L("Mark"), systemImage: "star") { run(.mark) }
-                Button(L("Remove Mark"), systemImage: "star.slash") { run(.unmark) }
+                if model.hasStars {
+                    Button(L("Take the Star Off"), systemImage: "star.slash") { run(.unmark) }
+                }
                 Button(L("Add Tags…"), systemImage: "tag") { present(.tags(ids)) }
                 if ids.count > 1 {
                     Button(L("Find & Replace…"), systemImage: "text.magnifyingglass") {
@@ -60,13 +61,13 @@ struct NoteActionButtons: View {
     }
 }
 
-/// The flags as one row of colours, the way Mail and Reminders show them.
+/// The marks as one row of colours, the way Mail and Reminders show them.
 struct NoteFlagPicker: View {
     let model: BrowseModel
     let ids: Set<NoteID>
 
     var body: some View {
-        Picker(L("Flag"), selection: Binding(
+        Picker(L("Mark"), selection: Binding(
             get: { shared },
             set: { flag in Task { await model.perform(.cards(.flag(flag)), on: ids) } }
         )) {
@@ -131,7 +132,7 @@ struct NoteSelectionBar: View {
             Menu {
                 NoteFlagPicker(model: model, ids: ids)
             } label: {
-                Label(L("Flag"), systemImage: "flag")
+                Label(L("Mark"), systemImage: "flag")
             }
             Spacer()
             Button(L("Tags"), systemImage: "tag") { present(.tags(ids)) }

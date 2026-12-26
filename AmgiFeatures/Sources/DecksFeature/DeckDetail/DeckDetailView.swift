@@ -160,7 +160,7 @@ struct DeckDetailView: View {
         } else if model.counts.total > 0 {
             StudyButton(title: L("Start")) { actions.study(deck.id) }.accessibilityIdentifier("deck.study")
         } else if !deck.isFiltered {
-            Button(L("Custom Study…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
+            Button(L("Study More…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
                 .frame(minHeight: 44)
         }
         if model.buriedCount > 0 {
@@ -265,7 +265,7 @@ struct DeckDetailView: View {
                         }
                     }
                     Section {
-                        Button(L("Custom Study…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
+                        Button(L("Study More…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
                     }
                 }
                 if !model.isEmpty {
@@ -275,7 +275,7 @@ struct DeckDetailView: View {
                     }
                 }
                 Section {
-                    Button(L("Export Deck…"), systemImage: "square.and.arrow.up") {
+                    Button(L("Share as a File…"), systemImage: "square.and.arrow.up") {
                         Task { await runExport() }
                     }
                     .disabled(model.exportInProgress)
@@ -360,7 +360,7 @@ private extension DeckDetailView {
         case .success(let url):
             destination = .sheet(.exportFile(url))
         case .failure(let msg):
-            destination = .alert(.error(title: L("Couldn't export \"\(deck.title)\""), message: msg))
+            destination = .alert(.error(title: L("“\(deck.title)” was not shared"), message: msg))
         }
     }
 

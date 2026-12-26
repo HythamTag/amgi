@@ -31,7 +31,7 @@ private struct DeckImportModifier: ViewModifier {
             .overlay(alignment: .top) { ImportStatusBanner(status: status) }
             .animation(AmgiMotion.momentum, value: status)
             .alert(
-                L("Couldn't import deck"),
+                L("That didn't work"),
                 isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
                 presenting: failure
             ) { _ in
@@ -49,7 +49,7 @@ private extension DeckImportModifier {
         case .success(let url):
             let ext = url.pathExtension.lowercased()
             guard ext == "apkg" || ext == "colpkg" else {
-                failure = L("Unsupported file type. Please select an .apkg or .colpkg file.")
+                failure = L("This is not a file from Anki. Those end in .apkg or .colpkg.")
                 return
             }
             Task {
@@ -66,7 +66,7 @@ private extension DeckImportModifier {
                 }
             }
         case .failure(let error):
-            failure = L("Could not select file: \(error.localizedDescription)")
+            failure = L("The file could not be opened: \(error.localizedDescription)")
         }
     }
 }

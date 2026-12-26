@@ -37,8 +37,8 @@ final class SyncToastController {
         case .syncingMedia(let message):
             cancelDismiss()
             toast = .progress(message)
-        case .success(let summary):
-            toast = .success(SyncToast.summaryMessage(for: summary))
+        case .success:
+            toast = .success(L("Synced"))
             cancelDismiss()
             dismissTask = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2))

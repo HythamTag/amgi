@@ -75,7 +75,7 @@ public struct CardInfoSheet: View {
     private var placeholder: some View {
         if let errorMessage {
             ContentUnavailableView(
-                L("Card Info Unavailable"),
+                L("That didn't work"),
                 systemImage: "exclamationmark.triangle",
                 description: Text(errorMessage)
             )
@@ -87,47 +87,47 @@ public struct CardInfoSheet: View {
     // MARK: - Sections
 
     private func scheduleSection(_ info: CardInfo) -> some View {
-        Section(L("Schedule")) {
-            if let due = info.due { row(L("Due"), dayText(due)) }
-            if let position = info.newPosition { row(L("Position Among New Cards"), "\(position)") }
-            if info.intervalDays > 0 { row(L("Interval"), spanText(TimeInterval(info.intervalDays) * 86_400)) }
+        Section(L("When It Comes")) {
+            if let due = info.due { row(L("Comes Back"), dayText(due)) }
+            if let position = info.newPosition { row(L("Place Among the New Cards"), "\(position)") }
+            if info.intervalDays > 0 { row(L("Stays Away for"), spanText(TimeInterval(info.intervalDays) * 86_400)) }
             if let chance = info.retrievability {
-                row(L("Chance to Remember Now"), chance.formatted(.percent.precision(.fractionLength(0))))
+                row(L("Chance You Still Know It"), chance.formatted(.percent.precision(.fractionLength(0))))
             }
             if let memory = info.memory {
-                row(L("Stability"), spanText(memory.stabilityDays * 86_400))
-                row(L("Difficulty"), L("\(memory.difficulty.formatted(.number.precision(.fractionLength(1)))) of 10"))
+                row(L("You Keep It in Mind for About"), spanText(memory.stabilityDays * 86_400))
+                row(L("How Hard It Is for You"), L("\(memory.difficulty.formatted(.number.precision(.fractionLength(1)))) of 10"))
             }
-            if let ease = info.easePercent { row(L("Ease"), "\(ease) %") }
+            if let ease = info.easePercent { row(L("How Easy It Is for You"), "\(ease) %") }
         }
     }
 
     private func placeSection(_ info: CardInfo) -> some View {
         Section(L("Card")) {
             row(L("Deck"), pathText(info.deck))
-            if let home = info.homeDeck { row(L("Home Deck"), pathText(home)) }
-            row(L("Deck Options Preset"), info.preset)
-            row(L("Card Type"), info.notetype)
-            row(L("Card Type"), info.template)
+            if let home = info.homeDeck { row(L("Its Own Deck"), pathText(home)) }
+            row(L("Timing"), info.preset)
+            row(L("Kind of Card"), info.notetype)
+            row(L("Card Template"), info.template)
             row(L("Added"), dayText(info.added))
         }
     }
 
     private func reviewSection(_ info: CardInfo) -> some View {
-        Section(L("Reviews")) {
-            row(L("Reviews"), "\(info.reviews)")
+        Section(L("Your Answers")) {
+            row(L("Answers"), "\(info.reviews)")
             row(L("Times Forgotten"), "\(info.lapses)")
-            if let first = info.firstReview { row(L("First Review"), dayText(first)) }
-            if let latest = info.latestReview { row(L("Latest Review"), dayText(latest)) }
+            if let first = info.firstReview { row(L("First Answer"), dayText(first)) }
+            if let latest = info.latestReview { row(L("Last Answer"), dayText(latest)) }
             if info.reviews > 0 {
-                row(L("Average Time"), spanText(info.averageTime))
-                row(L("Total Time"), spanText(info.totalTime))
+                row(L("Time for One"), spanText(info.averageTime))
+                row(L("Time in All"), spanText(info.totalTime))
             }
         }
     }
 
     private func historySection(_ info: CardInfo) -> some View {
-        Section(L("History")) {
+        Section(L("All Answers")) {
             ForEach(Array(info.history.enumerated()), id: \.offset) { _, review in
                 LabeledContent {
                     Text(spanText(review.interval)).monospacedDigit()
@@ -199,7 +199,7 @@ private extension CardInfo.Review {
         case .hard: L("Hard")
         case .good: L("Good")
         case .easy: L("Easy")
-        case nil: kind == .rescheduled ? L("Rescheduled") : L("Changed by Hand")
+        case nil: kind == .rescheduled ? L("Date Changed") : L("Changed by Hand")
         }
     }
 }

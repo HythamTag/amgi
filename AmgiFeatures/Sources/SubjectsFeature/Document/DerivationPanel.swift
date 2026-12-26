@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import Handwriting
 import PencilKit
 import SwiftUI
@@ -113,10 +114,7 @@ struct DerivationPanel: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(.rect)
             }
-            Button(L("Close Derivation"), systemImage: "xmark.circle.fill") { model.closeDerivation() }
-                .labelStyle(.iconOnly)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(.rect)
+            PanelCloseButton(L("Close Derivation")) { model.closeDerivation() }
                 .accessibilityIdentifier("subjects.derivation.close")
         }
         .padding(.leading, AmgiSpacing.lg)

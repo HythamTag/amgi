@@ -23,7 +23,7 @@ public struct AmgiWidget: Widget {
             AmgiWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("Amgi")
-        .description(L("See your cards due today."))
+        .description(L("How many cards are waiting for you today."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
