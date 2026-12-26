@@ -314,8 +314,9 @@ struct SubjectFiles: Sendable {
 
     // MARK: Notebooks
 
+    /// - Parameter name: without one it says what it is and from which day.
     func createNotebook(_ name: String, _ notebook: Notebook = .new(), in subject: Subject) throws -> SubjectFile {
-        guard let name = Self.cleaned(name) else { throw SubjectFileError.emptyName }
+        let name = Self.cleaned(name) ?? (notebook.isBoard ? NotebookKind.board : .pages).usualName()
         let folder = subject.url.appending(path: Self.notebooksFolder, directoryHint: .isDirectory)
         let url = Self.freeURL(name, notebook.isBoard ? Self.boardExtension : Self.notebookExtension, in: folder)
         try WritingFolder(url: url).save(WritingIndex(notebook: notebook))
@@ -323,15 +324,18 @@ struct SubjectFiles: Sendable {
     }
 
     /// A map lies on the free page of a board, with its first box in the middle.
-    /// - Parameter fill: what is on it from the start.
+    /// - Parameters:
+    ///   - name: without one, the first words in the middle box become it.
+    ///   - fill: what is on it from the start.
     func createMap(
         _ name: String, on board: Notebook = .board(paper: .map), in subject: Subject, fill: (inout MindMap) -> Void = { _ in }
     ) throws -> SubjectFile {
-        guard let name = Self.cleaned(name) else { throw SubjectFileError.emptyName }
+        let own = Self.cleaned(name)
         let folder = subject.url.appending(path: Self.notebooksFolder, directoryHint: .isDirectory)
-        let url = Self.freeURL(name, Self.mapExtension, in: folder)
+        let url = Self.freeURL(own ?? NotebookKind.map.usualName(), Self.mapExtension, in: folder)
         var index = WritingIndex(notebook: board)
-        var map = MindMap(title: name, on: board)
+        var map = MindMap(title: own ?? "", on: board)
+        if own == nil { map.usualName = url.deletingPathExtension().lastPathComponent }
         fill(&map)
         index.map = map
         try WritingFolder(url: url).save(index)

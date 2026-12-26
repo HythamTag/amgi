@@ -241,6 +241,56 @@ struct HomeTests {
         #expect(await PageRenderer().pageCount(of: board, in: store.files.writing(on: board, of: folder)) == nil)
     }
 
+    // MARK: Names
+
+    /// Closes a map after someone gave its middle a name.
+    private func close(_ file: SubjectFile, _ title: String, in folder: Subject, _ store: FolderStore) throws -> DocumentModel {
+        let model = try store.open(file, of: folder), map = try #require(model.map), middle = map.map.middle.id
+        map.change { $0.change(middle) { $0.title = title } }
+        model.onClosed?()
+        return model
+    }
+
+    @Test func aMapWithoutANameTakesTheOneOfItsMiddle() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try store.files.create("RL")
+        let file = try store.files.createMap(" ", in: folder)
+        #expect(file.name == NotebookKind.map.usualName())
+        let model = try close(file, "Policy Gradient", in: folder, store)
+        #expect(store.files.contents(of: folder).notebooks.map(\.name) == ["Policy Gradient"])
+        #expect(LastOpened.load(from: store).map(\.file.name) == ["Policy Gradient"])
+        // What is saved after that goes to the new place.
+        model.changeIndex { $0.lastPage = 0 }
+        model.save()
+        #expect(store.files.contents(of: folder).notebooks.count == 1)
+        // From here on it keeps its name.
+        let again = try close(model.file, "Other", in: folder, store)
+        #expect(again.file.name == "Policy Gradient")
+    }
+
+    @Test func aMapThatSomeoneNamedKeepsItsName() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try store.files.create("RL")
+        let own = try store.rename(try store.files.createMap("", in: folder), to: "Mine", of: folder)
+        #expect(try close(own, "Policy Gradient", in: folder, store).file.name == "Mine")
+        // A second one with the same middle does not take the place of the first.
+        for _ in 0..<2 { _ = try close(try store.files.createMap("", in: folder), "Value: V(s)/Q", in: folder, store) }
+        #expect(Set(store.files.contents(of: folder).notebooks.map(\.name)) == ["Mine", "Value- V(s)-Q", "Value- V(s)-Q 2"])
+        let empty = try close(try store.files.createMap("", in: folder), " ", in: folder, store)
+        #expect(empty.file.name == NotebookKind.map.usualName())
+    }
+
+    @Test func aNotebookNeedsNoNameToBegin() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try store.files.create("RL")
+        #expect(try store.files.createNotebook("", in: folder).name == NotebookKind.pages.usualName())
+        #expect(try store.files.createNotebook("", .board(), in: folder).name == NotebookKind.board.usualName())
+        #expect(try store.files.createNotebook("", in: folder).name == NotebookKind.pages.usualName() + " 2")
+    }
+
     @Test func theDaysAwayAreThoseWithoutAnswers() {
         func reviews(_ days: [Int]) -> ReviewCountsAndTimes {
             ReviewCountsAndTimes(count: Dictionary(uniqueKeysWithValues: days.map { ($0, .init(young: 3)) }), time: [:])

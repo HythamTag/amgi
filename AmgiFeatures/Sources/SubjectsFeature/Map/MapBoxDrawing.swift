@@ -78,6 +78,8 @@ struct MapBoxDrawing: Equatable, Sendable {
     private static let coverCorner: CGFloat = 8
     /// A drawn box that is lower has room for one line: that is its name.
     private static let low: CGFloat = 80
+    /// For what a new map is about.
+    static let topicRoom = CGSize(width: 360, height: 120)
     /// The same with and without a map: nothing moves when it has been read.
     private static let insideSize = CGSize(width: 300, height: 170)
 
@@ -88,7 +90,7 @@ struct MapBoxDrawing: Equatable, Sendable {
         let most = max(Self.usual - 2 * Self.side, wide), widest = max(Self.widest - 2 * Self.side, wide)
         let opener = look.isMiddle ? 0 : Self.opener
         let isBare = look.parts.isEmpty && look.inside == nil
-        hasBar = look.isMiddle || !look.title.isEmpty || (isBare && look.room == nil)
+        hasBar = !look.title.isEmpty || (isBare && look.room == nil)
         let title = hasBar ? Self.title(look).size(within: most - opener) : .zero
         var width = title.width + (hasBar ? opener : 0)
         for part in look.parts {
@@ -108,10 +110,10 @@ struct MapBoxDrawing: Equatable, Sendable {
         width = max(width, shown ?? 0)
         width = max(width, max(least, look.room == nil ? Self.narrowest : MapPen.least.width) - 2 * Self.side, wide).rounded(.up)
         let usualName = max(title.height + 20, Self.bar)
-        if look.isMiddle {
-            name = title.height + 34
-        } else if !hasBar {
+        if !hasBar {
             name = 0
+        } else if look.isMiddle {
+            name = title.height + 34
         } else if isBare, drawn.height > 0, drawn.height < Self.low {
             name = max(usualName, drawn.height)
         } else {
@@ -213,7 +215,7 @@ struct MapBoxDrawing: Equatable, Sendable {
     private static func title(_ look: MapBoxLook) -> NSAttributedString {
         let words = look.title.isEmpty ? L("Empty Box") : look.title, black = PaperTint.white.color(of: WordTint.black)
         return NSAttributedString(string: words, attributes: [
-            .font: font(look), .foregroundColor: look.isMiddle ? UIColor.white : look.title.isEmpty ? black.withAlphaComponent(0.45) : black,
+            .font: font(look), .foregroundColor: look.title.isEmpty ? black.withAlphaComponent(0.45) : look.isMiddle ? UIColor.white : black,
         ])
     }
 
@@ -237,12 +239,17 @@ struct MapBoxDrawing: Equatable, Sendable {
         context.saveGState()
         shape.addClip()
         // Without a bar only a breath of its colour, so words stay easy to read.
-        (look.isMiddle ? tint : tint.withAlphaComponent(hasBar ? 0.17 : 0.05)).setFill()
+        (look.isMiddle && hasBar ? tint : tint.withAlphaComponent(hasBar ? 0.17 : 0.05)).setFill()
         context.fill(CGRect(x: 0, y: 0, width: rect.width, height: hasBody ? size.head : rect.height))
         context.restoreGState()
         tint.withAlphaComponent(0.45).setStroke()
-        shape.lineWidth = 1
+        shape.lineWidth = look.isMiddle ? 2 : 1
         shape.stroke()
+        if look.isMiddle, !hasBar, look.parts.isEmpty, look.inside == nil {
+            NSAttributedString(string: L("What is this map about?"), attributes: [
+                .font: UIFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: PaperTint.white.color(of: PaperInk.word),
+            ]).draw(at: CGPoint(x: Self.side, y: 10))
+        }
 
         if hasBar {
             let title = Self.title(look), most = rect.width - 2 * Self.side - (look.isMiddle ? 0 : Self.opener), high = title.size(within: most).height

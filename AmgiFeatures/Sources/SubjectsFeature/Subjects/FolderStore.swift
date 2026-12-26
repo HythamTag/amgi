@@ -133,11 +133,25 @@ package final class FolderStore {
         return new
     }
 
-    func rename(_ file: SubjectFile, to name: String, of subject: Subject) throws {
+    @discardableResult
+    func rename(_ file: SubjectFile, to name: String, of subject: Subject) throws -> SubjectFile {
         let new = try files.rename(file, to: name, of: subject)
         recent.moved(file, in: subject, to: new, in: subject)
         plan.change { $0.move(file, in: subject, to: new, in: subject) }
         if settings(of: subject).lectures != nil { change(subject) { $0.lectures?.rename(file.id, to: new.id) } }
+        return new
+    }
+
+    /// A map without a name takes the one of its middle box. Only after it was
+    /// closed: nothing may be saved under the old name any more.
+    func nameByItself(_ model: DocumentModel, in subject: Subject) {
+        let file = model.file
+        guard let title = model.nameOfMap, title != file.name, model.map?.pen.reading.isEmpty != false,
+              FileManager.default.fileExists(atPath: file.url.path) else { return }
+        model.save()
+        let free = SubjectFiles.freeURL(title, file.url.pathExtension, in: file.url.deletingLastPathComponent())
+        guard let new = try? rename(file, to: free.deletingPathExtension().lastPathComponent, of: subject) else { return }
+        model.moved(to: new, files.writing(on: new, of: subject))
     }
 
     /// The new version is the document now, for the plan and the last files too.

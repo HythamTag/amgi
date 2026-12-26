@@ -267,4 +267,7 @@ extension MapBox {
     /// What it is called in a list and in a sentence. A box can do without a
     /// name.
     var shownName: String { title.isEmpty ? firstLine ?? L("Empty Box") : title }
+
+    /// The empty middle of a new map: what comes into it is the name of all.
+    var isTopic: Bool { parent == nil && title.isEmpty && parts.isEmpty && inside == nil }
 }

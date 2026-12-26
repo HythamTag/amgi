@@ -86,7 +86,6 @@ struct NotebookSheet: View {
     @State private var name = ""
     @State private var notebook: Notebook
     @State private var showsAllPapers = false
-    @FocusState private var isNaming: Bool
 
     /// The paper of the last notebook is the first choice for the next one.
     @AppStorage private var lastPaper: Data?
@@ -114,8 +113,6 @@ struct NotebookSheet: View {
         return name
     }
 
-    private var canSave: Bool { !isNew || SubjectFiles.cleaned(name) != nil }
-
     var body: some View {
         NavigationStack {
             Form {
@@ -130,8 +127,7 @@ struct NotebookSheet: View {
                     .frame(maxWidth: .infinity)
                     .listRowBackground(palette.background)
                     if isNew {
-                        TextField(L("Name"), text: $name)
-                            .focused($isNaming)
+                        TextField(kind == .map ? L("Name, or write it on the map") : L("Name, now or later"), text: $name)
                             .submitLabel(.done)
                             .onSubmit(save)
                             .accessibilityIdentifier("notebook.name")
@@ -173,7 +169,6 @@ struct NotebookSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isNew ? kind.makeTitle : L("Save"), action: save)
-                        .disabled(!canSave)
                         .accessibilityIdentifier("notebook.save")
                 }
             }
@@ -183,7 +178,6 @@ struct NotebookSheet: View {
 
     private func start() {
         guard isNew else { return }
-        isNaming = true
         if let lastPaper, let paper = try? JSONDecoder().decode(Paper.self, from: lastPaper) { notebook.paper = paper }
     }
 
@@ -216,7 +210,6 @@ struct NotebookSheet: View {
     }
 
     private func save() {
-        guard canSave else { return }
         if isNew {
             lastPaper = try? JSONEncoder().encode(notebook.paper)
             notebook.pages = [isBoard ? .board(paper: notebook.paper) : NotebookPage(paper: notebook.paper)]

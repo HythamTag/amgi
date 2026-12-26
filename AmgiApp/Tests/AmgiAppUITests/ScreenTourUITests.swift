@@ -315,6 +315,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["New Notebook…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
         name.typeText("My Proofs")
         shot("notebook-1-new", settle: 2)
         name.typeText("\n")
@@ -363,6 +364,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["New Notebook…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
         name.typeText("Things\n")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
 
@@ -405,6 +407,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["New Board…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
         name.typeText("Ideas for the exam")
         shot("board-1-new", settle: 2)
         name.typeText("\n")
@@ -441,6 +444,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["New Map…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
         name.typeText("Policy Gradient")
         shot("map-1-new", settle: 2)
         name.typeText("\n")
@@ -972,6 +976,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["New Map…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
         name.typeText("Monte Carlo\n")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         newBox("Incremental Sample Mean")
@@ -1018,6 +1023,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["New Map…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
         name.typeText("Bellman\n")
         let paper = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 15))
@@ -1063,6 +1069,35 @@ final class ScreenTourUITests: TourCase {
         shot("pen-9-tidy", settle: 2)
     }
 
+    /// Nobody types here: the map begins at once, and the pen writes in the
+    /// middle what it is about.
+    func testMapWithoutAName() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Map…"].firstMatch)
+        shot("begin-1-sheet", settle: 2)
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        tap(app.buttons["notebook.save"].firstMatch)
+        let paper = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 15))
+        shot("begin-2-empty", settle: 2)
+        func line(_ from: (Double, Double), _ to: (Double, Double)) {
+            let start = paper.coordinate(withNormalizedOffset: CGVector(dx: from.0, dy: from.1))
+            start.press(forDuration: 0, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: to.0, dy: to.1)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        // "HI"
+        line((0.47, 0.49), (0.47, 0.54))
+        line((0.49, 0.49), (0.49, 0.54))
+        line((0.47, 0.515), (0.49, 0.515))
+        line((0.51, 0.49), (0.51, 0.54))
+        shot("begin-3-written")
+        shot("begin-4-type", settle: 10)
+        tapFront("Close")
+        XCTAssertTrue(app.buttons["subjects.add"].firstMatch.waitForExistence(timeout: 10))
+        shot("begin-5-folder", settle: 2)
+    }
+
     /// Many boxes and lines, one right after the other, and the app still
     /// answers at once.
     func testMapStress() {
@@ -1072,6 +1107,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["New Map…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
         name.typeText("Full\n")
         let paper = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 15))
@@ -1118,6 +1154,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["New Map…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
         name.typeText("Ideas\n")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         newBox("Critic")
@@ -1296,6 +1333,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["New Notebook…"].firstMatch)
         let name = app.textFields["notebook.name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
         name.typeText("Pens\n")
         let paper = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 15))

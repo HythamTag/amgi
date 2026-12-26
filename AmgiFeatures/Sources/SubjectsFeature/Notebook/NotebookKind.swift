@@ -82,6 +82,16 @@ enum NotebookKind: CaseIterable, Identifiable {
         }
     }
 
+    /// For one that nobody gave a name yet.
+    func usualName(_ date: Date = .now) -> String {
+        let day = date.formatted(.dateTime.day().month(.wide))
+        return switch self {
+        case .pages: L("Notebook, \(day)")
+        case .board: L("Board, \(day)")
+        case .map: L("Map, \(day)")
+        }
+    }
+
     var paper: Notebook {
         switch self {
         case .pages: .new()

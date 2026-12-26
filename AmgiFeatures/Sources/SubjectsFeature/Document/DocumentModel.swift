@@ -23,9 +23,11 @@ struct PageTarget: Equatable {
 /// derivations. A PDF is only ever read.
 @Observable @MainActor
 final class DocumentModel: Identifiable {
-    let file: SubjectFile
+    private(set) var file: SubjectFile
     let subject: Subject.ID
-    let folder: WritingFolder
+    private(set) var folder: WritingFolder
+    /// After it has left the screen.
+    @ObservationIgnored var onClosed: (() -> Void)?
     let tools: WritingTools
     @ObservationIgnored let renderer = PageRenderer()
 
@@ -267,6 +269,25 @@ final class DocumentModel: Identifiable {
 
     /// Writes everything that is not on disk yet. What fails stays unsaved and
     /// is tried again with the next stroke.
+    /// The file has another name now, and everything is saved there.
+    func moved(to new: SubjectFile, _ folder: WritingFolder) {
+        file = new
+        self.folder = folder
+    }
+
+    /// What the middle box calls a map that has no name of its own yet.
+    var nameOfMap: String? {
+        guard let map = index.map, map.usualName == file.name else { return nil }
+        let words = map.middle.title.split(whereSeparator: \.isWhitespace)
+        // The name of a file can't be as long as a sentence.
+        var name = ""
+        for word in words {
+            guard name.count + word.count < 60 else { break }
+            name += name.isEmpty ? String(word) : " " + word
+        }
+        return SubjectFiles.cleaned(name)
+    }
+
     func save() {
         saving?.cancel()
         saving = nil

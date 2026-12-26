@@ -56,6 +56,9 @@ struct MapArtist {
             // large as what is in it, but someone may still want to write there.
             let isBare = box.title.isEmpty && !hasContent
             if !map.isTidy || isBare, shows || !hasContent { look.room = box.room }
+            // The middle asks for its name with room for the pen, and is a
+            // plain bar as soon as it has one.
+            if look.isMiddle { look.room = isBare ? MapBoxDrawing.topicRoom : nil }
             let before = old[box.id]
             boxes[box.id] = before?.look == look ? before : MapBoxDrawing(look)
         }

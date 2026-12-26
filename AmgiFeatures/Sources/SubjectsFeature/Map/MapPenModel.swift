@@ -64,10 +64,11 @@ final class MapPenModel {
     private struct Boxes {
         let all: [(id: UUID, rect: CGRect)]
 
-        /// The map's own name is no place to write.
+        /// The map's own name is no place to write, once it has one.
         @MainActor
         init(_ map: MapModel) {
-            all = map.plan.rects.filter { $0.key != map.map.middle.id }.map { ($0.key, $0.value) }
+            let middle = map.map.middle
+            all = map.plan.rects.filter { $0.key != middle.id || middle.title.isEmpty }.map { ($0.key, $0.value) }
                 .sorted { $0.1.width * $0.1.height < $1.1.width * $1.1.height }
         }
 
@@ -428,8 +429,9 @@ final class MapPenModel {
         if asked.contains(id) { return all.map(\.stroke) }
         let new = all.filter { $0.mark.time > start && !turned.contains($0.mark) }
         // With something new in it the box is read again as a whole.
-        guard !new.isEmpty || (box.room != nil && box.staysWritten != true && !all.contains { turned.contains($0.mark) }) else { return [] }
-        return (box.room == nil ? new : all).map(\.stroke)
+        let isDrawn = box.room != nil || box.isTopic
+        guard !new.isEmpty || (isDrawn && box.staysWritten != true && !all.contains { turned.contains($0.mark) }) else { return [] }
+        return (isDrawn ? all : new).map(\.stroke)
     }
 
     /// "Undo" brought the writing back: then it stays, also the next time.
@@ -451,7 +453,8 @@ final class MapPenModel {
         let space = MapBoxInk(
             size: rect.size, bar: drawing.nameRoom, hasName: !box.title.isEmpty, nameEnd: drawing.nameEnd, end: drawing.end, beside: drawing.beside
         )
-        let sorted = space.sorted(around)
+        // In the empty middle all of it is what the map is about.
+        let sorted = box.isTopic ? MapBoxInk.Sorted(name: Array(around.indices)) : space.sorted(around)
         guard !sorted.isEmpty else { return nil }
         func all(_ numbers: [Int]) -> [PKStroke] { numbers.flatMap { lines[$0].map { strokes[$0] } } }
         return Job(

@@ -29,6 +29,9 @@ extension FolderStore {
             guard let self else { throw SubjectFileError.gone($0.name) }
             return try open($0, besides: $1)
         }
+        model.onClosed = { [weak self, weak model] in
+            if let self, let model { nameByItself(model, in: subject) }
+        }
         return model
     }
 
@@ -78,6 +81,7 @@ private struct DocumentCover: ViewModifier {
     /// Only one thing can cover the screen, so the cards wait until the
     /// document is gone.
     @State private var round: DeckID?
+    @State private var shown: DocumentModel?
     /// Where someone was when the round began.
     @State private var left: (round: DeckID, document: DocumentModel)?
     @Dependency(\.studyRounds) private var rounds
@@ -89,6 +93,7 @@ private struct DocumentCover: ViewModifier {
                 left = (deck, document)
                 file = nil
             } })
+            .onAppear { shown = model }
         }
         .onChange(of: rounds.count) {
             guard let left, left.round == rounds.ended else { return }
@@ -99,6 +104,8 @@ private struct DocumentCover: ViewModifier {
     }
 
     private func closed() {
+        shown?.onClosed?()
+        shown = nil
         onClose()
         guard let round else { return }
         self.round = nil

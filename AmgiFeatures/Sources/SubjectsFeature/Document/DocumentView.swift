@@ -455,7 +455,7 @@ struct DocumentView: View {
         ToolbarItem(placement: sizeClass == .compact ? .principal : .topBarLeading) {
             Button { show(.pages) } label: {
                 VStack(alignment: sizeClass == .compact ? .center : .leading, spacing: 0) {
-                    Text(sizeClass == .compact ? model.file.name : model.file.shortName)
+                    Text(model.nameOfMap ?? (sizeClass == .compact ? model.file.name : model.file.shortName))
                         .amgiFont(.bodyEmphasis)
                         .foregroundStyle(palette.textPrimary)
                         .lineLimit(1)

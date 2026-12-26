@@ -24,6 +24,9 @@ struct MindMap: Hashable, Sendable {
     var about: PageItem.Source?
     /// Every lecture of the folder has a box, with the map of the lecture in it.
     var isOfFolder = false
+    /// The name of the file as long as nobody gave it one. Then it takes that
+    /// of the middle box.
+    var usualName: String?
 
     init(title: String, center: CGPoint) {
         boxes = [MapBox(title: title)]
@@ -231,7 +234,7 @@ struct MapLook: Codable, Hashable, Sendable {
 /// A file of a newer version can have things that this one does not know. Only
 /// they are left out.
 extension MindMap: Codable {
-    private enum CodingKeys: String, CodingKey { case boxes, lines, shape, center, isTidy, look, about, isOfFolder }
+    private enum CodingKeys: String, CodingKey { case boxes, lines, shape, center, isTidy, look, about, isOfFolder, usualName }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -243,6 +246,7 @@ extension MindMap: Codable {
         look = (try? values.decode(MapLook.self, forKey: .look)) ?? MapLook()
         about = try? values.decode(PageItem.Source.self, forKey: .about)
         isOfFolder = (try? values.decode(Bool.self, forKey: .isOfFolder)) ?? false
+        usualName = try? values.decode(String.self, forKey: .usualName)
         let ids = Set(boxes.map(\.id))
         lines.removeAll { !ids.contains($0.from) || !ids.contains($0.to) || $0.from == $0.to }
     }
