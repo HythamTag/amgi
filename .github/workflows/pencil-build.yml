@@ -505,7 +505,7 @@ jobs:
     env: *screens-env
     steps: *screens-steps
 
-  # Both kinds can be full. Later there are Macs again.
+  # Both kinds can be full for an hour or two. Six tries wait that long.
   missing-2:
     needs: [missing, screens-2]
     if: "!cancelled() && needs.screens-2.result != 'skipped' && needs.screens-2.result != 'success'"
@@ -526,6 +526,81 @@ jobs:
       matrix:
         part: ${{ fromJSON(needs.missing-2.outputs.parts) }}
     runs-on: ${{ github.ref_name == 'feature/pencil-next' && 'xcode-27' || matrix.part <= 2 && 'macos-15' || 'macos-26' }}
+    timeout-minutes: 120
+    outputs: *screens-outputs
+    env: *screens-env
+    steps: *screens-steps
+
+  missing-3:
+    needs: [missing-2, screens-3]
+    if: "!cancelled() && needs.screens-3.result != 'skipped' && needs.screens-3.result != 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.missing.outputs.parts }}
+    env:
+      PARTS: ${{ needs.missing-2.outputs.parts }}
+      THERE: ${{ toJSON(needs.screens-3.outputs) }}
+    steps: *missing-steps
+
+  screens-4:
+    needs: [plan, missing-3]
+    if: "!cancelled() && needs.missing-3.result == 'success' && needs.missing-3.outputs.parts != '[]'"
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.missing-3.outputs.parts) }}
+    runs-on: ${{ github.ref_name == 'feature/pencil-next' && 'xcode-27' || matrix.part <= 2 && 'macos-26' || 'macos-15' }}
+    timeout-minutes: 120
+    outputs: *screens-outputs
+    env: *screens-env
+    steps: *screens-steps
+
+  missing-4:
+    needs: [missing-3, screens-4]
+    if: "!cancelled() && needs.screens-4.result != 'skipped' && needs.screens-4.result != 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.missing.outputs.parts }}
+    env:
+      PARTS: ${{ needs.missing-3.outputs.parts }}
+      THERE: ${{ toJSON(needs.screens-4.outputs) }}
+    steps: *missing-steps
+
+  screens-5:
+    needs: [plan, missing-4]
+    if: "!cancelled() && needs.missing-4.result == 'success' && needs.missing-4.outputs.parts != '[]'"
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.missing-4.outputs.parts) }}
+    runs-on: ${{ github.ref_name == 'feature/pencil-next' && 'xcode-27' || matrix.part <= 2 && 'macos-15' || 'macos-26' }}
+    timeout-minutes: 120
+    outputs: *screens-outputs
+    env: *screens-env
+    steps: *screens-steps
+
+  missing-5:
+    needs: [missing-4, screens-5]
+    if: "!cancelled() && needs.screens-5.result != 'skipped' && needs.screens-5.result != 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.missing.outputs.parts }}
+    env:
+      PARTS: ${{ needs.missing-4.outputs.parts }}
+      THERE: ${{ toJSON(needs.screens-5.outputs) }}
+    steps: *missing-steps
+
+  screens-6:
+    needs: [plan, missing-5]
+    if: "!cancelled() && needs.missing-5.result == 'success' && needs.missing-5.outputs.parts != '[]'"
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.missing-5.outputs.parts) }}
+    runs-on: ${{ github.ref_name == 'feature/pencil-next' && 'xcode-27' || matrix.part <= 2 && 'macos-26' || 'macos-15' }}
     timeout-minutes: 120
     env: *screens-env
     steps: *screens-steps
