@@ -43,7 +43,8 @@ struct MissedCardSheet: View {
                             .foregroundStyle(palette.textSecondary)
                     }
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+                    // At the very edge the first letter is cut.
+                    .listRowInsets(EdgeInsets(top: AmgiSpacing.xs, leading: AmgiSpacing.lg, bottom: 0, trailing: AmgiSpacing.lg))
                 }
                 Section {
                     if !question.isEmpty {
@@ -58,15 +59,24 @@ struct MissedCardSheet: View {
                     }
                 }
                 .groupedRows()
-                Section {
-                    Button { dismiss() } label: {
-                        Text("Go On", bundle: .module).frame(maxWidth: .infinity)
-                    }
-                    .accessibilityIdentifier("missed.goOn")
-                }
-                .groupedRows()
             }
             .groupedPage()
+            // Most people only want to go on: never below the edge.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button { dismiss() } label: {
+                    Text("Go On", bundle: .module)
+                        .amgiFont(.bodyEmphasis)
+                        .foregroundStyle(palette.onAccent)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(palette.accentFill, in: .capsule)
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.pressScale)
+                .accessibilityIdentifier("missed.goOn")
+                .padding(.horizontal, AmgiSpacing.lg)
+                .padding(.vertical, AmgiSpacing.md)
+                .background(palette.background)
+            }
             .toolbar(.hidden, for: .navigationBar)
         }
         .presentationDetents([.medium, .large])

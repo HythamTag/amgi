@@ -5,14 +5,24 @@
 
 import AppShared
 import AVKit
+import Handwriting
 import SwiftUI
 import Theme
 import UI
 import UniformTypeIdentifiers
 
-/// The lecture beside its slides: the video, and below it what was said, when
+/// The video of a lecture. Below it, for those who want it: what was said, when
 /// each page comes, and the moments someone marked.
 struct VideoPanel: View {
+    /// It lies in a small window in front of the slides.
+    struct Window {
+        let width: CGFloat
+        let onHand: (WindowHand) -> Void
+
+        /// Too small for all buttons.
+        var isNarrow: Bool { width < 330 }
+    }
+
     private enum Part: CaseIterable {
         case words, slides, marks
 
@@ -26,26 +36,31 @@ struct VideoPanel: View {
     }
 
     @Bindable var model: LectureVideoModel
+    /// `nil` beside the slides. There is room for everything then.
+    var window: Window?
     let onCard: (LectureVideoModel.Moment) -> Void
     let onClose: () -> Void
 
     @State private var part = Part.words
     @State private var addsVideos = false
     @State private var choosesVideo = false
+    /// A moment ago the time was marked.
+    @State private var hasMarked = false
+    @AppStorage(VideoLook.list) private var wantsList = false
+    @AppStorage(VideoLook.beside) private var liesBeside = false
+    @AppStorage(VideoLook.letters) private var letters = 0
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         VStack(spacing: 0) {
             header
             if model.video != nil {
-                VideoPlayerView(player: model.player)
+                VideoPlayerView(player: model.player, isWriting: isWriting, onHand: window?.onHand)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .accessibilityIdentifier("video.player")
-                // Not at the lower edge, where the pens can lie over them.
-                actions
-                pageRow
-                Divider()
-                content
+                if window == nil || wantsList { content.dynamicTypeSize(shownSize) }
             } else if model.isLooking {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -66,51 +81,135 @@ struct VideoPanel: View {
         .subjectError($model.error)
     }
 
+    private func isWriting() -> Bool { model.document.tools.isWriting }
+
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: AmgiSpacing.sm) {
-            Menu {
-                Section {
-                    ForEach(model.found.videos) { video in
-                        Button { Task { await model.open(video) } } label: {
-                            Label(video.title, systemImage: video == model.video ? "checkmark" : "play.rectangle")
-                        }
-                    }
-                }
-                Section {
-                    if !model.found.others.isEmpty {
-                        Button(L("Another Video…"), systemImage: "list.and.film") { choosesVideo = true }
-                    }
-                    Button(L("Choose a Folder or Video…"), systemImage: "folder") { addsVideos = true }
-                }
-                if model.video != nil, !model.document.isNotebook {
-                    Section(L("Pages")) {
-                        Button(L("Page \(model.document.currentPage + 1) Starts Now"), systemImage: "arrow.right.to.line") { model.setPageHere() }
-                        Button(L("Find the Pages Again"), systemImage: "arrow.clockwise") { model.findSlides() }
-                            .disabled(model.progress != nil)
-                    }
-                }
-            } label: {
-                HStack(spacing: AmgiSpacing.xs) {
-                    Text(model.video?.title ?? L("Lecture Video"))
-                        .amgiFont(.bodyEmphasis)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down").imageScale(.small)
-                }
+        HStack(spacing: 0) {
+            Text(model.video?.title ?? L("Lecture Video"))
+                .amgiFont(.bodyEmphasis)
                 .foregroundStyle(palette.textPrimary)
-                .frame(minHeight: 44)
-                .contentShape(.rect)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+                .allowsHitTesting(false)
+            Spacer(minLength: AmgiSpacing.xs)
+            if model.video != nil {
+                if window?.isNarrow != true { ForEach(Action.allCases, id: \.self) { button($0) } }
+                if window != nil { listButton }
             }
-            .accessibilityIdentifier("video.menu")
-            Spacer(minLength: 0)
+            menu
             PanelCloseButton(L("Close Video"), action: onClose)
                 .accessibilityIdentifier("video.close")
         }
-        .padding(.leading, AmgiSpacing.lg)
-        .padding(.trailing, AmgiSpacing.sm)
-        .background(palette.surface)
+        .labelStyle(.iconOnly)
+        .buttonStyle(.plain)
+        .foregroundStyle(palette.accent)
+        .frame(height: VideoPlace.header)
+        .padding(.leading, AmgiSpacing.md)
+        .background {
+            if let window {
+                palette.surface.overlay { WindowGrip(isWriting: isWriting, onHand: window.onHand) }
+                    .overlay(alignment: .top) {
+                        // It says that this can be held.
+                        Capsule().fill(palette.textTertiary).frame(width: 36, height: 4).padding(.top, AmgiSpacing.xs).allowsHitTesting(false)
+                    }
+                    .accessibilityIdentifier("video.grip")
+            } else {
+                palette.surface
+            }
+        }
     }
+
+    /// What people do again and again while they watch.
+    private enum Action: CaseIterable {
+        case card, mark
+    }
+
+    private func button(_ action: Action) -> some View {
+        Button { perform(action) } label: {
+            switch action {
+            case .card: Label(L("New Card…"), systemImage: "rectangle.stack.badge.plus").headerSpot()
+            case .mark: Label(L("Mark the Time"), systemImage: hasMarked ? "flag.fill" : "flag").headerSpot()
+            }
+        }
+        .accessibilityIdentifier(action == .card ? "video.card" : "video.mark")
+    }
+
+    private func perform(_ action: Action) {
+        switch action {
+        case .card:
+            model.player.pause()
+            onCard(model.moment(at: model.time))
+        case .mark:
+            model.mark(model.time)
+            hasMarked = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                hasMarked = false
+            }
+        }
+    }
+
+    private var listButton: some View {
+        Button { wantsList.toggle() } label: {
+            Label(wantsList ? L("Hide What Was Said") : L("Show What Was Said"), systemImage: "text.alignleft").headerSpot()
+                .background { if wantsList { Circle().fill(palette.accentSoft).frame(width: 32, height: 32) } }
+        }
+        .accessibilityIdentifier("video.list")
+    }
+
+    private var menu: some View {
+        Menu {
+            if window?.isNarrow == true, model.video != nil { Section { ForEach(Action.allCases, id: \.self) { button($0) } } }
+            if sizeClass != .compact {
+                Section {
+                    Button(liesBeside ? L("As a Small Window") : L("Beside the Slides"), systemImage: liesBeside ? "pip" : "rectangle.split.2x1") {
+                        liesBeside.toggle()
+                    }
+                    .accessibilityIdentifier("video.beside")
+                }
+            }
+            if model.video != nil, window == nil || wantsList {
+                Section(L("Letters")) {
+                    ControlGroup {
+                        Button(L("Smaller"), systemImage: "textformat.size.smaller") { letters -= 1 }.disabled(size(letters - 1) == shownSize)
+                        Button(L("Larger"), systemImage: "textformat.size.larger") { letters += 1 }.disabled(size(letters + 1) == shownSize)
+                    }
+                }
+            }
+            if model.video != nil, !model.document.isNotebook {
+                Section(L("Pages")) {
+                    Button(L("Page \(model.document.currentPage + 1) Starts Now"), systemImage: "arrow.right.to.line") { model.setPageHere() }
+                    Button(L("Find the Pages Again"), systemImage: "arrow.clockwise") { model.findSlides() }
+                        .disabled(model.progress != nil)
+                }
+            }
+            Section(L("Videos")) {
+                ForEach(model.found.videos) { video in
+                    Button { Task { await model.open(video) } } label: {
+                        Label(video.title, systemImage: video == model.video ? "checkmark" : "play.rectangle")
+                    }
+                }
+                if !model.found.others.isEmpty {
+                    Button(L("Another Video…"), systemImage: "list.and.film") { choosesVideo = true }
+                }
+                Button(L("Choose a Folder or Video…"), systemImage: "folder") { addsVideos = true }
+            }
+        } label: {
+            Label(L("More"), systemImage: "ellipsis").headerSpot()
+        }
+        .accessibilityIdentifier("video.menu")
+    }
+
+    // MARK: Letters
+
+    private func size(_ letters: Int) -> DynamicTypeSize {
+        let all = DynamicTypeSize.allCases, now = all.firstIndex(of: typeSize) ?? 0
+        return all[min(max(now + letters, 0), all.count - 1)]
+    }
+
+    private var shownSize: DynamicTypeSize { size(letters) }
 
     // MARK: Pages
 
@@ -141,8 +240,8 @@ struct VideoPanel: View {
         }
         .amgiFont(.captionBold)
         .padding(.horizontal, AmgiSpacing.lg)
-        .padding(.vertical, AmgiSpacing.sm)
-        .frame(minHeight: 52)
+        .padding(.bottom, AmgiSpacing.sm)
+        .frame(minHeight: 44)
     }
 
     @ViewBuilder
@@ -164,6 +263,7 @@ struct VideoPanel: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .monospacedDigit()
+            .lineLimit(1)
             .accessibilityIdentifier("video.pageStart")
         }
     }
@@ -174,7 +274,7 @@ struct VideoPanel: View {
         Part.allCases.filter { part in
             switch part {
             case .words: !model.captions.lines.isEmpty
-            case .slides: model.slides.contains { $0.page != nil }
+            case .slides: !model.document.isNotebook
             case .marks: !model.marks.isEmpty
             }
         }
@@ -209,6 +309,13 @@ struct VideoPanel: View {
     }
 
     private var slides: some View {
+        VStack(spacing: 0) {
+            pageRow
+            slideList
+        }
+    }
+
+    private var slideList: some View {
         List(Array(model.slides.enumerated()), id: \.offset) { _, slide in
             if let page = slide.page {
                 Button { model.jump(to: slide.time) } label: {
@@ -258,31 +365,6 @@ struct VideoPanel: View {
     private func label(of time: Double) -> String {
         if let line = model.captions.index(at: time) { return model.captions.lines[line].text }
         return model.slides.page(at: time).map { L("Page \($0 + 1)") } ?? ""
-    }
-
-    // MARK: Actions
-
-    private var actions: some View {
-        HStack(spacing: AmgiSpacing.sm) {
-            Button {
-                model.player.pause()
-                onCard(model.moment(at: model.time))
-            } label: {
-                Label(L("New Card…"), systemImage: "rectangle.stack.badge.plus").frame(maxWidth: .infinity)
-            }
-            .accessibilityIdentifier("video.card")
-            Button { model.mark(model.time) } label: {
-                Label(L("Mark the Time"), systemImage: "flag").frame(maxWidth: .infinity)
-            }
-            .accessibilityIdentifier("video.mark")
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .amgiFont(.captionBold)
-        .lineLimit(1)
-        .padding(.horizontal, AmgiSpacing.lg)
-        .padding(.vertical, AmgiSpacing.sm)
-        .background(palette.surface)
     }
 
     // MARK: Nothing here
@@ -441,52 +523,35 @@ private struct VideoChoice: View {
     }
 }
 
-/// Apple's player: speed, full screen, and all the usual gestures.
+private extension View {
+    /// A place in the header that a finger hits.
+    func headerSpot() -> some View {
+        imageScale(.large).frame(width: 40, height: VideoPlace.header).contentShape(.rect)
+    }
+}
+
+/// Apple's player: speed, full screen, and all the usual gestures. In a window
+/// the hand can hold it there too.
 private struct VideoPlayerView: UIViewControllerRepresentable {
     let player: AVPlayer
+    let isWriting: () -> Bool
+    let onHand: ((WindowHand) -> Void)?
+
+    /// The time of the video is at the lower edge.
+    func makeCoordinator() -> WindowHands { WindowHands(edge: 56) }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
         // Whoever goes to another app for a moment keeps on watching.
         controller.canStartPictureInPictureAutomaticallyFromInline = true
+        context.coordinator.add(to: controller.view)
         return controller
     }
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
         if controller.player !== player { controller.player = player }
-    }
-}
-
-/// The pages, and the video on the wider side of what is left.
-struct VideoSplit<Pages: View>: View {
-    let video: LectureVideoModel?
-    /// On an iPhone there is no room for three things.
-    let isHidden: Bool
-    let size: CGSize
-    let onCard: (LectureVideoModel.Moment) -> Void
-    let onClose: () -> Void
-    @ViewBuilder let pages: Pages
-
-    /// What the video takes away from the pages, on the right or below.
-    static func room(in size: CGSize) -> EdgeInsets {
-        size.width > size.height
-            ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: min(max(size.width * 0.36, 320), 520))
-            : EdgeInsets(top: 0, leading: 0, bottom: size.height * 0.55, trailing: 0)
-    }
-
-    var body: some View {
-        let isWide = size.width > size.height, room = Self.room(in: size)
-        let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-        layout {
-            pages
-            if let video, !isHidden {
-                Divider()
-                VideoPanel(model: video, onCard: onCard, onClose: onClose)
-                    .frame(width: isWide ? room.trailing : nil, height: isWide ? nil : room.bottom)
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("video.panel")
-            }
-        }
+        context.coordinator.isWriting = isWriting
+        context.coordinator.onHand = onHand
     }
 }

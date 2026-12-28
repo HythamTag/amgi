@@ -50,6 +50,9 @@ struct MainTabView: View {
 
     @State private var selection: Place = .home
     @State private var cardsPath = NavigationPath()
+    @State private var planPath = NavigationPath()
+    /// How often each place started again. What it had open goes with it.
+    @State private var starts: [Place: Int] = [:]
     /// A deck whose cards another screen asked to show.
     @State private var browseRequest: DeckInfo?
     @State private var folders = FolderStore()
@@ -207,13 +210,13 @@ struct MainTabView: View {
             // On iPhone Search is a button on Home.
             if hasMenu {
                 Tab(L("Search"), systemImage: "magnifyingglass", value: Place.search) {
-                    place { NavigationStack { extraPage(.search).sideMenuButton() } }
+                    place { NavigationStack { extraPage(.search).sideMenuButton() }.id(starts[.search]) }
                 }
             }
             Tab(L("Home"), systemImage: "house", value: Place.home) { place { home } }
             Tab(L("Plan"), systemImage: "calendar", value: Place.plan) {
                 place {
-                    NavigationStack {
+                    NavigationStack(path: $planPath) {
                         PlanAndProgress(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }.sideMenuButton()
                     }
                 }
@@ -253,7 +256,8 @@ struct MainTabView: View {
                     // that does not end.
                     palette.background.ignoresSafeArea()
                     if let openFolder {
-                        NavigationStack { folderPage(openFolder).sideMenuButton() }.id(openFolder.id)
+                        NavigationStack { folderPage(openFolder).sideMenuButton() }
+                            .id([openFolder.id, "\(starts[.folder(openFolder.id)] ?? 0)"])
                     }
                 }
             }
@@ -262,7 +266,7 @@ struct MainTabView: View {
             place { NavigationStack { extraPage(.unsorted).sideMenuButton() } }
         }
         Tab(L("Put Away"), systemImage: "archivebox", value: Place.putAway) {
-            place { NavigationStack { extraPage(.putAway).sideMenuButton() } }
+            place { NavigationStack { extraPage(.putAway).sideMenuButton() }.id(starts[.putAway]) }
         }
         Tab(L("Trash"), systemImage: "trash", value: Place.trash) {
             place { NavigationStack { extraPage(.trash).sideMenuButton() } }
@@ -367,9 +371,11 @@ struct MainTabView: View {
     /// where it begins.
     private func goToFirstPage(of place: Place) {
         switch place {
+        case .home: homePath = NavigationPath()
         case .cards: cardsPath = NavigationPath()
+        case .plan: planPath = NavigationPath()
         case .settings: settingsRequest = .list
-        default: break
+        default: starts[place, default: 0] += 1
         }
     }
 

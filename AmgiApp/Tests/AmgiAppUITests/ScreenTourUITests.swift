@@ -247,8 +247,11 @@ final class ScreenTourUITests: TourCase {
         // The folder gets the deck of the demo collection.
         tap(app.segmentedControls.buttons["Cards"].firstMatch)
         shot("subjects-2b-no-cards")
-        tap(app.buttons["Choose Deck…"].firstMatch)
-        tap(app.buttons["Machine Learning"].firstMatch)
+        // An earlier tour may have chosen one.
+        if app.buttons["Choose Deck…"].firstMatch.waitForExistence(timeout: 3) {
+            tap(app.buttons["Choose Deck…"].firstMatch)
+            tap(app.buttons["Machine Learning"].firstMatch)
+        }
         shot("subjects-2c-cards", settle: 2)
         tap(app.segmentedControls.buttons["Files"].firstMatch)
         openFile("Policy Gradients")
@@ -391,6 +394,11 @@ final class ScreenTourUITests: TourCase {
 
         tap(app.buttons["notebook.add"].firstMatch)
         tap(app.buttons["subjects.add.note"].firstMatch)
+        // It waits for the pencil. A tap on it, and someone types.
+        let note = app.otherElements["subjects.item.frame"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10))
+        noKeyboard("a new sticky note")
+        note.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(text.waitForExistence(timeout: 10))
         text.typeText("Ask in the exercise")
         tap(app.buttons["subjects.item.done"].firstMatch)
@@ -472,8 +480,8 @@ final class ScreenTourUITests: TourCase {
         shot("map-3-menu")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
         for way in ["List", "Wall", "Map"] {
-            tap(app.buttons["subjects.document.menu"].firstMatch)
-            tap(app.buttons[way].firstMatch)
+            // The list and the wall have the same choice above them.
+            if way == "List" { openPageMenu(way, inLook: true) } else { tap(app.segmentedControls["map.style"].buttons[way].firstMatch) }
             shot("map-4-\(way.lowercased())", settle: 2)
         }
         for panel in ["map.shape", "map.look"] {
@@ -788,9 +796,24 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["subjects.document.menu"].firstMatch)
         shot("video-1-menu")
         tap(app.buttons["subjects.video"].firstMatch)
+        // A small window, and nothing else until someone asks for it.
+        let window = app.descendants(matching: .any)["video.panel"].firstMatch
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["video.pageStart"].firstMatch.exists)
+        shot("video-2-window", settle: 3)
+        let first = window.frame
+        let grip = window.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0)).withOffset(CGVector(dx: 0, dy: 20))
+        grip.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.2)))
+        shot("video-2b-moved", settle: 1)
+        XCTAssertGreaterThan(window.frame.midX, first.midX + 200)
+        let knob = app.descendants(matching: .any)["video.size"].firstMatch, small = window.frame.width
+        knob.press(forDuration: 0.05, thenDragTo: knob.coordinate(withNormalizedOffset: CGVector(dx: -3, dy: 3)))
+        shot("video-2c-larger", settle: 1)
+        XCTAssertGreaterThan(window.frame.width, small + 50)
+        tap(app.buttons["video.list"].firstMatch)
         // It looks through the whole video first.
         _ = app.buttons["video.pageStart"].firstMatch.waitForExistence(timeout: 40)
-        shot("video-2-panel", settle: 3)
+        shot("video-2d-list", settle: 3)
         let line = app.buttons.containing(NSPredicate(format: "label CONTAINS 'log trick'")).firstMatch
         tap(line)
         shot("video-3-jumped", settle: 3)
@@ -1424,6 +1447,7 @@ final class ScreenTourUITests: TourCase {
         openFile("Policy Gradients")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         loop(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.5))
+        tap(app.buttons["subjects.piece.more"].firstMatch)
         tap(app.buttons["My Summary…"].firstMatch)
         XCTAssertTrue(app.descendants(matching: .any)["summary.kind"].firstMatch.waitForExistence(timeout: 10))
         shot("summary-1-pen", settle: 2)

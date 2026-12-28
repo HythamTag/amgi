@@ -60,6 +60,7 @@ final class CardMakerModel: Identifiable {
     /// What was there when the sheet came up.
     @ObservationIgnored private var start: Work?
     @ObservationIgnored private var loadPicture: (@MainActor () async -> UIImage?)?
+    @ObservationIgnored private var loading: Task<Void, Never>?
     @ObservationIgnored private let preferredDeck: DeckID?
     @ObservationIgnored private let saver = CardSaver()
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
@@ -164,8 +165,16 @@ final class CardMakerModel: Identifiable {
     /// would be nothing to compare with.
     var canSave: Bool { hasLoaded && !isSaving && deck != nil && hasQuestion && hasAnswer }
 
+    /// Once, and to the end: a sheet can come up twice when the iPad is turned,
+    /// and then the first picture must not be given up.
     func load() async {
         guard !hasLoaded else { return }
+        let task = loading ?? Task { await loadAll() }
+        loading = task
+        await task.value
+    }
+
+    private func loadAll() async {
         start = start ?? work
         async let image = loadPicture?()
         decks = ((try? await deckClient.fetchAll()) ?? []).filter { !$0.isFiltered }

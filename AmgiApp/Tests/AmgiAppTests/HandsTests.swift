@@ -184,6 +184,8 @@ struct HandsTests {
         undo.undo()
         #expect(map.plan.rects[id]?.size == before.size)
         #expect(map.map[id]?.isSized != true)
+        // Without a group open, this way back takes nothing more.
+        model.history = nil
         // It is never too small for what is in it.
         map.resize(id, to: CGRect(origin: before.origin, size: CGSize(width: 10, height: 10)), room: CGSize(width: 10, height: 10))
         let least = try #require(map.plan.rects[id])

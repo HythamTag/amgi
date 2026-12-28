@@ -29,15 +29,18 @@ enum FileShare {
     }
 }
 
-/// Two files with a line between them that can be moved. Without the second,
-/// the first has all the room.
+/// Two things with a line between them that can be moved: two files, or the
+/// slides and their video. Without the second, the first has all the room.
 struct FileSplit<First: View, Second: View>: View {
     let size: CGSize
     let hasSecond: Bool
+    /// Read aloud, such as "Room for the Two Files".
+    let name: String
+    let handleID: String
+    @Binding var share: Double
     @ViewBuilder let first: First
     @ViewBuilder let second: Second
 
-    @AppStorage(FileShare.key) private var share = FileShare.half
     @GestureState private var moved: CGFloat = 0
     @Environment(\.palette) private var palette
 
@@ -81,10 +84,10 @@ struct FileSplit<First: View, Second: View>: View {
         }
         .position(x: isWide ? place : size.width / 2, y: isWide ? size.height / 2 : place)
         .accessibilityElement()
-        .accessibilityLabel(L("Room for the Two Files"))
+        .accessibilityLabel(name)
         .accessibilityValue(Text(FileShare.near(share), format: .percent.precision(.fractionLength(0))))
         .accessibilityAdjustableAction { direction in share = FileShare.near(share + (direction == .increment ? 0.1 : -0.1)) }
-        .accessibilityIdentifier("second.handle")
+        .accessibilityIdentifier(handleID)
     }
 }
 

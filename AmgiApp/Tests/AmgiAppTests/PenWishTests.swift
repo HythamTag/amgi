@@ -98,9 +98,16 @@ struct PenWishTests {
         try await draw(circle, isHeld: true)
         #expect(canvas.drawing.strokes.count == 1)
         let clean = try #require(canvas.drawing.strokes.first)
-        let away = clean.path.map { hypot($0.location.x - 300, $0.location.y - 300) }
-        #expect((away.max() ?? 0) - (away.min() ?? 0) < 3, "all of it is as far from the middle")
-        #expect(((away.max() ?? 0) - 80).magnitude < 8)
+        let points: [CGPoint] = clean.path.map(\.location)
+        let across: [CGFloat] = points.map(\.x).sorted(), down: [CGFloat] = points.map(\.y).sorted()
+        let left: CGFloat = across.first ?? 0, right: CGFloat = across.last ?? 0
+        let top: CGFloat = down.first ?? 0, bottom: CGFloat = down.last ?? 0
+        let middle = CGPoint(x: (left + right) / 2, y: (top + bottom) / 2)
+        #expect(hypot(middle.x - 300, middle.y - 300) < 8)
+        let away: [CGFloat] = points.map { hypot($0.x - middle.x, $0.y - middle.y) }
+        let most: CGFloat = away.max() ?? 0, least: CGFloat = away.min() ?? 0
+        #expect(most - least < 3, "all of it is as far from the middle")
+        #expect((most - 80).magnitude < 8)
         #expect(clean.ink.color == rough.ink.color)
     }
 

@@ -64,6 +64,8 @@ struct DocumentView: View {
     /// Of the pages and what is beside them together.
     @State private var space = CGSize.zero
     @AppStorage(FileShare.key) private var share = FileShare.half
+    @AppStorage(VideoLook.share) private var videoShare = VideoLook.half
+    @AppStorage(VideoLook.beside) private var liesBeside = false
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -122,15 +124,10 @@ struct DocumentView: View {
             ContentUnavailableView(L("This PDF can't be opened"), systemImage: "doc.questionmark")
         } else {
             GeometryReader { space in
-                VideoSplit(
-                    video: video, isHidden: hidesVideo, size: space.size,
-                    onCard: { makeCard(from: $0) }, onClose: closeVideo
-                ) {
-                    FileSplit(size: space.size, hasSecond: model.second != nil) {
-                        paper(isRoomy: space.size.width > space.size.height && video == nil && model.second == nil)
-                    } second: {
-                        if let second = model.second { panel(of: second) }
-                    }
+                FileSplit(size: space.size, hasSecond: videoIsBeside, name: L("Room for the Video"), handleID: "video.handle", share: $videoShare) {
+                    files(in: videoRoom(in: space.size).rest(of: space.size))
+                } second: {
+                    if let video { VideoPanel(model: video, onCard: { makeCard(from: $0) }, onClose: closeVideo).videoArea() }
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { space = $0 }
@@ -143,9 +140,19 @@ struct DocumentView: View {
                         .padding(model.second == nil ? EdgeInsets() : FileShare.room(of: share, in: space))
                 }
             }
+            // Outside too: the keyboard pushes it up when someone searches.
+            .overlay { videoWindow }
             // Below the pages, not on the buttons of the video.
-            .overlay(alignment: .bottom) { pens.padding(video == nil || hidesVideo ? EdgeInsets() : VideoSplit<EmptyView>.room(in: space)) }
+            .overlay(alignment: .bottom) { pens.padding(videoRoom(in: space)) }
             .animation(AmgiMotion.standard, value: model.showsPens)
+        }
+    }
+
+    private func files(in size: CGSize) -> some View {
+        FileSplit(size: size, hasSecond: model.second != nil, name: L("Room for the Two Files"), handleID: "second.handle", share: $share) {
+            paper(isRoomy: size.width > size.height && !videoIsBeside && model.second == nil)
+        } second: {
+            if let second = model.second { panel(of: second) }
         }
     }
 
@@ -161,7 +168,30 @@ struct DocumentView: View {
             .id(ObjectIdentifier(second))
     }
 
-    private var hidesVideo: Bool { sizeClass == .compact && model.openDerivation != nil }
+    /// On an iPhone there is no room for three things, and none for a window.
+    private var videoIsBeside: Bool {
+        video != nil && (sizeClass == .compact ? model.openDerivation == nil : liesBeside)
+    }
+
+    /// What the video takes away from the pages, on the right or below.
+    private func videoRoom(in size: CGSize) -> EdgeInsets {
+        videoIsBeside ? FileShare.room(of: videoShare, in: size) : EdgeInsets()
+    }
+
+    @ViewBuilder
+    private var videoWindow: some View {
+        if let video, sizeClass != .compact, !liesBeside {
+            GeometryReader { space in
+                // The pens lie at the lower edge of the screen, and it ends above them.
+                let pens = model.showsPens ? max(model.tools.room - space.safeAreaInsets.bottom, 0) : 0
+                VideoWindow(
+                    video: video, room: CGSize(width: space.size.width, height: max(space.size.height - pens, 0)),
+                    onCard: { makeCard(from: $0) }, onClose: closeVideo
+                )
+            }
+            .transition(.opacity)
+        }
+    }
 
     /// Not while someone types: the keyboard needs the room.
     @ViewBuilder
@@ -345,7 +375,6 @@ struct DocumentView: View {
     private var videoButton: some View {
         Button(video == nil ? L("Lecture Video") : L("Close Video"), systemImage: video == nil ? "play.rectangle" : "play.slash") {
             guard video == nil else { return closeVideo() }
-            model.closeSecond()
             video = LectureVideoModel(document: model)
         }
         .accessibilityIdentifier("subjects.video")
@@ -494,7 +523,6 @@ struct DocumentView: View {
                 .disabled(map.map.isTidy)
                 .accessibilityIdentifier("map.tidy")
         }
-        MapStylePicker(map: map)
     }
 
     /// The cards of a map, and the lecture that it is about.
@@ -551,6 +579,7 @@ struct DocumentView: View {
     @ViewBuilder
     private var lookItems: some View {
         if let map = model.map, model.mode != .test {
+            MapStylePicker(map: map)
             Button(L("Shape of the Map…"), systemImage: "list.bullet.indent") {
                 map.stopChoosing()
                 mapPanel = .shape
@@ -784,4 +813,12 @@ struct DocumentView: View {
             message.error = error.localizedDescription
         }
     }
+}
+
+private extension EdgeInsets {
+    func rest(of size: CGSize) -> CGSize { CGSize(width: size.width - leading - trailing, height: size.height - top - bottom) }
+}
+
+private extension View {
+    func videoArea() -> some View { accessibilityElement(children: .contain).accessibilityIdentifier("video.panel") }
 }
