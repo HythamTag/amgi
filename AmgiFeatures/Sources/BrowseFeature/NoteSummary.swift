@@ -21,7 +21,9 @@ package struct NoteSummary: Hashable {
     /// The first words of a card, which are its question. `nil` when it has
     /// only pictures or sounds.
     package static func words(of note: NoteRecord) -> String? {
-        note.flds.split(separator: "\u{1f}").lazy.map { line(String($0)) }.first { !$0.isEmpty }
+        let fields = note.flds.split(separator: "\u{1f}", omittingEmptySubsequences: false)
+        guard let first = fields.firstIndex(where: { !line(String($0)).isEmpty }) else { return nil }
+        return line(String(fields[CardText.questionField(of: fields, first: first)]))
     }
 
     /// The start of a field on one line. Long fields are cut first: a row

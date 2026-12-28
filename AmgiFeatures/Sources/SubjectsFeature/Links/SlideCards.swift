@@ -32,7 +32,7 @@ struct SlideCard: Identifiable, Equatable, Sendable {
         mentions = texts.reversed().flatMap(SlideMention.all)
         lecture = ofDeck ?? note.tags.split(separator: " ").lazy.compactMap { LectureNumber(tag: String($0)) }.first
         let words = texts.map(Self.withoutSource)
-        let first = words.firstIndex { !$0.isEmpty } ?? 0
+        let first = AnkiKit.CardText.questionField(of: sides, first: words.firstIndex { !$0.isEmpty } ?? 0)
         question = words.indices.contains(first) ? words[first] : ""
         front = sides.indices.contains(first) ? String(sides[first]) : ""
         answer = words.dropFirst(first + 1).joined(separator: " ")

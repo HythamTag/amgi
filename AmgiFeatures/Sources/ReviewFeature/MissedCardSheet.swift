@@ -23,7 +23,10 @@ struct MissedCardSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
-    private var question: String { CardText.line(card.note.flds.components(separatedBy: "\u{1f}").first ?? "") }
+    private var question: String {
+        let fields = card.note.flds.components(separatedBy: "\u{1f}")
+        return CardText.line(fields[CardText.questionField(of: fields, first: 0)])
+    }
 
     var body: some View {
         NavigationStack {

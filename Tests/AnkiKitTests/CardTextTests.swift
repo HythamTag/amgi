@@ -19,6 +19,18 @@ struct CardTextTests {
         #expect(CardText.plainText(html) == "Hello world")
     }
 
+    @Test("a label in front is not the question")
+    func labelIsNotTheQuestion() {
+        let labelled = ["04_Event_Perception", "Definition", "def", "What does an event camera measure?", "Changes of brightness"]
+        #expect(CardText.questionField(of: labelled, first: 0) == 3)
+        let asked = ["01_Signals", "Comparison", "compare", "Compare the four kinds of devices for this", "The first one is"]
+        #expect(CardText.questionField(of: asked, first: 0) == 3)
+        // The name of a function can be all there is to ask.
+        #expect(CardText.questionField(of: ["torch.no_grad", "Turns off the gradient in the whole block"], first: 0) == 0)
+        #expect(CardText.questionField(of: ["der_Hund", "dog", "", ""], first: 0) == 0)
+        #expect(CardText.questionField(of: ["What is a word?", "a", "b", "This one is longer than the others"], first: 0) == 0)
+    }
+
     @Test("removes style block contents, not just the tags")
     func stripsStyleBlockContents() {
         // Only the watch's stripper did this, so the same note rendered

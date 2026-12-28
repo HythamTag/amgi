@@ -113,6 +113,20 @@ public enum CardText {
         }
     }
 
+    /// The field that asks the question. Mostly it is the first one with
+    /// words. Some note types begin with a label ("04_Event_Perception") and
+    /// the kind of card. Then it is the next one as long as a question.
+    /// - Parameter first: the first field with words.
+    public static func questionField(of fields: [some StringProtocol], first: Int) -> Int {
+        guard fields.count > 3, fields.indices.contains(first) else { return first }
+        let label = line(String(fields[first]))
+        guard label.contains("_"), label.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) else { return first }
+        return fields.indices.dropFirst(first + 1).first { number in
+            let words = line(String(fields[number]))
+            return words.contains("?") || words.split(separator: " ").count > 5
+        } ?? first
+    }
+
     /// A card side for a place that shows only letters: no gaps, formulas in
     /// plain letters, no tags.
     public static func readable(_ html: String) -> String {
