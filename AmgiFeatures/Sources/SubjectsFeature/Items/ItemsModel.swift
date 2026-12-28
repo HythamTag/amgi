@@ -26,6 +26,13 @@ enum ItemWish: Identifiable, Equatable {
     case card(PageItem)
     /// Handwriting and things in one frame.
     case type(Picked), cardOf(Picked)
+    /// A piece of the page with everything that is on it.
+    case piece(PieceMenu.Choice, Piece)
+    /// Only its writing becomes type.
+    case typeOf(Piece)
+    /// An answer becomes a card with the piece as its question. My own words
+    /// are part of the question.
+    case answer(AnswerText, Piece, question: String?)
     case paste(PageSpot)
     case source(PageItem.Source)
     /// Goes to the lecture and makes its map.
@@ -38,6 +45,9 @@ enum ItemWish: Identifiable, Equatable {
         case .card(let item): "card\(item.id)"
         case .type(let picked): "type\(picked.rect)"
         case .cardOf(let picked): "cardOf\(picked.rect)"
+        case .piece(let choice, let piece): "\(choice)\(piece.id)"
+        case .typeOf(let piece): "typeOf\(piece.id)"
+        case .answer(_, let piece, _): "answer\(piece.id)"
         case .paste(let spot): "paste\(spot.point)"
         case .source(let source): "source\(source.file)\(source.page)"
         case .lectureMap(let source): "lectureMap\(source.file)"

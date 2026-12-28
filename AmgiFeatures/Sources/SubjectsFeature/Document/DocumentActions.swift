@@ -48,7 +48,6 @@ final class DocumentActions {
     var cardMaker: CardMakerModel?
     var typeMaker: TypeMakerModel?
     var formula: FormulaSheet.Request?
-    var asked: AskModel?
     var summary: SummaryModel?
     var mapPiece: Piece?
     /// Goes on the map together with the piece.
@@ -104,13 +103,31 @@ final class DocumentActions {
             }
         case .cardOf(let picked):
             // Writing alone can be changed on the card. Everything else is a
-            // picture there.
-            let maker = if picked.items.isEmpty {
+            // picture there, and so is what was looped on a slide.
+            let rect = picked.area ?? picked.rect
+            let maker = if picked.items.isEmpty, picked.area == nil {
                 CardMakerModel(deckID: model.deckID, ink: PKDrawing(strokes: model.strokes(of: picked)))
             } else {
-                CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: picked.page, rect: picked.rect) }
+                CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: picked.page, rect: rect) }
             }
-            present(maker, for: picked.page, rect: picked.rect)
+            present(maker, for: picked.page, rect: rect)
+        case .piece(let choice, let piece):
+            model.stopChoosing()
+            choose(choice, for: piece)
+        case .typeOf(let piece):
+            let maker = TypeMakerModel(strokes: model.writing(in: piece), page: piece.page, isDark: false)
+            Task {
+                // A sheet can only come once the other one is gone.
+                try? await Task.sleep(for: .milliseconds(400))
+                typeMaker = maker
+            }
+        case .answer(let answer, let piece, let question):
+            let maker = CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: piece.page, rect: piece.rect) }
+            maker.answerKind = .typed
+            maker.answerText = answer.forCard
+            // “Explain” is no question for a card, but my own words are.
+            if let question { maker.questionText = question }
+            present(maker, for: piece.page, rect: piece.rect)
         case .source(let source): open(source)
         case .lectureMap(let source): open(source, asksForMap: true)
         }
@@ -143,20 +160,10 @@ final class DocumentActions {
 
     func choose(_ choice: PieceMenu.Choice, for piece: Piece) {
         switch choice {
-        case .explain, .solve, .ask:
-            model.piece = nil
-            // The name of the folder says what it is about.
-            let new = AskModel(choice.question, piece: piece, topic: model.subject) { [model] in
-                await model.picture(page: piece.page, rect: piece.rect)
-            }
-            Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                asked = new
-            }
         case .card where !piece.text.isEmpty:
             model.piece = nil
             present(CardMakerModel(deckID: model.deckID, words: TypedText(plain: piece.text)), for: piece.page, rect: piece.rect)
-        case .copyWords:
+        case .copyWords, .copy where !piece.text.isEmpty:
             UIPasteboard.general.string = model.printedWords(in: piece)?.text
             model.piece = nil
             say(L("Copied"))
@@ -177,19 +184,11 @@ final class DocumentActions {
                 try? await Task.sleep(for: .milliseconds(400))
                 mapPiece = piece
             }
-        case .type:
-            let maker = TypeMakerModel(strokes: model.writing(in: piece), page: piece.page, isDark: false)
-            model.piece = nil
-            Task {
-                // A sheet can only come once the menu at the loop is gone.
-                try? await Task.sleep(for: .milliseconds(400))
-                typeMaker = maker
-            }
         case .write: model.writeBeside(piece)
         case .cover:
             model.cover(piece)
             say(L("Covered in Test"))
-        case .copy, .share:
+        case .copy, .copyPicture, .share:
             model.piece = nil
             Task {
                 guard let picture = await model.picture(page: piece.page, rect: piece.rect) else { return }
@@ -226,22 +225,6 @@ final class DocumentActions {
                 try? await Task.sleep(for: .milliseconds(400))
                 mapPiece = piece
             }
-        }
-    }
-
-    /// The answer becomes a card with the piece as its question, or typed words
-    /// below the piece.
-    func goOn(with asked: AskModel, _ goal: AskSheet.Goal) {
-        let piece = asked.piece
-        switch goal {
-        case .card(let answer, let question):
-            let maker = CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: piece.page, rect: piece.rect) }
-            maker.answerKind = .typed
-            maker.answerText = answer.forCard
-            // “Explain” is no question for a card, but my own words are.
-            if asked.isOwn(question) { maker.questionText = question }
-            present(maker, for: piece.page, rect: piece.rect)
-        case .page(let text): model.put(text, below: piece)
         }
     }
 

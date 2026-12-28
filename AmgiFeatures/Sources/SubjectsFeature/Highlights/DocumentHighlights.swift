@@ -26,6 +26,15 @@ extension DocumentModel {
         return self.piece(of: selection, on: piece.page)
     }
 
+    /// The part of a slide in a loop. The paper beside and below it has
+    /// nothing printed on it.
+    func printed(in area: CGRect, on page: Int) -> Piece? {
+        guard document != nil, layout.slides.indices.contains(page) else { return nil }
+        let rect = area.intersection(CGRect(origin: .zero, size: layout.slides[page]))
+        guard !rect.isNull, rect.width >= 8, rect.height >= 8 else { return nil }
+        return Piece(page: page, rect: rect)
+    }
+
     private func piece(of selection: PDFSelection, on page: Int) -> Piece? {
         guard let paper = document?.page(at: page) else { return nil }
         let lines = selection.selectionsByLine().compactMap { paper.paperRect($0.bounds(for: paper)) }.filter { $0.width > 1 && $0.height > 1 }

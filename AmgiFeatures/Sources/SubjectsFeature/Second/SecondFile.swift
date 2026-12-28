@@ -61,7 +61,7 @@ extension DocumentModel {
     }
 
     /// Needs the lower edge, where the pens are.
-    private var needsLowerEdge: Bool { typing != nil || hasMapBar || map?.naming != nil || isListed }
+    private var needsLowerEdge: Bool { typing != nil || asked?.isTyping == true || hasMapBar || map?.naming != nil || isListed }
 
     /// A map as a list or a wall, with its own bar.
     private var isListed: Bool { map.map { $0.style != .map } == true && mode != .test && openDerivation == nil }
@@ -102,6 +102,7 @@ extension DocumentModel {
     /// first, and its header goes back.
     func show(second new: DocumentModel) {
         if let old = second, old !== new {
+            old.asked = nil
             old.save()
             if !old.waiting.contains(where: { $0 === new }) { new.origin = old }
         }
@@ -113,6 +114,7 @@ extension DocumentModel {
     func closeSecond(isLeaving: Bool = false) {
         guard let second else { return }
         for open in second.waiting {
+            open.asked = nil
             open.map?.endNaming()
             open.save()
             open.onClosed?()

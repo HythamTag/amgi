@@ -45,10 +45,21 @@ final class DocumentModel: Identifiable {
     var testedDerivation: UUID?
     /// The next stroke is a loop around a piece of a slide.
     var isLooping = false {
-        didSet { if !isLooping { map?.picksBoxes = false } }
+        didSet {
+            guard !isLooping else { return }
+            map?.picksBoxes = false
+            loopCovers = false
+        }
     }
-    /// What was looped last, until its menu is closed.
+    /// The next loop hides what is in it, and asks nothing.
+    private(set) var loopCovers = false
+    /// What was chosen last, until its menu is closed.
     var piece: Piece?
+    /// The questions about what was looped with the AI pen, while their window
+    /// is open.
+    var asked: AskModel? {
+        didSet { if oldValue !== asked { oldValue?.stop() } }
+    }
     private(set) var mode = DocumentMode.write
     /// Covers that were lifted in this test.
     private(set) var liftedCovers: Set<UUID> = []
@@ -428,7 +439,7 @@ final class DocumentModel: Identifiable {
     /// The formula whose paper is open, for as long as it is open and wherever
     /// it is now. Otherwise what was gone to last, for a moment.
     var framed: Spot? {
-        guard let open = openDerivation else { return pointed }
+        guard let open = openDerivation else { return asked.map { Spot(page: $0.piece.page, rect: $0.piece.rect) } ?? pointed }
         if let map { return map.shownDerivation(open.id).map { Spot(page: $0.page, rect: $0.rect) } }
         return Spot(page: open.page, rect: open.rect)
     }
@@ -455,6 +466,8 @@ final class DocumentModel: Identifiable {
 
     var hasPens: Bool {
         guard tools.isInUse, typing == nil else { return false }
+        // The keyboard needs the room.
+        guard asked?.isTyping != true else { return false }
         guard let map, openDerivation == nil else { return true }
         return !map.hasBar && map.naming == nil && (map.style == .map || mode == .test)
     }
@@ -488,8 +501,38 @@ final class DocumentModel: Identifiable {
 
     // MARK: Pieces
 
-    func looped(page: Int, rect: CGRect) {
-        take(Piece(page: page, rect: rect))
+    /// - Parameter loop: on the screen.
+    func looped(_ new: Piece, at loop: CGRect) {
+        let covers = loopCovers
+        if let map, map.picksBoxes {
+            stopLooping()
+            return map.choose(in: new.rect)
+        }
+        guard !covers else {
+            stopLooping()
+            return cover(new)
+        }
+        ask(about: new, at: loop)
+    }
+
+    /// Opens the window with the questions. One is enough, on either of two
+    /// files.
+    func ask(about new: Piece, at loop: CGRect) {
+        stopLooping()
+        piece = nil
+        (host ?? second)?.asked = nil
+        // The name of the folder says what it is about.
+        asked = AskModel(piece: new, topic: subject, loop: loop) { [weak self] in await self?.picture(page: new.page, rect: new.rect) }
+    }
+
+    /// Someone goes on without a question.
+    func leaveAsked() {
+        for file in [self, host, second] { if let file, file.asked?.isUnused == true { file.asked = nil } }
+    }
+
+    func loopToCover() {
+        isLooping = true
+        loopCovers = true
     }
 
     /// Its menu opens.

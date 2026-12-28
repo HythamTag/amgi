@@ -18,6 +18,8 @@ struct Picked: Equatable {
     var items: Set<UUID> = []
     /// Around all of it, on the paper.
     var rect: CGRect
+    /// The whole loop on a slide: what is printed in it belongs to it too.
+    var area: CGRect?
 }
 
 /// Finds lines again on a paper that changed meanwhile. The paper can round

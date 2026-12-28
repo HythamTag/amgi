@@ -29,11 +29,12 @@ final class AskModel: Identifiable {
     nonisolated static let questionsKey = "assistant.questions"
 
     let piece: Piece
-    /// `nil` when someone wants to ask in their own words first.
-    let first: Kind?
     let topic: String
-    /// The piece as a picture; it is there a moment after the sheet.
-    private(set) var picture: UIImage?
+    /// Around the loop on the screen. The window with the answers goes beside
+    /// it.
+    let loop: CGRect
+    /// The piece as a picture. It is made for the first question.
+    @ObservationIgnored private var picture: UIImage?
     private(set) var turns: [Turn] = []
     /// What is being answered right now.
     private(set) var waiting: String?
@@ -43,21 +44,30 @@ final class AskModel: Identifiable {
     private(set) var pen = PenText()
     /// My own questions, to ask them again with one tap.
     private(set) var kept: [String]
+    /// Someone asked, and nobody can answer yet.
+    var needsHelper = false {
+        didSet { if !needsHelper { left = nil } }
+    }
+    /// The keyboard is up for a question.
+    var isTyping = false
 
     @ObservationIgnored private let loadPicture: @MainActor () async -> UIImage?
     @ObservationIgnored private let find: Finder
     @ObservationIgnored private let order: () -> [AssistantKind]
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var last: (kind: Kind, question: String, ink: UIImage?)?
+    /// Asked as soon as somebody can answer.
+    @ObservationIgnored private var left: (kind: Kind, question: String, ink: UIImage?)?
     @ObservationIgnored private var work: Task<Void, Never>?
 
     init(
-        _ first: Kind?, piece: Piece, topic: String, defaults: UserDefaults = .standard, order: @escaping () -> [AssistantKind] = { AssistantKind.order() },
+        piece: Piece, topic: String, loop: CGRect = .zero, defaults: UserDefaults = .standard,
+        order: @escaping () -> [AssistantKind] = { AssistantKind.order() },
         find: @escaping Finder = { try await AssistantDesk.first(of: $0) }, picture: @escaping @MainActor () async -> UIImage?
     ) {
-        self.first = first == .own ? nil : first
         self.piece = piece
         self.topic = topic
+        self.loop = loop
         self.defaults = defaults
         self.order = order
         self.find = find
@@ -67,15 +77,17 @@ final class AskModel: Identifiable {
     }
 
     var isWorking: Bool { waiting != nil }
-    /// Somebody can be asked.
-    private(set) var isSetUp = false
+    /// Nothing was asked and nothing is written, so it can go without a word.
+    var isUnused: Bool {
+        turns.isEmpty && !isWorking && problem == nil && !needsHelper && pen.isEmpty && words.allSatisfy(\.isWhitespace)
+    }
     var canAsk: Bool { !isWorking && (side == .written ? !pen.isEmpty : !words.allSatisfy(\.isWhitespace)) }
 
     static func title(of kind: Kind) -> String {
         switch kind {
         case .explain: L("Explain")
         case .solve: L("Solve")
-        case .own: L("Ask…")
+        case .own: L("Ask")
         }
     }
 
@@ -84,12 +96,14 @@ final class AskModel: Identifiable {
 
     // MARK: Asking
 
-    /// When the sheet comes up, and when someone was set up in it.
-    func start() async {
-        isSetUp = !order().isEmpty
-        if picture == nil { picture = await loadPicture() }
-        if isSetUp, turns.isEmpty, !isWorking, problem == nil, let first { ask(first, Self.title(of: first)) }
+    /// Somebody can answer now, so the question goes to them.
+    func goOn() {
+        guard !order().isEmpty, let left else { return }
+        needsHelper = false
+        ask(left.kind, left.question, ink: left.ink)
     }
+
+    func ask(_ kind: Kind) { ask(kind, Self.title(of: kind)) }
 
     /// In my own words, typed or written.
     func ask() {
@@ -105,6 +119,11 @@ final class AskModel: Identifiable {
 
     func ask(_ kind: Kind, _ question: String, ink: UIImage? = nil) {
         guard !isWorking else { return }
+        guard !order().isEmpty else {
+            left = (kind, question, ink)
+            needsHelper = true
+            return
+        }
         last = (kind, question, ink)
         waiting = question
         problem = nil

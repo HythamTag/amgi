@@ -7,76 +7,57 @@ import Handwriting
 import SwiftUI
 import Theme
 
-/// What to do with the piece someone just looped. It opens at the loop.
+/// What to do with a piece of a page that was chosen with the lasso, a finger
+/// or a colour. It opens right there. Questions about it have their own pen.
 struct PieceMenu: View {
     enum Choice: Hashable, CaseIterable, Identifiable {
-        /// Somebody else answers them. They stand in a row on top.
-        case explain, solve, ask
-        /// What the piece becomes. The row below.
-        case card, map, type
-        case write, cover
+        case card, map, copy, cover
         /// Behind “More”.
-        case summary, copyWords, copy, share
+        case write, summary, copyWords, copyPicture, share
 
-        static let questions: [Choice] = [.explain, .solve, .ask]
-        static let results: [Choice] = [.card, .map, .type]
-        static let more: [Choice] = [.summary, .copyWords, .copy, .share]
+        static let first: [Choice] = [.card, .map, .copy, .cover]
+        static let more: [Choice] = [.write, .summary, .copyWords, .copyPicture, .share]
 
         var id: Self { self }
 
         var title: String {
             switch self {
-            case .explain: L("Explain")
-            case .solve: L("Solve")
-            case .ask: L("Ask…")
             case .card: L("New Card")
-            case .summary: L("My Summary…")
             case .map: L("Put on a Map")
-            case .type: L("Turn Into Type")
+            case .copy: L("Copy")
+            case .cover: L("Cover")
             case .write: L("Write Beside It")
-            case .cover: L("Cover for Testing")
+            case .summary: L("My Summary…")
             case .copyWords: L("Copy the Words")
-            case .copy: L("Copy as a Picture")
+            case .copyPicture: L("Copy as a Picture")
             case .share: L("Share…")
             }
         }
 
         var symbol: String {
             switch self {
-            case .explain: "lightbulb"
-            case .solve: "equal.square"
-            case .ask: "questionmark.bubble"
             case .card: "rectangle.stack.badge.plus"
-            case .summary: "text.badge.checkmark"
             case .map: NotebookKind.map.symbol
-            case .type: "textformat"
-            case .write: "square.and.pencil"
+            case .copy: "doc.on.doc"
             case .cover: "eye.slash"
-            case .copyWords: "doc.on.doc"
-            case .copy: "photo.on.rectangle"
+            case .write: "square.and.pencil"
+            case .summary: "text.badge.checkmark"
+            case .copyWords: "text.quote"
+            case .copyPicture: "photo.on.rectangle"
             case .share: "square.and.arrow.up"
             }
         }
 
         var identifier: String { "subjects.piece.\(self)" }
-
-        /// What an assistant is asked. `nil` for everything that needs none.
-        var question: AssistantQuestion.Kind? {
-            switch self {
-            case .explain: .explain
-            case .solve: .solve
-            case .ask: .own
-            default: nil
-            }
-        }
     }
 
     /// Beside something on a board is paper enough.
     var isOnBoard = false
     /// Only a document in a folder has maps beside it.
     var hasMaps = false
-    /// Only my own handwriting can become type.
-    var hasWriting = false
+    /// Words that someone selected are copied as words, everything else as a
+    /// picture.
+    var isWords = false
     /// Only printed words can be copied as words.
     var hasWords = false
     /// `nil` where nothing can have a colour. The colour it has now.
@@ -88,9 +69,10 @@ struct PieceMenu: View {
 
     private func isPossible(_ choice: Choice) -> Bool {
         switch choice {
-        case .summary, .copyWords: hasWords
+        case .summary: hasWords
+        case .copyWords: hasWords && !isWords
+        case .copyPicture: isWords
         case .map: hasMaps
-        case .type: hasWriting
         case .write: !isOnBoard
         default: true
         }
@@ -98,71 +80,40 @@ struct PieceMenu: View {
 
     var body: some View {
         VStack(spacing: AmgiSpacing.sm) {
-            tiles(Choice.questions)
-            tiles(Choice.results.filter(isPossible))
-            Divider()
+            HStack(spacing: AmgiSpacing.sm) {
+                ForEach(Choice.first.filter(isPossible)) { choice in
+                    ActionTile(choice.title, choice.symbol) { onChoose(choice) }.accessibilityIdentifier(choice.identifier)
+                }
+            }
+            .padding(.horizontal, AmgiSpacing.sm)
             if let tint { tints(tint) }
-            VStack(spacing: 0) {
-                ForEach([Choice.write, .cover].filter(isPossible)) { choice in
-                    Button { onChoose(choice) } label: { row(choice.title, choice.symbol) }
-                        .buttonStyle(.plain)
+            Divider()
+            Menu {
+                ForEach(Choice.more.filter(isPossible)) { choice in
+                    Button(choice.title, systemImage: choice.symbol) { onChoose(choice) }
                         .accessibilityIdentifier(choice.identifier)
                 }
-                Menu {
-                    ForEach(Choice.more.filter(isPossible)) { choice in
-                        Button(choice.title, systemImage: choice.symbol) { onChoose(choice) }
-                            .accessibilityIdentifier(choice.identifier)
-                    }
-                } label: {
-                    row(L("More"), "ellipsis")
+            } label: {
+                HStack(spacing: AmgiSpacing.md) {
+                    Text("More", bundle: .module).foregroundStyle(palette.textPrimary)
+                    Spacer(minLength: AmgiSpacing.xl)
+                    Image(systemName: "ellipsis").foregroundStyle(palette.accent).accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("subjects.piece.more")
+                .amgiFont(.body)
+                .padding(.horizontal, AmgiSpacing.lg)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("subjects.piece.more")
         }
-        .padding(.vertical, AmgiSpacing.sm)
-        .frame(minWidth: 320)
+        .padding(.top, AmgiSpacing.md)
+        .padding(.bottom, AmgiSpacing.xs)
+        .frame(minWidth: 340)
         .fixedSize()
         .presentationCompactAdaptation(.popover)
     }
 
-    private func row(_ title: String, _ symbol: String) -> some View {
-        HStack(spacing: AmgiSpacing.md) {
-            Text(title)
-                .amgiFont(.body)
-                .foregroundStyle(palette.textPrimary)
-            Spacer(minLength: AmgiSpacing.xl)
-            Image(systemName: symbol)
-                .foregroundStyle(palette.accent)
-                .accessibilityHidden(true)
-        }
-        .padding(.horizontal, AmgiSpacing.lg)
-        .frame(minHeight: 48)
-        .contentShape(.rect)
-    }
-
-    /// What people want most, large enough to hit without looking for it.
-    private func tiles(_ choices: [Choice]) -> some View {
-        HStack(spacing: AmgiSpacing.sm) {
-            ForEach(choices) { choice in
-                Button { onChoose(choice) } label: {
-                    VStack(spacing: AmgiSpacing.xs) {
-                        Image(systemName: choice.symbol).foregroundStyle(palette.accent).accessibilityHidden(true)
-                        Text(choice.title).amgiFont(.caption).foregroundStyle(palette.textPrimary).lineLimit(1)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 60)
-                    .background(palette.accent.opacity(0.1), in: .rect(cornerRadius: AmgiRadius.small))
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(choice.identifier)
-            }
-        }
-        .padding(.horizontal, AmgiSpacing.sm)
-    }
-
-    /// The colours come before the rest: that is what most people want with
-    /// words.
     private func tints(_ now: HighlightTint?) -> some View {
         VStack(spacing: AmgiSpacing.sm) {
             HStack(spacing: AmgiSpacing.xs) {
@@ -203,7 +154,6 @@ struct PieceMenu: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("subjects.tint.none")
             }
-            Divider()
         }
     }
 }

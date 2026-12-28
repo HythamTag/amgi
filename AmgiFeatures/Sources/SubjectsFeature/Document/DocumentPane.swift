@@ -40,6 +40,8 @@ struct DocumentPane: View {
     /// The loop in the coordinates of the page view: its menu points there.
     @State private var loopFrame = CGRect.zero
     @State private var wordFrame = CGRect.zero
+    /// Of the pages, on the screen.
+    @State private var corner = CGPoint.zero
     @AppStorage(LiveType.key) private var turnsIntoType = false
     @AppStorage(WordLinks.key) private var linksWords = true
     @Environment(\.palette) private var palette
@@ -89,21 +91,18 @@ struct DocumentPane: View {
 
     private var pages: some View {
         DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent), onPiece: { piece, frame in
-            guard let map = model.map, map.picksBoxes else {
-                loopFrame = frame
-                model.take(piece)
-                return
-            }
-            model.isLooping = false
-            map.choose(in: piece.rect)
+            if model.isLooping { return model.looped(piece, at: frame.offsetBy(dx: corner.x, dy: corner.y)) }
+            loopFrame = frame
+            model.take(piece)
         }, onWord: { word, frame in
             wordFrame = frame
             model.openWord = word
         })
         .id(PagesID(model: ObjectIdentifier(model), round: model.round))
+        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { corner = $0 }
         .popover(item: $model.piece, attachmentAnchor: .rect(.rect(loopFrame))) { piece in
             PieceMenu(
-                isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, hasWriting: !model.writing(in: piece).isEmpty,
+                isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, isWords: !piece.text.isEmpty,
                 hasWords: model.printedWords(in: piece) != nil, tint: model.canHighlight ? .some(model.tint(of: piece)) : nil
             ) { tint in
                 actions.colour(piece, tint)
@@ -143,7 +142,10 @@ struct DocumentPane: View {
     }
 
     private var loopHint: some View {
-        DocumentHint(model.map?.picksBoxes == true ? L("Draw a loop around the boxes you want") : L("Draw a loop around a piece")) {
+        DocumentHint(
+            model.map?.picksBoxes == true ? L("Draw a loop around the boxes you want")
+                : model.loopCovers ? L("Draw a loop around what to hide") : L("Circle what you want to ask about")
+        ) {
             Button(L("Cancel")) { model.stopLooping() }
         }
     }
@@ -153,7 +155,7 @@ struct DocumentPane: View {
     private var testHint: some View {
         if model.index.covers.isEmpty {
             DocumentHint(L("Nothing is covered yet")) {
-                Button(L("Cover a Piece")) { model.isLooping = true }
+                Button(L("Cover a Piece")) { model.loopToCover() }
             }
         } else if !model.liftedCovers.isEmpty {
             DocumentHint(L("\(model.liftedCovers.count) of \(model.index.covers.count) shown")) {
@@ -194,9 +196,6 @@ struct DocumentPane: View {
         view
             .sheet(item: $actions.summary) { summary in
                 SummarySheet(model: summary, document: model) { actions.goOn(with: summary, $0) }
-            }
-            .sheet(item: $actions.asked) { asked in
-                AskSheet(model: asked, document: model) { actions.goOn(with: asked, $0) }
             }
             .sheet(item: $actions.mapPiece) { piece in
                 if let maps = model.maps {

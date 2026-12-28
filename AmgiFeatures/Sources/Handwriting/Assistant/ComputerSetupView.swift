@@ -198,7 +198,7 @@ package struct ComputerLinkSheet: View {
                     }
                 } footer: {
                     Text(isConnected
-                        ? L("Loop anything on a page and choose Explain, Solve or Ask.")
+                        ? L("Take the AI Pen and circle anything on a page.")
                         : L("Connect only if you scanned the code on your own screen. The pieces you ask about are then sent to this computer."))
                 }
                 .groupedRows()

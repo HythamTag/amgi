@@ -703,6 +703,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
         pickFrame?.showMenu()
     }
 
+    /// Its menu opens beside it.
+    func choose(_ piece: Piece) { onPiece?(piece) }
+
     func showPaperMenu(at place: CGPoint) { paperMenu?.show(at: onPaper(place)) }
 
     func chooseEverything() {
@@ -889,6 +892,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
         model.comesToFront()
+        model.leaveAsked()
         if let mapView { return tapMap(mapView, at: gesture.location(in: self)) }
         guard model.mode == .write else {
             // In a test nothing happens by accident.
@@ -1003,6 +1007,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         model.comesToFront()
         model.endTyping()
         model.stopChoosing()
+        model.leaveAsked()
         model.tools.began(on: canvas)
         model.map?.pen.touched()
         lastPen = .now

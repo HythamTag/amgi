@@ -339,6 +339,46 @@ struct SubjectsTests {
         #expect(pdf.pageCount == 2)
     }
 
+    // MARK: Loops
+
+    @Test func aLoopOfTheAIPenAsksAndNothingElse() throws {
+        let (model, _, _) = try open(pages: 2)
+        let piece = Piece(page: 1, rect: CGRect(x: 100, y: 100, width: 200, height: 60)), loop = CGRect(x: 300, y: 400, width: 200, height: 60)
+        model.isLooping = true
+        model.looped(piece, at: loop)
+        #expect(model.asked?.piece.rect == piece.rect && model.asked?.loop == loop)
+        #expect(!model.isLooping && model.piece == nil, "the pen from before is back, and there is no other menu")
+        #expect(model.framed == DocumentModel.Spot(page: 1, rect: piece.rect), "the piece stays marked")
+        // Whoever goes on writing without a question is done with it.
+        model.leaveAsked()
+        #expect(model.asked == nil && model.framed == nil)
+        model.ask(about: piece, at: loop)
+        model.asked?.words = "Why"
+        model.leaveAsked()
+        #expect(model.asked != nil, "words that were begun stay")
+        model.asked = nil
+    }
+
+    @Test func aLoopCanCoverInstead() throws {
+        let (model, _, _) = try open(pages: 1)
+        model.loopToCover()
+        #expect(model.isLooping && model.loopCovers)
+        model.looped(Piece(page: 0, rect: CGRect(x: 100, y: 100, width: 200, height: 60)), at: .zero)
+        #expect(model.index.covers.count == 1 && model.asked == nil && !model.isLooping && !model.loopCovers)
+        // The next one asks again.
+        model.isLooping = true
+        #expect(!model.loopCovers)
+        model.stopLooping()
+    }
+
+    @Test func whatIsPrintedInAreaIsAPieceOfTheSlide() throws {
+        let (model, _, _) = try open(pages: 1)
+        let slide = try #require(model.layout.slides.first)
+        #expect(model.printed(in: CGRect(x: 100, y: 100, width: 200, height: 60), on: 0)?.rect == CGRect(x: 100, y: 100, width: 200, height: 60))
+        #expect(model.printed(in: CGRect(x: 100, y: slide.height + 20, width: 200, height: 60), on: 0) == nil, "the paper below a slide has nothing printed on it")
+        #expect(model.printed(in: CGRect(x: 100, y: 100, width: 2, height: 2), on: 0) == nil)
+    }
+
     // MARK: Screen
 
     @Test func pagesLoadAsNeededAndACircleMakesADerivation() async throws {

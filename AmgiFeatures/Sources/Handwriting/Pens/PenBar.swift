@@ -146,7 +146,7 @@ package struct PenBar<New: View, More: View>: View {
             }
             if let asks {
                 standing(.answer, name: L("AI Pen"), isHeld: isAsking) { asks.wrappedValue.toggle() }
-                    .accessibilityHint(L("Draw a loop around a piece"))
+                    .accessibilityHint(L("Circle what you want to ask about"))
                     .accessibilityIdentifier("subjects.loop")
             }
         }

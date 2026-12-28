@@ -21,12 +21,25 @@ struct PickMenu {
         if !picked.ink.isEmpty {
             elements.append(UIAction(title: L("Turn Into Type"), image: UIImage(systemName: "textformat")) { _ in model.wish = .type(picked) })
         }
+        elements.append(UIAction(title: L("New Card…"), image: UIImage(systemName: "rectangle.stack.badge.plus")) { _ in model.wish = .cardOf(picked) })
+        if model.maps != nil, model.map == nil { elements.append(action(.map)) }
         elements += [
-            UIAction(title: L("New Card…"), image: UIImage(systemName: "rectangle.stack.badge.plus")) { _ in model.wish = .cardOf(picked) },
-            UIAction(title: L("Duplicate"), image: UIImage(systemName: "plus.square.on.square")) { _ in model.duplicate(picked) },
+            UIMenu(title: L("More"), image: UIImage(systemName: "ellipsis"), children: more),
             UIAction(title: L("Delete"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in model.delete(picked) },
         ]
         return elements
+    }
+
+    private var more: [UIMenuElement] {
+        let copy = UIAction(title: L("Duplicate"), image: UIImage(systemName: "plus.square.on.square")) { _ in model.duplicate(picked) }
+        return [copy, action(.cover)] + (model.isBoard ? [] : [action(.write)]) + [action(.share)]
+    }
+
+    /// With everything that is on the paper there.
+    private func action(_ choice: PieceMenu.Choice) -> UIAction {
+        UIAction(title: choice.title, image: UIImage(systemName: choice.symbol)) { _ in
+            model.wish = .piece(choice, Piece(page: picked.page, rect: picked.area ?? picked.rect))
+        }
     }
 
     /// Typed words have four of them, so writing gets the nearest four too when

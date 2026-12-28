@@ -40,6 +40,7 @@ private extension HowTo {
     /// The moment that says the most.
     var still: Double {
         switch self {
+        case .ask: 0.9
         case .loop: 0.5
         case .hands: 0.62
         case .cover: 0.4
@@ -60,6 +61,7 @@ private struct HowScene {
 
     func draw(_ topic: HowTo, in context: GraphicsContext) {
         switch topic {
+        case .ask: ask(context)
         case .loop: loop(context)
         case .hands: hands(context)
         case .beside: beside(context)
@@ -123,7 +125,8 @@ private struct HowScene {
 
     // MARK: Pictures
 
-    private func loop(_ context: GraphicsContext) {
+    /// A slide with a loop around its formula.
+    private func circled(_ context: GraphicsContext) {
         box(CGRect(x: 10, y: 10, width: 180, height: 130), context, fill: palette.surfaceElevated, line: palette.border)
         words(CGRect(x: 26, y: 26, width: 148, height: 20), lines: 2, context)
         text("v(s) = E[ G | s ]", at: CGPoint(x: 100, y: 82), size: 17, palette.textPrimary, context, letters: .book)
@@ -132,7 +135,27 @@ private struct HowScene {
         around.move(to: CGPoint(x: 46, y: 66))
         around.addCurve(to: CGPoint(x: 168, y: 84), control1: CGPoint(x: 96, y: 52), control2: CGPoint(x: 170, y: 56))
         around.addCurve(to: CGPoint(x: 44, y: 66), control1: CGPoint(x: 166, y: 112), control2: CGPoint(x: 12, y: 112))
-        pen(around, part(0.05, 0.4), context, palette.accent)
+        pen(around, part(0.05, 0.35), context, palette.accent)
+    }
+
+    private func ask(_ context: GraphicsContext) {
+        circled(context)
+        let window = faded(part(0.4, 0.52), context), rect = CGRect(x: 198, y: 20, width: 114, height: 110)
+        box(rect, window, radius: 10, fill: palette.surfaceElevated, line: palette.accent)
+        for (number, symbol) in ["lightbulb", "equal.square"].enumerated() {
+            let tile = CGRect(x: rect.minX + 10 + CGFloat(number) * 49, y: rect.minY + 12, width: 45, height: 28)
+            box(tile, window, radius: 6, fill: palette.accent.opacity(number == 0 && time > 0.62 ? 0.35 : 0.12))
+            window.draw(Text(Image(systemName: symbol)).font(Letters.print.label(size: 13)).foregroundStyle(palette.accent), at: CGPoint(x: tile.midX, y: tile.midY))
+        }
+        // The answer comes line by line.
+        for line in 0..<4 {
+            let come = part(0.66 + Double(line) * 0.07, 0.74 + Double(line) * 0.07)
+            box(CGRect(x: rect.minX + 10, y: rect.minY + 54 + CGFloat(line) * 13, width: (line == 3 ? 52 : 94) * come, height: 5), window, radius: 2.5, fill: palette.textTertiary)
+        }
+    }
+
+    private func loop(_ context: GraphicsContext) {
+        circled(context)
         let come = part(0.5, 0.75), card = faded(come, context)
         let rect = CGRect(x: 190 + 20 * come, y: 34, width: 100, height: 84)
         box(rect, card, radius: 10, fill: palette.surfaceElevated, line: palette.accent)

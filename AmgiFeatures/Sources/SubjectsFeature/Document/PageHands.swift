@@ -96,7 +96,10 @@ final class PageHands: NSObject {
     // MARK: What is there
 
     private func find(_ points: [CGPoint]) -> Grip.Hold? {
-        guard let page, page.scale > 0, model.mode == .write, model.map?.isFixed != true else { return nil }
+        guard let page, page.scale > 0, model.map?.isFixed != true else { return nil }
+        // Someone who only reads can still draw a box around a piece.
+        if model.mode == .read, model.canHighlight { return held == nil && points.count == 1 ? take(.paper, Grip.Hold(isChosen: false)) : nil }
+        guard model.mode == .write else { return nil }
         if held == nil, page.hasLasso, grip.isPencil || model.tools.allowsFinger {
             // Everything beside the frame belongs to the next loop.
             guard let one = frame(at: points), !one.hold.isBeside else { return nil }
@@ -147,7 +150,7 @@ final class PageHands: NSObject {
         guard found == .paper, let page, let place = grip.grip?.place else { return true }
         guard !grip.isPalm, page.handIsFree else { return false }
         let point = page.onPaper(place)
-        under = model.writing(at: point, on: page.number, reach: Self.reach / page.scale)
+        under = model.mode == .write ? model.writing(at: point, on: page.number, reach: Self.reach / page.scale) : []
         guard under.isEmpty || model.isOnlyMarker(under, on: page.number) else { return true }
         return !model.canHighlight || model.words(from: point, to: point, on: page.number) == nil
     }
@@ -201,7 +204,10 @@ final class PageHands: NSObject {
         case .paper:
             model.stopChoosing()
             model.map?.stopChoosing()
-            area = Area(finder: AreaFinder(strokes: model.drawing(for: page.key).strokes, items: model.items(on: page.number)))
+            let isWritable = model.mode == .write
+            area = Area(finder: AreaFinder(
+                strokes: isWritable ? model.drawing(for: page.key).strokes : [], items: isWritable ? model.items(on: page.number) : []
+            ))
             page.show(area: Self.spot(at: page.onPaper(grip.place), scale: page.scale), parts: [])
         case .box(let id):
             model.stopChoosing()
@@ -299,7 +305,12 @@ final class PageHands: NSObject {
             let area = area
             self.area = nil
             page.show(area: nil, parts: [])
-            if isDone, let area { if let rect = area.rect { pick(area.load, in: rect, on: page) } else if let grip { page.showPaperMenu(at: grip.place) } }
+            guard isDone, let area else { break }
+            if let rect = area.rect {
+                pick(area.load, in: rect, on: page)
+            } else if let grip, model.mode == .write {
+                page.showPaperMenu(at: grip.place)
+            }
         case .picked:
             guard let item else { break }
             self.item = nil
@@ -337,8 +348,17 @@ final class PageHands: NSObject {
     private func pick(_ load: ItemLoad, in rect: CGRect, on page: PageView) {
         UserDefaults.standard.set(true, forKey: DocumentModel.Keys.hands)
         if let map = model.map, map.plan.rects.values.contains(where: rect.intersects) { return map.choose(in: rect) }
+        pick(load, looped: rect, on: page)
+    }
+
+    /// On a slide, what is printed there counts too: without writing in it, the
+    /// loop itself is the piece.
+    private func pick(_ load: ItemLoad, looped area: CGRect, on page: PageView) {
+        let piece = model.printed(in: area, on: page.number)
+        if load.isEmpty, let piece { return page.choose(piece) }
         page.opensMenu = !load.isEmpty
         model.pick(load, on: page.number)
+        if let piece { model.picked?.area = model.picked.map { $0.rect.union(piece.rect) } }
     }
 
     /// The same with a loop.
@@ -352,8 +372,7 @@ final class PageHands: NSObject {
             if !boxes.isEmpty { return map.choose(Set(boxes.keys)) }
         }
         let load = AreaFinder(strokes: model.drawing(for: page.key).strokes, items: model.items(on: page.number)).load(in: loop)
-        page.opensMenu = !load.isEmpty
-        model.pick(load, on: page.number)
+        pick(load, looped: loop.boundingBoxOfPath, on: page)
     }
 
     // MARK: At the edge of the screen

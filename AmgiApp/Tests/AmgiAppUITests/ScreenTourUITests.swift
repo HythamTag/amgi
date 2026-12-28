@@ -260,13 +260,14 @@ final class ScreenTourUITests: TourCase {
         write(on: pages, from: 0.62, to: 0.82)
         shot("subjects-3-slides", settle: 2)
 
-        loop(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5), picture: "subjects-4-loop")
+        lasso(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5))
         shot("subjects-4b-loop-menu")
         tap(app.buttons["subjects.piece.more"].firstMatch)
         shot("subjects-4c-loop-more")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9)).tap()
         if !app.buttons["subjects.piece.write"].firstMatch.waitForExistence(timeout: 2) {
-            loop(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5))
+            lasso(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5))
+            tap(app.buttons["subjects.piece.more"].firstMatch)
         }
         tap(app.buttons["subjects.piece.write"].firstMatch)
         let paper = app.scrollViews["subjects.paper"].firstMatch
@@ -288,7 +289,7 @@ final class ScreenTourUITests: TourCase {
 
         // A loop becomes a card.
         XCUIDevice.shared.orientation = .landscapeLeft
-        loop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
+        lasso(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
         tap(app.buttons["subjects.piece.card"].firstMatch)
         tap(app.segmentedControls.buttons["Type"].firstMatch)
         let answer = app.descendants(matching: .any)["subjects.card.answer"].firstMatch
@@ -301,7 +302,7 @@ final class ScreenTourUITests: TourCase {
         shot("subjects-7c-card-added", settle: 0.5)
 
         // A cover hides only in Test.
-        loop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
+        lasso(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
         tap(app.buttons["subjects.piece.cover"].firstMatch)
         tap(app.segmentedControls.buttons["Test"].firstMatch)
         shot("subjects-7d-covered", settle: 4)
@@ -661,7 +662,8 @@ final class ScreenTourUITests: TourCase {
         shot("highlight-1-words", settle: 2)
         tap(app.buttons["subjects.tint.yellow"].firstMatch)
         shot("highlight-2-yellow", settle: 2)
-        loop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
+        // A finger draws a box from an empty spot.
+        hold(from: CGVector(dx: 0.08, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
         shot("highlight-3-loop", settle: 2)
         tap(app.buttons["subjects.tint.green"].firstMatch)
         shot("highlight-4-green", settle: 2)
@@ -726,7 +728,7 @@ final class ScreenTourUITests: TourCase {
         // Something on a page that changed, too.
         pages.swipeUp()
         pages.swipeUp()
-        loop(from: CGVector(dx: 0.2, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.55))
+        hold(from: CGVector(dx: 0.2, dy: 0.4), to: CGVector(dx: 0.7, dy: 0.6))
         tap(app.buttons["subjects.tint.green"].firstMatch)
         shot("version-2-marked", settle: 1)
         tapFront("Close")
@@ -772,8 +774,9 @@ final class ScreenTourUITests: TourCase {
         shot("second-5-add")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9)).tap()
         loop(from: CGVector(dx: 0.2, dy: 0.35), to: CGVector(dx: 0.8, dy: 0.5), picture: "second-6-loop", side: 1)
+        XCTAssertTrue(app.descendants(matching: .any)["ask.panel"].firstMatch.waitForExistence(timeout: 10))
         shot("second-7-menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9)).tap()
+        tap(app.buttons["ask.close"].firstMatch)
         let handle = app.otherElements["second.handle"].firstMatch
         if handle.waitForExistence(timeout: 5) {
             handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -1446,7 +1449,7 @@ final class ScreenTourUITests: TourCase {
         open("Reinforcement Learning")
         openFile("Policy Gradients")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
-        loop(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.5))
+        lasso(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.5))
         tap(app.buttons["subjects.piece.more"].firstMatch)
         tap(app.buttons["My Summary…"].firstMatch)
         XCTAssertTrue(app.descendants(matching: .any)["summary.kind"].firstMatch.waitForExistence(timeout: 10))
@@ -1467,11 +1470,18 @@ final class ScreenTourUITests: TourCase {
         open("Reinforcement Learning")
         chooseDeck()
         openFile("Policy Gradients")
-        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
-        loop(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.5))
-        XCTAssertTrue(app.buttons["subjects.piece.explain"].firstMatch.waitForExistence(timeout: 10))
+        let pages = app.scrollViews["subjects.document"].firstMatch, panel = app.descendants(matching: .any)["ask.panel"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        loop(from: CGVector(dx: 0.05, dy: 0.3), to: CGVector(dx: 0.4, dy: 0.5))
+        XCTAssertTrue(panel.waitForExistence(timeout: 10))
+        shot("ask-0-panel", settle: 1)
+        // Whoever goes on writing does not have to close it.
+        write(on: pages, from: 0.1, to: 0.3)
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        loop(from: CGVector(dx: 0.05, dy: 0.3), to: CGVector(dx: 0.4, dy: 0.5))
+        XCTAssertTrue(app.buttons["ask.explain"].firstMatch.waitForExistence(timeout: 10))
         shot("ask-1-menu", settle: 1)
-        tap(app.buttons["subjects.piece.explain"].firstMatch)
+        tap(app.buttons["ask.explain"].firstMatch)
         shot("ask-2-who", settle: 2)
         tap(app.descendants(matching: .any)["assistant.computer"].firstMatch)
         shot("ask-3-computer", settle: 2)
@@ -1482,12 +1492,27 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["assistant.goOn"].firstMatch)
         XCTAssertTrue(app.buttons["ask.card"].firstMatch.waitForExistence(timeout: 20))
         shot("ask-5-answer", settle: 3)
+        // The answer stays while someone writes on the slide.
+        write(on: pages, from: 0.1, to: 0.3)
+        XCTAssertTrue(panel.exists)
         tap(app.buttons["Give me an example"].firstMatch)
         shot("ask-6-example", settle: 5)
+        tap(app.buttons["ask.next"].firstMatch)
+        shot("ask-6b-next", settle: 1)
+        // An empty question starts with the pen on an iPad.
+        if !app.descendants(matching: .any)["ask.words"].firstMatch.exists { tap(app.buttons["ask.side"].firstMatch) }
         let words = app.descendants(matching: .any)["ask.words"].firstMatch
         tap(words)
         words.typeText("What is the baseline for?")
         shot("ask-7-question", settle: 1)
+        tap(app.buttons["ask.send"].firstMatch)
+        XCTAssertTrue(app.buttons["ask.card"].firstMatch.waitForExistence(timeout: 20))
+        // The window goes anywhere.
+        let before = panel.frame
+        panel.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: before.width * 0.5, dy: 14))
+            .press(forDuration: 0.1, thenDragTo: pages.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.3)))
+        XCTAssertNotEqual(panel.frame.minX, before.minX)
+        shot("ask-7b-moved", settle: 1)
         tap(app.buttons["ask.card"].firstMatch)
         XCTAssertTrue(app.buttons["subjects.card.add"].firstMatch.waitForExistence(timeout: 15))
         shot("ask-8-card", settle: 2)
@@ -1513,7 +1538,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light)
         openSetting("howTo")
         shot("howto-1-all", settle: 3)
-        for topic in ["loop", "hands", "beside", "cover", "map", "type", "times", "exam", "search"] {
+        for topic in ["ask", "loop", "hands", "beside", "cover", "map", "type", "times", "exam", "search"] {
             let tile = app.buttons["howto.\(topic)"].firstMatch
             if !tile.isHittable { app.swipeUp() }
             tap(tile)
@@ -1805,6 +1830,21 @@ final class ScreenTourUITests: TourCase {
         }
         picker.coordinate(withNormalizedOffset: start)
             .press(forDuration: 0.1, thenDragTo: picker.coordinate(withNormalizedOffset: end))
+    }
+
+    /// The lasso around a piece of a slide. Its menu opens at once.
+    private func lasso(from start: CGVector, to end: CGVector) {
+        tap(app.buttons["pens.lasso"].firstMatch)
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        pages.coordinate(withNormalizedOffset: start)
+            .press(forDuration: 0.05, thenDragTo: pages.coordinate(withNormalizedOffset: end))
+    }
+
+    /// The same with a finger that first rests on an empty spot.
+    private func hold(from start: CGVector, to end: CGVector) {
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        pages.coordinate(withNormalizedOffset: start)
+            .press(forDuration: 0.6, thenDragTo: pages.coordinate(withNormalizedOffset: end))
     }
 
     /// An empty card starts with the pen on an iPad.

@@ -106,6 +106,7 @@ struct DocumentView: View {
         .onDisappear {
             finish()
             closeVideo()
+            model.asked = nil
             model.closeSecond(isLeaving: true)
         }
         .task {
@@ -142,6 +143,7 @@ struct DocumentView: View {
             }
             // Outside too: the keyboard pushes it up when someone searches.
             .overlay { videoWindow }
+            .overlay { askWindow }
             // Below the pages, not on the buttons of the video.
             .overlay(alignment: .bottom) { pens.padding(videoRoom(in: space)) }
             .animation(AmgiMotion.standard, value: model.showsPens)
@@ -182,13 +184,31 @@ struct DocumentView: View {
     private var videoWindow: some View {
         if let video, sizeClass != .compact, !liesBeside {
             GeometryReader { space in
-                // The pens lie at the lower edge of the screen, and it ends above them.
-                let pens = model.showsPens ? max(model.tools.room - space.safeAreaInsets.bottom, 0) : 0
-                VideoWindow(
-                    video: video, room: CGSize(width: space.size.width, height: max(space.size.height - pens, 0)),
-                    onCard: { makeCard(from: $0) }, onClose: closeVideo
-                )
+                VideoWindow(video: video, room: freeRoom(in: space), onCard: { makeCard(from: $0) }, onClose: closeVideo)
             }
+            .transition(.opacity)
+        }
+    }
+
+    /// The pens lie at the lower edge of the screen, and a window ends above
+    /// them.
+    private func freeRoom(in space: GeometryProxy) -> CGSize {
+        let pens = model.showsPens ? max(model.tools.room - space.safeAreaInsets.bottom, 0) : 0
+        return CGSize(width: space.size.width, height: max(space.size.height - pens, 0))
+    }
+
+    /// Of two files, the one with the question.
+    private var askedFile: DocumentModel? { model.asked != nil ? model : model.second?.asked != nil ? model.second : nil }
+
+    @ViewBuilder
+    private var askWindow: some View {
+        if let file = askedFile, let asked = file.asked, sizeClass != .compact {
+            GeometryReader { space in
+                let corner = space.frame(in: .global).origin
+                AskWindow(model: asked, document: file, room: freeRoom(in: space), loop: asked.loop.offsetBy(dx: -corner.x, dy: -corner.y))
+            }
+            // Another loop opens another one beside it.
+            .id(asked.id)
             .transition(.opacity)
         }
     }
@@ -753,6 +773,15 @@ struct DocumentView: View {
             }
             .sheet(item: sizeClass == .compact ? $cardsPage : .constant(nil)) { page in
                 if let cards = model.cards { pageCards(cards, page: page.id) }
+            }
+            // On an iPhone there is no room beside the loop.
+            .sheet(item: sizeClass == .compact ? $model.asked : .constant(nil)) { asked in
+                AskPanel(model: asked, document: model) { model.asked = nil }
+                    .penBar(model.tools, isShown: !asked.isWorking && !asked.isTyping && asked.side == .written)
+                    .presentationDetents([.medium, .large])
+                    // A question that was written must not go with a stroke
+                    // near the edge.
+                    .interactiveDismissDisabled(!asked.isUnused)
             }
     }
 

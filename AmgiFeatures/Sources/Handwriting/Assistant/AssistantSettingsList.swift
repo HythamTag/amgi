@@ -44,8 +44,8 @@ package struct AssistantSettingsList: View {
                 }
             } footer: {
                 Text(isInSheet
-                    ? L("Set up one of them once. After that, Explain, Solve and Ask work on every page.")
-                    : L("Loop anything on a page and choose Explain, Solve or Ask. Both can also read your formulas when you turn writing into type."))
+                    ? L("Set up one of them once. After that, the AI Pen works on every page.")
+                    : L("Take the AI Pen and circle anything on a page. Both can also read your formulas when you turn writing into type."))
             }
             .groupedRows()
             if ready.count > 1 {

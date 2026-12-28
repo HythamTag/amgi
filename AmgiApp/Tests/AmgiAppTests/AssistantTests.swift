@@ -156,31 +156,29 @@ struct AskModelTests {
     }
 
     private func model(
-        _ first: AskModel.Kind?, defaults: UserDefaults? = nil, isSetUp: Bool = true, _ answers: @escaping @Sendable (AssistantQuestion) throws -> String
+        defaults: UserDefaults? = nil, isSetUp: @escaping () -> Bool = { true }, _ answers: @escaping @Sendable (AssistantQuestion) throws -> String
     ) -> AskModel {
         let model = AskModel(
-            first, piece: Piece(page: 0, rect: CGRect(x: 0, y: 0, width: 100, height: 50)), topic: "Robotics",
-            defaults: defaults ?? .standard, order: { isSetUp ? [.computer] : [] }, find: { _ in (.computer, Someone(answers: answers)) },
+            piece: Piece(page: 0, rect: CGRect(x: 0, y: 0, width: 100, height: 50)), topic: "Robotics",
+            defaults: defaults ?? .standard, order: { isSetUp() ? [.computer] : [] }, find: { _ in (.computer, Someone(answers: answers)) },
             picture: { UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) } }
         )
         model.side = .typed
         return model
     }
 
-    @Test func explainAnswersAtOnce() async {
+    @Test func explainAnswersAfterOneTap() async {
         let seen = LockIsolated<[AssistantQuestion]>([])
-        let model = model(.explain) { question in
+        let model = model { question in
             seen.withValue { $0.append(question) }
             return "It is $x$."
         }
-        await model.start()
+        #expect(model.isUnused && !model.canAsk && seen.value.isEmpty, "nothing is asked before a tap")
+        model.ask(.explain)
+        #expect(!model.isUnused)
         await model.finish()
         #expect(model.turns.map(\.answer.forCard) == ["It is \\(x\\)."])
         #expect(seen.value.map(\.kind) == [.explain] && seen.value.first?.pictures.count == 1 && seen.value.first?.topic == "Robotics")
-        // Coming back from another page asks nothing again.
-        await model.start()
-        await model.finish()
-        #expect(model.turns.count == 1)
         model.words = " Why? "
         model.ask()
         await model.finish()
@@ -189,19 +187,20 @@ struct AskModelTests {
         #expect(model.html.contains("<p class=\"question\">Why?</p>"))
     }
 
-    @Test func askWaitsForMyWords() async {
-        let model = model(.own) { _ in "Yes" }
-        await model.start()
-        #expect(!model.isWorking && model.turns.isEmpty && !model.canAsk && model.isSetUp)
+    @Test func aQuestionThatWasBegunIsKept() {
+        let model = model { _ in "Yes" }
+        model.words = "  "
+        #expect(model.isUnused && !model.canAsk)
+        model.words = "Why"
+        #expect(!model.isUnused && model.canAsk)
     }
 
     @Test func aProblemKeepsMyQuestion() async {
         let isThere = LockIsolated(false)
-        let model = model(.own) { _ in
+        let model = model { _ in
             guard isThere.value else { throw AssistantError.notThere }
             return "Now"
         }
-        await model.start()
         model.words = "Why?"
         model.ask()
         await model.finish()
@@ -212,21 +211,38 @@ struct AskModelTests {
         #expect(model.problem == nil && model.turns.map(\.question) == ["Why?"] && model.words.isEmpty)
     }
 
-    @Test func nobodyIsAskedBeforeSomeoneIsSetUp() async {
-        let model = model(.solve, isSetUp: false) { _ in "No" }
-        await model.start()
-        #expect(!model.isSetUp && model.turns.isEmpty && !model.isWorking)
+    @Test func aQuestionWaitsUntilSomeoneIsSetUp() async {
+        var isSetUp = false
+        let model = model(isSetUp: { isSetUp }) { _ in "It is 2." }
+        model.ask(.solve)
+        #expect(model.needsHelper && model.turns.isEmpty && !model.isWorking && !model.isUnused)
+        model.goOn()
+        #expect(model.needsHelper && !model.isWorking, "still nobody")
+        isSetUp = true
+        model.goOn()
+        await model.finish()
+        #expect(!model.needsHelper && model.turns.map(\.question) == [AskModel.title(of: .solve)])
+    }
+
+    @Test func whoeverSetsNobodyUpIsNotAskedLater() {
+        var isSetUp = false
+        let model = model(isSetUp: { isSetUp }) { _ in "No" }
+        model.ask(.solve)
+        model.needsHelper = false
+        isSetUp = true
+        model.goOn()
+        #expect(!model.isWorking && model.isUnused)
     }
 
     @Test func myQuestionsCanBeKept() throws {
         let defaults = try #require(UserDefaults(suiteName: "assistant-kept"))
         defaults.removePersistentDomain(forName: "assistant-kept")
-        let first = model(.own, defaults: defaults) { _ in "" }
+        let first = model(defaults: defaults) { _ in "" }
         first.keep("Give me a joke about it")
         first.keep("Give me a joke about it")
         #expect(!first.canKeep(AskModel.title(of: .explain)) && !first.canKeep(AskModel.ready[0]))
-        #expect(model(.own, defaults: defaults) { _ in "" }.kept == ["Give me a joke about it"])
+        #expect(model(defaults: defaults) { _ in "" }.kept == ["Give me a joke about it"])
         first.forget("Give me a joke about it")
-        #expect(model(.own, defaults: defaults) { _ in "" }.kept.isEmpty)
+        #expect(model(defaults: defaults) { _ in "" }.kept.isEmpty)
     }
 }

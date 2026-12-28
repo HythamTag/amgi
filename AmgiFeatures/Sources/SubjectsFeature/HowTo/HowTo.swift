@@ -8,13 +8,14 @@ import Theme
 
 /// Something worth knowing, as a short moving picture with three steps.
 enum HowTo: String, CaseIterable, Identifiable, Hashable {
-    case loop, hands, beside, cover, map, pen, type, times, exam, search
+    case ask, loop, hands, beside, cover, map, pen, type, times, exam, search
 
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .loop: L("Loop a Piece")
+        case .ask: L("Ask About Anything")
+        case .loop: L("Make a Card From a Piece")
         case .hands: L("Move What You Wrote")
         case .beside: L("Space Beside the Slide")
         case .cover: L("Test Yourself on the Slide")
@@ -29,7 +30,8 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
 
     var subtitle: String {
         switch self {
-        case .loop: L("a card in five seconds")
+        case .ask: L("circle it with the AI Pen")
+        case .loop: L("in five seconds")
         case .hands: L("with one finger")
         case .beside: L("for a long derivation")
         case .cover: L("cover, guess, look")
@@ -44,6 +46,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
 
     var symbol: String {
         switch self {
+        case .ask: "sparkles"
         case .loop: "lasso"
         case .hands: "hand.draw"
         case .beside: "square.and.pencil"
@@ -59,8 +62,13 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
 
     var steps: [String] {
         switch self {
+        case .ask: [
+            L("Tap the AI Pen and circle a formula, a sentence or a picture. Your own pen comes back by itself."),
+            L("A small window opens beside it. Tap Explain or Solve, or write your own question."),
+            L("The answer comes in the same window. Go on asking, make a card of it, or put it on the page."),
+        ]
         case .loop: [
-            L("Open a slide and tap the AI Pen."),
+            L("On a slide, take the lasso. Or hold an empty spot with a finger and drag."),
             L("Draw around a formula, a sentence or a picture."),
             L("Tap New Card. The piece is the question, you write the answer."),
         ]
@@ -70,13 +78,13 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("With the lasso you draw around it yourself. Undo takes the whole change back."),
         ]
         case .beside: [
-            L("Take the AI Pen, loop the formula and tap Write Beside It."),
+            L("Take the lasso, draw around the formula and choose Write Beside It behind More."),
             L("Paper opens next to the slide. It grows as long as you write."),
             L("The slide shows a small line where the derivation is. Tap it to open it again."),
             L("A whole file fits there too: choose Open a Second File behind the three dots."),
         ]
         case .cover: [
-            L("Take the AI Pen, loop a piece and tap Cover for Testing."),
+            L("Take the lasso, draw around a piece and tap Cover."),
             L("Choose Test at the top of the page. The piece is hidden."),
             L("Say it to yourself, then tap the cover and look."),
             L("On a map, Test can also give you empty paper: draw the map from memory and compare."),
@@ -94,8 +102,8 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         ]
         case .type: [
             L("Write as you always do. A formula can stand in the middle of a sentence."),
-            L("Loop it and tap Turn Into Type. On a map and on new cards it happens by itself."),
-            L("Tap a marked sign if it is wrong. Your own writing is never lost."),
+            L("Hold it with a finger and choose Turn Into Type. On a map and on new cards it happens by itself."),
+            L("Something is wrong or missing? Tap it with the pencil. Your own writing comes back: change it, and it becomes type again."),
         ]
         case .times: [
             L("Open a deck and tap Timing."),
