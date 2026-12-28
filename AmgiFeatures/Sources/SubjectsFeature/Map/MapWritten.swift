@@ -160,6 +160,24 @@ extension MapPart {
         return try MapWritten.file(old.strokes + new.transformed(using: below).strokes, in: folder)
     }
 
+    /// Everything of the old line is still in it.
+    func isLonger(than old: MapPart) -> Bool {
+        switch (old.content, content) {
+        case (.formula(let old, _), .formula(let new, _)): old != new && TeXSigns.isPart(old, of: new)
+        case (.words(let old), .words(let new)): old.lines != new.lines && Self.isPart(old.plain, of: new.plain)
+        default: false
+        }
+    }
+
+    private static func isPart(_ words: String, of others: String) -> Bool {
+        var rest = others.filter { !$0.isWhitespace }[...]
+        return words.filter { !$0.isWhitespace }.allSatisfy { sign in
+            guard let place = rest.firstIndex(of: sign) else { return false }
+            rest = rest[rest.index(after: place)...]
+            return true
+        }
+    }
+
     /// Its handwriting: what it shows, or what it was made from.
     var handwriting: (file: String, isShown: Bool)? {
         if case .writing(let file) = content { return (file, true) }

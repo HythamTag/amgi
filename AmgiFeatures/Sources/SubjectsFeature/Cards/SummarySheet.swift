@@ -96,67 +96,97 @@ struct SummarySheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    Group {
-                        if let picture {
-                            Image(uiImage: picture).resizable().scaledToFit().accessibilityLabel(L("The piece you looped"))
-                        } else {
-                            ProgressView()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 60, maxHeight: 180)
-                }
-                .groupedRows()
-                Section {
-                    Picker(L("Length"), selection: $model.kind) {
-                        ForEach(SummaryModel.Kind.allCases) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("summary.kind")
-                    if model.side == .written {
-                        PenTextField(pen: model.pen, tools: document.tools, height: model.kind == .line ? 130 : 260)
-                    } else {
-                        TextField(L("In your own words"), text: $model.text, axis: .vertical)
-                            .lineLimit((model.kind == .line ? 1 : 3)...)
-                            .accessibilityIdentifier("summary.text")
-                    }
-                    Button(model.side == .written ? L("Use the Keyboard") : L("Use the Pencil"), systemImage: model.side == .written ? "keyboard" : "pencil.tip") {
-                        model.side = model.side == .written ? .typed : .written
-                    }
-                    .accessibilityIdentifier("summary.side")
-                } footer: {
-                    Text(model.kind.hint)
-                }
-                .groupedRows()
-                Section {
-                    Button(L("Make a Card"), systemImage: "rectangle.stack.badge.plus") { finish(.card) }
-                        .accessibilityIdentifier("summary.card")
-                    if document.maps != nil {
-                        Button(L("Put on a Map…"), systemImage: NotebookKind.map.symbol) { finish(.map) }
-                            .accessibilityIdentifier("summary.map")
+            page
+                .background(palette.background)
+                .penBar(document.tools, isShown: model.side == .written)
+                .navigationTitle(L("My Summary"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(L("Cancel")) { if model.isEmpty { dismiss() } else { confirmsDiscard = true } }
+                            .confirmationDialog(L("Discard this summary?"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
+                                Button(L("Discard"), role: .destructive) { dismiss() }
+                                Button(L("Keep Editing"), role: .cancel) {}
+                            }
                     }
                 }
-                .disabled(model.isEmpty)
-                .groupedRows()
+        }
+        .presentationSizing(.page)
+        // A stroke of the pen near the edge must not throw it away.
+        .interactiveDismissDisabled(model.side == .written || !model.isEmpty)
+        .task { picture = await document.picture(page: model.piece.page, rect: model.piece.rect) }
+    }
+
+    /// Paper stands still, and typed words are a page to scroll.
+    @ViewBuilder
+    private var page: some View {
+        if model.side == .written {
+            VStack(spacing: 0) {
+                content
+                goals
             }
-            .groupedPage()
-            .navigationTitle(L("My Summary"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L("Cancel")) { if model.isEmpty { dismiss() } else { confirmsDiscard = true } }
-                        .confirmationDialog(L("Discard this summary?"), isPresented: $confirmsDiscard, titleVisibility: .visible) {
-                            Button(L("Discard"), role: .destructive) { dismiss() }
-                            Button(L("Keep Editing"), role: .cancel) {}
-                        }
+            .frame(maxHeight: .infinity, alignment: .top)
+        } else {
+            // The keyboard must not cover what comes next.
+            ScrollView { content }
+                .scrollDismissesKeyboard(.interactively)
+                .safeAreaInset(edge: .bottom, spacing: 0) { goals.background(palette.background) }
+        }
+    }
+
+    private var content: some View {
+        VStack(spacing: AmgiSpacing.md) {
+            Group {
+                if let picture {
+                    Image(uiImage: picture).resizable().scaledToFit().accessibilityLabel(L("The piece you looped"))
+                } else {
+                    ProgressView()
                 }
+            }
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: 180)
+            HStack(spacing: AmgiSpacing.lg) {
+                Picker(L("Length"), selection: $model.kind) {
+                    ForEach(SummaryModel.Kind.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("summary.kind")
+                PenOrKeyboard(kind: $model.side)
+                    .accessibilityIdentifier("summary.side")
+            }
+            if model.side == .written {
+                PenPaper(title: L("In my own words"), hint: model.kind.hint, pen: model.pen, tools: document.tools, rows: model.kind == .line ? 1 : 3)
+                    .frame(minHeight: 200, maxHeight: .infinity)
+            } else {
+                PaperBox(title: L("In my own words")) {
+                    TextField(model.kind.hint, text: $model.text, axis: .vertical)
+                        .lineLimit((model.kind == .line ? 1 : 3)...)
+                        .padding(AmgiSpacing.md)
+                        .accessibilityIdentifier("summary.text")
+                } beside: {}
             }
         }
-        .penBar(document.tools, isShown: model.side == .written)
-        // A stroke of the pen near the edge must not throw it away.
-        .interactiveDismissDisabled(!model.isEmpty)
-        .task { picture = await document.picture(page: model.piece.page, rect: model.piece.rect) }
+        .padding(.horizontal, AmgiSpacing.lg)
+        .padding(.vertical, AmgiSpacing.md)
+        .frame(maxWidth: 900)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var goals: some View {
+        HStack(spacing: AmgiSpacing.md) {
+            Button(L("Make a Card"), systemImage: "rectangle.stack.badge.plus") { finish(.card) }
+                .accessibilityIdentifier("summary.card")
+            if document.maps != nil {
+                Button(L("Put on a Map…"), systemImage: NotebookKind.map.symbol) { finish(.map) }
+                    .accessibilityIdentifier("summary.map")
+            }
+            Spacer(minLength: 0)
+        }
+        .buttonStyle(.bordered)
+        .disabled(model.isEmpty)
+        .padding(.horizontal, AmgiSpacing.lg)
+        .padding(.vertical, AmgiSpacing.sm)
+        .frame(maxWidth: 900)
+        .frame(maxWidth: .infinity)
     }
 
     private func finish(_ goal: Goal) {

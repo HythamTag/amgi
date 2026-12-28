@@ -119,7 +119,7 @@ import AppShared
             let coordinator = try makeCoordinator()
             await coordinator.startSync()
             await statuses.barrier.whilePaused(coordinator) {
-                #expect(coordinator.state == .syncingMedia(String(localized: "Syncing media…", bundle: .module)))
+                #expect(coordinator.state == .syncingMedia("Pictures and sounds…"))
                 await coordinator.cancelAndWait()
                 #expect(coordinator.state == .idle)
                 #expect(await abortRecorder.value)

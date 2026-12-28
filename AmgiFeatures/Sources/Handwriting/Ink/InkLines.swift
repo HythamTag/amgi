@@ -14,19 +14,30 @@ import Foundation
 package enum InkLines {
     /// The strokes of each line, from top to bottom. Each stroke is in one line.
     package static func split(_ strokes: [InkStroke]) -> [[InkStroke]] {
-        split(strokes.map(\.bounds)).map { $0.map { strokes[$0] } }
+        numbers(strokes).map { $0.map { strokes[$0] } }
     }
 
-    package static func split(_ boxes: [CGRect]) -> [[Int]] {
+    /// The same with the numbers of the strokes.
+    /// - Parameter gap: how many letters fit between two parts of one line. On
+    ///   a page two columns are not one line.
+    package static func numbers(_ strokes: [InkStroke], gap: CGFloat = .infinity) -> [[Int]] {
+        split(strokes.map(\.bounds), touching: InkParts.numbers(strokes), gap: gap)
+    }
+
+    /// - Parameter touching: strokes that are one piece of ink, such as both
+    ///   halves of a "3".
+    package static func split(_ boxes: [CGRect], touching: [[Int]] = [], gap: CGFloat = .infinity) -> [[Int]] {
         guard !boxes.isEmpty else { return [] }
         let letter = letterHeight(of: boxes)
         var groups = Groups(count: boxes.count)
+        for part in touching { for one in part.dropFirst() { groups.join(part[0], one) } }
         for a in boxes.indices {
             for b in boxes.indices where b != a && belong(boxes[a], boxes[b], letter: letter) { groups.join(a, b) }
         }
         var lines = groups.all.map { Line(strokes: $0, rect: around($0, boxes)) }
-        joinRows(&lines, letter: letter)
+        joinRows(&lines, letter: letter, gap: gap * letter)
         joinSmall(&lines, boxes, letter: letter)
+        joinParts(&lines, boxes, letter: letter)
         return lines.sorted { $0.rect.midY < $1.rect.midY }.map { $0.strokes.sorted() }
     }
 
@@ -84,8 +95,9 @@ package enum InkLines {
     // MARK: Groups
 
     /// Parts of one row can be far from each other.
-    private static func joinRows(_ lines: inout [Line], letter: CGFloat) {
+    private static func joinRows(_ lines: inout [Line], letter: CGFloat, gap: CGFloat) {
         join(&lines) { a, b in
+            guard max(a.rect.minX, b.rect.minX) - min(a.rect.maxX, b.rect.maxX) < gap else { return false }
             let common = min(a.rect.maxY, b.rect.maxY) - max(a.rect.minY, b.rect.minY)
             return common > min(a.rect.height, b.rect.height) * 0.5 && common > letter * 0.3
         }
@@ -108,6 +120,73 @@ package enum InkLines {
                 }
             }
         }
+    }
+
+    /// What hangs on one sign of a formula: the other half of a fraction, the
+    /// limits of a sum, a long index. Nobody writes them equally close.
+    private static func joinParts(_ lines: inout [Line], _ boxes: [CGRect], letter: CGFloat) {
+        join(&lines) { a, b in
+            let (part, row) = a.rect.width < b.rect.width ? (a, b) : (b, a)
+            guard part.rect.width < max(row.rect.width * 0.7, letter * 1.5) else { return false }
+            let own = part.strokes.map { boxes[$0] }, all = row.strokes.map { boxes[$0] }
+            return isRest(part.rect, own, of: row.rect, letter: letter)
+                || signs(all, letter: letter).contains { hangs(part.rect, own, on: $0.sign, $0.others, letter: letter) }
+        }
+    }
+
+    /// Dots at the end: "+ …".
+    private static func isRest(_ part: CGRect, _ own: [CGRect], of row: CGRect, letter: CGFloat) -> Bool {
+        own.allSatisfy { max($0.width, $0.height) < letter * 0.4 } && part.midY > row.minY && part.midY < row.maxY + letter * 0.2
+            && max(part.minX, row.minX) - min(part.maxX, row.maxX) < letter * 5
+    }
+
+    /// Each stroke, and the strokes that make one sign together: some write a
+    /// sum in two or three of them.
+    private static func signs(_ all: [CGRect], letter: CGFloat) -> [(sign: CGRect, others: [CGRect])] {
+        var groups = Groups(count: all.count)
+        for a in all.indices {
+            for b in all.indices where b > a {
+                let common = min(all[a].maxX, all[b].maxX) - max(all[a].minX, all[b].minX)
+                let apart = max(all[a].minY, all[b].minY) - min(all[a].maxY, all[b].maxY)
+                if common > min(all[a].width, all[b].width) * 0.5, apart < letter * 0.25 { groups.join(a, b) }
+            }
+        }
+        let single = all.indices.map { [$0] }, several = groups.all.filter { $0.count > 1 }
+        return (single + several).map { sign in
+            (around(sign, all), all.indices.filter { !sign.contains($0) }.map { all[$0] })
+        }
+    }
+
+    private static func hangs(_ part: CGRect, _ own: [CGRect], on sign: CGRect, _ others: [CGRect], letter: CGFloat) -> Bool {
+        let isBelow = part.midY > sign.midY
+        let apart = isBelow ? part.minY - sign.maxY : sign.minY - part.maxY
+        guard apart < letter * 1.4 else { return false }
+        let height = own.map(\.height).max() ?? 0
+        /// Nothing else is on this side already.
+        func isFree(_ from: CGFloat, _ to: CGFloat) -> Bool {
+            !others.contains { $0.midX > from && $0.midX < to && (isBelow ? $0.minY > sign.midY : $0.maxY < sign.midY) }
+        }
+
+        // The other half of a fraction that has only one so far.
+        let isBar = sign.width > letter * 0.8 && sign.height < max(letter * 0.35, sign.width * 0.25)
+        if isBar, part.midX > sign.minX - letter * 0.2, part.midX < sign.maxX + letter * 0.2, part.width < sign.width * 1.3 {
+            let hasOther = others.contains {
+                $0.height > letter * 0.4 && $0.midX > sign.minX && $0.midX < sign.maxX
+                    && (isBelow ? $0.maxY < sign.midY + letter * 0.2 : $0.minY > sign.midY - letter * 0.2)
+            }
+            if hasOther, isFree(sign.minX, sign.maxX) { return true }
+        }
+        let near = others.filter { $0.midX > part.minX - letter * 0.2 && $0.midX < part.maxX + letter * 0.2 }
+        // Small signs over or under a large one that stands alone there.
+        if apart < max(letter * 0.95, sign.height * 0.65), sign.height > letter * 0.8, sign.width > letter * 0.4, height < sign.height * 0.85,
+           part.width < max(sign.width * 2.4, letter * 3), abs(part.midX - sign.midX) < max(sign.width * 0.6, letter * 0.5),
+           !near.contains(where: { $0.height > letter * 0.3 && min($0.maxY, sign.maxY) - max($0.minY, sign.minY) > min($0.height, sign.height) * 0.35 }), isFree(part.minX, part.maxX) {
+            return true
+        }
+        // An index or a power: it begins right behind its sign, and nothing of
+        // the row is above or below it.
+        return part.minX > sign.midX && part.minX - sign.maxX < letter * 0.8 && apart < letter * 0.5
+            && height < max(letter * 1.7, sign.height * 1.15) && sign.height > letter * 0.4 && near.isEmpty
     }
 
     /// Until no two of them belong together.

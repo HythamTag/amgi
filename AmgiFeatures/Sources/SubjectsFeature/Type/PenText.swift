@@ -30,15 +30,19 @@ final class PenText {
     private var last: TypeMakerModel?
     /// The one for all of the ink. `nil` while the pen is moving.
     private var next: TypeMakerModel?
+    /// The readers are looking at it now.
+    private(set) var isBusy = false
     /// Someone can want the card in their own writing.
     private(set) var isTyped: Bool
 
     @ObservationIgnored private let wasEmpty: Bool
+    /// The pens that write it. They know when someone has stopped.
+    @ObservationIgnored weak var tools: WritingTools?
     @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var reader: Task<Void, Never>?
+    /// Is read, and shown when the pen has rested.
+    @ObservationIgnored private var making: TypeMakerModel?
     @ObservationIgnored private let defaults: UserDefaults
-
-    /// Long enough to find the next word, short enough not to wait for it.
-    private static let pause = Duration.milliseconds(900)
 
     @ObservationIgnored private let known: [ReadLine]
 
@@ -52,7 +56,7 @@ final class PenText {
         wasEmpty = ink.strokes.isEmpty
         known = reading?.lines(in: InkStroke.strokes(of: ink.strokes)) ?? []
         isTyped = wasEmpty ? defaults.object(forKey: Self.key) as? Bool ?? true : reading?.isShown == true
-        read(after: .zero)
+        if !wasEmpty { read(isWritten: true) }
     }
 
     /// For the next time.
@@ -61,7 +65,7 @@ final class PenText {
     func setTyped(_ isOn: Bool) {
         isTyped = isOn
         if wasEmpty { defaults.set(isOn, forKey: Self.key) }
-        if isOn, next == nil { read(after: .zero) }
+        if isOn, next == nil { read(isWritten: true) }
     }
 
     var isEmpty: Bool { ink.strokes.isEmpty }
@@ -74,29 +78,57 @@ final class PenText {
         ink = new
         last = maker ?? last
         next = nil
-        read(after: Self.pause)
+        read(isWritten: false)
     }
 
-    private func read(after pause: Duration) {
+    /// Every new line starts it again. The readers of this iPad begin after a
+    /// part of the wait, but nothing is shown before the pen has rested for all
+    /// of it: half a formula would be read as another one.
+    /// - Parameter isWritten: nobody writes on, so there is nothing to wait for.
+    private func read(isWritten: Bool) {
         work?.cancel()
+        reader?.cancel()
+        (reader, making, isBusy) = (nil, nil, false)
         guard isTyped, !ink.strokes.isEmpty else { return }
         work = Task { [weak self] in
-            try? await Task.sleep(for: pause)
+            if !isWritten { await self?.rests(share: ReaderSettings.early) }
             // Someone is changing a sign of the lines before.
             while !Task.isCancelled, self?.last?.touched != nil { try? await Task.sleep(for: .milliseconds(300)) }
-            guard !Task.isCancelled, let self else { return }
-            let new = TypeMakerModel(strokes: ink.strokes, page: 0, isDark: false, known: last?.finished ?? known)
-            next = new
-            await new.read()
+            guard !Task.isCancelled else { return }
+            self?.start()
+            if !isWritten { await self?.rests(share: 1) }
+            guard !Task.isCancelled else { return }
+            self?.show()
         }
     }
 
-    /// Someone is done and does not wait for the pause.
+    private func rests(share: Double) async {
+        if let tools { await tools.rests(share: share) } else { try? await Task.sleep(for: .seconds(ReaderSettings.wait(defaults) * share)) }
+    }
+
+    private func start() {
+        guard reader == nil else { return }
+        let new = TypeMakerModel(strokes: ink.strokes, page: 0, isDark: false, known: last?.finished ?? known)
+        (making, isBusy) = (new, true)
+        reader = Task { [weak self] in
+            await new.read()
+            if self?.making === new { self?.isBusy = false }
+        }
+    }
+
+    /// Also when a better answer is still on its way.
+    private func show() { next = making }
+
+    /// Someone is done and does not wait for the pen to rest.
     func finish() async {
-        guard isTyped else { return }
+        guard isTyped, !isEmpty else { return }
         last?.touched = nil
-        if next == nil { read(after: .zero) }
-        await work?.value
+        if next == nil {
+            work?.cancel()
+            start()
+            show()
+        }
+        await reader?.value
         next?.learn()
     }
 

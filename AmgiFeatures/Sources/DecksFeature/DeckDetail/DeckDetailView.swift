@@ -22,6 +22,7 @@ struct DeckDetailView: View {
 
     @Environment(\.palette) private var palette
     @Environment(\.libraryActions) private var actions
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Dependency(\.collectionStore) private var store
     @State private var model: DeckDetailModel
     @State private var destination: DeckDetailDestination?
@@ -105,10 +106,11 @@ struct DeckDetailView: View {
         .navigationDestination(isPresented: $showsAll) { AllCardsOfDeck(deck: deck, onStudy: actions.study).sideMenuButton() }
         .fullScreenCover(isPresented: $checksCards) { CardCheckView(deck: deck) }
         // The name stands beside the pile. This one is for the button that
-        // goes back.
+        // goes back. In a folder the switch between its parts is in the place
+        // of the title, and would go with it.
         .navigationTitle(title ?? deck.title)
         .toolbarTitleDisplayMode(.inline)
-        .toolbar(removing: .title)
+        .toolbar(removing: title == nil || sizeClass == .compact ? .title : nil)
         .toolbar { toolbarContent }
     }
 

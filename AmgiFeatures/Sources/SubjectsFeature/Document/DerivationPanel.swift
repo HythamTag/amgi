@@ -223,7 +223,7 @@ struct DerivationPanel: View {
     }
 
     private func typePaper(_ pen: PenText) -> some View {
-        PenTextResult(pen: pen, fills: true)
+        PenTextResult(pen: pen)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottomTrailing) {
                 Button(L("Back to My Writing"), systemImage: "pencil.line", action: leaveType)

@@ -483,8 +483,9 @@ final class ScreenTourUITests: TourCase {
     private func newBox(_ name: String) {
         tap(app.buttons["notebook.add"].firstMatch)
         tap(app.buttons["map.new"].firstMatch)
-        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "No keyboard for \(name)")
         app.typeText(name + "\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard stays after \(name)")
     }
 
     /// Plans a lecture over several days, does the first part, and makes a day
@@ -547,7 +548,14 @@ final class ScreenTourUITests: TourCase {
         openDeck("Robotics")
         tap(app.buttons["deck.study"].firstMatch)
         let hint = app.buttons["review.hint"].firstMatch
-        XCTAssertTrue(hint.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Show Answer"].firstMatch.waitForExistence(timeout: 20))
+        // Only an answer in steps has hints, and the order changes.
+        for _ in 0..<18 where !hint.waitForExistence(timeout: 1.5) {
+            tap(app.buttons["Show Answer"].firstMatch)
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Good'")).firstMatch)
+            _ = app.buttons["Show Answer"].firstMatch.waitForExistence(timeout: 10)
+        }
+        XCTAssertTrue(hint.exists)
         tap(hint)
         shot("help-1-hint", settle: 3)
         tap(app.buttons["review.hint.next"].firstMatch)
@@ -843,6 +851,8 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["Back to Card"].firstMatch)
         XCUIDevice.shared.orientation = .portrait
         shot("cards-7-portrait", settle: 3)
+        // First the slide beside the card, then the cards.
+        tapFront("Close")
         tapFront("Close")
         // The page whose cards were studied is there again.
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
@@ -1148,7 +1158,7 @@ final class ScreenTourUITests: TourCase {
 
     /// The name of a box is underlined in the slides, and leads to the box.
     func testWordLinks() {
-        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<false/>"])
         open("Reinforcement Learning")
         tap(app.buttons["subjects.add"].firstMatch)
         tap(app.buttons["New Map…"].firstMatch)
@@ -1157,8 +1167,13 @@ final class ScreenTourUITests: TourCase {
         name.tap()
         name.typeText("Ideas\n")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
-        newBox("Critic")
+        // With a pencil a new box is empty paper. Its name can be typed too.
+        tap(app.buttons["notebook.add"].firstMatch)
+        tap(app.buttons["map.new"].firstMatch)
         tap(app.buttons["map.open"].firstMatch)
+        let title = app.textFields["map.box.name"].firstMatch
+        tap(title)
+        title.typeText("Critic")
         tap(app.buttons["map.box.text"].firstMatch)
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
         app.typeText("Says how good an action was, so the actor learns with less noise.")
@@ -1191,9 +1206,16 @@ final class ScreenTourUITests: TourCase {
         let papers = app.scrollViews.matching(identifier: "subjects.paper")
         XCTAssertTrue(papers.firstMatch.waitForExistence(timeout: 10))
         shot("pencard-1-empty", settle: 2)
-        write(on: papers.firstMatch, from: 0.1, to: 0.5)
-        shot("pencard-2-reading")
-        shot("pencard-3-read", settle: 6)
+        // The sheet and what can be scrolled in it stay where they are, also
+        // when the pen goes up and down.
+        let place = papers.firstMatch.frame
+        up(on: papers.firstMatch, at: 0.2)
+        up(on: papers.firstMatch, at: 0.28)
+        write(on: papers.firstMatch, from: 0.32, to: 0.6)
+        XCTAssertEqual(papers.firstMatch.frame, place)
+        shot("pencard-2-reading", settle: 0.2)
+        shot("pencard-3-read", settle: 8)
+        XCTAssertEqual(papers.firstMatch.frame, place, "The type moves the paper")
         // The answer has room below the question, without scrolling.
         XCTAssertEqual(papers.count, 2)
         write(on: papers.element(boundBy: papers.count - 1), from: 0.1, to: 0.6)
@@ -1213,7 +1235,7 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(app.descendants(matching: .any)["summary.kind"].firstMatch.waitForExistence(timeout: 10))
         shot("summary-1-pen", settle: 2)
         let words = app.descendants(matching: .any)["summary.text"].firstMatch
-        if !words.waitForExistence(timeout: 2) { tap(app.buttons["summary.side"].firstMatch) }
+        chooseTyping("summary.side")
         tap(words)
         words.typeText("Good ways get more weight\nNo model is needed\nThe steps are noisy")
         shot("summary-2-typed", settle: 2)
@@ -1327,7 +1349,11 @@ final class ScreenTourUITests: TourCase {
     /// The pens of the app: another one, another colour, the eraser, and the
     /// same bar on a card.
     func testPens() {
-        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-review_pref_ink_allows_finger", "<true/>"])
+        launch(.landscapeLeft, .light, extra: [
+            "-subjects.allowsFinger", "<true/>", "-review_pref_ink_allows_finger", "<true/>",
+            // An earlier tour puts them away, and they stay away.
+            "-review_pref_ink_shows_palette", "<true/>",
+        ])
         open("Reinforcement Learning")
         tap(app.buttons["subjects.add"].firstMatch)
         tap(app.buttons["New Notebook…"].firstMatch)
@@ -1531,6 +1557,11 @@ final class ScreenTourUITests: TourCase {
             paper.coordinate(withNormalizedOffset: CGVector(dx: left, dy: y))
                 .press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: right, dy: y + 0.02)))
         }
+    }
+
+    private func up(on paper: XCUIElement, at x: CGFloat) {
+        paper.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.25))
+            .press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: x + 0.01, dy: 0.7)))
     }
 
     private func sheet(_ name: String, menu: String, item: String?, close: String = "Cancel") {

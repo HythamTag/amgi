@@ -51,7 +51,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private let selection = CAShapeLayer()
     private var selectionStart: CGPoint?
     private var selected: [CGRect] = []
-    private let tap = UITapGestureRecognizer()
+    private let tap = StillTap()
     private static let fingers = [UITouch.TouchType.direct, .indirectPointer].map { NSNumber(value: $0.rawValue) }
     private lazy var press: UILongPressGestureRecognizer = {
         let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed))

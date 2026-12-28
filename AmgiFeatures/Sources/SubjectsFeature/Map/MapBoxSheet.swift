@@ -263,38 +263,47 @@ struct MapBoxSheet: View {
         return CGSize(width: size.width * factor, height: size.height * factor)
     }
 
+    /// All of them at once: what is behind an edge is not found.
     private var addRow: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: AmgiSpacing.sm) {
-                Button(L("Text"), systemImage: "character.textbox") {
-                    let part = MapPart(.words(TypedText(lines: [.init()])))
-                    typed = part.id
-                    box.parts.append(part)
-                }
+        HStack(spacing: AmgiSpacing.xs) {
+            Button {
+                let part = MapPart(.words(TypedText(lines: [.init()])))
+                typed = part.id
+                box.parts.append(part)
+            } label: { addLabel(L("Text"), "character.textbox") }
                 .accessibilityIdentifier("map.box.text")
-                Button(L("Formula"), systemImage: "function") {
-                    formula = FormulaSheet.Request { tex, picture in
-                        perform {
-                            let file = try model.folder.addItemFile(picture.data, kind: "formula", type: "pdf")
-                            box.parts.append(MapPart(.formula(tex: tex, file: file), size: size(of: picture)))
-                        }
+            Button {
+                formula = FormulaSheet.Request { tex, picture in
+                    perform {
+                        let file = try model.folder.addItemFile(picture.data, kind: "formula", type: "pdf")
+                        box.parts.append(MapPart(.formula(tex: tex, file: file), size: size(of: picture)))
                     }
                 }
+            } label: { addLabel(L("Formula"), "function") }
                 .accessibilityIdentifier("map.box.formula")
-                Button(L("Derivation"), systemImage: "scroll") {
-                    let new = UUID()
-                    box.parts.append(MapPart(.derivation(id: new, title: "", source: nil)))
-                    finish(.derivation(new))
-                }
+            Button {
+                let new = UUID()
+                box.parts.append(MapPart(.derivation(id: new, title: "", source: nil)))
+                finish(.derivation(new))
+            } label: { addLabel(L("Derivation"), "scroll") }
                 .accessibilityIdentifier("map.box.derivation")
-                Button(L("Writing"), systemImage: "pencil.tip") { writing = Writing(id: UUID(), ink: PKDrawing()) }
-                    .accessibilityIdentifier("map.box.writing")
-                Menu { PageSourceButtons(isPicture: true) { pictureSource = $0 } } label: { Label(L("Picture"), systemImage: "photo") }
-                    .accessibilityIdentifier("map.box.picture")
-            }
-            .buttonStyle(.bordered)
+            Button { writing = Writing(id: UUID(), ink: PKDrawing()) } label: { addLabel(L("Writing"), "pencil.tip") }
+                .accessibilityIdentifier("map.box.writing")
+            Menu { PageSourceButtons(isPicture: true) { pictureSource = $0 } } label: { addLabel(L("Picture"), "photo") }
+                .accessibilityIdentifier("map.box.picture")
         }
-        .scrollIndicators(.hidden)
+        .buttonStyle(.borderless)
+    }
+
+    private func addLabel(_ title: String, _ symbol: String) -> some View {
+        VStack(spacing: AmgiSpacing.xxs) {
+            Image(systemName: symbol).amgiFont(.body).frame(height: 22).accessibilityHidden(true)
+            Text(title).amgiFont(.caption).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(palette.accent)
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .background(palette.accentSoft, in: .rect(cornerRadius: AmgiRadius.small))
+        .contentShape(.rect)
     }
 
     private func size(of picture: FormulaPicture) -> CGSize {

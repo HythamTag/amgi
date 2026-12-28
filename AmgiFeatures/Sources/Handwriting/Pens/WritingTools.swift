@@ -38,14 +38,34 @@ package final class WritingTools {
         guard let down else { return false }
         switch down.drawingGestureRecognizer.state {
         case .began, .changed: lastMove = .now
-        default: if Date.now.timeIntervalSince(lastMove) > Self.patience { self.down = nil }
+        default: if Date.now.timeIntervalSince(lastMove) > Self.patience { lift() }
         }
         return self.down != nil
+    }
+
+    /// Nobody has written for a while, and the pencil is not on its way back.
+    package var isResting: Bool { !isWriting && rest.left(at: .now) == 0 }
+
+    /// Comes back when the pen rests. Every new line starts the wait again.
+    /// - Parameter share: of the wait. After a part of it the readers can
+    ///   begin, but the paper should not change yet.
+    /// - Returns: `false` when the task was cancelled.
+    @discardableResult
+    package func rests(share: Double = 1) async -> Bool {
+        while !Task.isCancelled {
+            rest.wait = ReaderSettings.wait(defaults)
+            let left = isWriting ? 0.15 : rest.left(at: .now, share: share)
+            if left <= 0 { return true }
+            try? await Task.sleep(for: .seconds(max(left, 0.03)))
+        }
+        return false
     }
 
     /// The paper below the pen.
     @ObservationIgnored private weak var down: PKCanvasView?
     @ObservationIgnored private var lastMove = Date.distantPast
+    @ObservationIgnored private var rest = PenRest()
+    @ObservationIgnored private lazy var hover = PenHover { [weak self] in self?.rest.hovers(at: .now) }
     /// Between the first touch and the first line.
     private static let patience: TimeInterval = 0.35
 
@@ -73,6 +93,7 @@ package final class WritingTools {
         canvases.add(canvas)
         canvas.drawingPolicy = allowsFinger ? .anyInput : .pencilOnly
         box.attach(canvas)
+        hover.watch(canvas)
     }
 
     /// The pens follow the paper that is written on.
@@ -87,6 +108,12 @@ package final class WritingTools {
         if isOnDarkPaper != isDark { isOnDarkPaper = isDark }
     }
 
+    /// Puts the eraser and the lasso away.
+    package func takePen() {
+        if case .pen = box.held { return }
+        box.hold(.pen(box.pen.id))
+    }
+
     package func isActive(_ canvas: PKCanvasView) -> Bool { active === canvas }
 
     package func isWriting(on canvas: PKCanvasView) -> Bool { isWriting && down === canvas }
@@ -95,12 +122,19 @@ package final class WritingTools {
     package func began(on canvas: PKCanvasView) {
         down = canvas
         lastMove = .now
+        rest.comesDown(at: .now)
         activate(canvas)
         if !canvas.isFirstResponder { canvas.window?.endEditing(true) }
     }
 
-    package func ended() {
+    private func lift() {
+        guard down != nil else { return }
         down = nil
+        rest.goesUp(at: .now)
+    }
+
+    package func ended() {
+        lift()
         guard box.held == .eraser, box.eraser.givesBackPen else { return }
         // First the paper has to take away what was touched.
         Task {

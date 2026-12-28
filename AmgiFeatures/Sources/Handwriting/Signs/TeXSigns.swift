@@ -143,6 +143,17 @@ package enum TeXSigns {
         return tex.dropLast(name.count).last == "\\"
     }
 
+    /// Whether all signs of a formula are also in the other one, in the same
+    /// order: "x+y" is in "x^2+y^2".
+    package static func isPart(_ tex: String, of other: String) -> Bool {
+        var rest = FormulaShape.of(split(other)).map(\.text)[...]
+        return FormulaShape.of(split(tex)).allSatisfy { sign in
+            guard let place = rest.firstIndex(of: sign.text) else { return false }
+            rest = rest[(place + 1)...]
+            return true
+        }
+    }
+
     /// Something to see, not only an order for the signs around it.
     package static func isVisible(_ sign: String) -> Bool { !layout.contains(sign) && !sign.hasPrefix("\\begin") && !sign.hasPrefix("\\end") }
 

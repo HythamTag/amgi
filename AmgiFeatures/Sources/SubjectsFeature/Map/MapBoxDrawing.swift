@@ -170,6 +170,22 @@ struct MapBoxDrawing: Equatable, Sendable {
         return look.parts.isEmpty && look.inside == nil && rect.height < Self.low ? rect.height : 0
     }
 
+    /// Formulas and single lines of words, and where they are drawn.
+    var oneLiners: [(part: MapPart, place: CGRect)] {
+        zip(look.parts, parts).compactMap { part, place in
+            guard look.cover == nil else { return nil }
+            switch part.content {
+            case .formula where part.size.width > 0:
+                let factor = min((place.width - 2 * Self.room) / part.size.width, 1), wide = part.size.width * factor
+                return (part, CGRect(x: place.midX - wide / 2, y: place.minY + Self.room, width: wide, height: part.size.height * factor))
+            // A line that is broken looks different from how it was written.
+            case .words(let text) where text.lines.count == 1 && text.width <= place.width:
+                return (part, CGRect(x: place.minX, y: place.minY, width: text.width, height: place.height))
+            default: return nil
+            }
+        }
+    }
+
     /// The end of the title bar shows what is in the box, or hides it.
     static let opener: CGFloat = 26
 

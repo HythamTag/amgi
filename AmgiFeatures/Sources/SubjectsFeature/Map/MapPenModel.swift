@@ -94,9 +94,20 @@ final class MapPenModel {
         /// The name before, when more of it was written beside it.
         var title: String
         var strokes: [PKStroke] = []
+        /// Everything that was in the box when it was read.
+        var all: Set<Mark> = []
         var room: ClosedRange<CGFloat>
         /// The corner of the box.
         var corner: CGPoint
+        var late: [Late] = []
+    }
+
+    /// Something small that was added to a line, such as a square.
+    private struct Late {
+        var part: MapPart
+        /// Where the line is on the map.
+        var place: CGRect
+        var strokes: [PKStroke]
     }
 
     /// The last row in a box, for the next one that someone writes there.
@@ -138,14 +149,15 @@ final class MapPenModel {
     @ObservationIgnored private var looking: Task<Void, Never>?
     @ObservationIgnored private var pause: Task<Void, Never>?
     @ObservationIgnored private var queue: Task<Void, Never>?
+    /// In the queue, and not begun yet.
+    @ObservationIgnored private var waiting: Set<UUID> = []
     @ObservationIgnored private weak var map: MapModel?
     @ObservationIgnored private weak var model: DocumentModel?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let tick = UIImpactFeedbackGenerator(style: .light)
 
-    /// How long the pen rests before the writing turns into type. The box that
-    /// someone writes in waits longer: they may only think.
-    private static let rest = Duration.seconds(2), think = Duration.seconds(5)
+    /// The box that someone writes in waits longer than the others.
+    private static let think = 1.5
     /// Nobody writes on after a moment as long as this.
     private static let still: TimeInterval = 0.5
     /// Lines with more time between them are no rectangle together. The sides
@@ -177,7 +189,9 @@ final class MapPenModel {
     /// Someone touches something else, so what they wrote is finished.
     func leave() {
         left = .now
-        go(to: nil)
+        guard let before = active else { return }
+        active = nil
+        turn([before])
     }
 
     // MARK: After every line of the pen
@@ -336,13 +350,9 @@ final class MapPenModel {
         }
     }
 
-    /// The writing in the box before is finished.
-    private func go(to id: UUID?) {
-        guard id != active else { return }
-        let before = active
-        active = id
-        if let before { turn([before]) }
-    }
+    /// The writing in the box before is finished. It still waits until the pen
+    /// rests: a map that changes in the middle of a word is in the way.
+    private func go(to id: UUID?) { active = id }
 
     private func isNear(_ rect: CGRect, _ id: UUID, on map: MapModel) -> Bool {
         guard let box = map.plan.rects[id] else { return false }
@@ -367,13 +377,13 @@ final class MapPenModel {
         guard types else { return }
         pause?.cancel()
         pause = Task { [weak self] in
-            try? await Task.sleep(for: Self.rest)
-            guard !Task.isCancelled, let self else { return }
-            model?.questions.penRests()
-            turnAll(but: active)
-            guard active != nil else { return }
-            try? await Task.sleep(for: Self.think)
-            if !Task.isCancelled { go(to: nil) }
+            guard let tools = self?.model?.tools, await tools.rests() else { return }
+            self?.model?.questions.penRests()
+            self?.turnAll(but: self?.active)
+            guard self?.active != nil else { return }
+            // Someone may only think, and the box would move under the pen.
+            guard await tools.rests(share: Self.think) else { return }
+            self?.turnAll()
         }
     }
 
@@ -411,12 +421,14 @@ final class MapPenModel {
     }
 
     private func turn(_ ids: [UUID]) {
-        let ids = ids.filter { types || asked.contains($0) }
+        let ids = ids.filter { (types || asked.contains($0)) && !waiting.contains($0) }
         guard !ids.isEmpty else { return }
+        waiting.formUnion(ids)
         // Behind the pen, which always comes first.
         queue = Task(priority: .utility) { [weak self, before = queue] in
             await before?.value
             for id in ids {
+                self?.waiting.remove(id)
                 await self?.turn(id)
                 self?.asked.remove(id)
             }
@@ -450,26 +462,41 @@ final class MapPenModel {
         guard let rect = map.plan.rects[id], let drawing = map.artist.boxes[id], let box = map.map[id] else { return nil }
         let strokes = written(in: id, on: map, Paper(map))
         guard !strokes.isEmpty else { return nil }
-        let bounds = strokes.map { InkStroke.strokes(of: $0).bounds }
-        let lines = InkLines.split(bounds)
+        let ink = strokes.map { InkStroke.strokes(of: $0) }, bounds = ink.map(\.bounds)
+        let owner = ink.indices.flatMap { number in ink[number].map { _ in number } }
+        // A stroke with a gap in it is still one stroke.
+        let lines = InkLines.numbers(ink.flatMap(\.self)).map { row in Set(row.map { owner[$0] }).sorted() }.filter { !$0.isEmpty }
         let around = lines.map { line in line.dropFirst().reduce(bounds[line[0]]) { $0.around(bounds[$1]) }.offsetBy(dx: -rect.minX, dy: -rect.minY) }
         let space = MapBoxInk(
             size: rect.size, bar: drawing.nameRoom, hasName: !box.title.isEmpty, nameEnd: drawing.nameEnd, end: drawing.end, beside: drawing.beside
         )
-        // In the empty middle all of it is what the map is about.
-        let sorted = box.isTopic ? MapBoxInk.Sorted(name: Array(around.indices)) : space.sorted(around)
-        guard !sorted.isEmpty else { return nil }
         func all(_ numbers: [Int]) -> [PKStroke] { numbers.flatMap { lines[$0].map { strokes[$0] } } }
+        // What was forgotten in a line is read together with it.
+        var late: [Late] = [], isLate: Set<Int> = []
+        for line in drawing.oneLiners where line.part.written != nil {
+            let own = around.indices.filter { !isLate.contains($0) && LateInk.isLate(around[$0], for: line.place, size: 20) }
+            guard !own.isEmpty else { continue }
+            isLate.formUnion(own)
+            late.append(Late(part: line.part, place: line.place.offsetBy(dx: rect.minX, dy: rect.minY), strokes: all(own)))
+        }
+        let rest = around.indices.filter { !isLate.contains($0) }
+        // In the empty middle all of it is what the map is about.
+        var sorted = box.isTopic ? MapBoxInk.Sorted(name: rest) : space.sorted(rest.map { around[$0] })
+        if !box.isTopic { sorted = sorted.numbered(rest) }
+        guard !sorted.isEmpty || !late.isEmpty else { return nil }
         return Job(
             name: all(sorted.name), content: all(sorted.beside + sorted.content), isBeside: !sorted.beside.isEmpty, title: box.title, strokes: all(sorted.all),
-            room: (rect.minX + MapBoxDrawing.side)...(rect.maxX - MapBoxDrawing.side), corner: rect.origin
+            all: Set(strokes.map(Mark.init)), room: (rect.minX + MapBoxDrawing.side)...(rect.maxX - MapBoxDrawing.side), corner: rect.origin, late: late
         )
     }
 
     // MARK: Into type
 
     private func turn(_ id: UUID) async {
+        let isAsked = asked.contains(id)
         await penIsUp()
+        // Someone wrote on. Then this comes again when the pen rests.
+        guard isAsked || active != id || model?.tools.isResting == true else { return }
         guard let map, let model, let job = job(for: id, on: map) else { return }
         reading.insert(id)
         defer { reading.remove(id) }
@@ -487,17 +514,22 @@ final class MapPenModel {
             if line.isUnsure { made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? [] }
         }
         if hasBefore { made[0].hasBefore = true }
-        await penIsUp()
+        let longer = await longer(job.late, reader, isWord, folder)
+        // Nothing on the map moves while someone writes on it.
+        if isAsked { await penIsUp() } else { await model.tools.rests() }
         // Meanwhile someone can have written more, rubbed it out or closed it.
         guard let now = self.map, self.model != nil, now.plan.rects[id] != nil else { return }
-        let there = Set(now.ink.map(Mark.init)), used = job.name + job.content
-        guard used.allSatisfy({ there.contains(Mark($0)) }), now.map[id]?.title == job.title else { return }
-        guard name != nil || !made.isEmpty else {
-            // Nothing could be read, and it would be the same the next time.
+        let used = job.name + job.content
+        guard Set(written(in: id, on: now, Paper(now)).map(Mark.init)) == job.all, now.map[id]?.title == job.title else { return rest() }
+        // "V(s) =" is not done. It waits until the pen goes elsewhere.
+        if !isAsked, active == id, found.lines.contains(where: \.isUnfinished) { return }
+        // What could not be read would be the same the next time.
+        turned.formUnion(job.late.flatMap(\.strokes).map(Mark.init))
+        guard name != nil || !made.isEmpty || !longer.isEmpty else {
             turned.formUnion(used.map(Mark.init))
             return
         }
-        put(name, made, job, in: id, on: now, folder)
+        put(name, made, longer, job, in: id, on: now, folder)
         for (written, line) in zip(made, lines) where !written.guesses.isEmpty {
             ask(about: written, line.lines.map { found.lines[$0] }, in: id, of: now)
         }
@@ -536,7 +568,28 @@ final class MapPenModel {
         }
     }
 
-    private func put(_ name: String?, _ made: [MapWritten], _ job: Job, in id: UUID, on map: MapModel, _ folder: WritingFolder) {
+    /// The lines with what was forgotten in them, as far as they are clear.
+    private func longer(_ late: [Late], _ reader: WritingReader, _ isWord: (String) -> Bool, _ folder: WritingFolder) async -> [(part: MapPart, strokes: [PKStroke])] {
+        var found: [(part: MapPart, strokes: [PKStroke])] = []
+        for one in late {
+            guard let old = one.part.ink(in: folder), let ink = LateInk.joined(one.strokes, to: old, shownIn: one.place) else { continue }
+            let read: [ReadLine]
+            if case .formula = one.part.content {
+                read = [try? await reader.read(ReadLine(strokes: InkStroke.strokes(of: ink)), as: .formula)].compactMap(\.self)
+            } else {
+                read = await reader.read(InkStroke.strokes(of: ink))
+            }
+            let rows = WrittenText.lines(of: read, isWord: isWord)
+            guard rows.count == 1, read.allSatisfy({ !$0.isUnsure && !$0.missesInk }) else { continue }
+            let made = await MapWritten(rows[0], strokes: ink, pictures: pictures, folder: folder)
+            // Someone can have changed the line since then.
+            guard let new = try? made.part(one.part.id, written: MapWritten.file(ink, in: folder), in: folder), new.isLonger(than: one.part) else { continue }
+            found.append((new, one.strokes))
+        }
+        return found
+    }
+
+    private func put(_ name: String?, _ made: [MapWritten], _ longer: [(part: MapPart, strokes: [PKStroke])], _ job: Job, in id: UUID, on map: MapModel, _ folder: WritingFolder) {
         guard var box = map.map[id] else { return }
         var used = job.strokes
         do {
@@ -553,6 +606,11 @@ final class MapPenModel {
         } catch {
             // The disk is full, for example. The writing stays then.
             used = []
+        }
+        for one in longer {
+            guard let place = box.parts.firstIndex(where: { $0.id == one.part.id }) else { continue }
+            box.parts[place] = one.part
+            used += one.strokes
         }
         guard !used.isEmpty else { return }
         if let room = drawn.removeValue(forKey: id) { box.room = room == .zero ? nil : room }

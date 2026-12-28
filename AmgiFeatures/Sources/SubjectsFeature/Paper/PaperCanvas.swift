@@ -33,6 +33,8 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
     private let tools: WritingTools
     private let paperWidth: CGFloat
     private var isLoading = true
+    private var waitsForPen = false
+    private lazy var pencil = PencilGuard(paper: self)
 
     private var scale: CGFloat { max(bounds.width, 1) / paperWidth }
 
@@ -57,17 +59,35 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
     required init?(coder: NSCoder) { nil }
 
     private func activate() {
-        guard canvas.window != nil else { return }
+        guard canvas.window != nil else { return pencil.release() }
+        pencil.hold()
         tools.activate(canvas)
+        // On empty paper there is nothing to rub out or to loop.
+        guard canvas.drawing.strokes.isEmpty else { return }
+        Task { [tools] in tools.takePen() }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        // A list or a sheet can come around it later.
+        if window != nil { pencil.hold() }
         guard bounds.width > 0, canvas.frame != bounds else { return }
+        // A canvas that changes its size would drop the line under the pen.
+        guard !tools.isWriting(on: canvas) else { return layoutAfterThisLine() }
         let top = canvas.contentOffset.y / max(canvas.zoomScale, 0.01)
         canvas.frame = bounds
         updatePaper()
         canvas.contentOffset = CGPoint(x: 0, y: max(top * scale, 0))
+    }
+
+    private func layoutAfterThisLine() {
+        guard !waitsForPen else { return }
+        waitsForPen = true
+        Task { [weak self, tools] in
+            await tools.rests(share: 0)
+            self?.waitsForPen = false
+            self?.setNeedsLayout()
+        }
     }
 
     /// Always a screen of free paper below the last line. Never during a

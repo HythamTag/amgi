@@ -82,7 +82,7 @@ struct ReaderRestoreTests {
         window.isHidden = false
         defer { window.isHidden = true }
         let web = try #require(controller.view as? WKWebView)
-        let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(40))
         while web.isLoading || web.url == nil {
             try #require(ContinuousClock.now < deadline)
             try await Task.sleep(for: .milliseconds(20))

@@ -20,6 +20,11 @@ struct MapBoxInk: Equatable {
 
         var isEmpty: Bool { name.isEmpty && beside.isEmpty && content.isEmpty }
         var all: [Int] { name + beside + content + [divider].compactMap(\.self) }
+
+        /// For lines that were only some of them.
+        func numbered(_ numbers: [Int]) -> Sorted {
+            Sorted(name: name.map { numbers[$0] }, beside: beside.map { numbers[$0] }, content: content.map { numbers[$0] }, divider: divider.map { numbers[$0] })
+        }
     }
 
     var size: CGSize

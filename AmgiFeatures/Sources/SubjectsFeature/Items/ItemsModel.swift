@@ -229,9 +229,10 @@ extension DocumentModel {
 
     /// Puts typed words on the page. Without `keeps` they take the place of
     /// the handwriting, which is kept in the item.
-    func turnIntoType(_ text: TypedText, strokes: [PKStroke], colour: WordTint, on page: Int, keeps: Bool, isChosen: Bool = true) throws {
+    @discardableResult
+    func turnIntoType(_ text: TypedText, strokes: [PKStroke], colour: WordTint, on page: Int, keeps: Bool, isChosen: Bool = true) throws -> UUID? {
         let area = PKDrawing(strokes: strokes).bounds, size = size(of: page), padding = PageItem.padding
-        guard size != .zero, !strokes.isEmpty else { return }
+        guard size != .zero, !strokes.isEmpty else { return nil }
         var origin = CGPoint(x: area.minX - padding, y: area.minY - padding)
         let wanted = min(max(text.width, 40) + 2 * padding, size.width * 0.9)
         if keeps {
@@ -255,6 +256,33 @@ extension DocumentModel {
         if item.writing != nil { item.writing?.origin = item.rect.origin }
         set(ink, items: items(on: page) + [item], on: key)
         if isChosen { chosenItem = item.id }
+        return item.id
+    }
+
+    /// Something was written beside words that are type already, and all of it
+    /// was read again.
+    /// - Parameters:
+    ///   - writing: the ink of the words and what is new, as if they had been
+    ///     written together.
+    ///   - strokes: what is new, where it is on the page.
+    func addToType(_ item: PageItem, _ text: TypedText, writing: [PKStroke], taking strokes: [PKStroke]) throws -> UUID? {
+        guard let old = self.item(item.id), old.text == item.text else { return nil }
+        let size = size(of: old.page), key = key(of: old.page), ink = drawing(for: key), gone = Set(strokes.map(\.mark))
+        let file = try folder.addItemFile(PKDrawing(strokes: writing).dataRepresentation(), kind: "writing", type: "ink")
+        var new = old
+        new.text = text
+        new.rect.size.width = min(max(text.width, 40) + 2 * PageItem.padding, size.width * 0.9)
+        new = placed(new)
+        new.writing = PageItem.Writing(file: file, origin: new.rect.origin)
+        set(PKDrawing(strokes: ink.strokes.filter { !gone.contains($0.mark) }), items: items(on: old.page).map { $0.id == new.id ? new : $0 }, on: key)
+        return new.id
+    }
+
+    /// The ink that became these words, where they are now.
+    func writing(of item: PageItem) -> PKDrawing? {
+        guard let writing = item.writing, let data = try? Data(contentsOf: folder.url.appending(path: writing.file)),
+              let drawing = try? PKDrawing(data: data) else { return nil }
+        return drawing.transformed(using: CGAffineTransform(translationX: item.rect.minX - writing.origin.x, y: item.rect.minY - writing.origin.y))
     }
 
     /// Typed words that explain a piece. If the page ends there, it grows.
@@ -272,11 +300,9 @@ extension DocumentModel {
 
     /// One tap, and the words are handwriting again, where they are now.
     func bringBackWriting(of item: PageItem) {
-        guard let writing = item.writing, let data = try? Data(contentsOf: folder.url.appending(path: writing.file)),
-              let drawing = try? PKDrawing(data: data) else { return }
-        let move = CGAffineTransform(translationX: item.rect.minX - writing.origin.x, y: item.rect.minY - writing.origin.y)
+        guard let writing = writing(of: item) else { return }
         let key = key(of: item.page)
-        set(self.drawing(for: key).appending(drawing.transformed(using: move)), items: items(on: item.page).filter { $0.id != item.id }, on: key)
+        set(self.drawing(for: key).appending(writing), items: items(on: item.page).filter { $0.id != item.id }, on: key)
     }
 
     /// Ink and items change together, and one “Undo” takes back both.

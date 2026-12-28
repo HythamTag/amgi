@@ -257,6 +257,7 @@ struct HomeTests {
         let folder = try store.files.create("RL")
         let file = try store.files.createMap(" ", in: folder)
         #expect(file.name == NotebookKind.map.usualName())
+        store.load()
         let model = try close(file, "Policy Gradient", in: folder, store)
         #expect(store.files.contents(of: folder).notebooks.map(\.name) == ["Policy Gradient"])
         #expect(LastOpened.load(from: store).map(\.file.name) == ["Policy Gradient"])

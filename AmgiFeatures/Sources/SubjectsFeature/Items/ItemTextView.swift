@@ -186,7 +186,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
         formula.accessibilityIdentifier = "subjects.item.formula"
         let end = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.end() })
         end.accessibilityIdentifier = "subjects.item.done"
-        let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 400, height: 50))
+        let bar = OpenBar(frame: CGRect(x: 0, y: 0, width: 400, height: 50))
         bar.autoresizingMask = .flexibleWidth
         bar.items = styles + [bold, italic, look, formula, .flexibleSpace(), end]
         return bar
@@ -245,4 +245,14 @@ final class ItemTextView: UITextView, UITextViewDelegate {
     func textViewDidChangeSelection(_ textView: UITextView) { updateBar() }
 
     func textViewDidEndEditing(_ textView: UITextView) { onEnd?() }
+}
+
+/// The groups of buttons float above the keyboard. Between them the page can
+/// be seen, so a touch there is for the page.
+private final class OpenBar: UIToolbar {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event), hit !== self else { return nil }
+        // What is as wide as the bar only holds the groups.
+        return hit is UIControl || hit.bounds.width < bounds.width * 0.9 ? hit : nil
+    }
 }

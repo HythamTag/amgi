@@ -77,7 +77,22 @@ package struct ReaderSettings: Equatable, Sendable {
         package static let whileWriting = "handwriting.whileWriting"
         package static let learns = "handwriting.learns"
         package static let letters = "handwriting.letters"
+        package static let wait = "handwriting.wait"
     }
+
+    /// How long the pen rests before writing turns into type, in seconds.
+    package static let standardWait: TimeInterval = 2
+    package static let waits: [TimeInterval] = [1, 2, 3, 5]
+
+    package static func wait(_ defaults: UserDefaults) -> TimeInterval {
+        let chosen = defaults.double(forKey: Keys.wait)
+        return chosen > 0 ? min(max(chosen, 0.5), 10) : standardWait
+    }
+
+    /// The part of the wait after which the readers begin. Those of this iPad
+    /// start early, so that the type is there when the pen has rested long
+    /// enough. Others are asked only once.
+    package static var early: Double { current.place.helpers(beside: current.model).isEmpty ? 0.5 : 1 }
 
     package var place = Place.automatic
     package var model = FormulaModel.standard

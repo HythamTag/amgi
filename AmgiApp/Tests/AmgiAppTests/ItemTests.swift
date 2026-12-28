@@ -401,26 +401,6 @@ struct ItemTests {
         #expect(item.writing == nil && item.rect.minX > 300)
     }
 
-    @Test func onlyFinishedNewLinesChangeWhileSomeoneWrites() throws {
-        let model = try notebook()
-        let old = line(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 160, y: 130), at: .now.addingTimeInterval(-60))
-        model.setLiveType(true)
-        let live = try #require(model.liveType)
-        func row(_ y: Double, after seconds: Double) -> [PKStroke] {
-            (0..<4).map { line(from: CGPoint(x: 100 + $0 * 30, y: Int(y)), to: CGPoint(x: 120 + $0 * 30, y: Int(y) + 24), at: .now.addingTimeInterval(seconds + Double($0))) }
-        }
-        let first = row(300, after: 1), second = row(400, after: 10)
-        model.record(PKDrawing(strokes: [old] + first), for: model.key(of: 0))
-        // The line under the pen is not finished.
-        #expect(live.finishedLines(on: 0, isNewest: true).isEmpty)
-        model.record(PKDrawing(strokes: [old] + first + second), for: model.key(of: 0))
-        #expect(live.finishedLines(on: 0, isNewest: true).map(\.count) == [4])
-        // Someone went on to another page, so both are finished.
-        #expect(live.finishedLines(on: 0, isNewest: false).map(\.count) == [4, 4])
-        model.setLiveType(false)
-        #expect(model.liveType == nil)
-    }
-
     @Test func wordsAreAboutAsLargeAsTheWriting() {
         func ink(_ height: CGFloat) -> [InkStroke] {
             (0..<6).compactMap { InkStroke(points: [CGPoint(x: Double($0) * 20, y: 0), CGPoint(x: Double($0) * 20 + 10, y: height)]) }
@@ -517,7 +497,8 @@ struct ItemTests {
         type("two", in: model)
         let view = screen(of: model)
         let page = try #require(view.pages[0])
-        func shown<T: UIView>(_: T.Type) -> [T] { page.subviews.compactMap { $0 as? T } }
+        // The field before is hidden at once and goes a moment later.
+        func shown<T: UIView>(_: T.Type) -> [T] { page.subviews.filter { !$0.isHidden }.compactMap { $0 as? T } }
         #expect(shown(PageItemView.self).count == 2)
         #expect(shown(ItemFrameView.self).isEmpty)
         // The ink is above everything that lies on the page.

@@ -40,7 +40,7 @@ struct AskSheet: View {
         .task { await model.start() }
         .onDisappear { model.stop() }
         // A question that was written must not go with a stroke near the edge.
-        .interactiveDismissDisabled(model.isWorking || model.canAsk)
+        .interactiveDismissDisabled(model.isWorking || model.canAsk || model.side == .written)
     }
 
     private var title: String { model.first.map(AskModel.title) ?? L("Ask About It") }
@@ -191,6 +191,7 @@ struct AskSheet: View {
     private var questionField: some View {
         if model.side == .written {
             PaperCanvas(drawing: model.pen.ink, tools: document.tools, width: DerivationPanel.paperWidth) { model.pen.changed($0) }
+                .onAppear { model.pen.tools = document.tools }
                 // The paper reads its ink once.
                 .id(ObjectIdentifier(model.pen))
                 .frame(height: 130)

@@ -34,6 +34,12 @@ package struct ReadLine: Identifiable, Equatable, Sendable {
     }
 
     package var isEmpty: Bool { kind == .words ? words.allSatisfy(\.isWhitespace) : signs.isEmpty }
+
+    /// There is ink that the reader did not see.
+    package var missesInk: Bool { kind == .formula && !signs.isEmpty && InkCheck.misses(signs, in: strokes) }
+
+    /// It ends in the middle, such as "x + y =" or "V(s".
+    package var isUnfinished: Bool { kind == .formula && signs.map(\.text).isUnfinished }
 }
 
 /// Everything that was read in one go.

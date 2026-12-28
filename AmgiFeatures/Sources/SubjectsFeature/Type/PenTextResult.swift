@@ -12,54 +12,80 @@ import UI
 /// What the readers see in someone's writing. A tap on a sign changes it.
 struct PenTextResult: View {
     let pen: PenText
-    /// Fills the space it gets, or is as tall as its rows.
-    var fills = false
+    /// Below the paper that it was written on, or a page of its own.
+    var isStrip = false
 
     @State private var formula: FormulaSheet.Request?
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if let maker = pen.maker, !maker.lines.isEmpty {
-            typed(maker)
-        } else if !pen.isReading, let problem = pen.maker?.error {
-            Label(problem, systemImage: "exclamationmark.triangle")
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
-        } else {
-            HStack(spacing: AmgiSpacing.md) {
-                ProgressView()
-                Text("Reading…", bundle: .module).foregroundStyle(palette.textSecondary)
+        Group {
+            if let maker = pen.maker, !maker.lines.isEmpty {
+                typed(maker)
+            } else if !pen.isReading, let problem = pen.maker?.error {
+                Label(problem, systemImage: "exclamationmark.triangle").modifier(quiet)
+            } else if isStrip, !pen.isBusy {
+                Text("It becomes type here when your pen rests.", bundle: .module).modifier(quiet)
+            } else {
+                HStack(spacing: AmgiSpacing.sm) {
+                    ProgressView().controlSize(.small)
+                    Text("Reading…", bundle: .module)
+                }
+                .modifier(quiet)
             }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: PaperTint.white.color))
+        .sheet(item: $formula) { FormulaSheet(request: $0) }
+    }
+
+    private var quiet: Quiet { Quiet(isStrip: isStrip) }
+
+    /// On white paper in every theme.
+    private struct Quiet: ViewModifier {
+        let isStrip: Bool
+
+        func body(content: Content) -> some View {
+            content
+                .amgiFont(.caption)
+                .foregroundStyle(Color(uiColor: PaperTint.white.color(of: PaperInk.word)))
+                .padding(.horizontal, AmgiSpacing.md)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isStrip ? .leading : .center)
         }
     }
 
     private func typed(_ maker: TypeMakerModel) -> some View {
-        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
+        let layout = isStrip ? AnyLayout(HStackLayout(spacing: AmgiSpacing.sm)) : AnyLayout(VStackLayout(spacing: AmgiSpacing.sm))
+        return layout {
             TypedLinesView(lines: maker.lines, open: maker.touched, look: TypedLinesView.Look(
                 letters: .usual, size: 20, ink: Color(uiColor: PaperTint.white.color(of: PaperInk.word)), mark: palette.warning, accent: palette.accent
             )) { maker.touched = $0 }
             .popover(item: Binding(get: { maker.touched }, set: { maker.touched = $0 }), attachmentAnchor: .rect(.rect(maker.touched?.rect ?? .zero))) { touched in
                 SignPicker(model: maker, touched: touched) { editFormula(touched.line, in: maker) }
             }
-            .frame(height: fills ? nil : height(of: maker))
-            .background(Color(uiColor: PaperTint.white.color), in: .rect(cornerRadius: fills ? 0 : AmgiRadius.small))
             .accessibilityIdentifier("pen.typed")
-            HStack(spacing: AmgiSpacing.sm) {
-                if pen.isReading { ProgressView().controlSize(.small) }
-                Text(pen.isReading ? L("Reading…") : advice(maker))
-                    .amgiFont(.caption)
-                    .foregroundStyle(palette.textSecondary)
-                Spacer(minLength: 0)
-                if !pen.isReading, let question = maker.question { KnownFormulaButton(question.formulas) { maker.pick($0) } }
-            }
-            .frame(minHeight: 44)
-            .padding(.horizontal, fills ? AmgiSpacing.lg : 0)
+            beside(maker)
         }
-        .sheet(item: $formula) { FormulaSheet(request: $0) }
     }
 
-    private func height(of maker: TypeMakerModel) -> CGFloat {
-        min(CGFloat(max(maker.lines.count { !$0.isBeside }, 1)) * 56 + 12, 220)
+    @ViewBuilder
+    private func beside(_ maker: TypeMakerModel) -> some View {
+        HStack(spacing: AmgiSpacing.sm) {
+            if pen.isBusy || (!isStrip && pen.isReading) { ProgressView().controlSize(.small) }
+            if !isStrip { Text(pen.isReading ? L("Reading…") : advice(maker)) }
+            if !pen.isReading {
+                if !isStrip { Spacer(minLength: 0) }
+                if let question = maker.question {
+                    KnownFormulaButton(question.formulas) { maker.pick($0) }
+                } else if isStrip, maker.isEmpty || maker.unsureCount > 0 {
+                    Text(maker.isEmpty ? L("Not clear") : L("Tap a marked sign to change it.")).frame(maxWidth: 130)
+                }
+            }
+        }
+        .amgiFont(.caption)
+        .foregroundStyle(Color(uiColor: PaperTint.white.color(of: PaperInk.word)))
+        .frame(minHeight: 44)
+        .padding(.horizontal, isStrip ? AmgiSpacing.sm : AmgiSpacing.lg)
     }
 
     private func advice(_ maker: TypeMakerModel) -> String {

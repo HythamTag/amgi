@@ -94,7 +94,7 @@ extension PaperTint {
         let hex = switch ink {
         case .fine: base + (isDark ? "18" : "1F")
         case .line: base + (isDark ? "33" : "3D")
-        case .strong: isDark ? "8FB4FFB3" : "2F6FE08C"
+        case .strong: isDark ? "8FB4FFB3" : isWarm ? "8A5A2B80" : "2F6FE08C"
         case .margin: isDark ? "FF8A80B3" : "E0484899"
         case .word: base + (isDark ? "B3" : "A6")
         case .wrong: isDark ? "FF8A80" : "C93C37"
