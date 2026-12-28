@@ -20,6 +20,10 @@ final class PenTrail: NSObject {
         var isHeld = false
         /// Points on the screen for one on the paper.
         var scale: CGFloat = 1
+        /// More than one when the pencil lost the glass on the way.
+        var pieces = 1
+        /// It takes away and draws nothing.
+        var isEraser = false
     }
 
     /// The line so far.
@@ -27,8 +31,12 @@ final class PenTrail: NSObject {
     /// Its end. `nil` when it was no line after all, such as with a second
     /// finger.
     var onEnd: ((PKCanvasView, Line?) -> Void)?
+    /// It was not the end after all.
+    var onGoesOn: ((PKCanvasView, Line) -> Void)?
 
     private var line = Line()
+    /// Where and when the last line ended, on the screen.
+    private var last: (line: Line, place: CGPoint, time: TimeInterval)?
     private weak var canvas: PKCanvasView?
     private var anchor = CGPoint.zero
     private var lastMove = Date.distantPast
@@ -50,13 +58,25 @@ final class PenTrail: NSObject {
     }
 
     fileprivate func began(_ touch: UITouch, _ event: UIEvent, on canvas: PKCanvasView) -> Bool {
-        guard canvas.tool is PKInkingTool, touch.type == .pencil || canvas.drawingPolicy == .anyInput else { return false }
+        let isEraser = canvas.tool is PKEraserTool
+        guard isEraser || canvas.tool is PKInkingTool, touch.type == .pencil || canvas.drawingPolicy == .anyInput else { return false }
+        let place = touch.location(in: nil)
+        if let last, self.canvas === canvas, touch.type == .pencil, last.line.isEraser == isEraser,
+           PenCut.goesOn(from: last.place, at: last.time, to: place, at: touch.timestamp) {
+            line = last.line
+            line.pieces += 1
+            line.isHeld = false
+            onGoesOn?(canvas, line)
+        } else {
+            line = Line(start: Self.date(of: touch), end: Self.date(of: touch), scale: max(canvas.zoomScale, 0.01), isEraser: isEraser)
+        }
+        last = nil
         self.canvas = canvas
-        line = Line(start: Self.date(of: touch), end: Self.date(of: touch), scale: max(canvas.zoomScale, 0.01))
-        anchor = touch.location(in: nil)
+        anchor = place
         lastMove = .now
         add(touch, event, on: canvas)
         watching?.cancel()
+        guard !isEraser else { return true }
         // A pen that stands still says nothing, so someone has to look.
         watching = Task { [weak self] in
             while !Task.isCancelled {
@@ -80,10 +100,12 @@ final class PenTrail: NSObject {
         onMove?(canvas, line)
     }
 
-    fileprivate func ended(isLine: Bool, on canvas: PKCanvasView) {
+    /// - Parameter touch: `nil` when it was no line after all.
+    fileprivate func ended(_ touch: UITouch?, on canvas: PKCanvasView) {
         watching?.cancel()
-        look()
-        onEnd?(canvas, isLine ? line : nil)
+        if !line.isEraser { look() }
+        last = touch.map { (line, $0.location(in: nil), $0.timestamp) }
+        onEnd?(canvas, touch == nil ? nil : line)
     }
 
     private func look() {
@@ -134,12 +156,12 @@ final class PenTrail: NSObject {
         private func finish(_ touches: Set<UITouch>, isLine: Bool) {
             guard let touch, touches.contains(touch), let canvas = view as? PKCanvasView else { return }
             self.touch = nil
-            trail?.ended(isLine: isLine, on: canvas)
+            trail?.ended(isLine ? touch : nil, on: canvas)
         }
 
         private func stop(on canvas: PKCanvasView) {
             touch = nil
-            trail?.ended(isLine: false, on: canvas)
+            trail?.ended(nil, on: canvas)
         }
 
         override func reset() {

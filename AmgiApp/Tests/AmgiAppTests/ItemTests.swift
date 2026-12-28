@@ -271,6 +271,7 @@ struct ItemTests {
         try model.addPicture(picture(.systemRed), name: "Red", at: PageSpot(page: 0, point: CGPoint(x: 300, y: 300)))
         try model.addFormula("x", picture: formula(), at: PageSpot(page: 0, point: CGPoint(x: 700, y: 300)))
         model.addNote(at: PageSpot(page: 0, point: CGPoint(x: 300, y: 800)))
+        model.type(in: try #require(model.index.items.last))
         type("remember", in: model)
         let image = try #require(await model.thumbnail(of: 0, pixels: 1000))
         let red = try colour(in: image, at: CGPoint(x: 300, y: 300)), black = try colour(in: image, at: CGPoint(x: 700, y: 300))
@@ -524,6 +525,9 @@ struct ItemTests {
         let model = try notebook()
         model.addWords("one", at: PageSpot(page: 0, point: CGPoint(x: 300, y: 300)))
         model.addNote(at: PageSpot(page: 0, point: CGPoint(x: 300, y: 700)))
+        // First it is paper for the pen. Who taps it again types on it.
+        #expect(model.typing == nil)
+        model.type(in: try #require(model.index.items.last))
         type("two", in: model)
         let view = screen(of: model)
         let page = try #require(view.pages[0])

@@ -31,7 +31,8 @@ package struct PenRest: Sendable {
 
     package mutating func comesDown(at time: Date) {
         let stop = time.timeIntervalSince(lastLine)
-        if stop > 0, stop < Self.longestStop { stops = (stops + [stop]).suffix(Self.known) }
+        // A pencil that lost the glass for a moment did not stop.
+        if stop > PenCut.pause, stop < Self.longestStop { stops = (stops + [stop]).suffix(Self.known) }
         isDown = true
         lastSign = time
     }

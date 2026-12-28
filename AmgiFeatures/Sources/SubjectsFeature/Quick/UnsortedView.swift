@@ -20,6 +20,8 @@ package struct UnsortedView: View {
     @State private var opened: DocumentModel?
     @State private var cardMaker: CardMakerModel?
     @State private var writes = false
+    /// It opens when the sheet is gone: only one thing can cover the screen.
+    @State private var made: DocumentModel?
     @State private var renamed: SubjectFile?
     @State private var newName = ""
     @State private var error: String?
@@ -63,7 +65,7 @@ package struct UnsortedView: View {
         }
         .onAppear { store.load() }
         .covers(with: $opened, onClose: reload, onStudy: onStudy)
-        .sheet(isPresented: $writes, onDismiss: reload) { QuickNoteSheet(store: store) }
+        .sheet(isPresented: $writes, onDismiss: wrote) { QuickNoteSheet(store: store) { made = $0 } }
         .sheet(item: $cardMaker) { CardMakerSheet(model: $0, tools: WritingTools()) { _ in } }
         .alert(
             L("Rename “\(renamed?.name ?? "")”"),
@@ -75,6 +77,12 @@ package struct UnsortedView: View {
             Button(L("Rename")) { perform { try store.rename(file, to: newName, of: place) } }
         }
         .subjectError($error)
+    }
+
+    private func wrote() {
+        reload()
+        if let made { opened = made }
+        made = nil
     }
 
     // MARK: Notes

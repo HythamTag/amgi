@@ -35,6 +35,8 @@ package struct HomeView: View {
     @State private var planned: PlannedExam?
     @State private var error: String?
     @State private var writes = false
+    /// It opens when the sheet is gone: only one thing can cover the screen.
+    @State private var made: DocumentModel?
     @State private var showsHowTo = false
     @State private var isAlmostFull = false
     /// For the greeting.
@@ -112,7 +114,7 @@ package struct HomeView: View {
             await load()
         }
         .covers(with: $opened, onClose: reload, onStudy: onStudy)
-        .sheet(isPresented: $writes, onDismiss: reload) { QuickNoteSheet(store: store) }
+        .sheet(isPresented: $writes, onDismiss: wrote) { QuickNoteSheet(store: store) { made = $0 } }
         .plannedExam($planned, store: store, onStudy: onStudy)
         .sheet(isPresented: $showsHowTo) { HowThingsWorkSheet() }
         .subjectError($error)
@@ -154,6 +156,12 @@ package struct HomeView: View {
         Button(title, systemImage: symbol, action: action)
             .foregroundStyle(palette.textSecondary)
             .frame(minHeight: 44)
+    }
+
+    private func wrote() {
+        reload()
+        if let made { opened = made }
+        made = nil
     }
 
     private func open(_ task: PlanTask) {

@@ -42,6 +42,8 @@ struct MapBoxLook: Hashable, Sendable {
     var cover: String?
     /// At least as large as this: someone drew it.
     var room: CGSize?
+    /// As wide as that, also when its words would like more.
+    var isSized = false
 }
 
 /// A box with the place of everything in it, in the coordinates of
@@ -77,6 +79,9 @@ struct MapBoxDrawing: Equatable, Sendable {
     private static let tallest: CGFloat = 360
     static let corner: CGFloat = 14
     private static let coverCorner: CGFloat = 8
+    /// By hand a box can be as narrow as this. Smaller letters of a formula
+    /// could not be read.
+    private static let tightest: CGFloat = 110, smallestFormula: CGFloat = 0.5
     /// A drawn box that is lower has room for one line: that is its name.
     private static let low: CGFloat = 80
     /// For what a new map is about.
@@ -87,8 +92,9 @@ struct MapBoxDrawing: Equatable, Sendable {
     /// - Parameter least: at least as wide as this, for boxes in a column.
     init(_ look: MapBoxLook, least: CGFloat = 0) {
         self.look = look
-        let drawn = look.room ?? .zero, wide = drawn.width - 2 * Self.side
-        let most = max(Self.usual - 2 * Self.side, wide), widest = max(Self.widest - 2 * Self.side, wide)
+        let drawn = look.room ?? .zero, isSized = look.isSized && look.room != nil
+        let wide = isSized ? max(drawn.width, Self.tightest) - 2 * Self.side : drawn.width - 2 * Self.side
+        let most = isSized ? wide : max(Self.usual - 2 * Self.side, wide), widest = isSized ? wide : max(Self.widest - 2 * Self.side, wide)
         let opener = look.isMiddle ? 0 : Self.opener
         let isBare = look.parts.isEmpty && look.inside == nil
         hasBar = !look.title.isEmpty || (isBare && look.room == nil)
@@ -98,8 +104,8 @@ struct MapBoxDrawing: Equatable, Sendable {
             switch part.content {
             case .words(let text): width = max(width, min(text.width, most))
             // A long formula in small letters could not be read.
-            case .formula: width = max(width, min(part.size.width + 2 * Self.room, widest))
-            case .writing: width = max(width, min(part.size.width, widest))
+            case .formula: width = max(width, min(part.size.width + 2 * Self.room, max(widest, part.size.width * Self.smallestFormula + 2 * Self.room)))
+            case .writing: width = max(width, min(part.size.width, max(widest, part.size.width * Self.smallestFormula)))
             case .derivation: width = max(width, 220)
             case .picture: width = max(width, min(part.size.width * Self.fit(part), most))
             }
@@ -176,15 +182,20 @@ struct MapBoxDrawing: Equatable, Sendable {
         zip(look.parts, parts).compactMap { part, place in
             guard look.cover == nil else { return nil }
             switch part.content {
-            case .formula where part.size.width > 0:
-                let factor = min((place.width - 2 * Self.room) / part.size.width, 1), wide = part.size.width * factor
-                return (part, CGRect(x: place.midX - wide / 2, y: place.minY + Self.room, width: wide, height: part.size.height * factor))
+            case .formula where part.size.width > 0: return (part, Self.formula(part, in: place))
             // A line that is broken looks different from how it was written.
             case .words(let text) where text.lines.count == 1 && text.width <= place.width:
                 return (part, CGRect(x: place.minX, y: place.minY, width: text.width, height: place.height))
             default: return nil
             }
         }
+    }
+
+    /// It begins at the left as a line of words does. When the box grows it
+    /// stays where it is, and what someone writes beside it goes on there.
+    private static func formula(_ part: MapPart, in place: CGRect) -> CGRect {
+        let factor = part.size.width > 0 ? min((place.width - 2 * room) / part.size.width, 1) : 0
+        return CGRect(x: place.minX + room, y: place.minY + room, width: part.size.width * factor, height: part.size.height * factor)
     }
 
     /// The end of the title bar shows what is in the box, or hides it.
@@ -206,15 +217,7 @@ struct MapBoxDrawing: Equatable, Sendable {
     @MainActor
     func left(of box: MapBox, _ scribble: Scribble, corner: CGPoint) -> MapBox? {
         guard look.cover == nil else { return nil }
-        var new = box
-        // A closed box without a name shows other words there.
-        if hasBar, !box.title.isEmpty, look.title == box.title {
-            let shown = Self.title(look), most = rect.width - 2 * Self.side - (look.isMiddle ? 0 : Self.opener), high = shown.size(within: most).height
-            let title = TypedText(plain: box.title), place = CGPoint(x: corner.x + Self.side, y: corner.y + (name - high) / 2)
-            let gone = scribble.words(of: title, shownAs: shown, at: place, width: most)
-            if !gone.isEmpty { new.title = title.without(gone).plain }
-            if new.title.isEmpty { new.written = nil }
-        }
+        var new = withoutName(box, corner) { scribble.words(of: $0, shownAs: $1, at: $2, width: $3) }
         for (part, place) in zip(look.parts, parts) {
             guard let number = new.parts.firstIndex(where: { $0.id == part.id }) else { continue }
             let area = place.offsetBy(dx: corner.x, dy: corner.y)
@@ -226,6 +229,79 @@ struct MapBoxDrawing: Equatable, Sendable {
             }
         }
         return new == box ? nil : new
+    }
+
+    /// - Parameter gone: which words of the name go, from how and where it is
+    ///   shown.
+    @MainActor
+    private func withoutName(_ box: MapBox, _ corner: CGPoint, gone: (TypedText, NSAttributedString, CGPoint, CGFloat) -> Set<TypedText.Word>) -> MapBox {
+        // A closed box without a name shows other words there.
+        guard hasBar, !box.title.isEmpty, look.title == box.title else { return box }
+        let shown = Self.title(look), most = rect.width - 2 * Self.side - (look.isMiddle ? 0 : Self.opener), high = shown.size(within: most).height
+        let title = TypedText(plain: box.title), gone = gone(title, shown, CGPoint(x: corner.x + Self.side, y: corner.y + (name - high) / 2), most)
+        var new = box
+        if !gone.isEmpty { new.title = title.without(gone).plain }
+        if new.title.isEmpty { new.written = nil }
+        return new
+    }
+
+    /// The box without what the eraser touched in it. Of handwriting only the
+    /// lines go that it touched, and the rest of them can be ink again.
+    /// - Parameter corner: of the box on the map.
+    @MainActor
+    func left(of box: MapBox, _ rubber: Rubber, corner: CGPoint, in folder: WritingFolder) -> (box: MapBox, ink: [PKStroke])? {
+        guard look.cover == nil, rubber.bounds.intersects(rect.offsetBy(dx: corner.x, dy: corner.y)) else { return nil }
+        var new = withoutName(box, corner) { rubber.words(of: $0, shownAs: $1, at: $2, width: $3) }, back: [PKStroke] = []
+        for (part, place) in zip(look.parts, parts) {
+            guard let number = new.parts.firstIndex(where: { $0.id == part.id }) else { continue }
+            let area = place.offsetBy(dx: corner.x, dy: corner.y)
+            switch part.content {
+            case .words(let text):
+                guard let left = rubber.left(of: text, at: area.origin, width: area.width) else { continue }
+                if left.isEmpty { new.parts.remove(at: number) } else { new.parts[number].content = .words(left) }
+            case .formula:
+                if rubber.touches(Self.formula(part, in: area)) { new.parts.remove(at: number) }
+            case .writing:
+                guard rubber.touches(area), let ink = handwriting(of: part.id, corner: corner, in: folder) else { continue }
+                let left = ink.filter { stroke in !InkStroke.strokes(of: stroke).contains { rubber.touches($0.points) } }
+                guard left.count < ink.count else { continue }
+                if left.isEmpty {
+                    new.parts.remove(at: number)
+                } else if part.id == box.parts.last?.id {
+                    new.parts.remove(at: number)
+                    back = left
+                } else if let file = try? MapWritten.file(left, in: folder) {
+                    // Something stands below it and would come up under the ink.
+                    new.parts[number].content = .writing(file: file)
+                    new.parts[number].size = PKDrawing(strokes: left).bounds.size
+                }
+            // People draw on pictures, and a derivation is a lot of work.
+            case .picture, .derivation: continue
+            }
+        }
+        return new == box ? nil : (new, back)
+    }
+
+    /// The lines of a part that is still handwriting, where someone sees them.
+    /// - Parameter corner: of the box on the map.
+    func handwriting(of id: UUID, corner: CGPoint, in folder: WritingFolder) -> [PKStroke]? {
+        guard look.cover == nil, let (part, place) = zip(look.parts, parts).first(where: { $0.0.id == id }), case .writing(let file) = part.content,
+              let data = try? Data(contentsOf: folder.url.appending(path: file)), let ink = try? PKDrawing(data: data) else { return nil }
+        let old = ink.bounds
+        guard old.width > 0, old.height > 0 else { return nil }
+        let size = CGAffineTransform(scaleX: place.width / old.width, y: place.height / old.height)
+        let move = CGAffineTransform(translationX: -old.minX, y: -old.minY).concatenating(size)
+            .concatenating(CGAffineTransform(translationX: corner.x + place.minX, y: corner.y + place.minY))
+        return ink.transformed(using: move).strokes
+    }
+
+    /// The same box as large as someone wants it, and never too small for what
+    /// is in it.
+    func sized(to size: CGSize) -> MapBoxDrawing {
+        var new = look
+        new.room = CGSize(width: max(size.width, MapPen.least.width), height: max(size.height, MapPen.least.height))
+        new.isSized = !look.title.isEmpty || !look.parts.isEmpty || look.inside != nil
+        return MapBoxDrawing(new)
     }
 
     /// `nil` without a name, or with a long one.
@@ -246,7 +322,7 @@ struct MapBoxDrawing: Equatable, Sendable {
             guard width < place.width - 20 else { return nil }
             (left, height) = (place.minX + width, last.height(width: place.width))
         case .formula:
-            left = place.midX + min(part.size.width, place.width - 2 * Self.room) / 2
+            left = Self.formula(part, in: place).maxX
             height = place.height
         case .picture, .writing, .derivation: return nil
         }
@@ -372,11 +448,7 @@ struct MapBoxDrawing: Equatable, Sendable {
             // On a strip of its own, where the eye finds it first.
             UIColor(look.tint.color(in: .light)).withAlphaComponent(0.07).setFill()
             UIBezierPath(roundedRect: place, cornerRadius: Self.coverCorner).fill()
-            let factor = part.size.width > 0 ? min((place.width - 2 * Self.room) / part.size.width, 1) : 0, wide = part.size.width * factor
-            item = PageItem(
-                page: 0, rect: CGRect(x: place.midX - wide / 2, y: place.minY + Self.room, width: wide, height: part.size.height * factor),
-                content: .formula(tex: tex, file: file)
-            )
+            item = PageItem(page: 0, rect: Self.formula(part, in: place), content: .formula(tex: tex, file: file))
         // The number of its page stands below.
         case .picture(let file, _): item = PageItem(page: 0, rect: place, content: .picture(file: file, source: nil))
         case .writing(let file):

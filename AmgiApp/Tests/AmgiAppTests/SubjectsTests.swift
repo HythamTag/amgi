@@ -193,6 +193,57 @@ struct SubjectsTests {
         #expect(!FileManager.default.fileExists(atPath: model.folder.url.path))
     }
 
+    /// The frame belongs to the formula whose paper is open, and to nothing
+    /// that is gone.
+    @Test func theFrameGoesWithItsPaper() throws {
+        let (model, _, _) = try open()
+        let formula = CGRect(x: 100, y: 200, width: 300, height: 80)
+        model.addDerivation(page: 2, rect: formula)
+        #expect(model.framed == DocumentModel.Spot(page: 2, rect: formula))
+        // Looking at another page changes nothing about it.
+        model.show(page: 4)
+        #expect(model.framed?.page == 2)
+        model.record(ink(), for: .derivation(try #require(model.openDerivation).id))
+        model.closeDerivation()
+        #expect(model.framed == nil)
+        let kept = try #require(model.index.derivations.first)
+        model.open(kept)
+        #expect(model.framed?.rect == formula)
+        model.delete(kept)
+        #expect(model.framed == nil)
+        #expect(model.index.derivations.isEmpty)
+    }
+
+    @Test func aPaperWithoutAWordLeavesNothingBehind() throws {
+        let (model, _, _) = try open()
+        let formula = CGRect(x: 100, y: 200, width: 300, height: 80)
+        model.addDerivation(page: 1, rect: formula)
+        model.closeDerivation()
+        #expect(model.index.derivations.isEmpty)
+        // A name is reason enough to keep it.
+        model.addDerivation(page: 1, rect: formula)
+        model.rename(try #require(model.openDerivation), to: "Later")
+        model.closeDerivation()
+        #expect(model.index.derivations.map(\.title) == ["Later"])
+        // So is writing of an earlier day.
+        model.addDerivation(page: 1, rect: formula)
+        let written = try #require(model.openDerivation).id
+        model.record(ink(), for: .derivation(written))
+        model.closeDerivation()
+        let again = DocumentModel(file: model.file, folder: model.folder, tools: try tools())
+        again.open(try #require(again.index.derivations.first { $0.id == written }))
+        again.closeDerivation()
+        #expect(again.index.derivations.contains { $0.id == written })
+    }
+
+    @Test func whatWasGoneToHasAFrameForAMoment() async throws {
+        let (model, _, _) = try open()
+        model.show(page: 3, rect: CGRect(x: 10, y: 20, width: 30, height: 40))
+        #expect(model.framed?.page == 3)
+        try await Task.sleep(for: .seconds(4))
+        #expect(model.framed == nil)
+    }
+
     @Test func writingIsSavedWithoutBeingAsked() async throws {
         let (model, _, _) = try open()
         model.record(ink(), for: .page(0))

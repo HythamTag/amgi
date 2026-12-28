@@ -14,7 +14,7 @@ import UIKit
 /// Keeps its own undo history. The one of the window would still hold strokes
 /// of a card that has already left the screen.
 final class InkCanvasView: PKCanvasView {
-    private let history = UndoManager()
+    private let history = PenHistory()
     var onWindowChange: (() -> Void)?
     var onNewHistory: (() -> Void)?
 

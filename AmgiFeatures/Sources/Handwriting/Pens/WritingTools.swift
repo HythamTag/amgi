@@ -36,7 +36,9 @@ package final class WritingTools {
     /// PencilKit says nothing when a line is cancelled, such as by new paper
     /// under it. So the pen itself is asked too, or everything would wait
     /// forever.
-    package var isWriting: Bool {
+    package var isWriting: Bool { isDown || wishes.isJoining }
+
+    private var isDown: Bool {
         guard let down else { return false }
         switch down.drawingGestureRecognizer.state {
         case .began, .changed: lastMove = .now
@@ -91,7 +93,7 @@ package final class WritingTools {
         box = defaults === UserDefaults.standard ? .shared : PenBox(defaults: defaults)
         allowsFinger = defaults.object(forKey: fingerKey) as? Bool ?? !supportsPencil
         wishes = PenWishes(defaults: defaults)
-        wishes.isWriting = { [weak self] in self?.isWriting == true }
+        wishes.isWriting = { [weak self] in self?.isDown == true }
     }
 
     /// What a line was meant to do besides being there. `nil` for writing.
@@ -125,7 +127,7 @@ package final class WritingTools {
 
     package func isActive(_ canvas: PKCanvasView) -> Bool { active === canvas }
 
-    package func isWriting(on canvas: PKCanvasView) -> Bool { isWriting && down === canvas }
+    package func isWriting(on canvas: PKCanvasView) -> Bool { isDown && down === canvas }
 
     /// Who writes doesn't type any more.
     package func began(on canvas: PKCanvasView) {
@@ -148,7 +150,7 @@ package final class WritingTools {
         // First the paper has to take away what was touched.
         Task {
             try? await Task.sleep(for: .milliseconds(100))
-            if !isWriting { box.ended() }
+            if !isDown { box.ended() }
         }
     }
 

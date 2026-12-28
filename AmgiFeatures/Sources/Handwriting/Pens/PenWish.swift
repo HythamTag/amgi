@@ -40,6 +40,8 @@ package protocol TakesPenWishes: PKCanvasView {
     var onWish: ((PenWish) -> Bool)? { get }
     /// The line that is being drawn, and `nil` at its end.
     var onTrail: (([CGPoint]?) -> Void)? { get }
+    /// The way of the eraser so far, and `nil` when it was none after all.
+    var onErase: ((_ rubber: Rubber?, _ isEnd: Bool) -> Void)? { get }
 }
 
 /// Listens to every line and finds out what it was meant to do.
@@ -51,10 +53,22 @@ final class PenWishes {
         var scribble: Scribble?
     }
 
+    /// Lines in pieces on one paper.
+    private struct Cut {
+        var since: Date
+        /// So many the paper gets.
+        var pieces = 1
+    }
+
     /// The pen is down somewhere.
     var isWriting: () -> Bool = { false }
+    /// The pieces of a line become one in a moment.
+    var isJoining: Bool { !joins.isEmpty }
 
     private let trail = PenTrail()
+    private var joins: [ObjectIdentifier: Cut] = [:]
+    private var lastEnd = Date.distantPast
+    private static let still: TimeInterval = 0.1
     private let defaults: UserDefaults
     /// The last lines that were more than ink.
     private var candidates: [Candidate] = []
@@ -69,6 +83,7 @@ final class PenWishes {
         preview.zPosition = 1000
         trail.onMove = { [weak self] in self?.moved(on: $0, $1) }
         trail.onEnd = { [weak self] in self?.ended(on: $0, $1) }
+        trail.onGoesOn = { [weak self] in self?.goesOn(on: $0, $1) }
     }
 
     func watch(_ canvas: PKCanvasView) { trail.watch(canvas) }
@@ -78,6 +93,7 @@ final class PenWishes {
     // MARK: While someone draws
 
     func moved(on canvas: PKCanvasView, _ line: PenTrail.Line) {
+        if line.isEraser { return rub(on: canvas, line, isEnd: false) }
         (canvas as? any TakesPenWishes)?.onTrail?(line.points)
         guard line.isHeld else {
             if shape != nil { drop() }
@@ -105,11 +121,43 @@ final class PenWishes {
         preview.removeFromSuperlayer()
     }
 
+    private func rub(on canvas: PKCanvasView, _ line: PenTrail.Line, isEnd: Bool) {
+        guard let paper = canvas as? any TakesPenWishes, let tool = canvas.tool as? PKEraserTool else { return }
+        paper.onErase?(Rubber(line.points, radius: max(tool.width / 2, 4) / line.scale), isEnd)
+    }
+
+    // MARK: In pieces
+
+    /// What looked like the end of a line was none.
+    private func goesOn(on canvas: PKCanvasView, _ line: PenTrail.Line) {
+        candidates.removeAll { $0.line.start == line.start }
+        guard !line.isEraser else { return }
+        let id = ObjectIdentifier(canvas), isFirst = joins[id] == nil
+        // The paper counts the time on its own, but almost the same.
+        joins[id, default: Cut(since: line.start.addingTimeInterval(-1))].pieces += 1
+        guard isFirst else { return }
+        Task { [weak self, weak canvas] in
+            // Other ink would end the line under the pen, and in the middle of
+            // fast writing nobody should wait for it.
+            while let self, canvas != nil, isWriting() || Date.now.timeIntervalSince(lastEnd) < Self.still { try? await Task.sleep(for: .milliseconds(25)) }
+            // The paper gets a line a moment after its end.
+            for _ in 0..<20 {
+                guard let cut = self?.joins[id], let canvas, self?.isWriting() != true, canvas.inks(since: cut.since) < cut.pieces else { break }
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+            guard let self, let cut = joins.removeValue(forKey: id) else { return }
+            if !isWriting() { canvas?.join(since: cut.since) }
+        }
+    }
+
     // MARK: At its end
 
     func ended(on canvas: PKCanvasView, _ line: PenTrail.Line?) {
+        lastEnd = .now
         let paper = canvas as? any TakesPenWishes
+        if let line, line.isEraser { return rub(on: canvas, line, isEnd: true) }
         paper?.onTrail?(nil)
+        paper?.onErase?(nil, true)
         guard let line, let tool = canvas.tool as? PKInkingTool else { return drop() }
         var found = Candidate(line: line, shape: line.isHeld ? shape : nil)
         if found.shape == nil, tool.inkType != .marker, isOn(WritingTools.Keys.crossesOut), let ink = InkStroke(points: line.points) {
@@ -123,7 +171,9 @@ final class PenWishes {
             for _ in 0..<200 {
                 try? await Task.sleep(for: .milliseconds(25))
                 guard let self, let canvas else { break }
-                guard !isWriting(), let stroke = canvas.drawing.strokes.last(where: line.isSame) else { continue }
+                // It was only the first piece of a line.
+                guard candidates.contains(where: { $0.line.start == line.start && $0.line.pieces == line.pieces }) else { return }
+                guard !isWriting(), joins[ObjectIdentifier(canvas)] == nil, let stroke = canvas.drawing.strokes.last(where: line.isSame) else { continue }
                 drop()
                 guard let wish = wish(of: stroke, among: canvas.drawing.strokes) else { return }
                 if (canvas as? any TakesPenWishes)?.onWish?(wish) != true, wish.gone.count > (wish.isCrossOut ? 1 : 0) {
@@ -207,6 +257,24 @@ package extension Scribble {
 }
 
 extension PKCanvasView {
+    /// How many lines are that new.
+    fileprivate func inks(since: Date) -> Int { drawing.strokes.reversed().prefix { $0.path.creationDate >= since }.count }
+
+    /// Lines that the pencil lost on the way become whole again.
+    fileprivate func join(since: Date) {
+        let ink = drawing.strokes, lines = PenCut.lines(ink.suffix(inks(since: since)), scale: zoomScale)
+        guard let first = lines.firstIndex(where: { $0.count > 1 }) else { return }
+        let fresh = lines[first...], pieces = fresh.reduce(0) { $0 + $1.count }, start = fresh[first][0].path.creationDate
+        let old = Array(ink.dropLast(pieces)), whole = fresh.map(PKStroke.joined)
+        replace(with: PKDrawing(strokes: old + whole))
+        var bringBack: (() -> Void)?
+        if whole.count > 1 {
+            let others = PKDrawing(strokes: old + whole.dropLast())
+            bringBack = { [weak self] in self?.replace(with: others) }
+        }
+        (undoManager as? PenHistory)?.join(pieces, isUndone: { [weak self] in self?.inks(since: start) == 0 }, others: bringBack)
+    }
+
     /// A change by the app that “Undo” takes back.
     func replace(with new: PKDrawing) {
         let old = drawing

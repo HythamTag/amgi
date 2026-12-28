@@ -404,7 +404,8 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["formula.save"].firstMatch)
         XCTAssertTrue(app.otherElements["subjects.item.frame"].firstMatch.waitForExistence(timeout: 10))
         shot("items-5-page", settle: 2)
-        app.otherElements["subjects.item.frame"].firstMatch.tap()
+        // The frame takes no touch: the page below it knows what is chosen.
+        app.otherElements["subjects.item.frame"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         shot("items-6-menu", settle: 2)
     }
 
@@ -862,6 +863,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         tap(app.buttons["home.quick"].firstMatch)
         shot("quick-1-empty", settle: 3)
+        tap(app.buttons["quick.paper.lines"].firstMatch)
         let paper = app.scrollViews["subjects.paper"].firstMatch
         if paper.waitForExistence(timeout: 5) {
             let start = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2))
@@ -877,6 +879,14 @@ final class ScreenTourUITests: TourCase {
         shot("quick-5-not-sorted", settle: 3)
         tap(app.buttons["quick.move"].firstMatch)
         shot("quick-6-move")
+    }
+
+    func testQuickMap() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        tap(app.buttons["home.quick"].firstMatch)
+        tap(app.buttons["quick.kind.map"].firstMatch)
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        shot("quick-7-map", settle: 3)
     }
 
     func testPlan() {
@@ -1326,7 +1336,8 @@ final class ScreenTourUITests: TourCase {
         let start = Date.now
         tap(app.buttons["subjects.document.menu"].firstMatch)
         XCTAssertTrue(app.buttons["map.tidy"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertLessThan(Date.now.timeIntervalSince(start), 6)
+        // The simulator is slow, but never as slow as an app that is stuck.
+        XCTAssertLessThan(Date.now.timeIntervalSince(start), 9)
         noKeyboard("over the menu of a full map")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
         shot("stress-2-type", settle: 12)

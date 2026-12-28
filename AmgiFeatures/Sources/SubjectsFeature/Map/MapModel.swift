@@ -133,6 +133,9 @@ final class MapModel {
     /// What was written on the paper of the map.
     var ink: [PKStroke] { model.map { $0.drawing(for: $0.key(of: 0)).strokes } ?? [] }
 
+    /// Sticky notes and pictures: people write on them.
+    var papers: [CGRect] { model?.items(on: 0).filter(\.isPaper).map(\.rect) ?? [] }
+
     /// Writing that becomes type in the boxes, and what someone drew that
     /// becomes a box or a line.
     func turn(_ strokes: [PKStroke], isStep: Bool = true, left: @escaping ([PKStroke]) -> [PKStroke], _ change: (inout MindMap) -> Void) {
@@ -169,12 +172,15 @@ final class MapModel {
         return true
     }
 
+    /// Someone changes its size and its place at once.
+    @ObservationIgnored private var placed: UUID?
+
     /// By hand a box that gets larger grows to the right and down.
     private func keepCorners(of new: inout MindMap, _ plan: MapPlan) -> Bool {
         guard !new.isTidy, !map.isTidy else { return false }
         var hasMoved = false
         for (id, rect) in plan.rects {
-            guard let before = self.plan.rects[id], before.size != rect.size, let place = new[id]?.place, place == map[id]?.place else { continue }
+            guard id != placed, let before = self.plan.rects[id], before.size != rect.size, let place = new[id]?.place, place == map[id]?.place else { continue }
             new.change(id) {
                 $0.place = place.moved(CGSize(width: (rect.width - before.width) / 2, height: (rect.height - before.height) / 2))
             }
@@ -470,6 +476,53 @@ final class MapModel {
         } else if let drop {
             change { $0.drop(ids, drop) }
         }
+    }
+
+    /// Two fingers, or the corner of a box. In a box that is no larger than its
+    /// content the height goes on following that.
+    func resize(_ id: UUID, to rect: CGRect, room: CGSize) {
+        guard let drawing = artist.boxes[id], !isFixed else { return }
+        let content = drawing.sized(to: CGSize(width: room.width, height: 0)).size.size.height, hugs = room.height < content + 8 && map[id]?.isBare == false
+        placed = map.isTidy ? nil : id
+        defer { placed = nil }
+        change { map in
+            let center = map.center, isTidy = map.isTidy || id == map.middle.id
+            map.change(id) {
+                $0.room = CGSize(width: max(room.width, MapPen.least.width), height: hugs ? MapPen.least.height : max(room.height, MapPen.least.height))
+                $0.isSized = true
+                if !isTidy { $0.place = CGPoint(x: rect.midX - center.x, y: rect.midY - center.y) }
+            }
+        }
+    }
+
+    /// Again as large as what is in it.
+    func fitSize(_ ids: Set<UUID>) {
+        change { map in
+            for id in ids where map[id]?.isSized == true {
+                map.change(id) {
+                    $0.isSized = nil
+                    if !$0.isBare { $0.room = nil }
+                }
+            }
+        }
+    }
+
+    /// How much of a box the ink in it needs, from its corner.
+    func inkRoom(in rect: CGRect) -> CGSize {
+        let ink = self.ink.map(\.renderBounds).filter { rect.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+        guard let right = ink.map(\.maxX).max(), let low = ink.map(\.maxY).max() else { return .zero }
+        return CGSize(width: right - rect.minX + 8, height: low - rect.minY + 8)
+    }
+
+    /// What lies beside boxes and moves with them.
+    func beside(_ ids: Set<UUID>) -> ItemLoad {
+        guard let state else { return ItemLoad() }
+        let ink = state.ink.strokes.map(\.renderBounds), owners = MapNeighbours.owners(of: ink + state.items.map(\.shownRect), boxes: plan.rects)
+        var load = ItemLoad()
+        for (number, owner) in owners.enumerated() where owner.map(ids.contains) == true {
+            if number < ink.count { load.ink.insert(number) } else { load.items.insert(state.items[number - ink.count].id) }
+        }
+        return load
     }
 
     func canAnswer(_ question: Question, _ answer: MapDropAnswer) -> Bool {

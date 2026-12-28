@@ -35,6 +35,9 @@ final class DocumentModel: Identifiable {
     private(set) var index: WritingIndex
     private(set) var openDerivation: Derivation?
     private(set) var target: PageTarget?
+    /// The frame around what was gone to last. It goes away by itself.
+    private(set) var pointed: Spot?
+    @ObservationIgnored private var pointing: Task<Void, Never>?
     private(set) var currentPage = 0
     /// Derivations with something on their paper, as far as they were opened.
     private(set) var writtenDerivations: Set<UUID> = []
@@ -179,6 +182,7 @@ final class DocumentModel: Identifiable {
         ink = [:]
         writtenDerivations = []
         openDerivation = nil
+        stopPointing()
         liftedCovers = []
         isLooping = false
         piece = nil
@@ -393,7 +397,36 @@ final class DocumentModel: Identifiable {
 
     func show(page: Int, rect: CGRect? = nil) {
         target = PageTarget(id: (target?.id ?? 0) + 1, page: page, rect: rect)
+        point(at: rect.map { Spot(page: page, rect: $0) })
     }
+
+    /// A place on a page with a frame around it.
+    struct Spot: Equatable {
+        let page: Int
+        let rect: CGRect
+    }
+
+    /// The formula whose paper is open, for as long as it is open and wherever
+    /// it is now. Otherwise what was gone to last, for a moment.
+    var framed: Spot? {
+        guard let open = openDerivation else { return pointed }
+        if let map { return map.shownDerivation(open.id).map { Spot(page: $0.page, rect: $0.rect) } }
+        return Spot(page: open.page, rect: open.rect)
+    }
+
+    private func point(at spot: Spot?) {
+        pointing?.cancel()
+        pointed = spot
+        guard spot != nil else { return }
+        pointing = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            // What someone looks for keeps its frame until they are done.
+            guard !Task.isCancelled, let self, found == nil else { return }
+            pointed = nil
+        }
+    }
+
+    func stopPointing() { point(at: nil) }
 
     // MARK: Read, write, test
 
@@ -594,11 +627,16 @@ final class DocumentModel: Identifiable {
         show(page: derivation.page, rect: derivation.rect)
     }
 
+    /// One without a word or a name was only a try, and leaves nothing behind.
     func closeDerivation() {
-        if let open = openDerivation, isInBox(open) {
+        guard let open = openDerivation else { return }
+        if isInBox(open) {
             map?.setLength(ofDerivation: open.id, drawing(for: .derivation(open.id)).bounds.size)
+        } else if open.title.isEmpty, !writtenDerivations.contains(open.id) {
+            return delete(open)
         }
         openDerivation = nil
+        stopPointing()
         updateTools()
         save()
     }
@@ -621,6 +659,7 @@ final class DocumentModel: Identifiable {
             openDerivation = nil
             updateTools()
         }
+        stopPointing()
         if isInBox(derivation) { return map?.takeOffDerivation(derivation.id) ?? () }
         changeIndex { $0.derivations.removeAll { $0.id == derivation.id } }
         folder.save(nil, of: derivation.id)

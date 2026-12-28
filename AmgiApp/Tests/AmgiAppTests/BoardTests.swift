@@ -152,7 +152,7 @@ struct BoardTests {
 
     @Test func scrollingAwayFromTypedWordsStaysThere() throws {
         let model = try board()
-        model.addNote(at: PageSpot(page: 0, point: CGPoint(x: 6000, y: 6000)))
+        model.addText(at: PageSpot(page: 0, point: CGPoint(x: 6000, y: 6000)))
         let view = screen(of: model)
         view.scrollView.contentOffset = CGPoint(x: 2000, y: 2000)
         let place = view.scrollView.contentOffset

@@ -97,6 +97,10 @@ struct MapBar: View {
                 ) { map.toggleContent(box.id) }
             }
             Button(box.isFramed ? L("No Frame") : L("Frame Around It"), systemImage: "rectangle.dashed") { map.toggleFrame([box.id]) }
+            if box.isSized == true {
+                Button(L("As Large as Its Content"), systemImage: "arrow.down.right.and.arrow.up.left") { map.fitSize([box.id]) }
+                    .accessibilityIdentifier("map.fit")
+            }
             if let onStudy, !map.cards(below: [box.id]).isEmpty {
                 Button(L("Study Its Cards"), systemImage: "play") { onStudy([box.id]) }
             }

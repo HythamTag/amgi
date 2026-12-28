@@ -91,6 +91,8 @@ struct MapBox: Codable, Identifiable, Hashable, Sendable {
     var place: CGPoint?
     /// As large as someone drew it, or larger when more is in it.
     var room: CGSize?
+    /// Someone made it this large, so it stays so on every map.
+    var isSized: Bool?
     /// Someone drew it, and no line leads to it yet.
     var isLoose: Bool?
     /// Its name as it was written by hand.
@@ -120,6 +122,9 @@ struct MapBox: Codable, Identifiable, Hashable, Sendable {
         self.parts = parts
         self.colourName = colourName
     }
+
+    /// Nothing is in it.
+    var isBare: Bool { title.isEmpty && parts.isEmpty && cards.isEmpty && slide == nil && inside == nil }
 
     /// What it shows from the folder of the map.
     var files: [String] {
@@ -254,7 +259,7 @@ extension MindMap: Codable {
 
 extension MapBox {
     private enum CodingKeys: String, CodingKey {
-        case id, parent, title, parts, colourName, isFolded, isClosed, isFramed, shape, place, room, isLoose, written, staysWritten, slide, cards, inside, tucked
+        case id, parent, title, parts, colourName, isFolded, isClosed, isFramed, shape, place, room, isSized, isLoose, written, staysWritten, slide, cards, inside, tucked
     }
 
     init(from decoder: any Decoder) throws {
@@ -270,6 +275,7 @@ extension MapBox {
         shape = try? values.decode(MapShape.self, forKey: .shape)
         place = try? values.decode(CGPoint.self, forKey: .place)
         room = try? values.decode(CGSize.self, forKey: .room)
+        isSized = try? values.decode(Bool.self, forKey: .isSized)
         isLoose = try? values.decode(Bool.self, forKey: .isLoose)
         written = try? values.decode(String.self, forKey: .written)
         staysWritten = try? values.decode(Bool.self, forKey: .staysWritten)

@@ -462,6 +462,38 @@ struct HomeTests {
         #expect(throws: SubjectFileError.self) { try store.files.create("not sorted") }
     }
 
+    /// Paper and kind can be chosen, but nobody has to.
+    @Test func aQuickNoteCanBeAPageABoardOrAMap() throws {
+        let (store, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = try store.files.create("RL")
+        store.load()
+        let defaults = try #require(UserDefaults(suiteName: "HomeTests.\(UUID().uuidString)"))
+        func new() -> QuickNoteModel { QuickNoteModel(store: store, tools: WritingTools(defaults: defaults, supportsPencil: true), defaults: defaults) }
+        let note = new()
+        note.choose(.lines)
+        #expect(note.document == nil, "a choice alone makes no file")
+        note.write(line)
+        #expect(note.document?.index.notebook?.pages.first?.paper.pattern == .lines)
+        note.choose(.dots)
+        #expect(note.document?.index.notebook?.pages.first?.paper.pattern == .dots)
+        #expect(note.ink.strokes.count == 1)
+        // What is written stays on its page.
+        #expect(note.open(.board) == nil)
+        #expect(note.finish())
+        // The next one begins with the same paper.
+        #expect(new().paper.pattern == .dots)
+
+        let board = try #require(new().open(.board))
+        #expect(board.isBoard && board.map == nil)
+        let map = new()
+        map.folder = folder.id
+        let opened = try #require(map.open(.map))
+        #expect(opened.map != nil)
+        #expect(store.files.contents(of: folder).notebooks.map(\.id) == [opened.file.id])
+        #expect(store.unsorted.count == 2)
+    }
+
     @Test func aMovedPDFTakesItsWritingAlong() throws {
         let (store, root) = try store()
         defer { try? FileManager.default.removeItem(at: root) }

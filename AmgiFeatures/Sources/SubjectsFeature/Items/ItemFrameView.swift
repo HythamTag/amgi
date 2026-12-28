@@ -5,25 +5,18 @@
 
 import UIKit
 
-/// The frame around the chosen item. It moves the item, its corners change the
-/// size, and a tap opens the menu.
-final class ItemFrameView: UIView, UIGestureRecognizerDelegate, UIEditMenuInteractionDelegate {
-    /// `isEnd` once the finger is up.
-    var onChange: ((_ new: PageItem, _ isEnd: Bool) -> Void)?
-    var onEdit: (() -> Void)?
+/// The frame around the chosen item, with a point at each corner, and its menu.
+/// It takes no touches: the pencil writes through it, and the fingers belong to
+/// `PageHands`.
+final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
     var menu: (() -> [UIMenuElement])?
 
     private(set) var item: PageItem
-    private var page = CGSize.zero
-    private var scale: CGFloat = 1
-    private var start: PageItem?
-    private var corner: PageItem.Corner?
     private let border = UIView()
     private let handles = PageItem.Corner.allCases.map { (corner: $0, view: UIView()) }
     private lazy var menuInteraction = UIEditMenuInteraction(delegate: self)
 
-    /// A corner is small to look at and 44 points to touch.
-    private static let handle: CGFloat = 14
+    static let handle: CGFloat = 14
     private static let reach: CGFloat = 22
 
     init(item: PageItem) {
@@ -40,11 +33,6 @@ final class ItemFrameView: UIView, UIGestureRecognizerDelegate, UIEditMenuIntera
             handle.view.layer.cornerRadius = Self.handle / 2
             addSubview(handle.view)
         }
-        let drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
-        drag.maximumNumberOfTouches = 1
-        drag.delegate = self
-        addGestureRecognizer(drag)
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         addInteraction(menuInteraction)
         accessibilityIdentifier = "subjects.item.frame"
         tintColorDidChange()
@@ -59,10 +47,8 @@ final class ItemFrameView: UIView, UIGestureRecognizerDelegate, UIEditMenuIntera
         for handle in handles { handle.view.layer.borderColor = tintColor.cgColor }
     }
 
-    func show(_ item: PageItem, page: CGSize, scale: CGFloat) {
+    func show(_ item: PageItem, scale: CGFloat) {
         self.item = item
-        self.page = page
-        self.scale = scale
         frame = CGRect(
             x: item.rect.minX * scale, y: item.rect.minY * scale, width: item.rect.width * scale, height: item.rect.height * scale
         ).insetBy(dx: -Self.reach, dy: -Self.reach)
@@ -84,72 +70,16 @@ final class ItemFrameView: UIView, UIGestureRecognizerDelegate, UIEditMenuIntera
         return CGPoint(x: corner.isLeft ? inner.minX : inner.maxX, y: corner.isTop ? inner.minY : inner.maxY)
     }
 
-    /// Only the item and its corners. What is beside them stays free to touch.
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.insetBy(dx: Self.reach, dy: Self.reach).contains(point) || corner(at: point) != nil
-    }
-
-    private func corner(at point: CGPoint) -> PageItem.Corner? {
-        var nearest: PageItem.Corner?, least = Self.reach
-        for corner in PageItem.Corner.allCases {
-            let center = center(of: corner)
-            let distance = hypot(center.x - point.x, center.y - point.y)
-            guard distance <= least else { continue }
-            nearest = corner
-            least = distance
-        }
-        return nearest
-    }
-
-    // MARK: Dragging
-
-    @objc private func dragged(_ gesture: UIPanGestureRecognizer) {
-        switch gesture.state {
-        case .began:
-            menuInteraction.dismissMenu()
-            start = item
-            // Where the finger came down, not where the drag was noticed.
-            let moved = gesture.translation(in: self), now = gesture.location(in: self)
-            corner = corner(at: CGPoint(x: now.x - moved.x, y: now.y - moved.y))
-            drag(gesture, isEnd: false)
-        case .changed: drag(gesture, isEnd: false)
-        case .ended:
-            drag(gesture, isEnd: true)
-            start = nil
-        case .cancelled, .failed:
-            if let start { onChange?(start, true) }
-            start = nil
-        default: break
-        }
-    }
-
-    private func drag(_ gesture: UIPanGestureRecognizer, isEnd: Bool) {
-        guard let start, scale > 0 else { return }
-        // The frame itself moves, so the finger counts in the page.
-        let moved = gesture.translation(in: superview)
-        let move = CGSize(width: moved.x / scale, height: moved.y / scale)
-        var new = (corner.map { start.resized($0, by: move, on: page) } ?? start.moved(by: move, on: page)).fitted()
-        // Words can need another height than the finger wants: the lower edge
-        // stays where it is.
-        if corner?.isTop == true, new.text != nil { new.rect.origin.y = max(start.rect.maxY - new.rect.height, 0) }
-        onChange?(new, isEnd)
-    }
-
-    /// Scrolling waits for it.
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        other is UIPanGestureRecognizer
-    }
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
 
     // MARK: Menu
-
-    @objc private func tapped() {
-        if item.text != nil { onEdit?() } else { showMenu() }
-    }
 
     func showMenu() {
         let top = CGPoint(x: bounds.midX, y: Self.reach)
         menuInteraction.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: top))
     }
+
+    func hideMenu() { menuInteraction.dismissMenu() }
 
     func editMenuInteraction(
         _ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]

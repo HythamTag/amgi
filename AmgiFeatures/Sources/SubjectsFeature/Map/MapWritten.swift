@@ -22,7 +22,7 @@ struct MapWritten {
     let strokes: [PKStroke]
     /// Formulas of the cards that it could be.
     var guesses: [String] = []
-    /// It is one formula with the one that stood before it.
+    /// The formula that stood before it is in it already.
     var hasBefore = false
 
     init(_ content: Content, strokes: [PKStroke]) {
@@ -141,18 +141,22 @@ extension MapBox {
             end.parts += line.parts
             end.join()
             text.lines.append(end)
-            parts[parts.count - 1].written = try last.adding(new.strokes, in: folder)
+            parts[parts.count - 1].written = try last.adding(new.strokes, isBeside: isBeside, in: folder)
             parts[parts.count - 1].content = .words(text)
         case (.words(var text), .formula(let tex, let picture)) where isBeside:
             guard var end = text.lines.popLast() else { return false }
             let file = try folder.addItemFile(picture.data, kind: "formula", type: "pdf")
             end.parts += [.init(text: " "), .init(TypedText.Formula(tex: tex, file: file, size: picture.size, depth: picture.depth))]
             text.lines.append(end)
-            parts[parts.count - 1].written = try last.adding(new.strokes, in: folder)
+            parts[parts.count - 1].written = try last.adding(new.strokes, isBeside: true, in: folder)
             parts[parts.count - 1].content = .words(text)
         case (.formula, .formula(let tex, let picture)) where isBeside && new.hasBefore:
-            let written = try last.adding(new.strokes, in: folder)
+            let written = try last.adding(new.strokes, isBeside: true, in: folder)
             parts[parts.count - 1] = try .formula(tex, picture, id: last.id, written: written, in: folder)
+        case (.formula, .text(let line)) where isBeside && new.hasBefore:
+            // Words behind a formula: now it is a line of words with one in it.
+            let written = try last.adding(new.strokes, isBeside: true, in: folder)
+            parts[parts.count - 1] = MapPart(id: last.id, .words(TypedText(lines: [line])), written: written)
         default: return false
         }
         return true
@@ -174,12 +178,13 @@ extension MapPart {
         return MapPart(id: id, .formula(tex: tex, file: file), size: size, written: written)
     }
 
-    /// The handwriting behind it, with more below that.
-    fileprivate func adding(_ strokes: [PKStroke], in folder: WritingFolder) throws -> String {
+    /// The handwriting behind it, with more below or beside that.
+    func adding(_ strokes: [PKStroke], isBeside: Bool = false, in folder: WritingFolder) throws -> String {
         guard let old = ink(in: folder) else { return try MapWritten.file(strokes, in: folder) }
-        let new = PKDrawing(strokes: strokes)
-        let below = CGAffineTransform(translationX: old.bounds.minX - new.bounds.minX, y: old.bounds.maxY + 14 - new.bounds.minY)
-        return try MapWritten.file(old.strokes + new.transformed(using: below).strokes, in: folder)
+        let new = PKDrawing(strokes: strokes), room = old.bounds
+        let move = isBeside ? CGAffineTransform(translationX: room.maxX + 12 - new.bounds.minX, y: room.midY - new.bounds.midY)
+            : CGAffineTransform(translationX: room.minX - new.bounds.minX, y: room.maxY + 14 - new.bounds.minY)
+        return try MapWritten.file(old.strokes + new.transformed(using: move).strokes, in: folder)
     }
 
     /// Everything of the old line is still in it.

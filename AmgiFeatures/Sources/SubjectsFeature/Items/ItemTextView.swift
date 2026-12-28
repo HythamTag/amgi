@@ -6,12 +6,17 @@
 import Handwriting
 import Theme
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// Changes the words of an item right on its page, with a bar above the
 /// keyboard.
 final class ItemTextView: UITextView, UITextViewDelegate {
     var onChange: ((TypedText) -> Void)?
     var onEnd: (() -> Void)?
+    /// The pencil touched it. It always writes, so nobody types any more.
+    var onPen: (() -> Void)?
+    /// The pencil is close: its line belongs to the paper below.
+    var letsPass = false
     /// Asks for a new formula, or for another one instead of an old one.
     var onFormula: ((TypedText.Formula?, TypedText.Place) -> Void)?
 
@@ -40,11 +45,18 @@ final class ItemTextView: UITextView, UITextViewDelegate {
         accessibilityIdentifier = "subjects.item.text"
         accessibilityLabel = L("Text")
         inputAccessoryView = makeBar()
+        let pen = PenTouch(target: self, action: #selector(penCame))
+        addGestureRecognizer(pen)
+        addInteraction(UIScribbleInteraction(delegate: self))
         draw(value, cursor: cursor.map(value.offset) ?? value.shown.utf16.count)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
+
+    @objc private func penCame() { onPen?() }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { !letsPass && super.point(inside: point, with: event) }
 
     override func tintColorDidChange() {
         super.tintColorDidChange()
@@ -255,4 +267,18 @@ private final class OpenBar: UIToolbar {
         // What is as wide as the bar only holds the groups.
         return hit is UIControl || hit.bounds.width < bounds.width * 0.9 ? hit : nil
     }
+}
+
+extension ItemTextView: UIScribbleInteractionDelegate {
+    func scribbleInteraction(_: UIScribbleInteraction, shouldBeginAt _: CGPoint) -> Bool { false }
+}
+
+/// Hears that the pencil came down.
+final class PenTouch: UIGestureRecognizer {
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { state = .ended }
 }

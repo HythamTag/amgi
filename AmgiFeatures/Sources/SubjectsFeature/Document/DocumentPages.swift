@@ -20,6 +20,8 @@ struct DocumentPages: UIViewRepresentable {
         var chosenItem: UUID?
         var typing: TypingState?
         var target: PageTarget?
+        /// What has a frame around it.
+        var framed: DocumentModel.Spot?
         /// Printed words, while their menu is open.
         var selected: Piece?
         var map: MapShown?
@@ -284,7 +286,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         page.show(selected: content.selected?.page == page.number ? content.selected?.lines ?? [] : [])
         if let map = content.map { page.show(map: map) }
         page.canvas.isUserInteractionEnabled = content.mode == .write
-        page.highlight(shownTarget?.page == page.number ? shownTarget?.rect : nil)
+        page.highlight(content.framed?.page == page.number ? content.framed?.rect : nil)
     }
 
     private func goToTarget() {
@@ -312,6 +314,18 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         for page in pages.values { showMarks(on: page) }
     }
 
+    /// The paper beside the page made it narrower. The formula that it is
+    /// about stays in sight.
+    private func keepFormulaInSight() {
+        guard content.openDerivation != nil, !layout.isBoard, let framed = content.framed, layout.pages.indices.contains(framed.page) else { return }
+        let page = layout.pages[framed.page].origin
+        let frame = framed.rect.offsetBy(dx: page.x, dy: page.y).applying(CGAffineTransform(scaleX: scale, y: scale))
+        let seen = CGRect(origin: scrollView.contentOffset, size: bounds.size)
+        guard !seen.contains(frame) else { return }
+        scrollView.contentOffset = allowed(CGPoint(x: frame.midX - bounds.width / 2, y: frame.midY - bounds.height * 0.35))
+        updatePages()
+    }
+
     /// Another sheet of paper had the palette and is gone.
     private func returnPalette() {
         guard window != nil, !content.paperIsOnTop, let page = pages[model.currentPage] else { return }
@@ -332,9 +346,11 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         formulaPicker.frame = bounds
         guard bounds.width > 0 else { return }
         if bounds.width != laidOutWidth {
+            let isNarrower = laidOutWidth > bounds.width
             if layout.isBoard { show(board) } else { settle(at: laidOutWidth > 0 ? top : .zero) }
             laidOutWidth = bounds.width
             goToTarget()
+            if isNarrower { keepFormulaInSight() }
             returnPalette()
         } else {
             updatePages()

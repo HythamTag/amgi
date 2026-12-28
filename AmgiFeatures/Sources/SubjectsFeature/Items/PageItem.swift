@@ -163,6 +163,29 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         return new
     }
 
+    /// Between two fingers: all of it becomes larger or smaller, with its
+    /// letters.
+    /// - Parameter move: of its middle.
+    func scaled(by factor: CGFloat, moved move: CGSize = .zero, on page: CGSize) -> PageItem {
+        guard rect.width > 0, rect.height > 0 else { return self }
+        var least = Self.smallest / max(rect.width, rect.height), most = min(page.width / rect.width, page.height / rect.height)
+        if let size = text?.size, size > 0 {
+            least = max(least, Self.letters.lowerBound / size)
+            most = min(most, Self.letters.upperBound / size)
+        }
+        let factor = min(max(factor, least), max(most, least)), size = CGSize(width: rect.width * factor, height: rect.height * factor)
+        var new = self
+        if let text { new.text?.size = text.size * factor }
+        new.rect = Self.inside(
+            CGRect(x: rect.midX + move.width - size.width / 2, y: rect.midY + move.height - size.height / 2, width: size.width, height: size.height),
+            of: page
+        )
+        return new
+    }
+
+    /// Smaller ones could not be read, and larger ones fill the screen.
+    private static let letters: ClosedRange<Double> = 8...120
+
     /// A picture or formula with this size at a point: not larger than it is,
     /// and never wider than most of the page.
     static func rect(for size: CGSize, around center: CGPoint, on page: CGSize, widest: CGFloat = 0.6) -> CGRect {

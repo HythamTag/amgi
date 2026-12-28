@@ -133,6 +133,10 @@ final class MapNameField: UITextField {
     var onTab: (() -> Void)?
     /// It stays on the map without a box. Nobody may give it the keyboard then.
     var isInUse = false
+    /// The pencil is close: its line belongs to the paper below.
+    var letsPass = false
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { !letsPass && super.point(inside: point, with: event) }
 
     override var canBecomeFirstResponder: Bool { isInUse }
 

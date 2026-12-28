@@ -54,13 +54,15 @@ struct MapArtist {
             if shows { look.inside = Self.inside(box, on: map, inside[box.id]) }
             // Everything that is hidden needs no room. On a tidy map a box is as
             // large as what is in it, but someone may still want to write there.
-            let isBare = box.title.isEmpty && !hasContent
-            if !map.isTidy || isBare, shows || !hasContent { look.room = box.room }
+            // Writing that came back needs its room too.
+            let isBare = box.title.isEmpty && !hasContent, isSized = box.isSized == true
+            if !map.isTidy || isBare || isSized || box.staysWritten == true, shows || !hasContent { look.room = box.room }
+            look.isSized = isSized && look.room != nil && !isBare
             // The middle asks for its name with room for the pen, and is a
             // plain bar as soon as it has one.
             if look.isMiddle {
                 let least = MapBoxDrawing.topicRoom, own = box.room ?? .zero
-                look.room = isBare ? CGSize(width: max(least.width, own.width), height: max(least.height, own.height)) : nil
+                look.room = isBare ? CGSize(width: max(least.width, own.width), height: max(least.height, own.height)) : isSized ? box.room : nil
             }
             let before = old[box.id]
             boxes[box.id] = before?.look == look ? before : MapBoxDrawing(look)

@@ -22,12 +22,14 @@ final class FormulaQuestions {
         /// The writing can be gone by now.
         let isThere: () -> Bool
         let onPick: (String) -> Void
+        let onNone: () -> Void
 
-        init(strokes: [PKStroke], formulas: [String], isThere: @escaping () -> Bool, onPick: @escaping (String) -> Void) {
+        init(strokes: [PKStroke], formulas: [String], isThere: @escaping () -> Bool, onPick: @escaping (String) -> Void, onNone: @escaping () -> Void = {}) {
             picture = PKDrawing(strokes: strokes).picture()
             self.formulas = formulas
             self.isThere = isThere
             self.onPick = onPick
+            self.onNone = onNone
         }
     }
 
@@ -68,7 +70,9 @@ final class FormulaQuestions {
 
     /// It stays as it was written.
     func pickNone() {
-        if let question { drop(question) }
+        guard let question else { return }
+        drop(question)
+        question.onNone()
     }
 
     private func drop(_ question: Question) { all.removeAll { $0.id == question.id } }

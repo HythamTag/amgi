@@ -20,6 +20,7 @@ final class MapPenModel {
         static let draws = "map.pen.draws"
         static let types = "map.pen.types"
         static let knows = "map.pen.knows"
+        static let hands = "map.hands.knows"
     }
 
     /// The one line of the pen, also after "Undo" brought it back.
@@ -42,23 +43,47 @@ final class MapPenModel {
             var mark: Mark
             var rect: CGRect
             var owner: UUID?
+            /// On a sticky note or a picture. That belongs to no box and
+            /// becomes none.
+            var isOnItem = false
         }
 
         let lines: [Line]
         private let inside: [UUID: [Int]]
 
+        /// - Parameter adopted: written beyond the edge of a box, but meant for
+        ///   it.
         @MainActor
-        init(_ map: MapModel) {
-            let boxes = Boxes(map)
+        init(_ map: MapModel, _ adopted: [Mark: UUID]) {
+            let boxes = Boxes(map), papers = map.papers
             lines = map.ink.map { stroke in
-                let rect = stroke.renderBounds
-                return Line(stroke: stroke, mark: Mark(stroke), rect: rect, owner: boxes.owner(of: rect))
+                let rect = stroke.renderBounds, mark = Mark(stroke)
+                if papers.contains(where: { $0.contains(CGPoint(x: rect.midX, y: rect.midY)) }) {
+                    return Line(stroke: stroke, mark: mark, rect: rect, isOnItem: true)
+                }
+                let owner = boxes.owner(of: rect) ?? adopted[mark].flatMap { map.plan.rects[$0] == nil ? nil : $0 }
+                return Line(stroke: stroke, mark: mark, rect: rect, owner: owner)
             }
             inside = Dictionary(grouping: lines.indices.filter { [lines] in lines[$0].owner != nil }) { [lines] in lines[$0].owner ?? UUID() }
         }
 
         /// What was written in a box, without the highlighter.
         func ink(in id: UUID) -> [Line] { (inside[id] ?? []).map { lines[$0] }.filter { $0.stroke.ink.inkType != .marker } }
+    }
+
+    /// For what the paper was made.
+    private struct Looked: Equatable {
+        let count: Int
+        let last: Mark?
+        let rects: [UUID: CGRect]
+
+        @MainActor
+        init(_ map: MapModel) {
+            let ink = map.ink
+            count = ink.count
+            last = ink.last.map(Mark.init)
+            rects = map.plan.rects
+        }
     }
 
     /// The boxes that someone can write in, the smallest first.
@@ -92,6 +117,8 @@ final class MapPenModel {
         var content: [PKStroke] = []
         /// It goes on beside the last line of the content.
         var isBeside = false
+        /// That part of it.
+        var beside: [PKStroke] = []
         /// The name before, when more of it was written beside it.
         var title: String
         var strokes: [PKStroke] = []
@@ -136,6 +163,7 @@ final class MapPenModel {
     @ObservationIgnored private var lastTouch = Date.distantPast
     @ObservationIgnored private let start = Date.now
     @ObservationIgnored private var recent: [Recent] = []
+    @ObservationIgnored private var looked: (state: Looked, paper: Paper)?
     @ObservationIgnored private var lastLine: (end: CGPoint, time: Date)?
     /// When the last line was more than a dot.
     @ObservationIgnored private var lastWriting = Date.distantPast
@@ -144,6 +172,12 @@ final class MapPenModel {
     @ObservationIgnored private var left = Date.distantPast
     /// Turned into type once. When they are back, someone wants them so.
     @ObservationIgnored private var turned: Set<Mark> = []
+    /// Beside a formula, and not clear yet. It is read again with what comes.
+    @ObservationIgnored private var unclear: Set<Mark> = []
+    /// Lines beyond the edge of the box they are meant for.
+    @ObservationIgnored private var adopted: [Mark: UUID] = [:]
+    /// Around the last line that was written in the active box.
+    @ObservationIgnored private var lastWritten: (rect: CGRect, time: Date)?
     /// Someone wants their writing as type, whatever is set.
     @ObservationIgnored private var asked: Set<UUID> = []
     /// Before the writing in them asked for more room.
@@ -166,6 +200,8 @@ final class MapPenModel {
 
     /// The box that someone writes in waits longer than the others.
     private static let think = 1.5
+    /// Whoever writes on so soon and so close is still in the same box.
+    private static let goesOn: TimeInterval = 4
     /// Nobody writes on after a moment as long as this.
     private static let still: TimeInterval = 0.5
     /// Lines with more time between them are no rectangle together. The sides
@@ -205,6 +241,13 @@ final class MapPenModel {
 
     // MARK: While someone draws
 
+    /// What was on the map after the last line, or the pen would wait for it at
+    /// the beginning of the next one. Only good enough for a hint.
+    private func paper(of map: MapModel) -> Paper {
+        if let looked, looked.state == Looked(map) { return looked.paper }
+        return Paper(map, adopted)
+    }
+
     /// - Parameter points: of the line so far, and `nil` at its end.
     func trail(_ points: [CGPoint]?) {
         guard let points, let map, draws, !map.isFixed, model?.mode == .write else {
@@ -216,7 +259,7 @@ final class MapPenModel {
         guard points.count > 8, Date.now.timeIntervalSince(hinting?.last ?? .distantPast) > 0.04 else { return }
         if hinting == nil {
             var pen = MapPen(boxes: map.plan.rects, scale: scale)
-            pen.empty = empty(on: map, Paper(map))
+            pen.empty = empty(on: map, paper(of: map))
             hinting = (pen, .now, nil)
         }
         hinting?.last = .now
@@ -244,7 +287,8 @@ final class MapPenModel {
 
     private func look() {
         guard let map else { return }
-        var paper = Paper(map)
+        var paper = Paper(map, adopted)
+        looked = (Looked(map), paper)
         noteWhatCameBack(paper)
         guard model?.mode == .write else { return }
         let fresh = paper.lines.filter { $0.mark.time > seen }.sorted { $0.mark.time < $1.mark.time }
@@ -265,12 +309,14 @@ final class MapPenModel {
         for line in fresh {
             let wish = model?.tools.wish(of: line.stroke, among: paper.lines.map(\.stroke))
             if case .crossOut(_, let scribble, let gone)? = wish, crossOut(line, scribble, gone, on: paper) {
-                paper = Paper(map)
+                paper = Paper(map, adopted)
+            } else if line.isOnItem {
+                continue
             } else if line.stroke.ink.inkType != .marker, draws, take(line, on: paper) {
-                paper = Paper(map)
+                paper = Paper(map, adopted)
             } else if case .clean(_, _, let isStraight)? = wish, let wish {
                 map.change(ink: { wish.applied(to: $0) }) { _ in }
-                paper = Paper(map)
+                paper = Paper(map, adopted)
                 let clean = paper.lines.filter { $0.mark.time == line.mark.time }
                 // A straight line can be the bar of a fraction. In a box all of it
                 // is writing.
@@ -407,7 +453,7 @@ final class MapPenModel {
     /// Drawn, with nothing in them.
     private func empty(on map: MapModel, _ paper: Paper) -> Set<UUID> {
         let bare = map.map.boxes.filter {
-            ($0.room != nil || $0.isTopic) && $0.title.isEmpty && $0.parts.isEmpty && $0.cards.isEmpty && $0.slide == nil && $0.inside == nil
+            ($0.room != nil || $0.isTopic) && $0.isBare
         }
         guard !bare.isEmpty else { return [] }
         let written = paper.lines.map(\.rect)
@@ -429,10 +475,21 @@ final class MapPenModel {
         for line in written where there.contains(line.mark) {
             let rect = line.rect
             // A box can have become larger by the line before.
-            let owner = Boxes(map).owner(of: rect) ?? active.flatMap { isNear(rect, $0, on: map) ? $0 : nil }
+            var owner = Boxes(map).owner(of: rect)
+            if owner == nil, let active, isNear(rect, active, on: map) || goesOn(rect, at: line.mark.time) {
+                owner = active
+                adopted[line.mark] = active
+            }
             go(to: owner)
+            lastWritten = (rect, line.mark.time)
             if let owner { makeRoom(for: rect, in: owner, on: map) }
         }
+    }
+
+    /// A line that got longer than its box, for example.
+    private func goesOn(_ rect: CGRect, at time: Date) -> Bool {
+        guard let last = lastWritten, time.timeIntervalSince(last.time) < Self.goesOn else { return false }
+        return last.rect.insetBy(dx: -70 / scale, dy: -40 / scale).intersects(rect)
     }
 
     /// The writing in the box before is finished. It still waits until the pen
@@ -484,7 +541,7 @@ final class MapPenModel {
     /// What was left as it was written when the map was closed.
     func opened() {
         guard let map, types, !map.isFixed else { return }
-        let paper = Paper(map)
+        let paper = Paper(map, adopted)
         guard map.map.boxes.contains(where: { !written(in: $0.id, on: map, paper).isEmpty }) else { return }
         isAwake = true
         turnAll()
@@ -495,26 +552,26 @@ final class MapPenModel {
     func readAll() async {
         guard let map else { return }
         active = nil
-        let paper = Paper(map)
+        let paper = Paper(map, adopted)
         for id in map.map.rows(all: true).map(\.box.id) where !paper.ink(in: id).isEmpty { turnIntoType(id) }
         turnLoose()
         await queue?.value
     }
 
-    func hasWriting(in id: UUID) -> Bool { map.map { !Paper($0).ink(in: id).isEmpty } ?? false }
+    func hasWriting(in id: UUID) -> Bool { map.map { !Paper($0, adopted).ink(in: id).isEmpty } ?? false }
 
     /// Also a box whose writing someone wanted to keep.
     func turnIntoType(_ id: UUID) {
         guard let map else { return }
         isAwake = true
         asked.insert(id)
-        turned.subtract(Paper(map).ink(in: id).map(\.mark))
+        turned.subtract(Paper(map, adopted).ink(in: id).map(\.mark))
         turn([id])
     }
 
     private func turnAll(but kept: UUID? = nil) {
         guard let map else { return }
-        let paper = Paper(map)
+        let paper = Paper(map, adopted)
         turn(map.map.rows().map(\.box.id).filter { $0 != kept && !written(in: $0, on: map, paper).isEmpty })
     }
 
@@ -544,7 +601,7 @@ final class MapPenModel {
         // With something new in it the box is read again as a whole.
         let isDrawn = box.room != nil || box.isTopic
         guard !new.isEmpty || (isDrawn && box.staysWritten != true && !all.contains { turned.contains($0.mark) }) else { return [] }
-        return (isDrawn ? all : new).map(\.stroke)
+        return all.filter { isDrawn || ($0.mark.time > start && !turned.contains($0.mark)) || unclear.contains($0.mark) }.map(\.stroke)
     }
 
     /// "Undo" brought the writing back: then it stays, also the next time.
@@ -558,7 +615,7 @@ final class MapPenModel {
 
     private func job(for id: UUID, on map: MapModel) -> Job? {
         guard let rect = map.plan.rects[id], let drawing = map.artist.boxes[id], let box = map.map[id] else { return nil }
-        let strokes = written(in: id, on: map, Paper(map))
+        let strokes = written(in: id, on: map, Paper(map, adopted))
         guard !strokes.isEmpty else { return nil }
         let ink = strokes.map { InkStroke.strokes(of: $0) }, bounds = ink.map(\.bounds)
         let owner = ink.indices.flatMap { number in ink[number].map { _ in number } }
@@ -583,7 +640,8 @@ final class MapPenModel {
         if !box.isTopic { sorted = sorted.numbered(rest) }
         guard !sorted.isEmpty || !late.isEmpty else { return nil }
         return Job(
-            name: all(sorted.name), content: all(sorted.beside + sorted.content), isBeside: !sorted.beside.isEmpty, title: box.title, strokes: all(sorted.all),
+            name: all(sorted.name), content: all(sorted.beside + sorted.content), isBeside: !sorted.beside.isEmpty, beside: all(sorted.beside),
+            title: box.title, strokes: all(sorted.all),
             all: Set(strokes.map(Mark.init)), room: (rect.minX + MapBoxDrawing.side)...(rect.maxX - MapBoxDrawing.side), corner: rect.origin, late: late
         )
     }
@@ -595,38 +653,67 @@ final class MapPenModel {
         await penIsUp()
         // Someone wrote on. Then this comes again when the pen rests.
         guard isAsked || active != id || model?.tools.isResting == true else { return }
-        guard let map, let model, let job = job(for: id, on: map) else { return }
+        guard let map, let model, var job = job(for: id, on: map) else { return }
         reading.insert(id)
         defer { reading.remove(id) }
         let folder = model.folder, reader = WritingReader(), isWord = KnownWords.check()
         let name = await Self.name(in: job.name, reader)
+        var longer = await longer(job.late, reader, isWord, folder)
+        // More of a formula is read together with the old ink: alone, "+ 2" or
+        // a bar says little.
+        let formula = job.isBeside ? map.map[id]?.parts.last : nil
+        if let formula, case .formula = formula.content, let place = map.artist.boxes[id]?.oneLiners.first(where: { $0.part.id == formula.id })?.place,
+           let more = await self.longer(
+               [Late(part: formula, place: place.offsetBy(dx: job.corner.x, dy: job.corner.y), strokes: job.beside)], reader, isWord, folder
+           ).first {
+            longer.append(more)
+            let gone = Set(job.beside.map(Mark.init))
+            job.content.removeAll { gone.contains(Mark($0)) }
+            job.isBeside = false
+        }
         let found = await Self.lines(in: job.content, reader)
         var lines = WrittenText.lines(of: found.lines, room: job.room, isWord: isWord), made: [MapWritten] = [], hasBefore = false
-        // The end of a formula that was turned into type too early.
-        if job.isBeside, let tex = lines.first?.formula, lines.first?.isUnsure == false, case .formula(let old, _)? = map.map[id]?.parts.last?.content {
-            lines[0].pieces = [.formula(old + " " + tex)]
-            hasBefore = true
+        // It cannot be read yet. Below the formula it would be in the wrong
+        // line, so it stays where it was written.
+        var waits: (row: [ReadLine], strokes: [PKStroke])?
+        if job.isBeside, let first = lines.first, case .formula(let old, _)? = formula?.content {
+            if first.isUnsure {
+                waits = (first.lines.map { found.lines[$0] }, first.lines.flatMap { found.strokes[$0] })
+                lines.removeFirst()
+                job.isBeside = false
+            } else {
+                // Words behind a formula make a line of words with one in it.
+                lines[0].pieces = first.formula.map { [.formula(old + " " + $0)] } ?? [.formula(old)] + first.pieces
+                hasBefore = true
+            }
         }
         for line in lines {
             made.append(await MapWritten(line, strokes: line.lines.flatMap { found.strokes[$0] }, pictures: pictures, folder: folder))
             if line.isUnsure { made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? [] }
         }
         if hasBefore { made[0].hasBefore = true }
-        let longer = await longer(job.late, reader, isWord, folder)
         // Nothing on the map moves while someone writes on it.
         if isAsked { await penIsUp() } else { await model.tools.rests() }
         // Meanwhile someone can have written more, rubbed it out or closed it.
         guard let now = self.map, self.model != nil, now.plan.rects[id] != nil else { return }
-        let used = job.name + job.content
-        guard Set(written(in: id, on: now, Paper(now)).map(Mark.init)) == job.all, now.map[id]?.title == job.title else { return rest() }
+        let used = job.name + job.content, late = longer.flatMap(\.strokes)
+        guard Set(written(in: id, on: now, Paper(now, adopted)).map(Mark.init)) == job.all, now.map[id]?.title == job.title else { return rest() }
         // "V(s) =" is not done. It waits until the pen goes elsewhere.
         if !isAsked, active == id, found.lines.contains(where: \.isUnfinished) { return }
         // What could not be read would be the same the next time.
         turned.formUnion(job.late.flatMap(\.strokes).map(Mark.init))
+        if let waits, let formula {
+            let marks = Set(waits.strokes.map(Mark.init))
+            turned.formUnion(marks)
+            unclear.formUnion(marks)
+            job.strokes.removeAll { marks.contains(Mark($0)) }
+            askBeside(formula.id, waits.row, waits.strokes, in: id, reader)
+        }
         guard name != nil || !made.isEmpty || !longer.isEmpty else {
             turned.formUnion(used.map(Mark.init))
             return
         }
+        unclear.subtract((used + late).map(Mark.init))
         put(name, made, longer, job, in: id, on: now, folder)
         for (written, line) in zip(made, lines) where !written.guesses.isEmpty {
             ask(about: written, line.lines.map { found.lines[$0] }, in: id, of: now)
@@ -635,13 +722,13 @@ final class MapPenModel {
 
     // MARK: Beside the boxes
 
-    private var hasLoose: Bool { map.map { !loose(on: $0, Paper($0)).isEmpty } ?? false }
+    private var hasLoose: Bool { map.map { !loose(on: $0, Paper($0, adopted)).isEmpty } ?? false }
 
     /// What was written on empty paper, one list for each place. What stands at
     /// a line belongs to that line and stays as it is.
     private func loose(on map: MapModel, _ paper: Paper) -> [[PKStroke]] {
         guard types, draws, !map.isFixed else { return [] }
-        let lines = paper.lines.filter { $0.owner == nil && $0.stroke.ink.inkType != .marker && $0.mark.time > start && !turned.contains($0.mark) }
+        let lines = paper.lines.filter { $0.owner == nil && !$0.isOnItem && $0.stroke.ink.inkType != .marker && $0.mark.time > start && !turned.contains($0.mark) }
         guard !lines.isEmpty else { return [] }
         let ways = map.plan.branches.map(\.points) + map.plan.curves.values.map { curve in (0...24).map { curve.point(at: CGFloat($0) / 24) } }
         return MapPen.places(of: lines.map(\.rect), scale: scale, ways: ways).map { $0.map { lines[$0].stroke } }
@@ -650,7 +737,7 @@ final class MapPenModel {
 
     private func turnLoose() {
         guard let map else { return }
-        let places = loose(on: map, Paper(map))
+        let places = loose(on: map, Paper(map, adopted))
         guard !places.isEmpty else { return }
         queue = Task(priority: .utility) { [weak self, before = queue] in
             await before?.value
@@ -663,7 +750,7 @@ final class MapPenModel {
     private func makeBox(of strokes: [PKStroke]) async {
         let marks = Set(strokes.map(Mark.init))
         await penIsUp()
-        func isStillThere() -> Bool { map.map { map in loose(on: map, Paper(map)).contains { Set($0.map(Mark.init)) == marks } } == true }
+        func isStillThere() -> Bool { map.map { map in loose(on: map, Paper(map, adopted)).contains { Set($0.map(Mark.init)) == marks } } == true }
         // Someone wrote on. Then this comes again when the pen rests.
         guard let model, isStillThere() else { return }
         let folder = model.folder, reader = WritingReader(), isWord = KnownWords.check()
@@ -724,8 +811,111 @@ final class MapPenModel {
         } onPick: { [weak self] tex in
             if ReaderSettings.learns { try? LearnedStore.shared.learn(from: line.corrected(tex)) }
             Task { await self?.set(row.map { $0.id == line.id ? $0.corrected(tex) : $0 }, for: part, in: id) }
+        } onNone: { [weak self] in
+            Task { await self?.giveBack(part, in: id) }
         })
     }
+
+    /// The same for what someone wrote beside a formula. It is still ink.
+    private func askBeside(_ part: UUID, _ row: [ReadLine], _ strokes: [PKStroke], in id: UUID, _ reader: WritingReader) {
+        guard let line = Self.asked(in: row) else { return }
+        let formulas = line.guesses(among: reader.formulas), marks = Set(strokes.map(Mark.init))
+        model?.questions.ask(FormulaQuestions.Question(strokes: strokes, formulas: formulas) { [weak self] in
+            self?.map.map { marks.isSubset(of: $0.ink.map(Mark.init)) } == true
+        } onPick: { [weak self] tex in
+            if ReaderSettings.learns { try? LearnedStore.shared.learn(from: line.corrected(tex)) }
+            Task { await self?.add(tex, strokes, to: part, in: id) }
+        })
+    }
+
+    /// A formula with more at its end.
+    private func add(_ tex: String, _ strokes: [PKStroke], to part: UUID, in id: UUID) async {
+        isAwake = true
+        guard let folder = model?.folder, case .formula(let old, _)? = map?.map[id]?.parts.first(where: { $0.id == part })?.content,
+              let picture = await pictures.picture(of: old + " " + tex) else { return }
+        await penIsUp()
+        let marks = Set(strokes.map(Mark.init))
+        guard let map, marks.isSubset(of: map.ink.map(Mark.init)), let now = map.map[id]?.parts.first(where: { $0.id == part }),
+              case .formula(old, _) = now.content,
+              let new = try? MapPart.formula(old + " " + tex, picture, id: part, written: now.adding(strokes, isBeside: true, in: folder), in: folder) else { return }
+        turned.formUnion(marks)
+        unclear.subtract(marks)
+        map.turn(strokes, left: Self.without(marks)) { map in
+            map.change(id) { box in
+                if let place = box.parts.firstIndex(where: { $0.id == part }) { box.parts[place] = new }
+            }
+        }
+    }
+
+    /// None of the formulas: the writing is ink on the paper again, so the pen
+    /// and the eraser can go on with it. With something below it, it keeps its
+    /// place in the box.
+    private func giveBack(_ part: UUID, in id: UUID) async {
+        await penIsUp()
+        guard let map, let model, let box = map.map[id], box.parts.last?.id == part, let rect = map.plan.rects[id],
+              let ink = map.artist.boxes[id]?.handwriting(of: part, corner: rect.origin, in: model.folder) else { return }
+        turned.formUnion(ink.map(Mark.init))
+        map.change(ink: { $0 + ink }) { map in
+            map.change(id) { $0.parts.removeLast() }
+            Self.keep(id, at: rect.size, on: &map)
+        }
+    }
+
+    /// With ink in it the box stays as large as it is.
+    private static func keep(_ id: UUID, at size: CGSize, on map: inout MindMap) {
+        map.change(id) {
+            $0.room = size
+            $0.staysWritten = true
+        }
+    }
+
+    // MARK: The eraser
+
+    /// What it touched in the boxes goes: words, formulas, and lines of the
+    /// pen that a box had taken in. Without any of that it means an empty box,
+    /// or a line between two of them.
+    /// - Parameter isDone: it took something else already.
+    /// - Returns: whether something is gone.
+    func rubOut(_ rubber: Rubber, isDone: Bool) -> Bool {
+        guard let map, let model, !map.isFixed else { return false }
+        let rubber = rubber.narrow(at: scale), plan = map.plan
+        var new: [MapBox] = [], back: [PKStroke] = [], kept: Set<UUID> = []
+        for (id, rect) in plan.rects where rect.intersects(rubber.bounds) {
+            guard let box = map.map[id], let left = map.artist.boxes[id]?.left(of: box, rubber, corner: rect.origin, in: model.folder) else { continue }
+            new.append(left.box)
+            back += left.ink
+            if !left.ink.isEmpty { kept.insert(id) }
+        }
+        guard new.isEmpty else {
+            turned.formUnion(back.map(Mark.init))
+            // A box that only the writing had made goes with it.
+            let gone = Set(new.filter { !kept.contains($0.id) && $0.isBare && $0.room == nil && isAlone($0.id, on: map) }.map(\.id))
+            map.change(ink: back.isEmpty ? nil : { $0 + back }) { map in
+                for box in new { map.change(box.id) { $0 = box } }
+                for id in kept { if let rect = plan.rects[id] { Self.keep(id, at: rect.size, on: &map) } }
+                if !gone.isEmpty { map.remove(gone) }
+            }
+            return true
+        }
+        guard !isDone else { return false }
+        let empty = empty(on: map, Paper(map, adopted)).first { id in isAlone(id, on: map) && plan.rects[id].map(rubber.touches) == true }
+        if let empty {
+            map.takeOff([empty])
+            return true
+        }
+        let curves = Set(plan.curves.filter { _, curve in rubber.touches((0...60).map { curve.point(at: CGFloat($0) / 60) }) }.keys)
+        let above = curves.isEmpty ? Set(plan.branches.filter { rubber.crosses($0.points) }.map(\.child)) : []
+        guard !curves.isEmpty || !above.isEmpty else { return false }
+        map.change {
+            if !above.isEmpty, $0.isTidy { $0.keepPlaces(plan) }
+            for id in above { $0.cut(above: id) }
+            $0.lines.removeAll { curves.contains($0.id) }
+        }
+        return true
+    }
+
+    /// Nothing hangs on it, and it is not what the map is about.
+    private func isAlone(_ id: UUID, on map: MapModel) -> Bool { id != map.map.middle.id && map.map.branch(of: id).count == 1 }
 
     /// A row that is clear now takes the place of its handwriting.
     private func set(_ row: [ReadLine], for part: UUID, in id: UUID) async {

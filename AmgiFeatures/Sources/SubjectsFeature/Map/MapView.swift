@@ -41,7 +41,7 @@ extension MapModel {
 
 /// The boxes and lines of a map on a page, below the ink. The pencil draws and
 /// writes over them. A finger taps and moves them, without any mode for it.
-final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, TakesNoLetters {
+final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     private let model: DocumentModel
     private let map: MapModel
     private var shown: MapShown?
@@ -66,10 +66,9 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
     private lazy var field = makeField()
     private var fieldBox: UUID?
     private var drag: Drag?
-    private let pan = UIPanGestureRecognizer(), press = UILongPressGestureRecognizer()
-    private weak var canvas: PKCanvasView?
-    /// Scrolls by this much and returns how far it went.
-    var scroll: ((CGPoint) -> CGPoint)?
+    private var sizing: Sizing?
+    /// At the corner of the only chosen box: it changes its size.
+    private let corner = UIView()
 
     private struct Drag {
         var ids: Set<UUID>
@@ -78,7 +77,20 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
         var start: CGPoint
         var now: CGPoint
         var drop: MapDrop?
-        var link: CADisplayLink?
+    }
+
+    /// A box between two fingers, or at its corner.
+    private struct Sizing {
+        var id: UUID
+        /// On the paper, as it was before.
+        var start: CGRect
+        /// What is written in it needs this much.
+        var least: CGSize
+        /// This point of it stays where it is.
+        var anchor: CGPoint
+        var room: CGSize
+        var rect: CGRect
+        var drawing: MapBoxDrawing
     }
 
     init(model: DocumentModel, map: MapModel) {
@@ -110,39 +122,20 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
         addNeighbour.addAction(UIAction { [weak self] _ in
             if let id = self?.map.one?.id { self?.map.addNeighbour(of: id) }
         }, for: .touchUpInside)
-        // A chosen box follows at once, all others after a short press: a map
-        // is scrolled far more often than it is changed.
-        pan.maximumNumberOfTouches = 1
-        press.minimumPressDuration = 0.25
-        for gesture in [pan, press] {
-            gesture.addTarget(self, action: #selector(dragged))
-            gesture.allowedTouchTypes = Self.hands
-            gesture.delegate = self
-        }
-    }
-
-    /// The pen writes now. What the hand on the paper has started is over.
-    func penCameDown() {
-        for gesture in [pan, press] where gesture.state != .possible || drag != nil {
-            gesture.isEnabled = false
-            gesture.isEnabled = true
-        }
+        corner.isUserInteractionEnabled = false
+        corner.isHidden = true
+        corner.backgroundColor = .white
+        corner.layer.borderWidth = 2
+        corner.layer.cornerRadius = ItemFrameView.handle / 2
+        controls.addSubview(corner)
+        map.pen.onTap = { [weak self] in self?.tapped(on: $0, isPen: true) }
+        map.pen.onHint = { [weak self] in self?.show(hint: $0) }
     }
 
     /// The side of a hand is larger than a finger.
     static func isPalm(_ touch: UITouch) -> Bool { touch.type == .direct && touch.majorRadius > 45 }
 
     static let hands = [UITouch.TouchType.direct, .indirect, .indirectPointer].map { NSNumber(value: $0.rawValue) }
-
-    /// The canvas covers the map, so the page around both listens to the
-    /// fingers.
-    func listen(on page: UIView, below canvas: PKCanvasView) {
-        self.canvas = canvas
-        map.pen.onTap = { [weak self] in self?.tapped(on: $0, isPen: true) }
-        map.pen.onHint = { [weak self] in self?.show(hint: $0) }
-        page.addGestureRecognizer(pan)
-        page.addGestureRecognizer(press)
-    }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
@@ -182,10 +175,10 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
             }
             view?.setChosen(new.chosen.contains(id) || new.connecting == id, accent: tintColor)
             view?.alpha = new.bright?.contains(id) == false ? 0.2 : 1
-            if view.map(isFar) != true { view?.show(drawing, scale: scale, atOnce: isSmall) }
+            if view.map(isFar) != true, sizing?.id != id { view?.show(drawing, scale: scale, atOnce: isSmall) }
         }
         let move = { [self] in
-            for (id, view) in boxes { if let rect = new.plan.rects[id] { view.place(in: rect, scale: scale) } }
+            for (id, view) in boxes { if let rect = new.plan.rects[id], sizing?.id != id { view.place(in: rect, scale: scale) } }
         }
         if isSoft, drag == nil {
             for id in fresh { boxes[id]?.alpha = 0 }
@@ -230,7 +223,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
         for (id, view) in boxes {
             let isFar = isFar(view)
             if view.isHidden != isFar { view.isHidden = isFar }
-            if !isFar, let drawing = shown?.boxes[id] { view.show(drawing, scale: scale, atOnce: false) }
+            if !isFar, sizing?.id != id, let drawing = shown?.boxes[id] { view.show(drawing, scale: scale, atOnce: false) }
         }
     }
 
@@ -454,15 +447,24 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
     /// beside it.
     private func showHandles(_ new: MapShown) {
         let one = new.chosen.count == 1 ? new.chosen.first : nil
-        let isOn = one != nil && new.naming == nil && !new.isTest && !new.isFixed && new.connecting == nil && drag == nil && !map.isChoosing
+        let isOn = one != nil && new.naming == nil && !new.isTest && !new.isFixed && new.connecting == nil && drag == nil && sizing == nil
+            && !map.isChoosing
         guard isOn, let one, let rect = new.plan.rects[one], let head = new.boxes[one]?.size.head else {
             addChild.isHidden = true
             addNeighbour.isHidden = true
+            corner.isHidden = true
             return
         }
-        let side = min(max(28 * scale, 24), 34), isMiddle = new.boxes[one]?.look.isMiddle == true
-        let isLeft = !isMiddle && rect.midX < (new.plan.rects[map.map.middle.id]?.midX ?? 0)
+        let side = min(max(28 * scale, 24), 34), isMiddle = new.boxes[one]?.look.isMiddle == true, isLeft = isLeft(one, new)
         let away = side / 2 + 6, area = onScreen(rect)
+        if let place = sizer(of: one, new)?.point(of: area) {
+            corner.isHidden = false
+            corner.layer.borderColor = tintColor.cgColor
+            corner.bounds = CGRect(x: 0, y: 0, width: ItemFrameView.handle, height: ItemFrameView.handle)
+            corner.center = place
+        } else {
+            corner.isHidden = true
+        }
         // Below the button that folds, when there is one.
         var place = CGPoint(x: isLeft ? area.minX - away : area.maxX + away, y: area.minY + min(head, rect.height) / 2 * scale)
         if let fold = new.plan.folds[one], abs(onScreen(fold).x - place.x) < side + 8 { place.y += 13 * scale + side }
@@ -538,6 +540,11 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
         return made
     }
 
+    var letsPass: Bool {
+        get { field.letsPass }
+        set { field.letsPass = newValue }
+    }
+
     /// Where someone types, in the coordinates of the page on screen.
     var typingFrame: CGRect? { fieldBox == nil ? nil : field.frame }
 
@@ -601,75 +608,55 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
     /// `place` on the screen.
     func box(at place: CGPoint) -> UUID? { scale > 0 && shown?.isFixed == false ? shown?.plan.box(at: onPaper(place)) : nil }
 
-    private func start(_ gesture: UIGestureRecognizer) -> UUID? {
-        shown?.plan.box(at: onPaper(gesture.location(in: self)))
+    /// On the left of the middle, so its branch comes from the right.
+    private func isLeft(_ id: UUID, _ shown: MapShown) -> Bool {
+        let middle = map.map.middle.id
+        return id != middle && (shown.plan.rects[id]?.midX ?? 0) < (shown.plan.rects[middle]?.midX ?? 0)
     }
 
-    /// Not on a button, and not the hand that lies on the paper to write.
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard let canvas, touch.view?.isDescendant(of: canvas) == true else { return false }
-        return map.pen.isResting && !Self.isPalm(touch)
+    /// The corner that changes the size of a box: the one away from its branch.
+    /// A box that is small on the screen has no room for it.
+    private func sizer(of id: UUID, _ shown: MapShown) -> PageItem.Corner? {
+        guard shown.chosen == [id], !map.isChoosing, let rect = shown.plan.rects[id], rect.width * scale > 90, rect.height * scale > 26 else { return nil }
+        return map.map.isTidy && isLeft(id, shown) ? .bottomLeft : .bottomRight
     }
 
-    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
-        guard gesture === pan || gesture === press else { return true }
-        guard scale > 0, let shown, !shown.isFixed, !shown.isTest, shown.naming == nil, shown.connecting == nil, drag == nil else { return false }
-        guard gesture === pan else { return start(gesture).map(canDrag) == true }
-        let moved = pan.translation(in: self), now = pan.location(in: self)
-        // Where the finger came down, not where the drag was noticed.
-        let id = shown.plan.box(at: onPaper(CGPoint(x: now.x - moved.x, y: now.y - moved.y)))
-        return id.map { shown.chosen.contains($0) && canDrag($0) } == true
+    /// Which box one or two fingers hold. The points are on the screen.
+    func hold(at points: [CGPoint], screen: CGSize) -> (id: UUID, hold: Grip.Hold)? {
+        guard scale > 0, let shown, !shown.isFixed, !shown.isTest, shown.naming == nil, shown.connecting == nil else { return nil }
+        func hold(_ id: UUID, isChosen: Bool) -> Grip.Hold? {
+            guard let rect = shown.plan.rects[id] else { return nil }
+            let corners = sizer(of: id, shown).map { [$0] } ?? []
+            return .at(points, onScreen(rect), isChosen: isChosen, corners: corners, canMove: canDrag(id), screen: screen)
+        }
+        let chosen = shown.chosen.compactMap { id in hold(id, isChosen: true).map { (id: id, hold: $0) } }
+        if let one = chosen.first(where: { !$0.hold.isBeside }) { return one }
+        let middle = CGPoint(x: points.reduce(0) { $0 + $1.x } / CGFloat(points.count), y: points.reduce(0) { $0 + $1.y } / CGFloat(points.count))
+        if let id = shown.plan.box(at: onPaper(middle)), !shown.chosen.contains(id), let one = hold(id, isChosen: false) { return (id, one) }
+        return chosen.first
     }
 
     /// The middle holds the map: only by hand it can go elsewhere.
     private func canDrag(_ id: UUID) -> Bool { id != map.map.middle.id || !map.map.isTidy }
 
-    /// Scrolling waits until it is clear that nothing is dragged. So does a
-    /// finger that draws, but only on a box.
-    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        if other === canvas?.drawingGestureRecognizer {
-            guard model.tools.allowsFinger, let id = start(gesture), canDrag(id) else { return false }
-            return gesture === press || shown?.chosen.contains(id) == true
-        }
-        return gesture === pan && other is UIPanGestureRecognizer
-    }
-
     // MARK: Dragging
 
-    @objc private func dragged(_ gesture: UIGestureRecognizer) {
-        let place = gesture.location(in: self)
-        switch gesture.state {
-        case .began:
-            var from = place
-            if let pan = gesture as? UIPanGestureRecognizer {
-                let moved = pan.translation(in: self)
-                from = CGPoint(x: place.x - moved.x, y: place.y - moved.y)
-            }
-            guard let id = shown?.plan.box(at: onPaper(from)) else { return }
-            begin(id, at: from, now: place)
-        case .changed: move(to: place)
-        case .ended: end(isDropped: true)
-        case .cancelled, .failed: end(isDropped: false)
-        default: break
-        }
-    }
+    /// Everything that moves with the finger.
+    var carried: Set<UUID> { drag?.all ?? [] }
 
-    private func begin(_ id: UUID, at start: CGPoint, now: CGPoint) {
+    func begin(_ id: UUID, at start: CGPoint, now: CGPoint) {
         let tree = map.map
         if !map.chosen.contains(id) { map.chosen = map.isChoosing ? map.chosen.union([id]) : [id] }
         let ids = Set(tree.tops(of: map.chosen).map(\.id)).subtracting(tree.isTidy ? [tree.middle.id] : [])
         drag = Drag(ids: ids, all: Set(ids.flatMap { tree.branch(of: $0).map(\.id) }), start: start, now: now)
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        let link = CADisplayLink(target: self, selector: #selector(scrollAtTheEdge))
-        link.add(to: .main, forMode: .common)
-        drag?.link = link
         for id in drag?.all ?? [] { if let view = boxes[id] { bringSubviewToFront(view) } }
         bringSubviewToFront(mark)
         if let shown { showLines(shown, isSoft: false); showFolds(shown); showHandles(shown) }
         move(to: now)
     }
 
-    private func move(to place: CGPoint) {
+    func move(to place: CGPoint) {
         guard var drag, let shown else { return }
         drag.now = place
         let move = CGAffineTransform(translationX: place.x - drag.start.x, y: place.y - drag.start.y)
@@ -713,23 +700,8 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
         }
     }
 
-    @objc private func scrollAtTheEdge() {
-        guard let drag, let visible, let scroll else { return }
-        let edge: CGFloat = 60, most: CGFloat = 12
-        func speed(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat {
-            if value < low + edge { return -min((low + edge - value) / edge, 1) * most }
-            if value > high - edge { return min((value - high + edge) / edge, 1) * most }
-            return 0
-        }
-        let by = CGPoint(x: speed(drag.now.x, visible.minX, visible.maxX), y: speed(drag.now.y, visible.minY, visible.maxY))
-        guard by != .zero else { return }
-        let went = scroll(by)
-        if went != .zero { move(to: CGPoint(x: drag.now.x + went.x, y: drag.now.y + went.y)) }
-    }
-
-    private func end(isDropped: Bool) {
+    func end(isDropped: Bool) {
         guard let drag else { return }
-        drag.link?.invalidate()
         self.drag = nil
         mark.isHidden = true
         let move = CGSize(width: (drag.now.x - drag.start.x) / scale, height: (drag.now.y - drag.start.y) / scale)
@@ -738,6 +710,52 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
         // A press without a move only chooses the box.
         guard isDropped, hypot(move.width, move.height) * scale > 8 else { return }
         map.drop(drag.ids, drag.drop, by: move)
+    }
+
+    // MARK: Changing the size
+
+    /// - Parameter isPinch: between two fingers, and not at its corner.
+    func beginSizing(_ id: UUID, isPinch: Bool) {
+        guard let shown, let rect = shown.plan.rects[id], let drawing = shown.boxes[id] else { return }
+        if !map.chosen.contains(id) { map.chosen = [id] }
+        let isMiddle = drawing.look.isMiddle, isTidy = map.map.isTidy
+        // The middle grows to all sides. On a tidy map the branch holds the
+        // others, and by hand they follow the fingers.
+        let anchor = isMiddle || (isPinch && !isTidy) ? CGPoint(x: 0.5, y: 0.5) : CGPoint(x: isTidy && isLeft(id, shown) ? 1 : 0, y: 0)
+        sizing = Sizing(id: id, start: rect, least: map.inkRoom(in: rect), anchor: anchor, room: rect.size, rect: rect, drawing: drawing)
+        if let view = boxes[id] { bringSubviewToFront(view) }
+        showHandles(shown)
+    }
+
+    func size(_ grip: Grip) {
+        guard var sizing, scale > 0 else { return }
+        let start = sizing.start, sides: CGFloat = sizing.drawing.look.isMiddle ? 2 : 1
+        var size = CGSize(width: start.width * grip.factor, height: start.height * grip.factor), move = CGSize.zero
+        if case .corner(let corner) = grip.part {
+            size.width = start.width + grip.move.width / scale * sides * (corner.isLeft ? -1 : 1)
+            size.height = start.height + grip.move.height / scale * sides
+        } else if !map.map.isTidy, !sizing.drawing.look.isMiddle {
+            move = CGSize(width: grip.move.width / scale, height: grip.move.height / scale)
+        }
+        size = CGSize(width: max(size.width, sizing.least.width).rounded(), height: max(size.height, sizing.least.height).rounded())
+        guard size != sizing.room || move != .zero else { return }
+        sizing.room = size
+        sizing.drawing = sizing.drawing.sized(to: size)
+        let real = sizing.drawing.size.size
+        sizing.rect = CGRect(
+            x: start.minX + sizing.anchor.x * (start.width - real.width) + move.width,
+            y: start.minY + sizing.anchor.y * (start.height - real.height) + move.height, width: real.width, height: real.height
+        )
+        self.sizing = sizing
+        boxes[sizing.id]?.show(sizing.drawing, scale: scale, atOnce: true)
+        boxes[sizing.id]?.place(in: sizing.rect, scale: scale)
+    }
+
+    func endSizing(isDone: Bool) {
+        guard let sizing else { return }
+        self.sizing = nil
+        if isDone, sizing.rect != sizing.start { map.resize(sizing.id, to: sizing.rect, room: sizing.room) }
+        if let shown { show(shown) }
     }
 
     // MARK: Keyboard

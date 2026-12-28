@@ -7,27 +7,36 @@ import Handwriting
 import PencilKit
 import UIKit
 
-extension Scribble {
-    /// How much of a thing has to lie below it.
-    static let enough: CGFloat = 0.6
-
-    /// The words below it.
+extension TypedText {
+    /// The words at certain places.
     /// - Parameter shown: the words as they are drawn from `corner` on.
     @MainActor
-    func words(of text: TypedText, shownAs shown: NSAttributedString, at corner: CGPoint, width: CGFloat) -> Set<TypedText.Word> {
-        let words = text.allWords
-        guard !words.isEmpty, bounds.maxX > corner.x, bounds.minX < corner.x + width, bounds.maxY > corner.y else { return [] }
+    func words(shownAs shown: NSAttributedString, at corner: CGPoint, width: CGFloat, where isMeant: (CGRect) -> Bool) -> Set<Word> {
+        let words = allWords
+        guard !words.isEmpty else { return [] }
         let storage = NSTextStorage(attributedString: shown), manager = NSLayoutManager()
         let area = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
         area.lineFragmentPadding = 0
         manager.addTextContainer(area)
         storage.addLayoutManager(manager)
         return Set(words.filter { word in
-            let range = NSRange(location: text.offset(of: .init(line: word.line, offset: word.letters.lowerBound)), length: word.letters.count)
+            let range = NSRange(location: offset(of: .init(line: word.line, offset: word.letters.lowerBound)), length: word.letters.count)
             let rect = manager.boundingRect(forGlyphRange: unsafe manager.glyphRange(forCharacterRange: range, actualCharacterRange: nil), in: area)
             // A line is taller than its letters.
-            return share(of: rect.insetBy(dx: 0, dy: rect.height * 0.22).offsetBy(dx: corner.x, dy: corner.y)) >= Self.enough
+            return isMeant(rect.insetBy(dx: 0, dy: rect.height * 0.22).offsetBy(dx: corner.x, dy: corner.y))
         })
+    }
+}
+
+extension Scribble {
+    /// How much of a thing has to lie below it.
+    static let enough: CGFloat = 0.6
+
+    /// The words below it.
+    @MainActor
+    func words(of text: TypedText, shownAs shown: NSAttributedString, at corner: CGPoint, width: CGFloat) -> Set<TypedText.Word> {
+        guard bounds.maxX > corner.x, bounds.minX < corner.x + width, bounds.maxY > corner.y else { return [] }
+        return text.words(shownAs: shown, at: corner, width: width) { share(of: $0) >= Self.enough }
     }
 
     /// What is left of typed words, or `nil` when all of them stay.
@@ -57,11 +66,7 @@ extension DocumentModel {
             let padding = PageItem.padding
             let corner = CGPoint(x: item.rect.minX + padding, y: item.rect.minY + padding)
             guard let left = scribble.left(of: text, at: corner, width: item.wordsWidth) else { return item }
-            // A sticky note is paper, and stays without words.
-            if case .text = item.content, left.isEmpty { return nil }
-            var new = item
-            new.text = left.lines.isEmpty ? TypedText(lines: [.init()], font: text.font, size: text.size) : left
-            return new.fitted()
+            return item.with(left, before: text)
         case .formula: return scribble.share(of: item.rect) >= Scribble.enough ? nil : item
         // People draw on pictures.
         case .picture: return item

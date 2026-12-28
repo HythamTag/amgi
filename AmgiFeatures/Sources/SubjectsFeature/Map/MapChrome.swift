@@ -38,6 +38,7 @@ struct MapChrome: ViewModifier {
     @State private var showsMissing = false
     @State private var error: String?
     @AppStorage(MapPenModel.Keys.knows) private var knowsPen = false
+    @AppStorage(MapPenModel.Keys.hands) private var knowsHands = false
     @AppStorage(MapPenModel.Keys.draws) private var drawsBoxes = true
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -107,6 +108,11 @@ struct MapChrome: ViewModifier {
                 Button(L("Got It")) { knowsPen = true }
             }
             .accessibilityIdentifier("map.pen.hint")
+        } else if model.mode == .write, !knowsHands, map.one != nil, model.hasMapBar, map.naming == nil {
+            DocumentHint(L("Drag the box to move it. Two fingers change its size.")) {
+                Button(L("Got It")) { knowsHands = true }
+            }
+            .accessibilityIdentifier("map.hands.hint")
         }
     }
 

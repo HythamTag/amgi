@@ -10,27 +10,31 @@ import SwiftUI
 import Theme
 import UI
 
-/// Empty paper, right away. Where it goes stands below and can wait.
+/// Paper to write on, right away. What kind it is and where it goes stands
+/// above, and nobody has to choose.
 struct QuickNoteSheet: View {
     @State private var model: QuickNoteModel
     private let store: FolderStore
+    /// A board or a map needs the whole screen.
+    private let onOpen: (DocumentModel) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
     @State private var cardMaker: CardMakerModel?
 
-    init(store: FolderStore) {
+    init(store: FolderStore, onOpen: @escaping (DocumentModel) -> Void) {
         self.store = store
+        self.onOpen = onOpen
         _model = State(initialValue: QuickNoteModel(store: store))
     }
 
     var body: some View {
         NavigationStack {
-            PaperCanvas(drawing: PKDrawing(), tools: model.tools, width: PaperLayout.pageWidth) { [model] in model.write($0) }
+            PaperCanvas(drawing: PKDrawing(), tools: model.tools, width: PaperLayout.pageWidth, paper: model.paper) { [model] in model.write($0) }
                 .ignoresSafeArea(edges: .bottom)
                 .penBar(model.tools)
-                .safeAreaInset(edge: .top, spacing: 0) { goesTo }
+                .safeAreaInset(edge: .top, spacing: 0) { choices }
                 .navigationTitle(L("Quick Note"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -62,6 +66,78 @@ struct QuickNoteSheet: View {
         model.folder.flatMap { store.settings[$0]?.deckID }.map { DeckID($0) }
     }
 
+    private var choices: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: AmgiSpacing.xl) {
+                kinds
+                papers
+                Spacer(minLength: 0)
+                goesTo
+            }
+            VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
+                kinds
+                HStack(spacing: AmgiSpacing.lg) {
+                    papers
+                    Spacer(minLength: 0)
+                }
+                goesTo
+            }
+        }
+        .padding(.horizontal, AmgiSpacing.lg)
+        .padding(.vertical, AmgiSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(palette.surface)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    /// What is written stays on its page, so then there is nothing to choose.
+    @ViewBuilder private var kinds: some View {
+        if model.isEmpty {
+            HStack(spacing: AmgiSpacing.xs) {
+                ForEach(NotebookKind.allCases) { kind in
+                    Button {
+                        guard kind != .pages, let new = model.open(kind) else { return }
+                        onOpen(new)
+                        dismiss()
+                    } label: {
+                        Label(kind.quickTitle, systemImage: kind.quickSymbol)
+                            .amgiFont(kind == .pages ? .bodyEmphasis : .body)
+                            .foregroundStyle(kind == .pages ? palette.accent : palette.textPrimary)
+                            .lineLimit(1)
+                            .padding(.horizontal, AmgiSpacing.md)
+                            .frame(minHeight: 44)
+                            .background(kind == .pages ? palette.accent.opacity(0.12) : .clear, in: .capsule)
+                            .contentShape(.capsule)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(kind == .pages ? .isSelected : [])
+                    .accessibilityIdentifier("quick.kind.\(kind)")
+                }
+            }
+            .fixedSize()
+        }
+    }
+
+    private var papers: some View {
+        HStack(spacing: AmgiSpacing.sm) {
+            ForEach([PaperPattern.empty, .lines, .squares, .dots]) { pattern in
+                PaperTile(title: pattern.label, isChosen: model.paper.pattern == pattern, height: 32) {
+                    model.choose(pattern)
+                } picture: {
+                    PaperPreview(paper: shown(pattern), part: 0.22)
+                }
+                .frame(width: 60)
+                .accessibilityIdentifier("quick.paper.\(pattern.rawValue)")
+            }
+        }
+    }
+
+    private func shown(_ pattern: PaperPattern) -> Paper {
+        var paper = model.paper
+        paper.choose(pattern)
+        return paper
+    }
+
     private var goesTo: some View {
         HStack(spacing: AmgiSpacing.md) {
             Text("Goes to", bundle: .module)
@@ -79,10 +155,19 @@ struct QuickNoteSheet: View {
                     .contentShape(.rect)
             }
             .accessibilityIdentifier("quick.folder")
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, AmgiSpacing.lg)
-        .background(palette.surface)
-        .overlay(alignment: .bottom) { Divider() }
+        .fixedSize()
     }
+}
+
+private extension NotebookKind {
+    var quickTitle: String {
+        switch self {
+        case .pages: L("Page")
+        case .board: L("Board")
+        case .map: L("Mind Map")
+        }
+    }
+
+    var quickSymbol: String { self == .pages ? "doc" : symbol }
 }

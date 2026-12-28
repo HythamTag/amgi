@@ -130,4 +130,5 @@ private final class WishPaper: PKCanvasView, TakesPenWishes {
     var gone = 0
     var onWish: ((PenWish) -> Bool)? { { [weak self] in self?.gone = $0.gone.count; return true } }
     var onTrail: (([CGPoint]?) -> Void)? { nil }
+    var onErase: ((_ rubber: Rubber?, _ isEnd: Bool) -> Void)? { nil }
 }

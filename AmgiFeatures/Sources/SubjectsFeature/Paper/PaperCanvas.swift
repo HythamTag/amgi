@@ -6,6 +6,7 @@
 import Handwriting
 import PencilKit
 import SwiftUI
+import Theme
 import UIKit
 
 /// Empty paper without an end: it grows while someone writes on it.
@@ -15,21 +16,32 @@ struct PaperCanvas: UIViewRepresentable {
     let tools: WritingTools
     /// How wide the paper is, whatever the size of the view.
     let width: CGFloat
+    /// The lines or dots on it. Without one it is white and empty.
+    var paper: Paper?
     let onChange: (PKDrawing) -> Void
 
     func makeUIView(context: Context) -> PaperCanvasContainer {
-        PaperCanvasContainer(drawing: drawing, tools: tools, width: width, onChange: onChange)
+        let view = PaperCanvasContainer(drawing: drawing, tools: tools, width: width, onChange: onChange)
+        view.paper = paper
+        return view
     }
 
     func updateUIView(_ view: PaperCanvasContainer, context: Context) {
         view.onChange = onChange
+        view.paper = paper
     }
 }
 
 final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
     let canvas = PaperCanvasView()
     var onChange: (PKDrawing) -> Void
+    var paper: Paper? {
+        didSet { if paper != oldValue { showPaper() } }
+    }
 
+    /// Below the ink, as large as the screen: it scrolls with the paper.
+    private let ground = UIView()
+    private let pattern = BoardPaperView()
     private let tools: WritingTools
     private let paperWidth: CGFloat
     private var isLoading = true
@@ -47,6 +59,10 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
         canvas.alwaysBounceVertical = true
         canvas.contentInset.bottom = WritingTools.barHeight
         canvas.accessibilityIdentifier = "subjects.paper"
+        ground.isHidden = true
+        ground.isUserInteractionEnabled = false
+        ground.addSubview(pattern)
+        addSubview(ground)
         addSubview(canvas)
         canvas.delegate = self
         canvas.load(drawing)
@@ -78,7 +94,26 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
         canvas.frame = bounds
         updatePaper()
         canvas.contentOffset = CGPoint(x: 0, y: max(top * scale, 0))
+        placePaper()
     }
+
+    private func showPaper() {
+        backgroundColor = paper?.tint.color ?? .white
+        canvas.isOnDarkPaper = paper?.tint.isDark == true
+        ground.isHidden = paper == nil
+        placePaper()
+        if tools.isActive(canvas) { tools.activate(canvas) }
+    }
+
+    private func placePaper() {
+        guard let paper, bounds.width > 0 else { return }
+        let seen = CGRect(origin: CGPoint(x: 0, y: canvas.contentOffset.y), size: bounds.size)
+        ground.frame = bounds
+        ground.bounds.origin = seen.origin
+        pattern.show(paper, scale: scale, pinch: 1, visible: seen)
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) { placePaper() }
 
     private func layoutAfterThisLine() {
         guard !waitsForPen else { return }

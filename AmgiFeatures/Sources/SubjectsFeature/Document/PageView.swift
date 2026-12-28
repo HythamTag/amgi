@@ -22,6 +22,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private var stroke: Task<Void, Never>?
     /// What was on the paper when other ink came during a line.
     private var before: PKDrawing?
+    /// Until the eraser is lifted: what was there when it came down.
+    private var inkBefore: PKDrawing?
     /// Ink that is on its way out.
     private(set) var melting: Set<UIImageView> = []
     /// More would take too long to draw, and nobody would look at all of it.
@@ -63,7 +65,21 @@ final class PageView: UIView, PKCanvasViewDelegate {
         press.delegate = self
         return press
     }()
+    private var hands: PageHands?
+    /// When the pencil was last on this page or close above it.
+    private var lastPen = Date.distantPast
+    /// What goes along with a thing that a finger holds.
+    private var carried: Carried?
+
+    private struct Carried {
+        var ink: UIImageView?
+        var items: [PageItemView]
+        var isFramed: Bool
+    }
+
     private let outline = UIView()
+    /// What the outline is around, in the coordinates of `PaperLayout`.
+    private var framed: CGRect?
     private var words: [WordLinkView] = []
     private var marks: [MarkButton] = []
     private var covers: [CoverButton] = []
@@ -73,11 +89,14 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private var typedItem: UUID?
     /// The item that was just touched shows its menu at once.
     private var opensMenu = false
-    private var pageSize = CGSize.zero
+    private(set) var pageSize = CGSize.zero
     private var look: PageLook
     private var slide = CGSize.zero
-    private var scale: CGFloat = 0
+    private(set) var scale: CGFloat = 0
+    /// The part of the page on the screen, in its own coordinates.
+    private(set) var seen: CGRect?
     private var isLoading = true
+    private var passing: Task<Void, Never>?
     private var shown: (look: PageLook, pixels: CGFloat)?
     private var slideTask: Task<Void, Never>?
     private var detailTask: Task<Void, Never>?
@@ -102,8 +121,6 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         if let mapView {
             insertSubview(mapView, belowSubview: farInk)
-            mapView.scroll = { [weak self] in self?.onScroll?($0) ?? .zero }
-            mapView.listen(on: self, below: canvas)
         }
         canvas.isScrollEnabled = false
         canvas.accessibilityIdentifier = "subjects.page.\(number + 1)"
@@ -112,6 +129,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         if let mapView { addSubview(mapView.controls) }
         canvas.delegate = self
         canvas.onWish = { [weak self] in self?.fulfil($0) ?? true }
+        canvas.onErase = { [weak self] in self?.rub($0, isEnd: $1) }
         if let pen = model.map?.pen { canvas.onTrail = { [weak pen] in pen?.trail($0) } }
         canvas.load(model.drawing(for: key))
         isLoading = false
@@ -122,6 +140,11 @@ final class PageView: UIView, PKCanvasViewDelegate {
         tap.delegate = self
         addGestureRecognizer(tap)
         if model.canHighlight { addGestureRecognizer(press) }
+        hands = PageHands(page: self, model: model, map: mapView)
+        let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovers))
+        hover.cancelsTouchesInView = false
+        hover.delegate = self
+        addGestureRecognizer(hover)
         // The sharp part of a slide would hide it.
         layer.insertSublayer(selection, above: detailView.layer)
         loadFarInk()
@@ -169,6 +192,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         canvas.setPaper(size: CGSize(width: frame.width / scale, height: frame.height / scale), scale: scale)
         mapView?.place(scale: scale)
         layoutMarks()
+        layoutOutline()
         layoutCovers()
         layoutItems()
         layoutWords()
@@ -211,6 +235,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     /// `visible` is the screen in the coordinates of this page.
     func showInk(visible: CGRect) {
+        seen = visible
         guard !isWriting else { return }
         canvas.cover(visible: visible)
         showsInk = true
@@ -410,11 +435,22 @@ final class PageView: UIView, PKCanvasViewDelegate {
         guard model.mode == .write else { return mapView.tapped(at: place) }
         model.endTyping()
         let item = item(at: place)
-        model.chosenItem = item?.id
-        guard item != nil else { return mapView.tapped(at: place) }
+        guard let item else {
+            model.chosenItem = nil
+            return mapView.tapped(at: place)
+        }
         model.map?.stopChoosing()
-        opensMenu = true
+        choose(item)
+    }
+
+    /// The first tap chooses it, and one more changes its words.
+    private func choose(_ item: PageItem) {
+        let isAgain = model.chosenItem == item.id
+        model.chosenItem = item.id
         model.tools.activate(canvas)
+        if isAgain, item.text != nil { return edit() }
+        guard isAgain else { return opensMenu = true }
+        showItemMenu()
     }
 
     // MARK: Items
@@ -432,7 +468,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             items[item.id] = view
             // In the order of the list, below the ink.
             insertSubview(view, belowSubview: canvas)
-            if itemFrame?.item.id != item.id || !isDragging { view.show(item, on: look.tint, scale: scale) }
+            if hands?.holds(item.id) != true { view.show(item, on: look.tint, scale: scale) }
             view.isHidden = item.id == typing?.item || isFar(view)
             if isNew, item.writing != nil, !melting.isEmpty {
                 view.alpha = 0
@@ -444,8 +480,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     private func layoutItems() {
-        for view in items.values { view.show(view.item, on: look.tint, scale: scale) }
-        if let itemFrame { itemFrame.show(itemFrame.item, page: pageSize, scale: scale) }
+        for view in items.values where hands?.holds(view.item.id) != true { view.show(view.item, on: look.tint, scale: scale) }
+        if let itemFrame { itemFrame.show(itemFrame.item, scale: scale) }
         if let textView, let item = typedItem.flatMap({ items[$0] })?.item {
             textView.show(scale: scale, width: item.wordsWidth)
             textView.frame = onScreen(item.rect)
@@ -456,38 +492,140 @@ final class PageView: UIView, PKCanvasViewDelegate {
         CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
     }
 
-    private var isDragging = false
-
     private func frameItem(_ item: PageItem?, accent: UIColor) {
         guard let item else {
             itemFrame?.removeFromSuperview()
             itemFrame = nil
             return
         }
-        guard !isDragging else { return }
         if itemFrame?.item.id != item.id {
             itemFrame?.removeFromSuperview()
             let frame = ItemFrameView(item: item)
-            frame.onChange = { [weak self] new, isEnd in self?.dragged(new, isEnd: isEnd) }
-            frame.onEdit = { [weak self] in self?.edit() }
             frame.menu = { [weak self] in self?.itemMenu() ?? [] }
             addSubview(frame)
             itemFrame = frame
         }
         itemFrame?.tintColor = accent
-        itemFrame?.show(item, page: pageSize, scale: scale)
+        itemFrame?.show(hands?.shownItem.flatMap { $0.id == item.id ? $0 : nil } ?? item, scale: scale)
         if opensMenu {
             opensMenu = false
-            itemFrame?.layoutIfNeeded()
-            itemFrame?.showMenu()
+            showItemMenu()
         }
     }
 
-    private func dragged(_ new: PageItem, isEnd: Bool) {
-        isDragging = !isEnd
-        items[new.id]?.show(new, on: look.tint, scale: scale)
-        itemFrame?.show(new, page: pageSize, scale: scale)
-        if isEnd { model.change(new) }
+    // MARK: In the hand
+
+    /// The screen, for how large a thing looks on it.
+    var screen: CGSize { window?.bounds.size ?? bounds.size }
+
+    /// Whether a finger means something. The hand that lies on the paper to
+    /// write does not.
+    var handIsFree: Bool {
+        !isWriting && model.map?.pen.isResting != false && Date.now.timeIntervalSince(lastPen) > 0.5 && !(canvas.tool is PKLassoTool && model.tools.allowsFinger)
+    }
+
+    func isTyping(at touch: UITouch) -> Bool { textView.map { touch.view?.isDescendant(of: $0) == true } ?? false }
+
+    /// At once, and not only when the model has told everyone.
+    func frame(_ item: PageItem) {
+        opensMenu = false
+        frameItem(item, accent: tintColor)
+        itemFrame?.hideMenu()
+    }
+
+    func showItemMenu() {
+        itemFrame?.layoutIfNeeded()
+        itemFrame?.showMenu()
+    }
+
+    /// A move or a new size of the whole thing needs no new picture.
+    func show(held item: PageItem, from old: PageItem, isDrawnAgain: Bool) {
+        guard let view = items[item.id] else { return }
+        if isDrawnAgain {
+            view.transform = .identity
+            view.show(item, on: look.tint, scale: scale)
+        } else {
+            carry(view, by: item.way(from: old))
+        }
+        itemFrame?.show(item, scale: scale)
+    }
+
+    func letGo(_ id: UUID, _ item: PageItem) {
+        items[id]?.transform = .identity
+        items[id]?.show(item, on: look.tint, scale: scale)
+        if itemFrame?.item.id == id { itemFrame?.show(item, scale: scale) }
+    }
+
+    /// The ink that goes along becomes a picture, so that it follows the finger
+    /// as fast as the thing itself.
+    func pickUp(_ load: ItemLoad, boxes: Set<UUID> = []) {
+        putDown()
+        let strokes = canvas.drawing.strokes, isFramed = framed.map { rect in boxes.contains { model.map?.plan.rects[$0]?.intersects(rect) == true } } ?? false
+        var picture: UIImageView?
+        if !load.ink.isEmpty, load.ink.allSatisfy(strokes.indices.contains), !isWriting {
+            let ink = PKDrawing(strokes: load.ink.sorted().map { strokes[$0] }), rect = ink.bounds.insetBy(dx: -4, dy: -4), shown = onScreen(rect)
+            let pixels = min(max(traitCollection.displayScale, 1), (Self.largestMelt * 2 / max(shown.width * shown.height, 1)).squareRoot())
+            let view = UIImageView(image: ink.picture(of: rect, scale: scale * pixels, isDark: look.tint.isDark))
+            view.frame = shown
+            view.isUserInteractionEnabled = false
+            insertSubview(view, aboveSubview: canvas)
+            picture = view
+            isLoading = true
+            canvas.drawing = PKDrawing(strokes: strokes.enumerated().filter { !load.ink.contains($0.offset) }.map(\.element))
+            isLoading = false
+        }
+        carried = Carried(ink: picture, items: load.items.compactMap { items[$0] }, isFramed: isFramed)
+    }
+
+    /// - Parameter way: on the paper, from where the thing was.
+    func carry(_ way: CGAffineTransform) {
+        guard let carried else { return }
+        for view in carried.items { carry(view, by: way) }
+        if let ink = carried.ink { carry(ink, by: way) }
+        if carried.isFramed { carry(outline, by: way) }
+    }
+
+    private func carry(_ view: UIView, by way: CGAffineTransform) {
+        guard scale > 0 else { return }
+        let old = view.center, new = CGPoint(x: old.x / scale, y: old.y / scale).applying(way)
+        view.transform = CGAffineTransform(scaleX: way.a, y: way.a)
+            .concatenating(CGAffineTransform(translationX: new.x * scale - old.x, y: new.y * scale - old.y))
+    }
+
+    /// Everything is where the model has it now.
+    func putDown() {
+        guard let carried else { return }
+        self.carried = nil
+        for view in carried.items { view.transform = .identity }
+        layoutItems()
+        outline.transform = .identity
+        layoutOutline()
+        guard let ink = carried.ink else { return }
+        ink.removeFromSuperview()
+        let drawing = model.drawing(for: key)
+        if canvas.drawing != drawing { show(ink: drawing) }
+    }
+
+    func hideOutline() { outline.isHidden = true }
+
+    /// The pencil comes close: from here on it writes, also over a field that
+    /// someone types in.
+    @objc private func hovers(_ gesture: UIHoverGestureRecognizer) {
+        let isNear = gesture.state == .began || gesture.state == .changed
+        // The pointer of a mouse has no height above the paper.
+        guard isNear ? gesture.zOffset > 0 : true else { return }
+        if isNear { lastPen = .now }
+        guard textView != nil || mapView?.typingFrame != nil else { return }
+        passing?.cancel()
+        textView?.letsPass = true
+        mapView?.letsPass = true
+        // It is on the paper now, or it went away.
+        passing = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.6))
+            guard !Task.isCancelled else { return }
+            self?.textView?.letsPass = false
+            self?.mapView?.letsPass = false
+        }
     }
 
     private func typeIn(_ item: PageItem?, accent: UIColor) {
@@ -513,6 +651,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             let view = ItemTextView(text, look: paper, cursor: model.typing?.start)
             if let note = item.noteTint { view.backgroundColor = note.color }
             view.onChange = { [weak self] in self?.model.typed($0) }
+            view.onPen = { [weak self] in self?.model.endTyping() }
             view.onEnd = { [weak self, weak view] in
                 if let view, self?.textView === view { self?.model.endTyping() }
             }
@@ -564,16 +703,14 @@ final class PageView: UIView, PKCanvasViewDelegate {
             return
         }
         model.endTyping()
-        let item = item(at: gesture.location(in: self))
-        model.chosenItem = item?.id
-        guard item != nil else {
+        guard let item = item(at: gesture.location(in: self)) else {
+            model.chosenItem = nil
             if let word = word(at: gesture.location(in: self)) {
                 onWord?(word)
             } else if let highlight = highlight(at: gesture.location(in: self)) { onPiece?(model.piece(of: highlight)) }
             return
         }
-        opensMenu = true
-        model.tools.activate(canvas)
+        choose(item)
     }
 
     private func edit() {
@@ -647,8 +784,13 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     /// Frames a formula or a search result.
     func highlight(_ rect: CGRect?) {
-        outline.isHidden = rect == nil
-        guard let rect else { return }
+        framed = rect
+        layoutOutline()
+    }
+
+    private func layoutOutline() {
+        outline.isHidden = framed == nil
+        guard let rect = framed else { return }
         outline.frame = CGRect(
             x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale
         ).insetBy(dx: -5, dy: -5)
@@ -662,7 +804,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
         model.chosenItem = nil
         model.tools.began(on: canvas)
         model.map?.pen.touched()
-        mapView?.penCameDown()
+        lastPen = .now
+        hands?.penCameDown()
         stroke?.cancel()
         stroke = Task { [weak self] in
             repeat { try? await Task.sleep(for: .milliseconds(500)) } while !Task.isCancelled && self?.isWriting == true
@@ -680,10 +823,28 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private func wrote() {
         model.tools.ended()
         model.map?.pen.touched()
+        lastPen = .now
         model.contentChanged(on: number)
         // On a map its boxes turn into type instead.
         if model.map == nil { model.liveType?.wrote(on: number) }
         onWritingEnd?()
+    }
+
+    /// The eraser. Its paper takes away the ink, and only that.
+    private func rub(_ rubber: Rubber?, isEnd: Bool) {
+        if inkBefore == nil, rubber != nil { inkBefore = model.drawing(for: key) }
+        guard isEnd else { return }
+        guard let rubber, let before = inkBefore else {
+            inkBefore = nil
+            return
+        }
+        inkBefore = nil
+        Task { [weak self] in
+            // First the paper has to be done with it.
+            repeat { try? await Task.sleep(for: .milliseconds(90)) } while self?.isWriting == true
+            guard let self else { return }
+            model.rubOut(rubber, on: number, tookInk: model.drawing(for: key) != before)
+        }
     }
 
     /// On a map its own pen finds out what a line was meant to do.
@@ -694,7 +855,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
-        guard !isLoading else { return }
+        // Ink that a finger carries is not on the canvas, but it is not gone.
+        guard !isLoading, carried?.ink == nil else { return }
         if before != nil { showLateInk() }
         model.record(canvasView.drawing, for: key)
         model.map?.pen.inkChanged()
@@ -706,7 +868,7 @@ extension PageView: UIGestureRecognizerDelegate {
     /// Only where there is something to choose, or to leave.
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if touch.view is UIControl { return false }
-        for own in [itemFrame, textView] where own != nil && touch.view?.isDescendant(of: own ?? self) == true { return false }
+        if isTyping(at: touch) { return false }
         let place = touch.location(in: self), item = item(at: place)
         if gesture === press {
             // A finger that draws, the lasso and a pencil have their own use
@@ -734,8 +896,9 @@ extension PageView: UIGestureRecognizerDelegate {
     }
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        // The page must not scroll while a finger selects words.
-        !(gesture === press && other is UIPanGestureRecognizer)
+        // The page must not scroll while a finger selects words, and a thing in
+        // the hand is not tapped too.
+        !(gesture === press && other is UIPanGestureRecognizer) && !(other is GripRecognizer)
     }
 }
 

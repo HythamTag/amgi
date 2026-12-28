@@ -55,7 +55,8 @@ struct MapBoxInk: Equatable {
                 sorted.name.append(number)
             } else if hasName, middle.y < bar, let nameEnd, line.minX > nameEnd - 6 {
                 sorted.name.append(number)
-            } else if let beside, beside.insetBy(dx: 0, dy: -8).contains(middle), line.minX > beside.minX - 6 {
+            } else if let beside, middle.y > beside.minY - 8, middle.y < beside.maxY + 8, line.minX > beside.minX - 6 {
+                // Also over the edge of the box, when that line was full.
                 sorted.beside.append(number)
             } else if (isOnlyName && !hasName) || middle.y >= max(end, bar) - 6 {
                 sorted.content.append(number)

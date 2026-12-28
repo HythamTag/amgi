@@ -76,7 +76,8 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .map: [
             L("In a folder, tap Add and then New Map."),
             L("Write anywhere, or draw a box first. A line out of a box makes the next one."),
-            L("Tap a box with a finger to change it, and hold it to move it. A loop around boxes chooses them."),
+            L("Tap a box with a finger to change it, and hold it to move it. Two fingers make it larger or smaller."),
+            L("A loop around several boxes chooses all of them."),
         ]
         case .pen: [
             L("Scribble over a word, a line or a box, and it is gone."),

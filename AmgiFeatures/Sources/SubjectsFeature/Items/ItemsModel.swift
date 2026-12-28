@@ -51,7 +51,7 @@ extension DocumentModel {
 
     /// Words at the end of a page move up, and a page that is too short for
     /// them becomes longer.
-    private func placed(_ item: PageItem) -> PageItem {
+    func placed(_ item: PageItem) -> PageItem {
         var new = item.fitted()
         if new.text != nil {
             let missing = new.rect.height + 60 - size(of: new.page).height
@@ -76,9 +76,11 @@ extension DocumentModel {
         add(.text(TypedText(lines: [.init()])), size: CGSize(width: width, height: 50), at: spot, typing: true)
     }
 
+    /// Ready to write on with the pen. Another tap, and someone types on it.
+    /// Without a pencil the keyboard comes at once.
     func addNote(at spot: PageSpot? = nil) {
         let side = PageItem.noteSide
-        add(.note(TypedText(lines: [.init()])), size: CGSize(width: side, height: side), at: spot ?? middleSpot, typing: true)
+        add(.note(TypedText(lines: [.init()])), size: CGSize(width: side, height: side), at: spot ?? middleSpot, typing: tools.allowsFinger)
     }
 
     func addFormula(_ tex: String, picture: FormulaPicture, at spot: PageSpot) throws {
@@ -128,10 +130,12 @@ extension DocumentModel {
         guard page != .zero else { return }
         var rect = PageItem.rect(for: size, around: spot.point, on: page)
         // Not exactly on top of the last one.
-        let taken = Set(items(on: spot.page).map { Spot($0.rect.origin) })
-        while taken.contains(Spot(rect.origin)), rect.maxX + 24 < page.width, rect.maxY + 24 < page.height {
+        let taken = Set(items(on: spot.page).map { Corner($0.rect.origin) })
+        while taken.contains(Corner(rect.origin)), rect.maxX + 24 < page.width, rect.maxY + 24 < page.height {
             rect = rect.offsetBy(dx: 24, dy: 24)
         }
+        // A map has room everywhere, and a new thing covers no box.
+        if let map { rect = Self.free(rect, among: Array(map.plan.rects.values) + items(on: spot.page).map(\.shownRect), on: page) }
         let item = placed(PageItem(page: spot.page, rect: rect, content: content, colour: colour))
         // Empty words are nothing yet: they can be undone once they are typed.
         if typing {
@@ -143,7 +147,7 @@ extension DocumentModel {
         }
     }
 
-    private struct Spot: Hashable {
+    private struct Corner: Hashable {
         var x: Int, y: Int
         init(_ point: CGPoint) { x = Int(point.x.rounded()); y = Int(point.y.rounded()) }
     }
@@ -151,7 +155,7 @@ extension DocumentModel {
     // MARK: Changes
 
     /// All changes end here, so that each one can be undone.
-    private func setItems(_ new: [PageItem], on key: InkKey) {
+    func setItems(_ new: [PageItem], on key: InkKey) {
         guard let page = (0..<pageCount).first(where: { self.key(of: $0) == key }) else { return }
         let old = items(on: page)
         guard new != old else { return }
@@ -179,8 +183,14 @@ extension DocumentModel {
         setItems(items(on: item.page).map { $0.id == item.id ? item : $0 }, on: key(of: item.page))
     }
 
+    /// With the ink on a sticky note or a picture. Nobody could tell later
+    /// what it was about.
     func delete(_ item: PageItem) {
-        setItems(items(on: item.page).filter { $0.id != item.id }, on: key(of: item.page))
+        let load = item.isPaper ? load(on: item) : ItemLoad(), key = key(of: item.page)
+        let left = items(on: item.page).filter { $0.id != item.id && !load.items.contains($0.id) }
+        guard !load.ink.isEmpty else { return setItems(left, on: key) }
+        let ink = drawing(for: key).strokes.enumerated().filter { !load.ink.contains($0.offset) }.map(\.element)
+        set(PKDrawing(strokes: ink), items: left, on: key)
     }
 
     func duplicate(_ item: PageItem) {

@@ -75,6 +75,7 @@ extension DocumentModel {
     /// - Parameter goes: not when the place is in sight already.
     func setFound(_ new: FoundWords?, goes: Bool = true) {
         found = new
+        if new == nil { stopPointing() }
         map?.found = new.map { Set($0.hits.compactMap(\.box)) }.flatMap { $0.isEmpty ? nil : $0 }
         guard goes, let hit = new?.hit else { return }
         go(to: hit.page, rect: hit.rect, box: hit.box, derivation: hit.derivation)

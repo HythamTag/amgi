@@ -10,10 +10,11 @@ import UIKit
 /// A PencilKit canvas with its own undo history. With the one of the window,
 /// "Undo" could change a page that is no longer on screen.
 final class PaperCanvasView: PKCanvasView, TakesPenWishes {
-    private let history = UndoManager()
+    private let history = PenHistory()
     var onWindowChange: (() -> Void)?
     var onWish: ((PenWish) -> Bool)?
     var onTrail: (([CGPoint]?) -> Void)?
+    var onErase: ((_ rubber: Rubber?, _ isEnd: Bool) -> Void)?
 
     override var undoManager: UndoManager? { history }
 

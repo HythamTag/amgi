@@ -34,7 +34,10 @@ class TourCase: XCTestCase {
         // The other half of the plan.
         if place == "Progress" {
             openPlace("Plan")
-            tap(app.segmentedControls["page.part"].firstMatch.buttons["Progress"].firstMatch)
+            let part = app.segmentedControls["page.part"].firstMatch.buttons["Progress"].firstMatch
+            // A page of it is still open: the same button leads to its beginning.
+            if !part.waitForExistence(timeout: 3) { openPlace("Plan") }
+            tap(part)
             return
         }
         // They are in one place.
