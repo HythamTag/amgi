@@ -617,7 +617,7 @@ final class MapPenModel {
         box.staysWritten = nil
         let marks = Set(used.map(Mark.init))
         turned.formUnion(marks)
-        map.change(ink: Self.without(marks)) { $0.change(id) { $0 = box } }
+        map.turn(used, left: Self.without(marks)) { $0.change(id) { $0 = box } }
         tails[id] = box.parts.last.flatMap { part in made.last.map { Tail(part: part.id, isFull: $0.isFull(in: job.room)) } }
     }
 

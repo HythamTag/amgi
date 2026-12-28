@@ -255,6 +255,7 @@ extension DocumentModel {
         // It may have moved up at the end of the page.
         if item.writing != nil { item.writing?.origin = item.rect.origin }
         set(ink, items: items(on: page) + [item], on: key)
+        if !keeps { melt?(key, PKDrawing(strokes: strokes)) }
         if isChosen { chosenItem = item.id }
         return item.id
     }
@@ -275,6 +276,7 @@ extension DocumentModel {
         new = placed(new)
         new.writing = PageItem.Writing(file: file, origin: new.rect.origin)
         set(PKDrawing(strokes: ink.strokes.filter { !gone.contains($0.mark) }), items: items(on: old.page).map { $0.id == new.id ? new : $0 }, on: key)
+        melt?(key, PKDrawing(strokes: strokes))
         return new.id
     }
 

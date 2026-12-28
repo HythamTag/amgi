@@ -130,6 +130,17 @@ final class MapModel {
     /// What was written on the paper of the map.
     var ink: [PKStroke] { model.drawing(for: key).strokes }
 
+    /// Writing that becomes type in the boxes.
+    func turn(_ strokes: [PKStroke], left: @escaping ([PKStroke]) -> [PKStroke], _ change: (inout MindMap) -> Void) {
+        let before = added
+        self.change(ink: left, change)
+        let now = added, move = CGAffineTransform(translationX: now.width - before.width, y: now.height - before.height)
+        model.melt?(key, PKDrawing(strokes: strokes).transformed(using: move))
+    }
+
+    /// How far the paper grew to the left and up, and everything on it moved.
+    private var added: CGSize { model.index.notebook?.pages.first?.added ?? .zero }
+
     /// Returns whether there was something to change.
     @discardableResult
     private func apply(
@@ -169,7 +180,7 @@ final class MapModel {
 
     private func set(_ new: State) {
         draw(new.map)
-        let old = model.index.notebook?.pages.first?.added ?? .zero, now = new.page.added ?? .zero
+        let old = added, now = new.page.added ?? .zero
         let move = CGSize(width: now.width - old.width, height: now.height - old.height)
         model.changePages { index in
             index.map = new.map

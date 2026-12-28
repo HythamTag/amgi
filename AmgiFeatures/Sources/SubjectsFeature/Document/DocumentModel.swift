@@ -89,9 +89,9 @@ final class DocumentModel: Identifiable {
     /// button takes back.
     @ObservationIgnored var middle: (() -> PageSpot?)?
     @ObservationIgnored var history: ((InkKey) -> UndoManager?)?
-    /// Only while lines turn into type by themselves.
     /// Writing that can be one of the formulas on the cards.
     @ObservationIgnored let questions = FormulaQuestions()
+    /// Only while lines turn into type by themselves.
     private(set) var liveType: LiveType?
 
     func setLiveType(_ isOn: Bool) {
@@ -101,6 +101,8 @@ final class DocumentModel: Identifiable {
 
     /// Shows ink that did not come from the pen.
     @ObservationIgnored var showInk: ((InkKey, PKDrawing) -> Void)?
+    /// Ink that is type from now on, where it lay.
+    @ObservationIgnored var melt: ((InkKey, PKDrawing) -> Void)?
     @ObservationIgnored var zoomBoard: ((BoardZoom) -> Void)?
     @ObservationIgnored var undoTyping: ((_ isRedo: Bool) -> Void)?
 

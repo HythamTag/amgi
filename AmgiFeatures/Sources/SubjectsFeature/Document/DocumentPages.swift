@@ -122,6 +122,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         model.middle = { [weak self] in self?.middle }
         model.history = { [weak self] in self?.history(of: $0) }
         model.showInk = { [weak self] key, ink in self?.pages.values.first { $0.key == key }?.show(ink: ink) }
+        model.melt = { [weak self] key, ink in self?.pages.values.first { $0.key == key }?.melt(ink) }
         model.zoomBoard = { [weak self] in self?.zoomBoard($0) }
         apply(content)
     }

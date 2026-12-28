@@ -391,6 +391,36 @@ struct ItemTests {
         #expect((back.renderBounds.midY - 515).magnitude < 3)
     }
 
+    /// The ink fades away below the pen, and nothing of it stays behind.
+    @Test func writingFadesIntoType() async throws {
+        let model = try notebook(), key = model.key(of: 0)
+        let word = line(from: CGPoint(x: 200, y: 200), to: CGPoint(x: 400, y: 230))
+        model.record(PKDrawing(strokes: [word]), for: key)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene), page = PageView(number: 0, model: model)
+        window.isHidden = false
+        window.addSubview(page)
+        defer { window.isHidden = true }
+        page.place(in: CGRect(x: 0, y: 0, width: 1000, height: 1400), slide: CGSize(width: 1000, height: 1400), scale: 0.5)
+        page.melt(PKDrawing())
+        #expect(page.melting.isEmpty)
+        model.melt = { page.melt($1) }
+        try model.turnIntoType(TypedText(plain: "Hello"), strokes: [word], colour: .blue, on: 0, keeps: false)
+        let ink = try #require(page.melting.first)
+        #expect(page.melting.count == 1)
+        #expect((ink.frame.midX - 150).magnitude < 3 && (ink.frame.midY - 107.5).magnitude < 3, "\(ink.frame)")
+        #expect(!ink.isUserInteractionEnabled)
+        let above = try #require(page.subviews.firstIndex(of: page.canvas)), below = try #require(page.subviews.firstIndex(of: ink))
+        #expect(below < above)
+        for _ in 0..<40 where !page.melting.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(page.melting.isEmpty && ink.superview == nil)
+        // Writing that stays has nothing to fade.
+        let other = line(from: CGPoint(x: 200, y: 600), to: CGPoint(x: 400, y: 630))
+        model.record(PKDrawing(strokes: [other]), for: key)
+        try model.turnIntoType(TypedText(plain: "Hello"), strokes: [other], colour: .blue, on: 0, keeps: true)
+        #expect(page.melting.isEmpty)
+    }
+
     @Test func bothCanStay() throws {
         let model = try notebook()
         let word = line(from: CGPoint(x: 100, y: 200), to: CGPoint(x: 300, y: 230))

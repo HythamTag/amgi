@@ -22,6 +22,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private var stroke: Task<Void, Never>?
     /// What was on the paper when other ink came during a line.
     private var before: PKDrawing?
+    /// Ink that is on its way out.
+    private(set) var melting: Set<UIImageView> = []
+    /// More would take too long to draw, and nobody would look at all of it.
+    private static let largestMelt: CGFloat = 1_500_000
     var onWritingEnd: (() -> Void)?
     var onOpen: ((Derivation) -> Void)?
     /// Words that were selected, or a colour that was tapped.
@@ -175,6 +179,24 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// drawn would end it, so it waits for the end of the line.
     func show(ink: PKDrawing) {
         if isWriting { before = canvas.drawing } else { canvas.drawing = ink }
+    }
+
+    /// Ink that became type fades while the type comes, below the pen: a
+    /// change in one step would look like something got lost.
+    func melt(_ ink: PKDrawing) {
+        let rect = ink.bounds.insetBy(dx: -4, dy: -4), shown = onScreen(rect)
+        guard window != nil, !ink.strokes.isEmpty, shown.width * shown.height < Self.largestMelt else { return }
+        let view = UIImageView(image: ink.picture(of: rect, scale: scale * max(traitCollection.displayScale, 1), isDark: look.tint.isDark))
+        view.frame = shown
+        view.isUserInteractionEnabled = false
+        insertSubview(view, belowSubview: canvas)
+        melting.insert(view)
+        UIView.animate(withDuration: 0.35, delay: 0, options: .allowUserInteraction) {
+            view.alpha = 0
+        } completion: { [weak self] _ in
+            view.removeFromSuperview()
+            self?.melting.remove(view)
+        }
     }
 
     /// The new ink together with the line that was drawn meanwhile.
@@ -404,12 +426,16 @@ final class PageView: UIView, PKCanvasViewDelegate {
             items[id] = nil
         }
         for item in list {
-            let view = items[item.id] ?? PageItemView(item: item, folder: model.folder.url)
+            let isNew = items[item.id] == nil, view = items[item.id] ?? PageItemView(item: item, folder: model.folder.url)
             items[item.id] = view
             // In the order of the list, below the ink.
             insertSubview(view, belowSubview: canvas)
             if itemFrame?.item.id != item.id || !isDragging { view.show(item, on: look.tint, scale: scale) }
             view.isHidden = item.id == typing?.item || isFar(view)
+            if isNew, item.writing != nil, !melting.isEmpty {
+                view.alpha = 0
+                UIView.animate(withDuration: 0.3, delay: 0, options: .allowUserInteraction) { view.alpha = 1 }
+            }
         }
         frameItem(list.first { $0.id == chosen }, accent: accent)
         typeIn(list.first { $0.id == typing?.item }, accent: accent)
