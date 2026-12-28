@@ -643,12 +643,14 @@ final class ScreenTourUITests: TourCase {
         shot("password-3-open", settle: 2)
         for (name, label) in [("warm", "Warm"), ("night", "Night")] {
             tap(app.buttons["subjects.document.menu"].firstMatch)
+            tap(app.buttons["document.look"].firstMatch)
             tap(app.buttons["Slide Colour"].firstMatch)
             if name == "warm" { shot("colour-1-menu") }
             tap(app.buttons[label].firstMatch)
             shot("colour-2-\(name)", settle: 2)
         }
         tap(app.buttons["subjects.document.menu"].firstMatch)
+        tap(app.buttons["document.look"].firstMatch)
         tap(app.buttons["Slide Colour"].firstMatch)
         tap(app.buttons["White"].firstMatch)
         tapFront("Close")
