@@ -62,12 +62,10 @@ struct WelcomeBack: View {
                     .amgiFont(.body)
                     .foregroundStyle(palette.textSecondary)
             }
-            HStack(spacing: AmgiSpacing.sm) {
-                Button(L("Catch Up Slowly…")) { choosesDays = true }
-                    .buttonStyle(.amgiProminent)
-                    .accessibilityIdentifier("home.catchUp")
-                Button(L("Keep All for Today")) { answered = today }
-                    .buttonStyle(.bordered)
+            // One below the other on a phone, instead of names in two lines.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: AmgiSpacing.sm) { answers }
+                VStack(alignment: .leading, spacing: AmgiSpacing.sm) { answers }
             }
             .buttonBorderShape(.capsule)
         }
@@ -76,6 +74,13 @@ struct WelcomeBack: View {
         .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.hero))
     }
 
+    @ViewBuilder private var answers: some View {
+        Button { choosesDays = true } label: { Text("Catch Up Slowly…", bundle: .module).lineLimit(1) }
+            .buttonStyle(.amgiProminent)
+            .accessibilityIdentifier("home.catchUp")
+        Button { answered = today } label: { Text("Keep All for Today", bundle: .module).lineLimit(1) }
+            .buttonStyle(.bordered)
+    }
 }
 
 private struct CatchUpSheet: View {
