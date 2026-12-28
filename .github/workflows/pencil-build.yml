@@ -25,7 +25,8 @@ defaults:
 jobs:
   app:
     if: "!contains(github.event.head_commit.message, '[tests only]')"
-    runs-on: macos-26
+    # The other branch tries the newest Xcode.
+    runs-on: ${{ github.ref_name == 'feature/pencil-next' && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 90
     outputs: &mac-outputs
       mac: ${{ steps.mac.outputs.there }}
@@ -36,6 +37,7 @@ jobs:
         run: echo "there=yes" >> "$GITHUB_OUTPUT"
 
       - name: Select Xcode 26.3
+        if: github.ref_name != 'feature/pencil-next'
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
         with:
           xcode-version: '26.3'
@@ -179,7 +181,7 @@ jobs:
     strategy: &older-mac
       fail-fast: false
       matrix:
-        mac: [macos-15]
+        mac: ${{ fromJSON(github.ref_name == 'feature/pencil-next' && '["xcode-27"]' || '["macos-15"]') }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 210
     outputs: *mac-outputs
@@ -195,6 +197,7 @@ jobs:
         run: echo "there=yes" >> "$GITHUB_OUTPUT"
 
       - name: Select Xcode 26.3
+        if: github.ref_name != 'feature/pencil-next'
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
         with:
           xcode-version: '26.3'

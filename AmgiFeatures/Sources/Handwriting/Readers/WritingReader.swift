@@ -53,10 +53,11 @@ package struct WritingReader: Sendable {
         for strokes in InkLines.split(strokes) {
             let words = (try? await WordReader.read(strokes, languages: settings.languages.codes, names: names)) ?? WordReader.Found()
             let parts = await RowPart.split(words, strokes: strokes, languages: settings.languages.codes)
-            lines += parts.enumerated().map { number, part in
-                ReadLine(
-                    strokes: part.strokes.map { strokes[$0] }, kind: part.kind, words: part.kind == .words ? part.words : "", isBeside: number > 0
-                )
+            for (number, part) in parts.enumerated() {
+                let own = part.strokes.map { strokes[$0] }
+                var text = part.kind == .words ? part.words : ""
+                if part.kind == .words, let better = await StrokeWords.read(own, languages: settings.languages.codes) { text = better }
+                lines.append(ReadLine(strokes: own, kind: part.kind, words: text, isBeside: number > 0))
             }
         }
         return lines
@@ -68,7 +69,12 @@ package struct WritingReader: Sendable {
         new.kind = kind
         switch kind {
         case .words where new.words.isEmpty:
-            new.words = try await WordReader.read(line.strokes, languages: settings.languages.codes, names: names).text
+            let codes = settings.languages.codes
+            if let words = await StrokeWords.read(line.strokes, languages: codes) {
+                new.words = words
+            } else {
+                new.words = try await WordReader.read(line.strokes, languages: codes, names: names).text
+            }
         case .formula where new.signs.isEmpty:
             try await readFormulas(in: [new]) { reading in new = reading.lines[0] }
         default: break
