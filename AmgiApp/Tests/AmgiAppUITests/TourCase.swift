@@ -22,7 +22,10 @@ class TourCase: XCTestCase {
             "-theme.appearance", appearance == .dark ? "dark" : "light",
         ] + extra
         app.launch()
-        XCTAssertTrue(app.buttons["home.quick"].firstMatch.waitForExistence(timeout: 30))
+        // On an iPhone the buttons for new things can be below the edge, and
+        // what is not in sight yet is not there.
+        let first = UIDevice.current.userInterfaceIdiom == .phone ? "home.settings" : "home.quick"
+        XCTAssertTrue(app.buttons[first].firstMatch.waitForExistence(timeout: 30))
     }
 
     /// The places are in the bar on iPhone and in the menu at the side on

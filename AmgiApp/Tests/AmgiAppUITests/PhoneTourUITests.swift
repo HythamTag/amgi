@@ -21,6 +21,7 @@ final class PhoneTourUITests: TourCase {
 
     func testFolderAndSlides() {
         launch(.portrait, .light)
+        app.swipeUp()
         let folder = app.descendants(matching: .any)["home.folder.Reinforcement Learning"].firstMatch
         tap(folder)
         shot("phone-5-folder", settle: 2)
