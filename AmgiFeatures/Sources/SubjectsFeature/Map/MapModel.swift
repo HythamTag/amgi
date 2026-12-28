@@ -71,6 +71,8 @@ final class MapModel {
     var fills: UUID?
     /// How well someone knows the cards of each box.
     private(set) var known: [UUID: MapCards] = [:]
+    /// Someone draws it again from memory.
+    var memory: MemoryMap?
     /// In a test: what is still covered.
     private(set) var test: MapTest?
 

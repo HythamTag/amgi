@@ -48,6 +48,7 @@ struct DocumentView: View {
     @State private var cardsPage: CardsPage?
     @State private var changesCover = false
     @State private var choosesSecond = false
+    @State private var solves = false
     @State private var pageSource: PageSource?
     /// The next picture comes on a page and does not become one.
     @State private var isForPicture = false
@@ -532,6 +533,13 @@ struct DocumentView: View {
             }
             .accessibilityIdentifier("subjects.lectureMap")
         }
+        if model.canBeSolved {
+            Button(L("Solve on Clean Pages…"), systemImage: "doc.badge.plus") {
+                finish()
+                solves = true
+            }
+            .accessibilityIdentifier("document.solve")
+        }
         Toggle(isOn: Binding(get: { model.draft != nil }, set: { _ in model.toggleDraft() })) {
             Label(L("Draft Paper"), systemImage: "note")
         }
@@ -699,6 +707,7 @@ struct DocumentView: View {
                     actions.perform { try model.openSecond(file) }
                 }
             }
+            .solves(model, isShown: $solves)
             .pageImporter($pageSource, isPicture: isForPicture) { picked in
                 // Pages from the bar above are for the first file, and while
                 // someone writes everything is for the one in front.

@@ -348,8 +348,10 @@ struct SubjectFiles: Sendable {
         let url = Self.freeURL(L("\(file.name) copy"), file.url.pathExtension, in: folder)
         try FileManager.default.copyItem(at: file.url, to: url)
         // What the first one was before does not belong to the new one.
-        let older = url.appending(path: WritingHistory.folderName, directoryHint: .isDirectory)
-        if FileManager.default.fileExists(atPath: older.path) { try FileManager.default.removeItem(at: older) }
+        for name in [WritingHistory.folderName, MemoryMap.folderName] {
+            let older = url.appending(path: name, directoryHint: .isDirectory)
+            if FileManager.default.fileExists(atPath: older.path) { try FileManager.default.removeItem(at: older) }
+        }
         // Links lead to the first one, and a lecture keeps the map it has.
         let written = WritingFolder(url: url)
         var index = written.loadNotebook()

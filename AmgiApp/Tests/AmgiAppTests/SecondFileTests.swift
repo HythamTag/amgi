@@ -54,6 +54,25 @@ final class SecondFileTests {
         #expect(model.secondFiles().all.map(\.id) == [slides.id])
     }
 
+    @Test func theSolutionOfASheetComesFirst() throws {
+        let sheet = try notebook("Sheet"), model = try open(sheet)
+        var contents = model.secondFiles()
+        #expect(model.fitting(in: contents).isEmpty)
+        // Only PDFs are sheets with solutions.
+        let folder = subject.url
+        let exam = SubjectFile(url: folder.appending(path: "Exam WS24.pdf"), folder: "")
+        let solution = SubjectFile(url: folder.appending(path: "Exam WS24 Solution.pdf"), folder: "")
+        let other = SubjectFile(url: folder.appending(path: "Exam SS24 Solution.pdf"), folder: "")
+        contents.documents = [other, solution]
+        let paper = DocumentModel(file: exam, folder: store.files.writing(on: exam, of: subject))
+        #expect(paper.fitting(in: contents).map(\.id) == [solution.id])
+        paper.changeIndex { $0.second = other.id }
+        #expect(paper.fitting(in: contents).map(\.id) == [solution.id, other.id])
+        contents.documents = [exam, other]
+        let answers = DocumentModel(file: solution, folder: store.files.writing(on: solution, of: subject))
+        #expect(answers.fitting(in: contents).map(\.id) == [exam.id])
+    }
+
     @Test func bothAreSavedWhenTheyClose() throws {
         let sheet = try notebook("Sheet"), slides = try notebook("Slides")
         let model = try open(sheet)

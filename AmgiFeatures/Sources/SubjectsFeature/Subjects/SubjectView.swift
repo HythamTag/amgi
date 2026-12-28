@@ -62,7 +62,7 @@ package struct SubjectView: View {
     /// The file chooser is for a new version of this one.
     @State private var replaced: SubjectFile?
     @State private var showsOldVersions = false
-    /// The sheet that someone wants to solve with a clock.
+    /// The sheet that someone wants to solve on clean pages.
     @State private var solved: SubjectFile?
     @State private var makesExam = false
     @State private var exam: ExamRun?
@@ -543,7 +543,7 @@ package struct SubjectView: View {
     @ViewBuilder
     private func items(of file: SubjectFile) -> some View {
         if !file.isNotebook {
-            Button(L("Solve With a Clock…"), systemImage: "stopwatch") { solved = file }
+            Button(L("Solve on Clean Pages…"), systemImage: "doc.badge.plus") { solved = file }
                 .accessibilityIdentifier("subjects.solve")
         }
         if !file.isNotebook, file.folder != SubjectFiles.oldVersionsFolder {

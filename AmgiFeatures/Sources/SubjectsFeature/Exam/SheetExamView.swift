@@ -132,8 +132,6 @@ private struct SheetExamWriting: View {
 /// The own sheet beside the solution. It can still be written on, to correct
 /// it with another colour.
 private struct SheetExamCheck: View {
-    private enum Side: Hashable { case mine, solution }
-
     let run: ExamRun
     let model: DocumentModel
     let files: SubjectFiles
@@ -142,11 +140,9 @@ private struct SheetExamCheck: View {
     @State private var solution: DocumentModel?
     /// Where the questions are in the solution.
     @State private var places: [String: Int] = [:]
-    @State private var side = Side.mine
     @State private var showsPoints = false
     @State private var choosesSolution = false
     @Environment(\.palette) private var palette
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         sides
@@ -176,41 +172,12 @@ private struct SheetExamCheck: View {
             .subjectError(Binding(get: { model.saveError ?? run.error }, set: { _ in (model.saveError, run.error) = (nil, nil) }))
     }
 
-    @ViewBuilder
     private var sides: some View {
-        if sizeClass == .compact {
-            VStack(spacing: 0) {
-                Picker(L("Show"), selection: $side) {
-                    Text("My Sheet", bundle: .module).tag(Side.mine)
-                    Text("Solution", bundle: .module).tag(Side.solution)
-                }
-                .pickerStyle(.segmented)
-                .padding(AmgiSpacing.md)
-                if side == .mine { SlidePages(model: model) } else { solutionSide }
-            }
-        } else {
-            GeometryReader { space in
-                let isWide = space.size.width > space.size.height
-                let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-                layout {
-                    part(L("My Sheet")) { SlidePages(model: model) }
-                    Divider()
-                    part(solution.map { L("Solution: \($0.file.name)") } ?? L("Solution")) { solutionSide }
-                }
-            }
+        BothSides(first: L("My Sheet"), second: L("Solution"), title: solution.map { L("Solution: \($0.file.name)") }) {
+            SlidePages(model: model)
+        } right: {
+            solutionSide
         }
-    }
-
-    private func part(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(spacing: 0) {
-            Text(title)
-                .amgiFont(.captionBold)
-                .foregroundStyle(palette.textSecondary)
-                .lineLimit(1)
-                .padding(.vertical, AmgiSpacing.sm)
-            content()
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder

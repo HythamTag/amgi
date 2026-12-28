@@ -174,12 +174,14 @@ struct SecondFilePanel: View {
     }
 }
 
-/// The files of the folder that can lie beside this one, the last one first.
+/// The files of the folder that can lie beside this one, with those that fit
+/// it first.
 struct SecondFilePicker: View {
     let model: DocumentModel
     let onChoose: (SubjectFile) -> Void
 
     @State private var contents: SubjectContents?
+    @State private var fitting: [SubjectFile] = []
     @State private var search = ""
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
@@ -187,7 +189,7 @@ struct SecondFilePicker: View {
     var body: some View {
         NavigationStack {
             List {
-                if search.isEmpty, let last { section(L("Last Time"), [last]) }
+                if search.isEmpty { section(L("Fits This File"), fitting) }
                 section(L("Slides and Sheets"), contents?.documents ?? [])
                 section(L("My Own"), contents?.notebooks ?? [])
             }
@@ -198,12 +200,11 @@ struct SecondFilePicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } } }
         }
-        .onAppear { contents = model.secondFiles() }
-    }
-
-    private var last: SubjectFile? {
-        guard model.second == nil, let id = model.index.second else { return nil }
-        return contents?.all.first { $0.id == id }
+        .onAppear {
+            let new = model.secondFiles()
+            fitting = model.fitting(in: new)
+            contents = new
+        }
     }
 
     @ViewBuilder

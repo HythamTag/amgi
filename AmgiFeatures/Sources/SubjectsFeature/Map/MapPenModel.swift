@@ -490,6 +490,17 @@ final class MapPenModel {
         turnAll()
     }
 
+    /// Everything becomes type now, whatever someone chose for while they
+    /// write, and this waits for it.
+    func readAll() async {
+        guard let map else { return }
+        active = nil
+        let paper = Paper(map)
+        for id in map.map.rows(all: true).map(\.box.id) where !paper.ink(in: id).isEmpty { turnIntoType(id) }
+        turnLoose()
+        await queue?.value
+    }
+
     func hasWriting(in id: UUID) -> Bool { map.map { !Paper($0).ink(in: id).isEmpty } ?? false }
 
     /// Also a box whose writing someone wanted to keep.

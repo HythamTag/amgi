@@ -80,6 +80,16 @@ extension DocumentModel {
         return contents
     }
 
+    /// What fits this one: the solution of a sheet, the sheet of a solution,
+    /// and what lay here the last time.
+    func fitting(in contents: SubjectContents) -> [SubjectFile] {
+        guard second == nil else { return [] }
+        let sheets = ExamSheets(contents.documents + [file])
+        let partner = sheets.solution(for: file) ?? contents.documents.first { sheets.solution(for: $0)?.id == file.id }
+        let last = contents.all.first { $0.id == index.second && $0.id != partner?.id }
+        return [partner, last].compactMap(\.self)
+    }
+
     func openSecond(_ file: SubjectFile) throws {
         guard let seconds, file.id != second?.file.id else { return }
         save()

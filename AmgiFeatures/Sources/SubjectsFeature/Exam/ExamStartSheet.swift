@@ -86,7 +86,7 @@ struct ExamStartSheet: View {
             }
             .pickerStyle(.navigationLink)
         } header: {
-            Text(tries.isEmpty ? L("Solve It With a Clock") : L("Once More"))
+            Text(tries.isEmpty ? L("On Clean Pages") : L("Once More"))
         } footer: {
             VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
                 if let outline { Text(ExamText.found(outline)) }

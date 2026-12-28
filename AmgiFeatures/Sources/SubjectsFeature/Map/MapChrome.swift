@@ -69,6 +69,12 @@ struct MapChrome: ViewModifier {
                 .sheet(item: Binding(get: { map.map.lines.first { $0.id == map.line } }, set: { if $0 == nil { map.line = nil } })) { line in
                     MapLineSheet(map: map, line: line)
                 }
+                .fullScreenCover(item: Binding(get: { map.memory }, set: { map.memory = $0 })) { memory in
+                    MemoryMapView(memory: memory) { test in
+                        map.memory = nil
+                        if let test { map.setTest(test) }
+                    }
+                }
                 .task(id: KnownKey(
                     generation: model.cards?.generation, cards: cards(of: map), about: map.map.about?.document,
                     inside: Dictionary(uniqueKeysWithValues: map.map.boxes.compactMap { box in box.inside.map { (box.id, $0) } })

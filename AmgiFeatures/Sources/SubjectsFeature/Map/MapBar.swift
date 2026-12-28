@@ -24,7 +24,7 @@ struct MapBar: View {
     var body: some View {
         Group {
             if map.test != nil {
-                MapTestBar(map: map, onTomorrow: onTomorrow)
+                MapTestBar(map: map, onDraw: drawFromMemory, onTomorrow: onTomorrow)
             } else if let question = map.question {
                 MapDropBar(map: map, question: question)
             } else {
@@ -47,6 +47,10 @@ struct MapBar: View {
             if map.chosen.count > 1 || map.isChoosing { several } else if let box = map.one { single(box) }
         }
         .padding(.horizontal, AmgiSpacing.md)
+    }
+
+    private func drawFromMemory() {
+        do { map.memory = try MemoryMap(of: model) } catch { model.saveError = error.localizedDescription }
     }
 
     // MARK: One box

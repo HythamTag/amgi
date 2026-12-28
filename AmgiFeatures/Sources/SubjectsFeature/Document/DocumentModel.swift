@@ -139,6 +139,8 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored private var ink: [InkKey: PKDrawing] = [:]
     @ObservationIgnored private var unsaved: Set<InkKey> = []
     @ObservationIgnored private var isIndexUnsaved = false
+    /// Its folder is gone, so nothing may be written there any more.
+    @ObservationIgnored private var isDropped = false
     @ObservationIgnored private var saving: Task<Void, Never>?
 
     init(
@@ -324,6 +326,7 @@ final class DocumentModel: Identifiable {
     func save() {
         saving?.cancel()
         saving = nil
+        guard !isDropped else { return }
         do {
             for key in unsaved {
                 let drawing = drawing(for: key)
@@ -338,6 +341,13 @@ final class DocumentModel: Identifiable {
         } catch {
             saveError = error.localizedDescription
         }
+    }
+
+    /// Everything that was written on it goes.
+    func drop() {
+        saving?.cancel()
+        isDropped = true
+        try? FileManager.default.removeItem(at: folder.url)
     }
 
     func changeIndex(_ change: (inout WritingIndex) -> Void) {

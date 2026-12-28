@@ -59,7 +59,8 @@ struct SelfTest: Identifiable, Hashable, Sendable {
     /// - Parameter isWritten: whether there are steps to compare with.
     static func all(in file: SubjectFile, _ index: WritingIndex, isWritten: (UUID) -> Bool) -> [SelfTest] {
         var kinds: [Kind] = []
-        let boxes = MapTest(of: index.map).asked.count
+        // One with only names can still be drawn from memory.
+        let boxes = max(MapTest(of: index.map).asked.count, index.map.map { MapComparison.asked(on: $0).count } ?? 0)
         // A map with one box asks nothing.
         if boxes > 1 { kinds.append(.map(boxes: boxes)) }
         if index.map == nil, let first = index.covers.map(\.page).min() { kinds.append(.covers(index.covers.count, page: first)) }
