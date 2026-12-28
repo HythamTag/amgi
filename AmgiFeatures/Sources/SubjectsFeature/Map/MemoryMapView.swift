@@ -86,6 +86,7 @@ private struct MemoryMapDrawing: View {
     private var pens: some View {
         PenBar(tools: model.tools, onUndo: model.undo, onRedo: model.redo, new: {
             Button(L("New Box"), systemImage: "plus.rectangle") { model.map?.addChild() }
+                .accessibilityIdentifier("map.new")
         }, more: {})
         .padding(.bottom, AmgiSpacing.sm)
         .transition(AmgiMotion.slide(from: .bottom))

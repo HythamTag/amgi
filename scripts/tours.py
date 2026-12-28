@@ -21,7 +21,7 @@ OTHER_WORK = {1: 530, 4: 300}
 SECONDS = {
     "testMapStress": 356, "testDetails": 339, "testPens": 224, "testAMenu": 204, "testPortrait": 180, "testCardsOfASlide": 177,
     "testMapPen": 167, "testStudyHelp": 167, "testExamDays": 162, "testLecturesToCome": 154, "testNotebook": 138, "testCardWithThePen": 138,
-    "testDark": 136, "testTiming": 133, "testMapBox": 132, "testAskAboutAPiece": 130, "testHowThingsWork": 126, "testThingsOnAPage": 125,
+    "testDark": 136, "testMapFromMemory": 130, "testTiming": 133, "testMapBox": 132, "testAskAboutAPiece": 130, "testHowThingsWork": 126, "testThingsOnAPage": 125,
     "testSearch": 85, "testMap": 84, "testTable": 82, "testMapWithoutAName": 79, "testStats": 76, "testCardExam": 74, "testSummary": 74,
     "testLinkOfAComputer": 66, "testGoal": 59, "testReminderAndSpace": 58, "testQuickNote": 50, "testTrash": 40,
 }

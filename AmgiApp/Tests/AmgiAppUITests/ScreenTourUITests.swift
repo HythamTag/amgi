@@ -486,6 +486,49 @@ final class ScreenTourUITests: TourCase {
         shot("map-6-back", settle: 2)
     }
 
+    /// Makes a map, draws two of its three boxes again on empty paper, and
+    /// compares.
+    func testMapFromMemory() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Map…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Value Functions\n")
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        let paper = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85))
+        for word in ["Bellman", "Advantage", "Discount"] {
+            newBox(word)
+            paper.tap()
+        }
+        tap(app.segmentedControls.buttons["Test"].firstMatch)
+        shot("memory-1-offer", settle: 2)
+        tap(app.buttons["map.test.draw"].firstMatch)
+        XCTAssertTrue(app.buttons["memory.compare"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.buttons["memory.compare"].firstMatch.isEnabled, "There is nothing to compare yet")
+        shot("memory-2-empty", settle: 2)
+        for word in ["Bellman", "Discount"] {
+            newBox(word)
+            paper.tap()
+        }
+        shot("memory-3-drawn", settle: 1)
+        tap(app.buttons["memory.compare"].firstMatch)
+        let result = app.staticTexts["memory.result"].firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 30))
+        XCTAssertTrue(result.label.hasPrefix("2 of 3"), result.label)
+        shot("memory-4-compared", settle: 2)
+        tap(app.buttons["memory.list"].firstMatch)
+        shot("memory-5-list", settle: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
+        tap(app.buttons["memory.done"].firstMatch)
+        shot("memory-6-keep", settle: 1)
+        tap(app.buttons["Don't Keep It"].firstMatch)
+        XCTAssertTrue(app.buttons["subjects.document.menu"].firstMatch.waitForExistence(timeout: 10))
+        shot("memory-7-back", settle: 1)
+    }
+
     /// From the "+" of the pens, with its name typed.
     private func newBox(_ name: String) {
         tap(app.buttons["notebook.add"].firstMatch)

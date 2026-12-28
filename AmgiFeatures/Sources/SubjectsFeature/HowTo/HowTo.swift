@@ -71,6 +71,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("Take the AI Pen, loop a piece and tap Cover for Testing."),
             L("Choose Test at the top of the page. The piece is hidden."),
             L("Say it to yourself, then tap the cover and look."),
+            L("On a map, Test can also give you empty paper: draw the map from memory and compare."),
         ]
         case .map: [
             L("In a folder, tap Add and then New Map."),
