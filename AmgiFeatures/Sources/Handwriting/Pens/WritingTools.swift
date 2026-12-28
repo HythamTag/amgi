@@ -47,8 +47,15 @@ package final class WritingTools {
         return self.down != nil
     }
 
+    /// Something is in a frame or in the hand. Writing does not become type
+    /// below the fingers.
+    package var isHeld: Bool { holder != nil }
+    /// Whose things they are. Without it nothing is held any more, so nothing
+    /// waits forever.
+    @ObservationIgnored package weak var holder: AnyObject?
+
     /// Nobody has written for a while, and the pencil is not on its way back.
-    package var isResting: Bool { !isWriting && rest.left(at: .now) == 0 }
+    package var isResting: Bool { !isWriting && !isHeld && rest.left(at: .now) == 0 }
 
     /// Comes back when the pen rests. Every new line starts the wait again.
     /// - Parameter share: of the wait. After a part of it the readers can
@@ -58,7 +65,7 @@ package final class WritingTools {
     package func rests(share: Double = 1) async -> Bool {
         while !Task.isCancelled {
             rest.wait = ReaderSettings.wait(defaults)
-            let left = isWriting ? 0.15 : rest.left(at: .now, share: share)
+            let left = isWriting || isHeld ? 0.15 : rest.left(at: .now, share: share)
             if left <= 0 { return true }
             try? await Task.sleep(for: .seconds(max(left, 0.03)))
         }

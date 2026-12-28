@@ -92,6 +92,25 @@ final class DocumentActions {
                     await model.picture(page: item.page, rect: item.rect)
                 }, for: item.page, rect: item.rect)
             }
+        case .paste(let spot):
+            perform { if try !model.paste(at: spot) { say(L("There is nothing to paste")) } }
+        case .type(let picked):
+            let maker = TypeMakerModel(strokes: model.strokes(of: picked), page: picked.page, isDark: false)
+            model.stopChoosing()
+            Task {
+                // A sheet can only come once the menu is gone.
+                try? await Task.sleep(for: .milliseconds(400))
+                typeMaker = maker
+            }
+        case .cardOf(let picked):
+            // Writing alone can be changed on the card. Everything else is a
+            // picture there.
+            let maker = if picked.items.isEmpty {
+                CardMakerModel(deckID: model.deckID, ink: PKDrawing(strokes: model.strokes(of: picked)))
+            } else {
+                CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: picked.page, rect: picked.rect) }
+            }
+            present(maker, for: picked.page, rect: picked.rect)
         case .source(let source): open(source)
         case .lectureMap(let source): open(source, asksForMap: true)
         }

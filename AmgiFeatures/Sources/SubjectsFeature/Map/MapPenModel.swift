@@ -1011,7 +1011,7 @@ final class MapPenModel {
     /// Paper that changes would drop the line under the pen, so it waits for a
     /// moment without one.
     private func penIsUp() async {
-        while !Task.isCancelled, model?.tools.isWriting == true || Date.now.timeIntervalSince(lastTouch) < Self.still {
+        while !Task.isCancelled, model?.tools.isWriting == true || model?.tools.isHeld == true || Date.now.timeIntervalSince(lastTouch) < Self.still {
             try? await Task.sleep(for: .milliseconds(60))
         }
     }

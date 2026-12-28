@@ -185,6 +185,7 @@ package struct PenBar<New: View, More: View>: View {
                 Toggle(isOn: Binding(get: { tools.allowsFinger }, set: { tools.setAllowsFinger($0) })) {
                     Label(L("Draw with Finger"), systemImage: "hand.draw")
                 }
+                .accessibilityIdentifier("pens.finger")
             }
             Section {
                 Button(L("Add a Pen…"), systemImage: "pencil.tip", action: addPen)

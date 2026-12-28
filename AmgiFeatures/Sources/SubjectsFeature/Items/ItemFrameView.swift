@@ -5,13 +5,16 @@
 
 import UIKit
 
-/// The frame around the chosen item, with a point at each corner, and its menu.
+/// The frame around the chosen item, or around several things, with a point at
+/// each corner, and its menu.
 /// It takes no touches: the pencil writes through it, and the fingers belong to
 /// `PageHands`.
 final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
     var menu: (() -> [UIMenuElement])?
 
-    private(set) var item: PageItem
+    /// `nil` around several things.
+    private(set) var item: PageItem?
+    private var rect = CGRect.zero
     private let border = UIView()
     private let handles = PageItem.Corner.allCases.map { (corner: $0, view: UIView()) }
     private lazy var menuInteraction = UIEditMenuInteraction(delegate: self)
@@ -19,7 +22,7 @@ final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
     static let handle: CGFloat = 14
     private static let reach: CGFloat = 22
 
-    init(item: PageItem) {
+    init(item: PageItem? = nil) {
         self.item = item
         super.init(frame: .zero)
         border.isUserInteractionEnabled = false
@@ -34,7 +37,7 @@ final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
             addSubview(handle.view)
         }
         addInteraction(menuInteraction)
-        accessibilityIdentifier = "subjects.item.frame"
+        accessibilityIdentifier = item == nil ? "subjects.picked.frame" : "subjects.item.frame"
         tintColorDidChange()
     }
 
@@ -49,10 +52,17 @@ final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
 
     func show(_ item: PageItem, scale: CGFloat) {
         self.item = item
-        frame = CGRect(
-            x: item.rect.minX * scale, y: item.rect.minY * scale, width: item.rect.width * scale, height: item.rect.height * scale
-        ).insetBy(dx: -Self.reach, dy: -Self.reach)
+        show(item.rect, scale: scale)
     }
+
+    func show(_ rect: CGRect, scale: CGFloat) {
+        self.rect = rect
+        frame = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+            .insetBy(dx: -Self.reach, dy: -Self.reach)
+    }
+
+    /// The page has another size on the screen.
+    func place(scale: CGFloat) { show(rect, scale: scale) }
 
     override func layoutSubviews() {
         super.layoutSubviews()

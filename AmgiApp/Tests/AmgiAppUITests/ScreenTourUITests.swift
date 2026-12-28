@@ -1489,7 +1489,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light)
         openSetting("howTo")
         shot("howto-1-all", settle: 3)
-        for topic in ["loop", "beside", "cover", "map", "type", "times", "exam", "search"] {
+        for topic in ["loop", "hands", "beside", "cover", "map", "type", "times", "exam", "search"] {
             let tile = app.buttons["howto.\(topic)"].firstMatch
             if !tile.isHittable { app.swipeUp() }
             tap(tile)
@@ -1537,6 +1537,52 @@ final class ScreenTourUITests: TourCase {
         tap(deck)
         XCTAssertTrue(app.descendants(matching: .any)["deck.study"].firstMatch.waitForExistence(timeout: 15))
         shot("search-8-deck-page", settle: 2)
+    }
+
+    /// Handwriting in the hand: one line, a box around two, and the lasso.
+    func testHands() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Notebook…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Hands\n")
+        let paper = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["pens.0"].firstMatch.waitForExistence(timeout: 10))
+        func place(_ x: Double, _ y: Double) -> XCUICoordinate { paper.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        for y in [0.2, 0.45] { place(0.3, y).press(forDuration: 0.05, thenDragTo: place(0.45, y + 0.02)) }
+        // From here on the finger holds things, and the pencil would write.
+        tap(app.buttons["pens.more"].firstMatch)
+        tap(app.descendants(matching: .any)["pens.finger"].firstMatch)
+        place(0.05, 0.6).tap()
+        shot("hands-1-written", settle: 2)
+        let frame = app.descendants(matching: .any)["subjects.picked.frame"].firstMatch
+        place(0.36, 0.21).press(forDuration: 0.6)
+        XCTAssertTrue(frame.waitForExistence(timeout: 5), "a held line gets a frame")
+        shot("hands-2-held", settle: 1)
+        place(0.05, 0.75).tap()
+        place(0.05, 0.75).tap()
+        XCTAssertTrue(frame.waitForNonExistence(timeout: 5))
+        place(0.36, 0.21).press(forDuration: 0.6, thenDragTo: place(0.6, 0.3))
+        XCTAssertTrue(frame.waitForExistence(timeout: 5))
+        shot("hands-3-moved", settle: 1)
+        frame.pinch(withScale: 1.6, velocity: 1)
+        shot("hands-4-larger", settle: 1)
+        tap(app.buttons["pens.undo"].firstMatch)
+        tap(app.buttons["pens.undo"].firstMatch)
+        shot("hands-5-undone", settle: 1)
+        place(0.2, 0.1).press(forDuration: 0.6, thenDragTo: place(0.6, 0.6))
+        XCTAssertTrue(frame.waitForExistence(timeout: 5), "a box from an empty spot takes both lines")
+        shot("hands-6-box", settle: 2)
+        place(0.05, 0.75).tap()
+        place(0.05, 0.75).tap()
+        // An empty spot that is only swiped scrolls the paper.
+        place(0.7, 0.6).press(forDuration: 0.02, thenDragTo: place(0.7, 0.3))
+        XCTAssertFalse(frame.exists)
+        shot("hands-7-scrolled", settle: 1)
     }
 
     /// The pens of the app: another one, another colour, the eraser, and the
@@ -1594,6 +1640,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["pens.lasso"].firstMatch)
         paper.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.1))
             .press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+        XCTAssertTrue(app.descendants(matching: .any)["subjects.picked.frame"].firstMatch.waitForExistence(timeout: 5))
         shot("pens-10-lasso", settle: 1)
         tap(app.buttons["subjects.loop"].firstMatch)
         shot("pens-11-ai", settle: 1)

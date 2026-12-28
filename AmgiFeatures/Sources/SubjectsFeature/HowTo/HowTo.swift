@@ -8,13 +8,14 @@ import Theme
 
 /// Something worth knowing, as a short moving picture with three steps.
 enum HowTo: String, CaseIterable, Identifiable, Hashable {
-    case loop, beside, cover, map, pen, type, times, exam, search
+    case loop, hands, beside, cover, map, pen, type, times, exam, search
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .loop: L("Loop a Piece")
+        case .hands: L("Move What You Wrote")
         case .beside: L("Space Beside the Slide")
         case .cover: L("Test Yourself on the Slide")
         case .map: L("Draw a Map")
@@ -29,6 +30,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
     var subtitle: String {
         switch self {
         case .loop: L("a card in five seconds")
+        case .hands: L("with one finger")
         case .beside: L("for a long derivation")
         case .cover: L("cover, guess, look")
         case .map: L("with the pencil alone")
@@ -43,6 +45,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .loop: "lasso"
+        case .hands: "hand.draw"
         case .beside: "square.and.pencil"
         case .cover: "eye.slash"
         case .map: NotebookKind.map.symbol
@@ -60,6 +63,11 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("Open a slide and tap the AI Pen."),
             L("Draw around a formula, a sentence or a picture."),
             L("Tap New Card. The piece is the question, you write the answer."),
+        ]
+        case .hands: [
+            L("Hold a word or a formula with a finger. It lifts: move it, or make it larger at a corner or with two fingers."),
+            L("Hold an empty spot and drag. The box chooses everything it touches, and a tap adds one more thing."),
+            L("With the lasso you draw around it yourself. Undo takes the whole change back."),
         ]
         case .beside: [
             L("Take the AI Pen, loop the formula and tap Write Beside It."),

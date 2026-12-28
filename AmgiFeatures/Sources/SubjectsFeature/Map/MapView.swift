@@ -561,6 +561,8 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
 
     /// Whether a tap says something here: on a box, or on the paper to leave
     /// what was chosen.
+    func hasBox(at place: CGPoint) -> Bool { box(at: place) != nil }
+
     func wantsTap(at place: CGPoint) -> Bool {
         guard shown?.isFixed == false else { return false }
         return box(at: place) != nil || map.naming != nil || map.connecting != nil || !map.chosen.isEmpty

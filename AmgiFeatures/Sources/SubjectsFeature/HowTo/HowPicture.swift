@@ -41,6 +41,7 @@ private extension HowTo {
     var still: Double {
         switch self {
         case .loop: 0.5
+        case .hands: 0.62
         case .cover: 0.4
         case .type: 0.45
         case .pen: 0.4
@@ -60,6 +61,7 @@ private struct HowScene {
     func draw(_ topic: HowTo, in context: GraphicsContext) {
         switch topic {
         case .loop: loop(context)
+        case .hands: hands(context)
         case .beside: beside(context)
         case .cover: cover(context)
         case .map: map(context)
@@ -137,6 +139,25 @@ private struct HowScene {
         text("v(s) = E[ G | s ]", at: CGPoint(x: rect.midX, y: rect.minY + 20), size: 10, palette.textPrimary, card, letters: .book)
         card.fill(Path(CGRect(x: rect.minX + 10, y: rect.midY - 6, width: rect.width - 20, height: 1)), with: .color(palette.border))
         handwriting("expected return", at: CGPoint(x: rect.minX + 10, y: rect.midY + 14), size: 12, part(0.75, 1) * 0.5, ink, card)
+    }
+
+    private func hands(_ context: GraphicsContext) {
+        box(CGRect(x: 30, y: 10, width: 260, height: 130), context, fill: palette.surfaceElevated, line: palette.border)
+        handwriting("the mean", at: CGPoint(x: 52, y: 40), size: 20, 1, ink, context)
+        // It is held, it moves, and at its corner it grows.
+        let held = part(0.12, 0.2), way = part(0.25, 0.55), size = 1 + 0.35 * part(0.68, 0.88)
+        let corner = CGPoint(x: 52 + 64 * way, y: 62 + 14 * way), rect = CGRect(x: corner.x - 6, y: corner.y - 2, width: 112 * size, height: 32 * size)
+        handwriting("V + α (G − V)", at: CGPoint(x: corner.x, y: corner.y + 14 * size), size: 18 * size, 1, ink, context)
+        let on = faded(held, context)
+        box(rect, on, radius: 3, line: palette.accent, width: 2)
+        for place in [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY)] {
+            let dot = Path(ellipseIn: CGRect(x: place.x - 4, y: place.y - 4, width: 8, height: 8))
+            on.fill(dot, with: .color(palette.surfaceElevated))
+            on.stroke(dot, with: .color(palette.accent), lineWidth: 1.5)
+        }
+        let grows = part(0.58, 0.68), finger = CGPoint(x: rect.midX + (rect.maxX - rect.midX) * grows, y: rect.midY + (rect.maxY - rect.midY) * grows)
+        faded(0.45 * part(0.02, 0.1) * (1 - part(0.9, 0.98)), context)
+            .fill(Path(ellipseIn: CGRect(x: finger.x - 13, y: finger.y - 13, width: 26, height: 26)), with: .color(palette.accent))
     }
 
     private func beside(_ context: GraphicsContext) {

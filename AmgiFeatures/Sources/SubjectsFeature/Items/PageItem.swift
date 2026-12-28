@@ -148,7 +148,7 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         if keepsShape, rect.width > 0, rect.height > 0 {
             // The larger of both ways counts, so that it follows the finger.
             var factor = max(size.width / rect.width, size.height / rect.height)
-            factor = max(factor, Self.smallest / max(rect.width, rect.height))
+            factor = max(factor, min(Self.smallest / max(rect.width, rect.height), 1))
             factor = min(factor, room.width / rect.width, room.height / rect.height)
             size = CGSize(width: rect.width * factor, height: rect.height * factor)
         } else {
@@ -168,7 +168,7 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
     /// - Parameter move: of its middle.
     func scaled(by factor: CGFloat, moved move: CGSize = .zero, on page: CGSize) -> PageItem {
         guard rect.width > 0, rect.height > 0 else { return self }
-        var least = Self.smallest / max(rect.width, rect.height), most = min(page.width / rect.width, page.height / rect.height)
+        var least = min(Self.smallest / max(rect.width, rect.height), 1), most = min(page.width / rect.width, page.height / rect.height)
         if let size = text?.size, size > 0 {
             least = max(least, Self.letters.lowerBound / size)
             most = min(most, Self.letters.upperBound / size)
@@ -184,7 +184,7 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
     }
 
     /// Smaller ones could not be read, and larger ones fill the screen.
-    private static let letters: ClosedRange<Double> = 8...120
+    static let letters: ClosedRange<Double> = 8...120
 
     /// A picture or formula with this size at a point: not larger than it is,
     /// and never wider than most of the page.

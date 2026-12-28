@@ -1,0 +1,275 @@
+//
+//  PickTests.swift
+//  AmgiAppTests
+//
+
+import CoreGraphics
+import Foundation
+import PencilKit
+import SwiftUI
+import Testing
+import UIKit
+@testable import Handwriting
+@testable import SubjectsFeature
+
+/// Handwriting in the hand: which lines come along, and what happens to them.
+@MainActor
+@Suite("Handwriting in the hand", .serialized)
+struct PickTests {
+    private let model: DocumentModel
+    private let key: InkKey
+    private let undo = UndoManager()
+
+    init() throws {
+        let files = SubjectFiles(root: URL.temporaryDirectory.appending(path: "pick-\(UUID().uuidString)", directoryHint: .isDirectory))
+        let subject = try files.create("Robots"), file = try files.createNotebook("Notes", in: subject)
+        model = DocumentModel(file: file, folder: files.writing(on: file, of: subject))
+        key = model.key(of: 0)
+        undo.groupsByEvent = false
+        model.history = { [undo] _ in undo }
+    }
+
+    private func stroke(_ points: [CGPoint], number: Int, ink: PKInk.InkType = .pen) -> PKStroke {
+        PKStroke(ink: PKInk(ink, color: .black), path: PKStrokePath(controlPoints: points.enumerated().map { place, point in
+            PKStrokePoint(
+                location: point, timeOffset: Double(place) * 0.05, size: CGSize(width: 3, height: 3), opacity: 1, force: 1, azimuth: 0, altitude: 1
+            )
+        }, creationDate: Date(timeIntervalSinceReferenceDate: 800_000_000 + Double(number))))
+    }
+
+    /// Two words on one line, and another word far below.
+    private func write() -> (hello: Set<Int>, team: Set<Int>, name: Set<Int>) {
+        let hello = Capitals.lines("HELL", at: CGPoint(x: 100, y: 200), height: 30)
+        let team = Capitals.lines("TEAM", at: CGPoint(x: 260, y: 200), height: 30)
+        let name = Capitals.lines("NAME", at: CGPoint(x: 100, y: 600), height: 30)
+        let all = hello + team + name
+        model.record(PKDrawing(strokes: all.enumerated().map { stroke($1, number: $0) }), for: key)
+        let first = hello.count, second = first + team.count
+        return (Set(0..<first), Set(first..<second), Set(second..<all.count))
+    }
+
+    private func load(_ ink: Set<Int>, _ items: Set<UUID> = []) -> ItemLoad {
+        var load = ItemLoad()
+        load.ink = ink
+        load.items = items
+        return load
+    }
+
+    private func inOneStep(_ change: () -> Void) {
+        undo.beginUndoGrouping()
+        change()
+        undo.endUndoGrouping()
+    }
+
+    private var rects: [CGRect] { model.drawing(for: key).strokes.map(\.renderBounds) }
+
+    // MARK: Below the finger
+
+    @Test func aWordLiftsAlone() {
+        let words = write()
+        #expect(model.writing(at: CGPoint(x: 100, y: 215), on: 0, reach: 14) == words.hello)
+        #expect(model.writing(at: CGPoint(x: 272, y: 215), on: 0, reach: 14) == words.team)
+        #expect(model.writing(at: CGPoint(x: 100, y: 615), on: 0, reach: 14) == words.name)
+        #expect(model.writing(at: CGPoint(x: 500, y: 400), on: 0, reach: 14).isEmpty)
+    }
+
+    @Test func aFormulaLiftsWhole() {
+        let lines = Capitals.lines("L", at: CGPoint(x: 100, y: 200), height: 30)
+            + [[CGPoint(x: 150, y: 212), CGPoint(x: 168, y: 212)], [CGPoint(x: 150, y: 220), CGPoint(x: 168, y: 220)]]
+            + Capitals.lines("AT", at: CGPoint(x: 200, y: 200), height: 30)
+        model.record(PKDrawing(strokes: lines.enumerated().map { stroke($1, number: $0) }), for: key)
+        for x in [100, 160, 214] as [CGFloat] {
+            #expect(model.writing(at: CGPoint(x: x, y: 214), on: 0, reach: 20).count == lines.count, "at \(x)")
+        }
+    }
+
+    @Test func aBoxTakesWhatItTouches() {
+        let words = write(), finder = AreaFinder(strokes: model.drawing(for: key).strokes, items: [])
+        #expect(finder.load(in: CGRect(x: 80, y: 180, width: 400, height: 80)).ink == words.hello.union(words.team))
+        #expect(finder.load(in: CGRect(x: 80, y: 180, width: 600, height: 600)).ink.count == rects.count)
+        #expect(finder.load(in: CGRect(x: 600, y: 900, width: 50, height: 50)).isEmpty)
+    }
+
+    @Test func aLoopTakesOnlyWhatIsInIt() throws {
+        let words = write(), finder = AreaFinder(strokes: model.drawing(for: key).strokes, items: [])
+        let loop = try #require(LassoRecognizer.area(of: [
+            CGPoint(x: 80, y: 180), CGPoint(x: 220, y: 180), CGPoint(x: 220, y: 250), CGPoint(x: 80, y: 250), CGPoint(x: 82, y: 184),
+        ]))
+        #expect(finder.load(in: loop).ink == words.hello)
+        // A straight line across it is a box.
+        let line = try #require(LassoRecognizer.area(of: [CGPoint(x: 80, y: 180), CGPoint(x: 260, y: 400), CGPoint(x: 450, y: 660)]))
+        #expect(finder.load(in: line).ink == words.hello.union(words.team).union(words.name))
+        #expect(LassoRecognizer.area(of: [CGPoint(x: 80, y: 180)]) == nil)
+    }
+
+    // MARK: In the frame
+
+    @Test func aTapBringsMoreAndTakesOut() throws {
+        let words = write()
+        model.pick(load(words.hello), on: 0)
+        #expect(model.picked?.ink.count == words.hello.count)
+        #expect(model.isAllPicked(load(words.hello)))
+        model.pickAlso(load(words.team), on: 0)
+        #expect(model.picked?.ink.count == words.hello.count + words.team.count)
+        let wide = try #require(model.picked?.rect)
+        model.pickAlso(load(words.hello), on: 0)
+        #expect(model.picked?.ink.count == words.team.count)
+        #expect(try #require(model.picked?.rect).width < wide.width)
+        model.pickAlso(load(words.team), on: 0)
+        #expect(model.picked == nil)
+    }
+
+    @Test func oneThingAloneKeepsItsOwnFrame() throws {
+        let words = write()
+        model.addNote(at: PageSpot(page: 0, point: CGPoint(x: 700, y: 900)))
+        model.endTyping()
+        let note = try #require(model.items(on: 0).first)
+        model.pick(load([], [note.id]), on: 0)
+        #expect(model.chosenItem == note.id && model.picked == nil && model.addsMore)
+        model.pickAlso(load(words.name), on: 0)
+        #expect(model.chosenItem == nil)
+        #expect(model.picked?.items == [note.id])
+        #expect(model.picked?.ink.count == words.name.count)
+        // Someone taps another thing, and the group is over.
+        model.chosenItem = note.id
+        #expect(model.picked == nil && !model.addsMore)
+    }
+
+    @Test func everythingOnAPage() throws {
+        let words = write()
+        #expect(model.hasSomething(on: 0))
+        model.pickEverything(on: 0)
+        #expect(model.picked?.ink.count == words.hello.count + words.team.count + words.name.count)
+    }
+
+    // MARK: What happens to it
+
+    @Test func movingIsOneStepBack() throws {
+        let words = write(), before = rects
+        model.pick(load(words.hello), on: 0)
+        let old = try #require(model.picked), way = CGAffineTransform(translationX: 200, y: 300)
+        inOneStep { model.move(old, by: way) }
+        for number in rects.indices {
+            let move: CGFloat = words.hello.contains(number) ? 200 : 0
+            #expect((rects[number].minX - before[number].minX - move).magnitude < 0.5)
+        }
+        #expect((try #require(model.picked).rect.minX - old.rect.minX - 200).magnitude < 0.5, "the frame goes along")
+        #expect(model.picked?.ink.count == words.hello.count)
+        undo.undo()
+        #expect(zip(rects, before).allSatisfy { ($0.minX - $1.minX).magnitude < 0.5 && ($0.minY - $1.minY).magnitude < 0.5 })
+        #expect(!undo.canUndo)
+        #expect(model.picked == nil, "what was in the frame is somewhere else now")
+    }
+
+    @Test func largerInkAndLettersGoTogether() throws {
+        let words = write()
+        model.addText(at: PageSpot(page: 0, point: CGPoint(x: 300, y: 420)))
+        model.typed(TypedText(plain: "a policy"))
+        model.endTyping()
+        let text = try #require(model.items(on: 0).first), size = try #require(text.text?.size)
+        model.pick(load(words.hello, [text.id]), on: 0)
+        let old = try #require(model.picked), first = rects[0]
+        let way = CGAffineTransform(translationX: -old.rect.minX, y: -old.rect.minY).concatenating(CGAffineTransform(scaleX: 1.5, y: 1.5))
+            .concatenating(CGAffineTransform(translationX: old.rect.minX, y: old.rect.minY))
+        inOneStep { model.move(old, by: way) }
+        #expect((rects[0].height - first.height * 1.5).magnitude < 3)
+        #expect(((model.item(text.id)?.text?.size ?? 0) - size * 1.5).magnitude < 0.01)
+        undo.undo()
+        #expect(model.item(text.id)?.text?.size == size)
+    }
+
+    @Test func colourCopyAndDelete() throws {
+        let words = write(), count = rects.count
+        model.pick(load(words.team), on: 0)
+        inOneStep { model.colour(model.picked ?? Picked(page: 0, rect: .zero), .red, words: "red") }
+        let colours = model.drawing(for: key).strokes.map(\.ink.color)
+        #expect(colours.indices.filter { colours[$0] != colours[0] }.count == words.team.count)
+        #expect(model.picked != nil, "someone may want to do more with it")
+        inOneStep { model.duplicate(model.picked ?? Picked(page: 0, rect: .zero)) }
+        #expect(rects.count == count + words.team.count)
+        #expect(model.picked?.ink.count == words.team.count, "the copy is in the hand")
+        inOneStep { model.delete(model.picked ?? Picked(page: 0, rect: .zero)) }
+        #expect(rects.count == count)
+        #expect(model.picked == nil)
+        for _ in 0..<3 { undo.undo() }
+        #expect(rects.count == count && !undo.canUndo)
+    }
+
+    @Test func whatWasCopiedComesBackOnAnotherPage() throws {
+        let words = write(), count = rects.count
+        model.pick(load(words.hello), on: 0)
+        model.copy(try #require(model.picked))
+        let found = try #require(ItemClipboard.read())
+        guard case .group(let group) = found else { return #expect(Bool(false), "it is a group") }
+        #expect(try PKDrawing(data: group.ink).strokes.count == words.hello.count)
+        undo.beginUndoGrouping()
+        #expect(try model.paste(at: PageSpot(page: 0, point: CGPoint(x: 600, y: 900))))
+        undo.endUndoGrouping()
+        #expect(rects.count == count + words.hello.count)
+        #expect((try #require(model.picked).rect.midX - 600).magnitude < 12)
+    }
+
+    @Test func nothingWaitsForAFrameThatIsGone() {
+        let tools = WritingTools()
+        var one: DocumentModel? = DocumentModel(file: model.file, folder: model.folder, tools: tools)
+        one?.record(PKDrawing(strokes: [stroke([CGPoint(x: 100, y: 100), CGPoint(x: 130, y: 130)], number: 0)]), for: key)
+        one?.pick(load([0]), on: 0)
+        #expect(tools.isHeld)
+        one?.stopChoosing()
+        #expect(!tools.isHeld)
+        one?.pick(load([0]), on: 0)
+        #expect(tools.isHeld)
+        one = nil
+        #expect(!tools.isHeld)
+    }
+
+    // MARK: On the screen
+
+    @Test func thePageShowsOneFrame() throws {
+        let words = write()
+        func content(hasLasso: Bool = false) -> DocumentPages.Content {
+            DocumentPages.Content(
+                layout: model.layout, index: model.index, openDerivation: nil, isLooping: false, mode: .write, liftedCovers: [],
+                chosenItem: model.chosenItem, picked: model.picked, hasLasso: hasLasso, target: nil, allowsFinger: false, accent: .blue
+            )
+        }
+        let view = DocumentPagesView(model: model, content: content())
+        view.frame = CGRect(x: 0, y: 0, width: 1032, height: 1400)
+        view.layoutIfNeeded()
+        let page = try #require(view.pages[0])
+        func frames() -> [ItemFrameView] { page.subviews.compactMap { $0 as? ItemFrameView } }
+        #expect(frames().isEmpty)
+        model.pick(load(words.hello), on: 0)
+        view.show(content())
+        #expect(frames().count == 1)
+        #expect(frames().first?.accessibilityIdentifier == "subjects.picked.frame")
+        #expect(page.canvas.isUserInteractionEnabled)
+        // With the lasso the pencil chooses, so the ink is out of its reach.
+        view.show(content(hasLasso: true))
+        #expect(page.hasLasso && !page.canvas.isUserInteractionEnabled)
+        model.stopChoosing()
+        view.show(content())
+        #expect(frames().isEmpty)
+        #expect(!page.hasLasso && page.canvas.isUserInteractionEnabled)
+    }
+
+    @Test func inTheHandTheInkIsSafe() throws {
+        let words = write(), count = rects.count
+        model.pick(load(words.hello), on: 0)
+        let view = DocumentPagesView(model: model, content: DocumentPages.Content(
+            layout: model.layout, index: model.index, openDerivation: nil, isLooping: false, mode: .write, liftedCovers: [],
+            picked: model.picked, target: nil, allowsFinger: false, accent: .blue
+        ))
+        view.frame = CGRect(x: 0, y: 0, width: 1032, height: 1400)
+        view.layoutIfNeeded()
+        let page = try #require(view.pages[0]), picked = try #require(model.picked)
+        page.pickUp(model.load(of: picked))
+        #expect(page.canvas.drawing.strokes.count == count - words.hello.count)
+        #expect(model.drawing(for: key).strokes.count == count)
+        page.carry(CGAffineTransform(translationX: 50, y: 20))
+        model.move(picked, by: CGAffineTransform(translationX: 50, y: 20))
+        page.putDown(isDone: true)
+        #expect(page.canvas.drawing.strokes.count == count)
+        #expect(model.drawing(for: key).strokes.count == count)
+    }
+}

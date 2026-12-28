@@ -18,6 +18,8 @@ struct DocumentPages: UIViewRepresentable {
         var mode: DocumentMode
         var liftedCovers: Set<UUID>
         var chosenItem: UUID?
+        var picked: Picked?
+        var hasLasso = false
         var typing: TypingState?
         var target: PageTarget?
         /// What has a frame around it.
@@ -285,7 +287,9 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         page.show(words: content.words == nil ? [] : model.words.links(on: page.number, of: model))
         page.show(selected: content.selected?.page == page.number ? content.selected?.lines ?? [] : [])
         if let map = content.map { page.show(map: map) }
-        page.canvas.isUserInteractionEnabled = content.mode == .write
+        page.show(picked: content.picked, accent: tintColor)
+        page.show(lasso: content.hasLasso)
+        page.canvas.isUserInteractionEnabled = content.mode == .write && !content.hasLasso
         page.highlight(content.framed?.page == page.number ? content.framed?.rect : nil)
     }
 

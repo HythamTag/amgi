@@ -121,6 +121,7 @@ struct DocumentPane: View {
             onSlide: { actions.grant(.source($0)) }, onTomorrow: { actions.askTomorrow($0) },
             onDone: { actions.say($0, undo: $1) }
         ))
+        .modifier(HandsHint(model: model))
         // Where the pens or the bar of a map lie along the lower edge, it is
         // above.
         .overlay(alignment: isRoomy || (!model.hasCompany && isFreeBelow) ? .bottomTrailing : .topTrailing) {

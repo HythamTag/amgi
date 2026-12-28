@@ -85,10 +85,24 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private var covers: [CoverButton] = []
     private var items: [UUID: PageItemView] = [:]
     private var itemFrame: ItemFrameView?
+    /// Around handwriting or several things, and what is in it.
+    private var pickFrame: ItemFrameView?
+    private var shownPick: Picked?
+    private var pickParts: [CGRect] = []
+    private var pickMenu: Task<Void, Never>?
+    /// The box that a finger draws, or the loop of the lasso, and a glow over
+    /// what is in it.
+    private let areaLine = CAShapeLayer()
+    private let glow = CAShapeLayer()
+    private let lasso = LassoRecognizer()
+    private var paperMenu: PaperMenu?
+    private var mapIsTest = false
+    /// The lasso is in the hand, so the pencil chooses and does not write.
+    private(set) var hasLasso = false
     private var textView: ItemTextView?
     private var typedItem: UUID?
-    /// The item that was just touched shows its menu at once.
-    private var opensMenu = false
+    /// What was just touched shows its menu at once.
+    var opensMenu = false
     private(set) var pageSize = CGSize.zero
     private var look: PageLook
     private var slide = CGSize.zero
@@ -141,12 +155,21 @@ final class PageView: UIView, PKCanvasViewDelegate {
         addGestureRecognizer(tap)
         if model.canHighlight { addGestureRecognizer(press) }
         hands = PageHands(page: self, model: model, map: mapView)
+        paperMenu = PaperMenu(page: self, model: model)
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(hovers))
         hover.cancelsTouchesInView = false
         hover.delegate = self
         addGestureRecognizer(hover)
+        lasso.mayStart = { [weak self] in self?.hands?.isFrame(at: $0) != true }
+        lasso.addTarget(self, action: #selector(lassoed))
+        lasso.isEnabled = false
+        addGestureRecognizer(lasso)
         // The sharp part of a slide would hide it.
         layer.insertSublayer(selection, above: detailView.layer)
+        for line in [glow, areaLine] {
+            line.zPosition = 1
+            layer.addSublayer(line)
+        }
         loadFarInk()
     }
 
@@ -424,9 +447,19 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     // MARK: Boxes
 
-    /// The pencil writes over them, only in a test it taps too.
+    /// Something has a frame or a cursor, so a tap beside it means something.
+    private var isInUse: Bool { model.chosenItem != nil || model.picked != nil || model.typing != nil || hasLasso }
+
+    /// The pencil writes over the paper. In a test and with the lasso it taps
+    /// too.
+    private func setTaps() {
+        let types = mapIsTest || hasLasso ? Self.fingers + [NSNumber(value: UITouch.TouchType.pencil.rawValue)] : Self.fingers
+        if tap.allowedTouchTypes != types { tap.allowedTouchTypes = types }
+    }
+
     func show(map: MapShown) {
-        tap.allowedTouchTypes = map.isTest ? Self.fingers + [NSNumber(value: UITouch.TouchType.pencil.rawValue)] : Self.fingers
+        mapIsTest = map.isTest
+        setTaps()
         mapView?.show(map)
     }
 
@@ -435,8 +468,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
         guard model.mode == .write else { return mapView.tapped(at: place) }
         model.endTyping()
         let item = item(at: place)
+        if item != nil || !mapView.hasBox(at: place), tapMore(at: place) { return }
         guard let item else {
-            model.chosenItem = nil
+            model.stopChoosing()
             return mapView.tapped(at: place)
         }
         model.map?.stopChoosing()
@@ -481,7 +515,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     private func layoutItems() {
         for view in items.values where hands?.holds(view.item.id) != true { view.show(view.item, on: look.tint, scale: scale) }
-        if let itemFrame { itemFrame.show(itemFrame.item, scale: scale) }
+        itemFrame?.place(scale: scale)
+        pickFrame?.place(scale: scale)
+        drawGlow()
         if let textView, let item = typedItem.flatMap({ items[$0] })?.item {
             textView.show(scale: scale, width: item.wordsWidth)
             textView.frame = onScreen(item.rect)
@@ -498,7 +534,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             itemFrame = nil
             return
         }
-        if itemFrame?.item.id != item.id {
+        if itemFrame?.item?.id != item.id {
             itemFrame?.removeFromSuperview()
             let frame = ItemFrameView(item: item)
             frame.menu = { [weak self] in self?.itemMenu() ?? [] }
@@ -521,7 +557,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// Whether a finger means something. The hand that lies on the paper to
     /// write does not.
     var handIsFree: Bool {
-        !isWriting && model.map?.pen.isResting != false && Date.now.timeIntervalSince(lastPen) > 0.5 && !(canvas.tool is PKLassoTool && model.tools.allowsFinger)
+        !isWriting && model.map?.pen.isResting != false && Date.now.timeIntervalSince(lastPen) > 0.5
     }
 
     func isTyping(at touch: UITouch) -> Bool { textView.map { touch.view?.isDescendant(of: $0) == true } ?? false }
@@ -553,7 +589,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     func letGo(_ id: UUID, _ item: PageItem) {
         items[id]?.transform = .identity
         items[id]?.show(item, on: look.tint, scale: scale)
-        if itemFrame?.item.id == id { itemFrame?.show(item, scale: scale) }
+        if itemFrame?.item?.id == id { itemFrame?.show(item, scale: scale) }
     }
 
     /// The ink that goes along becomes a picture, so that it follows the finger
@@ -593,7 +629,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     /// Everything is where the model has it now.
-    func putDown() {
+    func putDown(isDone: Bool = false) {
         guard let carried else { return }
         self.carried = nil
         for view in carried.items { view.transform = .identity }
@@ -601,12 +637,173 @@ final class PageView: UIView, PKCanvasViewDelegate {
         outline.transform = .identity
         layoutOutline()
         guard let ink = carried.ink else { return }
-        ink.removeFromSuperview()
         let drawing = model.drawing(for: key)
         if canvas.drawing != drawing { show(ink: drawing) }
+        guard isDone, window != nil else { return ink.removeFromSuperview() }
+        // The paper needs a moment to draw it there.
+        Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            ink.removeFromSuperview()
+        }
     }
 
     func hideOutline() { outline.isHidden = true }
+
+    // MARK: Several things
+
+    func onPaper(_ point: CGPoint) -> CGPoint { scale > 0 ? CGPoint(x: point.x / scale, y: point.y / scale) : point }
+
+    func show(picked: Picked?, accent: UIColor) {
+        // In the hand only the finger decides.
+        guard hands?.shownFrame == nil else { return }
+        let new = picked?.page == number ? picked : nil
+        if new != shownPick { frame(new, accent: accent) }
+        guard new != nil, opensMenu else { return }
+        opensMenu = false
+        showPickMenu()
+    }
+
+    /// At once, and not only when the model has told everyone.
+    func frame(_ picked: Picked?) { frame(picked, accent: tintColor) }
+
+    private func frame(_ picked: Picked?, accent: UIColor) {
+        pickMenu?.cancel()
+        shownPick = picked
+        pickParts = picked.map(model.places) ?? []
+        drawGlow()
+        guard let picked else {
+            pickFrame?.removeFromSuperview()
+            pickFrame = nil
+            return
+        }
+        let view = pickFrame ?? ItemFrameView()
+        if pickFrame == nil {
+            view.menu = { [weak self] in
+                guard let model = self?.model, let picked = model.picked else { return [] }
+                return PickMenu(picked: picked, model: model).elements
+            }
+            addSubview(view)
+            pickFrame = view
+        }
+        view.tintColor = accent
+        view.show(picked.rect, scale: scale)
+    }
+
+    func moveFrame(to rect: CGRect) {
+        pickFrame?.hideMenu()
+        pickFrame?.show(rect, scale: scale)
+        guard !pickParts.isEmpty else { return }
+        pickParts = []
+        drawGlow()
+    }
+
+    func showPickMenu() {
+        pickMenu?.cancel()
+        pickFrame?.layoutIfNeeded()
+        pickFrame?.showMenu()
+    }
+
+    func showPaperMenu(at place: CGPoint) { paperMenu?.show(at: onPaper(place)) }
+
+    func chooseEverything() {
+        opensMenu = true
+        model.pickEverything(on: number)
+    }
+
+    /// - Parameter area: `nil` when the finger is up.
+    /// - Parameter parts: `nil` when it is still the same.
+    func show(area: CGRect?, parts: [CGRect]?) {
+        if let parts {
+            pickParts = parts
+            drawGlow()
+        }
+        draw(line: area.map { CGPath(roundedRect: onScreen($0), cornerWidth: 10, cornerHeight: 10, transform: nil) }, isDashed: false)
+    }
+
+    private func drawGlow() {
+        let path = CGMutablePath()
+        // On a full page nobody sees their corners, and they take time.
+        let isRound = pickParts.count < 200
+        for rect in pickParts {
+            let shown = onScreen(rect).insetBy(dx: -3, dy: -3)
+            guard isRound else {
+                path.addRect(shown)
+                continue
+            }
+            path.addRoundedRect(in: shown, cornerWidth: min(6, shown.width / 2), cornerHeight: min(6, shown.height / 2))
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        glow.fillColor = tintColor.withAlphaComponent(0.14).cgColor
+        glow.path = pickParts.isEmpty ? nil : path
+        CATransaction.commit()
+    }
+
+    private func draw(line path: CGPath?, isDashed: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        areaLine.strokeColor = tintColor.cgColor
+        areaLine.fillColor = tintColor.withAlphaComponent(isDashed ? 0.06 : 0.1).cgColor
+        areaLine.lineWidth = 2
+        areaLine.lineDashPattern = isDashed ? [8, 6] : nil
+        areaLine.path = path
+        CATransaction.commit()
+    }
+
+    /// With the lasso the canvas has no touches: its own one leaves typed words
+    /// behind.
+    func show(lasso isOn: Bool) {
+        let pencil = NSNumber(value: UITouch.TouchType.pencil.rawValue), types = model.tools.allowsFinger ? Self.fingers + [pencil] : [pencil]
+        if lasso.allowedTouchTypes != types { lasso.allowedTouchTypes = types }
+        hands?.takesPencil(isOn)
+        guard isOn != hasLasso else { return }
+        hasLasso = isOn
+        lasso.isEnabled = isOn
+        setTaps()
+    }
+
+    @objc private func lassoed(_ gesture: LassoRecognizer) {
+        // The hand beside the pencil means nothing.
+        lastPen = .now
+        switch gesture.state {
+        case .began, .changed:
+            if gesture.state == .began {
+                model.comesToFront()
+                hands?.penCameDown()
+                model.stopChoosing()
+            }
+            let line = CGMutablePath()
+            line.addLines(between: gesture.points)
+            draw(line: line, isDashed: true)
+        case .ended:
+            draw(line: nil, isDashed: true)
+            if let area = LassoRecognizer.area(of: gesture.points.map(onPaper)) { hands?.pick(in: area) }
+        default: draw(line: nil, isDashed: true)
+        }
+    }
+
+    /// While there is a frame, a tap brings one more thing into it or takes one
+    /// out.
+    /// - Returns: `false` when the tap means something else.
+    private func tapMore(at place: CGPoint) -> Bool {
+        let hasPicked = model.picked?.page == number, item = item(at: place)
+        guard hasPicked || (model.addsMore && model.item(model.chosenItem)?.page == number) || (hasLasso && item == nil) else { return false }
+        var load = ItemLoad()
+        if let item { load.items = [item.id] } else { load.ink = model.writing(at: onPaper(place), on: number, reach: 14 / max(scale, 0.01)) }
+        if load.isEmpty || model.isAllPicked(load) {
+            guard hasPicked, hands?.isFrame(at: place) == true else { return false }
+            showPickMenu()
+            return true
+        }
+        model.pickAlso(load, on: number)
+        frame(model.picked)
+        // Someone who taps one thing after the other needs no menu between.
+        pickMenu = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.7))
+            if !Task.isCancelled, self?.model.picked != nil { self?.showPickMenu() }
+        }
+        return true
+    }
 
     /// The pencil comes close: from here on it writes, also over a field that
     /// someone types in.
@@ -614,7 +811,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
         let isNear = gesture.state == .began || gesture.state == .changed
         // The pointer of a mouse has no height above the paper.
         guard isNear ? gesture.zOffset > 0 : true else { return }
-        if isNear { lastPen = .now }
+        if isNear {
+            lastPen = .now
+            hands?.penIsNear()
+        }
         guard textView != nil || mapView?.typingFrame != nil else { return }
         passing?.cancel()
         textView?.letsPass = true
@@ -703,8 +903,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
             return
         }
         model.endTyping()
+        if tapMore(at: gesture.location(in: self)) { return }
         guard let item = item(at: gesture.location(in: self)) else {
-            model.chosenItem = nil
+            model.stopChoosing()
             if let word = word(at: gesture.location(in: self)) {
                 onWord?(word)
             } else if let highlight = highlight(at: gesture.location(in: self)) { onPiece?(model.piece(of: highlight)) }
@@ -801,7 +1002,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         model.comesToFront()
         model.endTyping()
-        model.chosenItem = nil
+        model.stopChoosing()
         model.tools.began(on: canvas)
         model.map?.pen.touched()
         lastPen = .now
@@ -824,6 +1025,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         model.tools.ended()
         model.map?.pen.touched()
         lastPen = .now
+        if !model.hasWritten { model.hasWritten = true }
         model.contentChanged(on: number)
         // On a map its boxes turn into type instead.
         if model.map == nil { model.liveType?.wrote(on: number) }
@@ -874,16 +1076,17 @@ extension PageView: UIGestureRecognizerDelegate {
             // A finger that draws, the lasso and a pencil have their own use
             // for a long touch.
             guard item == nil, model.mode != .test, model.typing == nil else { return false }
-            return model.mode == .read || (touch.type != .pencil && !model.tools.allowsFinger && !(canvas.tool is PKLassoTool))
+            return model.mode == .read || (touch.type != .pencil && !model.tools.allowsFinger)
         }
         if let mapView, let map = model.map {
             // The hand that lies on the paper to write means nothing.
             guard model.mode == .write else { return mapView.wantsTap(at: place) }
-            return map.pen.isResting && !MapView.isPalm(touch) && (item != nil || model.chosenItem != nil || model.typing != nil || mapView.wantsTap(at: place))
+            return map.pen.isResting && !MapView.isPalm(touch)
+                && (item != nil || isInUse || mapView.wantsTap(at: place))
         }
         return switch model.mode {
         case .write:
-            item != nil || model.chosenItem != nil || model.typing != nil || word(at: place) != nil || highlight(at: place) != nil
+            item != nil || isInUse || word(at: place) != nil || highlight(at: place) != nil
         case .read: item?.source != nil || word(at: place) != nil || highlight(at: place) != nil
         case .test: false
         }

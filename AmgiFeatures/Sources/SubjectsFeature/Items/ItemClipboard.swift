@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import PencilKit
 import Theme
 import UIKit
 
@@ -13,6 +14,22 @@ import UIKit
 enum ItemClipboard {
     private static let itemType = "com.amgiapp.page-item"
     private static let fileType = "com.amgiapp.page-item-file"
+    private static let groupType = "com.amgiapp.page-group"
+
+    /// Handwriting and things that were in one frame, from its corner on.
+    struct Group: Codable {
+        var ink: Data
+        var items: [PageItem]
+        var size: CGSize
+        var files: [String: Data]
+    }
+
+    /// Other apps get a picture of it.
+    static func copy(_ group: Group, picture: UIImage?) {
+        var types: [String: Any] = [groupType: (try? JSONEncoder().encode(group)) ?? Data()]
+        if let picture = picture?.pngData() { types["public.png"] = picture }
+        UIPasteboard.general.setItems([types])
+    }
 
     /// `files` by their names in the item.
     static func copy(_ item: PageItem, files: [String: Data]) {
@@ -33,7 +50,14 @@ enum ItemClipboard {
         copy(item, files: ["": made.data])
     }
 
+    /// Without a look at what it is: the iPad would ask whether it may.
+    static var hasSomething: Bool {
+        let board = UIPasteboard.general
+        return board.hasStrings || board.hasImages || board.contains(pasteboardTypes: [groupType, itemType])
+    }
+
     enum Found {
+        case group(Group)
         case item(PageItem, files: [String: Data])
         case picture(Data)
         case words(String)
@@ -41,6 +65,7 @@ enum ItemClipboard {
 
     static func read() -> Found? {
         let board = UIPasteboard.general
+        if let data = board.data(forPasteboardType: groupType), let group = try? JSONDecoder().decode(Group.self, from: data) { return .group(group) }
         if let data = board.data(forPasteboardType: itemType), let item = try? JSONDecoder().decode(PageItem.self, from: data) {
             let files = board.data(forPasteboardType: fileType).flatMap { try? JSONDecoder().decode([String: Data].self, from: $0) }
             return .item(item, files: files ?? [:])
@@ -59,16 +84,52 @@ extension DocumentModel {
         ItemClipboard.copy(item, files: Dictionary(files) { first, _ in first })
     }
 
+    func copy(_ picked: Picked) {
+        let load = load(of: picked), way = CGAffineTransform(translationX: -picked.rect.minX, y: -picked.rect.minY)
+        let strokes = drawing(for: key(of: picked.page)).strokes, ink = PKDrawing(strokes: load.ink.sorted().map { strokes[$0] })
+        let things = items(on: picked.page).filter { load.items.contains($0.id) }.map { item -> PageItem in
+            var new = item
+            new.writing = nil
+            new.rect = item.rect.applying(way)
+            return new
+        }
+        let files = things.flatMap(\.files).compactMap { name in (try? Data(contentsOf: folder.url.appending(path: name))).map { (name, $0) } }
+        ItemClipboard.copy(ItemClipboard.Group(
+            ink: ink.transformed(using: way).dataRepresentation(), items: things, size: picked.rect.size, files: Dictionary(files) { first, _ in first }
+        ), picture: ink.strokes.isEmpty ? nil : ink.picture())
+    }
+
     /// Whether there was something to paste.
     func paste(at spot: PageSpot? = nil) throws -> Bool {
         let spot = spot ?? middleSpot
         switch ItemClipboard.read() {
+        case .group(let group): try paste(group, at: spot)
         case .item(let item, let files): try paste(item, files: files, at: spot)
         case .picture(let data): try addPicture(data, name: L("Picture"), at: spot)
         case .words(let words): addWords(words, at: spot)
         case nil: return false
         }
         return true
+    }
+
+    private func paste(_ group: ItemClipboard.Group, at spot: PageSpot) throws {
+        guard layout.pages.indices.contains(spot.page), let ink = try? PKDrawing(data: group.ink), group.items.flatMap(\.files).allSatisfy({ group.files[$0] != nil }) else { return }
+        var names: [String: String] = [:]
+        for (old, data) in group.files {
+            let isFormula = old.hasSuffix("pdf")
+            names[old] = try folder.addItemFile(data, kind: isFormula ? "formula" : "picture", type: isFormula ? "pdf" : "jpg")
+        }
+        let page = layout.pages[spot.page].size
+        // What is wider than the page becomes smaller.
+        let factor = min(1, page.width * 0.9 / max(group.size.width, 1), page.height * 0.9 / max(group.size.height, 1))
+        let size = CGSize(width: group.size.width * factor, height: group.size.height * factor)
+        let place = PageItem.inside(CGRect(x: spot.point.x - size.width / 2, y: spot.point.y - size.height / 2, width: size.width, height: size.height), of: page)
+        let way = CGAffineTransform(scaleX: factor, y: factor).concatenating(CGAffineTransform(translationX: place.minX, y: place.minY))
+        put(ink.transformed(using: way), group.items.map { item in
+            var new = item.applying(way)
+            new.content = item.content.renamed(names, text: new.text)
+            return new
+        }, on: spot.page)
     }
 
     /// Every file gets a new name in this document.
@@ -84,10 +145,11 @@ extension DocumentModel {
 }
 
 private extension PageItem.Content {
-    func renamed(_ names: [String: String]) -> Self {
+    /// - Parameter new: the same words in another size.
+    func renamed(_ names: [String: String], text new: TypedText? = nil) -> Self {
         switch self {
-        case .text(let text): .text(text.renamed(names))
-        case .note(let text): .note(text.renamed(names))
+        case .text(let text): .text((new ?? text).renamed(names))
+        case .note(let text): .note((new ?? text).renamed(names))
         case .formula(let tex, let file): .formula(tex: tex, file: names[file] ?? file)
         case .picture(let file, let source): .picture(file: names[file] ?? file, source: source)
         }

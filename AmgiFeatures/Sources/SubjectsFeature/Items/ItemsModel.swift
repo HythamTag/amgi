@@ -24,6 +24,9 @@ enum ItemWish: Identifiable, Equatable {
     /// one right before that place.
     case formulaInWords(PageItem, TypedText.Place, old: TypedText.Formula?)
     case card(PageItem)
+    /// Handwriting and things in one frame.
+    case type(Picked), cardOf(Picked)
+    case paste(PageSpot)
     case source(PageItem.Source)
     /// Goes to the lecture and makes its map.
     case lectureMap(PageItem.Source)
@@ -33,6 +36,9 @@ enum ItemWish: Identifiable, Equatable {
         case .formula(_, let item): "formula\(item?.id.uuidString ?? "")"
         case .formulaInWords(let item, let place, _): "words\(item.id)\(place)"
         case .card(let item): "card\(item.id)"
+        case .type(let picked): "type\(picked.rect)"
+        case .cardOf(let picked): "cardOf\(picked.rect)"
+        case .paste(let spot): "paste\(spot.point)"
         case .source(let source): "source\(source.file)\(source.page)"
         case .lectureMap(let source): "lectureMap\(source.file)"
         }
@@ -170,6 +176,7 @@ extension DocumentModel {
             index.items += new.renumbered { _ in page }
         }
         if let chosenItem, item(chosenItem) == nil { self.chosenItem = nil }
+        checkPicked()
     }
 
     private func allowUndo(to old: [PageItem], on key: InkKey) {
@@ -207,7 +214,7 @@ extension DocumentModel {
     func type(in item: PageItem, isNew: Bool = false, at place: TypedText.Place? = nil) {
         guard item.text != nil else { return }
         endTyping()
-        chosenItem = nil
+        stopChoosing()
         let before = items(on: item.page).filter { !isNew || $0.id != item.id }
         typing = TypingState(item: item.id, key: key(of: item.page), before: before, start: place)
     }

@@ -53,7 +53,24 @@ final class DocumentModel: Identifiable {
     /// Covers that were lifted in this test.
     private(set) var liftedCovers: Set<UUID> = []
     /// The item with the frame around it.
-    var chosenItem: UUID?
+    var chosenItem: UUID? {
+        didSet {
+            addsMore = false
+            if chosenItem != nil { picked = nil }
+        }
+    }
+    enum Keys {
+        static let hands = "hands.knows"
+    }
+
+    /// Someone used the pen since it was opened.
+    var hasWritten = false
+    /// Another thing that someone taps comes into the same frame.
+    var addsMore = false
+    /// Several things in one frame, or handwriting.
+    var picked: Picked? {
+        didSet { if picked != nil { tools.holder = self } else if tools.holder === self { tools.holder = nil } }
+    }
     var typing: TypingState?
     var wish: ItemWish?
     var saveError: String?
@@ -186,7 +203,7 @@ final class DocumentModel: Identifiable {
         liftedCovers = []
         isLooping = false
         piece = nil
-        chosenItem = nil
+        stopChoosing()
         typing = nil
         found = nil
         large = nil
@@ -285,6 +302,7 @@ final class DocumentModel: Identifiable {
         ink[key] = drawing
         unsaved.insert(key)
         noteWhetherWritten(key)
+        checkPicked()
         saveSoon()
         if large != nil { inkChanged?(key, drawing) }
     }
@@ -372,6 +390,7 @@ final class DocumentModel: Identifiable {
         // What was looped may be on another page now.
         piece = nil
         if item(chosenItem) == nil { chosenItem = nil }
+        picked = nil
         if item(typing?.item) == nil { typing = nil }
         if let spot = large?.spot, !layout.pages.indices.contains(spot.page) { large = nil }
         currentPage = min(max(index.lastPage, 0), max(pageCount - 1, 0))
@@ -454,7 +473,7 @@ final class DocumentModel: Identifiable {
         isLooping = false
         large = nil
         endTyping()
-        chosenItem = nil
+        stopChoosing()
         // Every test starts with everything hidden.
         liftedCovers = []
         if new == .test { found = nil }

@@ -12,12 +12,20 @@ import UIKit.UIGestureRecognizerSubclass
 final class GripRecognizer: UIGestureRecognizer {
     /// What lies at one or two places of the view.
     var find: (([CGPoint]) -> Grip.Hold?)?
+    /// Asked after a moment without a move. Without an answer another gesture
+    /// can have the finger.
+    var mayHold: (() -> Bool)?
     private(set) var grip: Grip?
     private var fingers: [UITouch] = []
     private var holding: Task<Void, Never>?
 
     /// Where the fingers are now, also after the paper moved below them.
     private var places: [CGPoint] { fingers.map { $0.location(in: view) } }
+
+    /// It holds things only while the lasso is in use.
+    var isPencil: Bool { fingers.contains { $0.type == .pencil } }
+    /// A hand becomes wider while it comes to rest.
+    var isPalm: Bool { fingers.contains(where: MapView.isPalm) }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         let before = fingers
@@ -39,7 +47,8 @@ final class GripRecognizer: UIGestureRecognizer {
             grip = Grip(hold, at: places)
             holding = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Grip.holdTime))
-                if !Task.isCancelled { self?.step { $0.held() } }
+                guard !Task.isCancelled, let self else { return }
+                if state == .possible, mayHold?() == false { state = .failed } else { step { $0.held() } }
             }
         } else {
             state = .failed
