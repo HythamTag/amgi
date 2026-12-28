@@ -61,6 +61,8 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
     private let addChild = MapRoundButton()
     private let addNeighbour = MapRoundButton()
     private let mark = UIView()
+    /// What the line under the pen would do.
+    private let hint = CAShapeLayer()
     private lazy var field = makeField()
     private var fieldBox: UUID?
     private var drag: Drag?
@@ -95,6 +97,8 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
         mark.isUserInteractionEnabled = false
         mark.isHidden = true
         addSubview(mark)
+        hint.zPosition = -1
+        controls.layer.addSublayer(hint)
         for (button, name, key) in [(addChild, L("New Box Below"), "map.addChild"), (addNeighbour, L("New Box Beside"), "map.addNeighbour")] {
             button.accessibilityLabel = name
             button.accessibilityIdentifier = key
@@ -135,6 +139,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
     func listen(on page: UIView, below canvas: PKCanvasView) {
         self.canvas = canvas
         map.pen.onTap = { [weak self] in self?.tapped(on: $0, isPen: true) }
+        map.pen.onHint = { [weak self] in self?.show(hint: $0) }
         page.addGestureRecognizer(pan)
         page.addGestureRecognizer(press)
     }
@@ -235,6 +240,29 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, T
 
     private func onScreen(_ rect: CGRect) -> CGRect {
         CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+    }
+
+    /// The boxes that a line would reach or a loop would choose, or the place of
+    /// a new one.
+    private func show(hint new: MapPen.Hint?) {
+        let path = CGMutablePath()
+        func add(_ rect: CGRect, room: CGFloat) {
+            path.addPath(UIBezierPath(roundedRect: onScreen(rect).insetBy(dx: -room, dy: -room), cornerRadius: MapBoxDrawing.corner * scale + room).cgPath)
+        }
+        switch new {
+        case .boxes(let ids): for id in ids { if let rect = shown?.plan.rects[id] { add(rect, room: 4) } }
+        case .newBox(let rect): add(rect, room: 0)
+        case nil: break
+        }
+        let isNew = if case .newBox? = new { true } else { false }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        hint.path = path
+        hint.strokeColor = tintColor.withAlphaComponent(isNew ? 0.5 : 0.9).cgColor
+        hint.fillColor = tintColor.withAlphaComponent(isNew ? 0.05 : 0).cgColor
+        hint.lineWidth = isNew ? 1.5 : 3
+        hint.lineDashPattern = isNew ? [7, 5] : nil
+        CATransaction.commit()
     }
 
     // MARK: Lines

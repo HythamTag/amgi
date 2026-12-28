@@ -799,7 +799,7 @@ struct DocumentView: View {
             } else {
                 Toggle(isOn: $drawsBoxes) { Label(L("Draw Boxes and Lines"), systemImage: "rectangle.connected.to.line.below") }
                     .accessibilityIdentifier("map.pen.draws")
-                Toggle(isOn: $turnsBoxesIntoType) { Label(L("Turn Boxes Into Type"), systemImage: "textformat") }
+                Toggle(isOn: $turnsBoxesIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
                     .accessibilityIdentifier("map.pen.types")
             }
             Toggle(isOn: Binding(get: { model.large != nil }, set: { _ in model.toggleLarge() })) {

@@ -1090,6 +1090,88 @@ final class ScreenTourUITests: TourCase {
         shot("pen-9-tidy", settle: 2)
     }
 
+    /// Everything else that the pen does on a map: writing beside all boxes, a
+    /// loop that chooses, and a scribble that deletes.
+    func testMapWishes() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-map.pen.knows", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Map…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Policies\n")
+        let paper = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["pens.more"].firstMatch.waitForExistence(timeout: 5))
+        let boxes = app.descendants(matching: .any).matching(identifier: "map.box")
+        func wait(for count: Int, _ what: String) {
+            let end = Date.now.addingTimeInterval(20)
+            while boxes.count != count, .now < end { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3)) }
+            XCTAssertEqual(boxes.count, count, what)
+        }
+        let before = boxes.count
+        draw([(0.65, 0.15), (0.9, 0.15), (0.9, 0.33), (0.65, 0.33), (0.65, 0.15)], on: paper)
+        wait(for: before + 1, "A box in one line")
+        // "HILL" where nothing is.
+        let letters: [[(Double, Double)]] = [
+            [(0.68, 0.62), (0.68, 0.68)], [(0.70, 0.62), (0.70, 0.68)], [(0.68, 0.65), (0.70, 0.65)], [(0.72, 0.62), (0.72, 0.68)],
+            [(0.74, 0.62), (0.74, 0.68), (0.76, 0.68)], [(0.78, 0.62), (0.78, 0.68), (0.80, 0.68)],
+        ]
+        for letter in letters { draw(letter, on: paper, seconds: 0.2) }
+        shot("wish-1-anywhere", settle: 0.2)
+        wait(for: before + 2, "Writing gets a box")
+        shot("wish-2-its-box", settle: 1)
+        draw([(0.6, 0.1), (0.95, 0.1), (0.95, 0.75), (0.6, 0.75), (0.6, 0.1)], on: paper, seconds: 1.5)
+        shot("wish-3-chosen", settle: 1)
+        XCTAssertTrue(app.buttons["map.cards.chosen"].firstMatch.exists || app.buttons["map.done"].firstMatch.exists, "A loop chooses")
+        XCTAssertEqual(boxes.count, before + 2)
+        draw(zigzag(from: 0.63, to: 0.93, top: 0.12, bottom: 0.36), on: paper, seconds: 1.5)
+        wait(for: before + 1, "A scribble deletes a box")
+        shot("wish-4-deleted", settle: 1)
+        tap(app.buttons["pens.undo"].firstMatch)
+        wait(for: before + 2, "Undo brings it back")
+        shot("wish-5-undone", settle: 1)
+    }
+
+    private func zigzag(from left: Double, to right: Double, top: Double, bottom: Double) -> [(Double, Double)] {
+        (0...12).map { step in
+            let part = Double(step) / 12
+            return (left + (right - left) * part, step.isMultiple(of: 2) ? top : bottom)
+        }
+    }
+
+    /// A clean circle, and a word that is scribbled out, on usual paper.
+    func testPenWishes() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Notebook…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Shapes\n")
+        let paper = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 15))
+        shot("shape-1-empty", settle: 1)
+        func circle(_ x: Double, _ y: Double) -> [(Double, Double)] {
+            (0...24).map { step in
+                let angle = Double(step) / 24 * 2 * Double.pi - 1.5
+                let wide = 0.07 + 0.006 * sin(angle * 3)
+                return (x + cos(angle) * wide, y + sin(angle) * wide * 1.35)
+            }
+        }
+        draw(circle(0.3, 0.3), on: paper)
+        draw(circle(0.55, 0.3), on: paper, hold: 1.2)
+        shot("shape-2-rough-and-clean", settle: 1)
+        for x in [0.3, 0.34, 0.38] { draw([(x, 0.6), (x, 0.68)], on: paper, seconds: 0.2) }
+        shot("shape-3-word", settle: 0.5)
+        draw(zigzag(from: 0.28, to: 0.405, top: 0.58, bottom: 0.7), on: paper, seconds: 1.2)
+        shot("shape-4-deleted", settle: 1.5)
+        tap(app.buttons["pens.undo"].firstMatch)
+        shot("shape-5-undone", settle: 1)
+    }
+
     /// Nobody types here: the map begins at once, and the pen writes in the
     /// middle what it is about.
     func testMapWithoutAName() {

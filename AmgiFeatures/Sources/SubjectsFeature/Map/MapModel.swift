@@ -348,6 +348,13 @@ final class MapModel {
         show([id])
     }
 
+    func choose(_ ids: Set<UUID>) {
+        endNaming()
+        connecting = nil
+        chosen = ids.filter { plan.rects[$0] != nil }
+        isChoosing = chosen.count > 1
+    }
+
     func stopChoosing() {
         endNaming()
         isChoosing = false
@@ -501,7 +508,8 @@ final class MapModel {
 
     /// With everything below them. What is written beside them stays on the
     /// paper.
-    func takeOff(_ ids: Set<UUID>) {
+    /// - Parameter ink: what is left of the writing, when some of it goes too.
+    func takeOff(_ ids: Set<UUID>, ink: (([PKStroke]) -> [PKStroke])? = nil) {
         endNaming()
         let ids = ids.subtracting([map.middle.id])
         guard !ids.isEmpty, let before = state else { return }
@@ -513,7 +521,7 @@ final class MapModel {
                 map.setFolded(false, Set(gone.map(\.id)))
             }
         }
-        apply { $0.remove(ids) }
+        apply(ink: ink) { $0.remove(ids) }
         allowUndo(to: before)
         note = L("\(gone.count) boxes taken off the map")
     }

@@ -1,0 +1,153 @@
+//
+//  PenTrail.swift
+//  Handwriting
+//
+
+import PencilKit
+import UIKit
+import UIKit.UIGestureRecognizerSubclass
+
+/// Follows the pen while it draws. It takes nothing away from the paper, and
+/// the paper does not tell this much by itself.
+@MainActor
+final class PenTrail: NSObject {
+    /// One line of the pen, in the coordinates of its paper.
+    struct Line {
+        var points: [CGPoint] = []
+        var start = Date.now
+        var end = Date.now
+        /// The pen stands still at the end of it.
+        var isHeld = false
+        /// Points on the screen for one on the paper.
+        var scale: CGFloat = 1
+    }
+
+    /// The line so far.
+    var onMove: ((PKCanvasView, Line) -> Void)?
+    /// Its end. `nil` when it was no line after all, such as with a second
+    /// finger.
+    var onEnd: ((PKCanvasView, Line?) -> Void)?
+
+    private var line = Line()
+    private weak var canvas: PKCanvasView?
+    private var anchor = CGPoint.zero
+    private var lastMove = Date.distantPast
+    private var watching: Task<Void, Never>?
+
+    /// How long the pen has to stand still, and what a hand moves meanwhile.
+    private static let hold: TimeInterval = 0.45, tremble: CGFloat = 3
+    /// The pencil slips a little when it is lifted.
+    private static let slip: CGFloat = 9
+
+    /// Asking twice for the same paper changes nothing.
+    func watch(_ canvas: PKCanvasView) {
+        guard canvas.gestureRecognizers?.contains(where: { $0 is Recognizer }) != true else { return }
+        let recognizer = Recognizer(target: nil, action: nil)
+        recognizer.trail = self
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesEnded = false
+        canvas.addGestureRecognizer(recognizer)
+    }
+
+    fileprivate func began(_ touch: UITouch, _ event: UIEvent, on canvas: PKCanvasView) -> Bool {
+        guard canvas.tool is PKInkingTool, touch.type == .pencil || canvas.drawingPolicy == .anyInput else { return false }
+        self.canvas = canvas
+        line = Line(start: Self.date(of: touch), end: Self.date(of: touch), scale: max(canvas.zoomScale, 0.01))
+        anchor = touch.location(in: nil)
+        lastMove = .now
+        add(touch, event, on: canvas)
+        watching?.cancel()
+        // A pen that stands still says nothing, so someone has to look.
+        watching = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(60))
+                guard !Task.isCancelled else { return }
+                self?.look()
+            }
+        }
+        return true
+    }
+
+    fileprivate func moved(_ touch: UITouch, _ event: UIEvent, on canvas: PKCanvasView) {
+        let place = touch.location(in: nil)
+        if hypot(place.x - anchor.x, place.y - anchor.y) > (line.isHeld ? Self.slip : Self.tremble) {
+            anchor = place
+            lastMove = .now
+            line.isHeld = false
+        }
+        // What a hand does while it stands still is no part of the shape.
+        if !line.isHeld { add(touch, event, on: canvas) }
+        onMove?(canvas, line)
+    }
+
+    fileprivate func ended(isLine: Bool, on canvas: PKCanvasView) {
+        watching?.cancel()
+        look()
+        onEnd?(canvas, isLine ? line : nil)
+    }
+
+    private func look() {
+        guard !line.isHeld, let canvas, line.points.count > 8, Date.now.timeIntervalSince(lastMove) >= Self.hold else { return }
+        line.isHeld = true
+        onMove?(canvas, line)
+    }
+
+    /// The pencil says more than the screen shows in one step.
+    private func add(_ touch: UITouch, _ event: UIEvent, on canvas: PKCanvasView) {
+        for one in event.coalescedTouches(for: touch) ?? [touch] {
+            let place = one.location(in: canvas)
+            line.points.append(CGPoint(x: place.x / line.scale, y: place.y / line.scale))
+        }
+        line.end = Self.date(of: touch)
+    }
+
+    /// When it happened, and not when someone had time to look.
+    private static func date(of touch: UITouch) -> Date { Date.now.addingTimeInterval(touch.timestamp - ProcessInfo.processInfo.systemUptime) }
+
+    /// It never recognizes anything, and nobody can stop it.
+    private final class Recognizer: UIGestureRecognizer {
+        weak var trail: PenTrail?
+        private var touch: UITouch?
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let canvas = view as? PKCanvasView else { return }
+            if touch != nil {
+                // A hand beside the pencil changes nothing, a second finger does.
+                if touch?.type != .pencil { stop(on: canvas) }
+            } else if let first = touches.first, touches.count == 1, trail?.began(first, event, on: canvas) == true {
+                touch = first
+            }
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let touch, touches.contains(touch), let canvas = view as? PKCanvasView else { return }
+            trail?.moved(touch, event, on: canvas)
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+            touchesMoved(touches, with: event)
+            finish(touches, isLine: true)
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(touches, isLine: false) }
+
+        private func finish(_ touches: Set<UITouch>, isLine: Bool) {
+            guard let touch, touches.contains(touch), let canvas = view as? PKCanvasView else { return }
+            self.touch = nil
+            trail?.ended(isLine: isLine, on: canvas)
+        }
+
+        private func stop(on canvas: PKCanvasView) {
+            touch = nil
+            trail?.ended(isLine: false, on: canvas)
+        }
+
+        override func reset() {
+            super.reset()
+            if touch != nil, let canvas = view as? PKCanvasView { stop(on: canvas) }
+        }
+
+        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+    }
+}

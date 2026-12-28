@@ -1,0 +1,218 @@
+//
+//  PenWish.swift
+//  Handwriting
+//
+
+import Foundation
+package import PencilKit
+
+/// What a line of the pen was meant to do, when it was meant to do more than
+/// to be there.
+package enum PenWish {
+    /// The pen stood still at its end, so a clean shape takes its place.
+    case clean(PKStroke, as: PKStroke, isStraight: Bool)
+    /// Back and forth over something. `gone` is the older ink below it.
+    case crossOut(PKStroke, Scribble, gone: [PKStroke])
+
+    /// What the paper loses.
+    package var gone: [PKStroke] {
+        switch self {
+        case .clean(let line, _, _): [line]
+        case .crossOut(let line, _, let gone): gone + [line]
+        }
+    }
+
+    /// The rest of the ink, with the clean shape where the rough one was.
+    package func applied(to ink: [PKStroke]) -> [PKStroke] {
+        switch self {
+        case .clean(let line, let new, _): return ink.map { $0.mark == line.mark ? new : $0 }
+        case .crossOut:
+            let gone = Set(gone.map(\.mark))
+            return ink.filter { !gone.contains($0.mark) }
+        }
+    }
+}
+
+/// Paper that holds more than ink, such as the boxes of a map.
+@MainActor
+package protocol TakesPenWishes: PKCanvasView {
+    /// Returns whether nothing is left to do.
+    var onWish: ((PenWish) -> Bool)? { get }
+    /// The line that is being drawn, and `nil` at its end.
+    var onTrail: (([CGPoint]?) -> Void)? { get }
+}
+
+/// Listens to every line and finds out what it was meant to do.
+@MainActor
+final class PenWishes {
+    private struct Candidate {
+        var line: PenTrail.Line
+        var shape: CleanShape?
+        var scribble: Scribble?
+    }
+
+    /// The pen is down somewhere.
+    var isWriting: () -> Bool = { false }
+
+    private let trail = PenTrail()
+    private let defaults: UserDefaults
+    /// The last lines that were more than ink.
+    private var candidates: [Candidate] = []
+    private var shape: CleanShape?
+    private let preview = CAShapeLayer()
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        preview.fillColor = nil
+        preview.lineCap = .round
+        preview.lineJoin = .round
+        preview.zPosition = 1000
+        trail.onMove = { [weak self] in self?.moved(on: $0, $1) }
+        trail.onEnd = { [weak self] in self?.ended(on: $0, $1) }
+    }
+
+    func watch(_ canvas: PKCanvasView) { trail.watch(canvas) }
+
+    private func isOn(_ key: String) -> Bool { defaults.object(forKey: key) as? Bool ?? true }
+
+    // MARK: While someone draws
+
+    func moved(on canvas: PKCanvasView, _ line: PenTrail.Line) {
+        (canvas as? any TakesPenWishes)?.onTrail?(line.points)
+        guard line.isHeld else {
+            if shape != nil { drop() }
+            return
+        }
+        guard shape == nil, isOn(WritingTools.Keys.cleansShapes), let tool = canvas.tool as? PKInkingTool,
+              let found = CleanShape(line.points, scale: canvas.zoomScale), tool.inkType != .marker || found.isStraight else { return }
+        // It shows at once what becomes of the line. Who goes on drawing keeps
+        // the rough one.
+        shape = found
+        let path = CGMutablePath(), zoom = CGAffineTransform(scaleX: canvas.zoomScale, y: canvas.zoomScale)
+        for piece in found.pieces { path.addLines(between: piece.map { $0.applying(zoom) }) }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        preview.path = path
+        preview.lineWidth = max(tool.width * canvas.zoomScale, 2)
+        preview.strokeColor = canvas.tintColor.withAlphaComponent(0.55).cgColor
+        canvas.layer.addSublayer(preview)
+        CATransaction.commit()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    private func drop() {
+        shape = nil
+        preview.removeFromSuperlayer()
+    }
+
+    // MARK: At its end
+
+    func ended(on canvas: PKCanvasView, _ line: PenTrail.Line?) {
+        let paper = canvas as? any TakesPenWishes
+        paper?.onTrail?(nil)
+        guard let line, let tool = canvas.tool as? PKInkingTool else { return drop() }
+        var found = Candidate(line: line, shape: line.isHeld ? shape : nil)
+        if found.shape == nil, tool.inkType != .marker, isOn(WritingTools.Keys.crossesOut), let ink = InkStroke(points: line.points) {
+            found.scribble = Scribble(ink, scale: canvas.zoomScale)
+        }
+        guard found.shape != nil || found.scribble != nil else { return drop() }
+        candidates = (candidates + [found]).suffix(8)
+        Task { [weak self, weak canvas] in
+            // First the paper has to have the line, and the next one must not
+            // be on its way: new paper would end it.
+            for _ in 0..<200 {
+                try? await Task.sleep(for: .milliseconds(25))
+                guard let self, let canvas else { break }
+                guard !isWriting(), let stroke = canvas.drawing.strokes.last(where: line.isSame) else { continue }
+                drop()
+                guard let wish = wish(of: stroke, among: canvas.drawing.strokes) else { return }
+                if (canvas as? any TakesPenWishes)?.onWish?(wish) != true, wish.gone.count > (wish.isCrossOut ? 1 : 0) {
+                    canvas.replace(with: PKDrawing(strokes: wish.applied(to: canvas.drawing.strokes)))
+                }
+                return
+            }
+            self?.drop()
+        }
+    }
+
+    /// `nil` for usual writing.
+    func wish(of stroke: PKStroke, among ink: [PKStroke]) -> PenWish? {
+        guard let found = candidates.last(where: { $0.line.isSame(stroke) }) else { return nil }
+        if let shape = found.shape { return .clean(stroke, as: shape.stroke(like: stroke), isStraight: shape.isStraight) }
+        guard let scribble = found.scribble else { return nil }
+        return .crossOut(stroke, scribble, gone: scribble.crossedOut(ink.filter { $0.path.creationDate < stroke.path.creationDate }))
+    }
+}
+
+private extension PenWish {
+    var isCrossOut: Bool { if case .crossOut = self { true } else { false } }
+}
+
+private extension PenTrail.Line {
+    /// PencilKit draws the line a little smoother, and counts its time on its
+    /// own.
+    func isSame(_ stroke: PKStroke) -> Bool {
+        let date = stroke.path.creationDate
+        guard let first = points.first, date > start.addingTimeInterval(-1), date < end.addingTimeInterval(1) else { return false }
+        var low = first, high = first
+        for point in points {
+            low = CGPoint(x: min(low.x, point.x), y: min(low.y, point.y))
+            high = CGPoint(x: max(high.x, point.x), y: max(high.y, point.y))
+        }
+        let rect = stroke.renderBounds, near = 16 / scale + (stroke.path.first?.size.width ?? 0)
+        return [rect.minX - low.x, rect.minY - low.y, rect.maxX - high.x, rect.maxY - high.y].allSatisfy { $0.magnitude <= near }
+    }
+}
+
+package extension CleanShape {
+    var isStraight: Bool { if case .path(let corners) = self { corners.count == 2 } else { false } }
+
+    /// In the colour and with the width of a line that someone drew.
+    func stroke(like old: PKStroke) -> PKStroke {
+        let sizes = old.path.map(\.size).sorted { $0.width < $1.width }, size = sizes.isEmpty ? CGSize(width: 3, height: 3) : sizes[sizes.count / 2]
+        let like = old.path.isEmpty ? nil : old.path[old.path.count / 2]
+        var points: [PKStrokePoint] = []
+        for piece in pieces {
+            for (number, place) in piece.enumerated() {
+                let point = PKStrokePoint(
+                    location: place, timeOffset: Double(points.count) * 0.004, size: size, opacity: like?.opacity ?? 1, force: like?.force ?? 1,
+                    azimuth: like?.azimuth ?? 0, altitude: like?.altitude ?? .pi / 2
+                )
+                // The line is drawn between its points. Only one that is there
+                // three times makes a sharp corner.
+                let isCorner = number == 0 || number == piece.count - 1
+                points += Array(repeating: point, count: isCorner && !isRound ? 3 : 1)
+            }
+        }
+        return PKStroke(ink: old.ink, path: PKStrokePath(controlPoints: points, creationDate: old.path.creationDate))
+    }
+
+    private var isRound: Bool { if case .ellipse = self { true } else { false } }
+}
+
+package extension Scribble {
+    /// The older lines below it, also of a highlighter.
+    func crossedOut(_ ink: [PKStroke]) -> [PKStroke] {
+        var lines: [InkStroke] = [], owners: [Int] = []
+        for (number, stroke) in ink.enumerated() where stroke.renderBounds.insetBy(dx: -40, dy: -40).intersects(bounds) {
+            let own = stroke.ink.inkType == .marker ? [InkStroke(points: stroke.path.map { $0.location.applying(stroke.transform) })].compactMap(\.self)
+                : InkStroke.strokes(of: stroke)
+            lines += own
+            owners += own.map { _ in number }
+        }
+        let gone = Dictionary(grouping: crossedOut(lines).map { owners[$0] }, by: \.self).mapValues(\.count)
+        // Of a line that was rubbed out in parts, most has to lie below it.
+        return gone.keys.sorted().filter { number in (gone[number] ?? 0) * 2 >= owners.count { $0 == number } }.map { ink[$0] }
+    }
+}
+
+extension PKCanvasView {
+    /// A change by the app that “Undo” takes back.
+    func replace(with new: PKDrawing) {
+        let old = drawing
+        undoManager?.registerUndo(withTarget: self) { canvas in
+            MainActor.assumeIsolated { canvas.replace(with: old) }
+        }
+        drawing = new
+    }
+}

@@ -210,3 +210,16 @@ struct MapArtist {
         words.draw(at: CGPoint(x: place.x - size.width / 2, y: place.y - size.height / 2))
     }
 }
+
+extension MindMap {
+    /// A loose box with its upper left corner there.
+    mutating func add(_ box: MapBox, from corner: CGPoint) {
+        let id = add(box, under: middle.id), isClosed = isClosed(box)
+        let look = MapBoxLook(title: isClosed ? box.shownName : box.title, parts: isClosed ? [] : box.parts), size = MapBoxDrawing(look).size.size
+        let place = CGPoint(x: corner.x + size.width / 2 - center.x, y: corner.y + size.height / 2 - center.y)
+        change(id) {
+            $0.place = place
+            $0.isLoose = true
+        }
+    }
+}

@@ -502,7 +502,8 @@ struct MapCurve: Equatable, Sendable {
         return cost
     }
 
-    private func point(at way: CGFloat) -> CGPoint {
+    /// From 0 at its start to 1 at its end.
+    func point(at way: CGFloat) -> CGPoint {
         let back = 1 - way
         let a = back * back * back, b = 3 * back * back * way, c = 3 * back * way * way, d = way * way * way
         let x = a * start.x + b * first.x + c * second.x + d * end.x

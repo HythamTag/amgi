@@ -4,6 +4,7 @@
 //
 
 import CoreGraphics
+import Foundation
 package import PencilKit
 
 package extension InkStroke {
@@ -20,4 +21,17 @@ package extension InkStroke {
     }
 
     static func strokes(of strokes: [PKStroke]) -> [InkStroke] { strokes.flatMap { Self.strokes(of: $0) } }
+}
+
+extension PKStroke {
+    /// Tells the lines of one page apart.
+    package struct Mark: Hashable, Sendable {
+        var date: Date
+        var x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat
+        var points: Int
+    }
+
+    package var mark: Mark {
+        Mark(date: path.creationDate, x: renderBounds.minX, y: renderBounds.minY, width: renderBounds.width, height: renderBounds.height, points: path.count)
+    }
 }

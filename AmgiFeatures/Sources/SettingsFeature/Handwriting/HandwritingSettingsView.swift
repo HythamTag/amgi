@@ -14,6 +14,8 @@ import UIKit
 struct HandwritingSettingsView: View {
     @AppStorage(WritingTools.Keys.allowsFinger) private var fingerOnPages = UIDevice.current.userInterfaceIdiom != .pad
     @AppStorage(ReviewPreferences.Keys.inkAllowsFinger) private var fingerOnCards = false
+    @AppStorage(WritingTools.Keys.crossesOut) private var crossesOut = true
+    @AppStorage(WritingTools.Keys.cleansShapes) private var cleansShapes = true
     @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
     @Shared(.appStorage(ReaderSettings.Keys.model)) private var model = FormulaModel.standard
     @Shared(.appStorage(ReaderSettings.Keys.languages)) private var languages = ReaderSettings.Languages.english
@@ -29,6 +31,7 @@ struct HandwritingSettingsView: View {
     var body: some View {
         SettingsPage {
             fingerSection
+            penSection
             whileWritingSection
             resultSection
             readerSection
@@ -51,6 +54,19 @@ struct HandwritingSettingsView: View {
             Text("Write With a Finger", bundle: .module)
         } footer: {
             Text("Off: only the pencil writes, and a finger moves the page. On: two fingers move it.", bundle: .module)
+        }
+    }
+
+    private var penSection: some View {
+        Section {
+            Toggle(L("Scribble over something to delete it"), isOn: $crossesOut)
+                .accessibilityIdentifier("settings.crossesOut")
+            Toggle(L("Hold the pen still for a clean shape"), isOn: $cleansShapes)
+                .accessibilityIdentifier("settings.cleansShapes")
+        } header: {
+            Text("With the Pen", bundle: .module)
+        } footer: {
+            Text("Everywhere you write. Undo takes it back.", bundle: .module)
         }
     }
 

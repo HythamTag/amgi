@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import PencilKit
 import SwiftUI
 import Theme
@@ -197,6 +198,34 @@ struct MapBoxDrawing: Equatable, Sendable {
     /// The derivation whose line is there.
     func derivation(at point: CGPoint) -> UUID? {
         zip(look.parts, parts).first { $0.derivation != nil && $1.insetBy(dx: -4, dy: -4).contains(point) }?.0.derivation?.id
+    }
+
+    /// The box without what someone crossed out in it: words, formulas,
+    /// pictures. `nil` when all of it stays.
+    /// - Parameter corner: of the box on the map.
+    @MainActor
+    func left(of box: MapBox, _ scribble: Scribble, corner: CGPoint) -> MapBox? {
+        guard look.cover == nil else { return nil }
+        var new = box
+        // A closed box without a name shows other words there.
+        if hasBar, !box.title.isEmpty, look.title == box.title {
+            let shown = Self.title(look), most = rect.width - 2 * Self.side - (look.isMiddle ? 0 : Self.opener), high = shown.size(within: most).height
+            let title = TypedText(plain: box.title), place = CGPoint(x: corner.x + Self.side, y: corner.y + (name - high) / 2)
+            let gone = scribble.words(of: title, shownAs: shown, at: place, width: most)
+            if !gone.isEmpty { new.title = title.without(gone).plain }
+            if new.title.isEmpty { new.written = nil }
+        }
+        for (part, place) in zip(look.parts, parts) {
+            guard let number = new.parts.firstIndex(where: { $0.id == part.id }) else { continue }
+            let area = place.offsetBy(dx: corner.x, dy: corner.y)
+            if case .words(let text) = part.content {
+                guard let left = scribble.left(of: text, at: area.origin, width: area.width) else { continue }
+                if left.isEmpty { new.parts.remove(at: number) } else { new.parts[number].content = .words(left) }
+            } else if scribble.share(of: area) >= Scribble.enough {
+                new.parts.remove(at: number)
+            }
+        }
+        return new == box ? nil : new
     }
 
     /// `nil` without a name, or with a long one.

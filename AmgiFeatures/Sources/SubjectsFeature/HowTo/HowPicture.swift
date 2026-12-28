@@ -43,6 +43,7 @@ private extension HowTo {
         case .loop: 0.5
         case .cover: 0.4
         case .type: 0.45
+        case .pen: 0.4
         default: 1
         }
     }
@@ -62,6 +63,7 @@ private struct HowScene {
         case .beside: beside(context)
         case .cover: cover(context)
         case .map: map(context)
+        case .pen: pen(context)
         case .type: type(context)
         case .times: times(context)
         case .exam: exam(context)
@@ -184,6 +186,27 @@ private struct HowScene {
         let next = faded(part(0.8, 0.86), context), purple = FolderTint.purple.color(in: scheme)
         box(second, next, fill: palette.surfaceElevated, line: purple)
         handwriting("Critic", at: CGPoint(x: second.minX + 12, y: second.midY), size: 14, part(0.86, 1) * 0.4, purple, next)
+    }
+
+    private func pen(_ context: GraphicsContext) {
+        box(CGRect(x: 10, y: 20, width: 145, height: 110), context, fill: palette.surfaceElevated, line: palette.border)
+        box(CGRect(x: 165, y: 20, width: 145, height: 110), context, fill: palette.surfaceElevated, line: palette.border)
+        let gone = faded(1 - part(0.42, 0.5), context)
+        handwriting("not", at: CGPoint(x: 28, y: 76), size: 24, 1, ink, gone)
+        handwriting("this", at: CGPoint(x: 84, y: 76), size: 24, 1, ink, context)
+        var scribble = Path()
+        scribble.move(to: CGPoint(x: 24, y: 90))
+        for step in 1...9 { scribble.addLine(to: CGPoint(x: 24 + CGFloat(step) * 5.5, y: step.isMultiple(of: 2) ? 90 : 60)) }
+        pen(scribble, part(0.1, 0.38), gone, ink)
+        let middle = CGPoint(x: 237, y: 75), clean = part(0.86, 0.92)
+        var rough = Path()
+        rough.move(to: CGPoint(x: middle.x + 2, y: middle.y - 40))
+        rough.addCurve(to: CGPoint(x: middle.x + 38, y: middle.y + 6), control1: CGPoint(x: middle.x + 28, y: middle.y - 40), control2: CGPoint(x: middle.x + 42, y: middle.y - 18))
+        rough.addCurve(to: CGPoint(x: middle.x - 4, y: middle.y + 36), control1: CGPoint(x: middle.x + 34, y: middle.y + 28), control2: CGPoint(x: middle.x + 18, y: middle.y + 40))
+        rough.addCurve(to: CGPoint(x: middle.x - 36, y: middle.y - 4), control1: CGPoint(x: middle.x - 26, y: middle.y + 34), control2: CGPoint(x: middle.x - 40, y: middle.y + 20))
+        rough.addCurve(to: CGPoint(x: middle.x + 6, y: middle.y - 36), control1: CGPoint(x: middle.x - 34, y: middle.y - 30), control2: CGPoint(x: middle.x - 14, y: middle.y - 38))
+        pen(rough, part(0.52, 0.78), faded(1 - clean, context), ink)
+        pen(Path(ellipseIn: CGRect(x: middle.x - 37, y: middle.y - 37, width: 74, height: 74)), 1, faded(clean, context), ink)
     }
 
     private func type(_ context: GraphicsContext) {

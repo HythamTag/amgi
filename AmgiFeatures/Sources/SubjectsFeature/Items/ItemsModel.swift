@@ -308,7 +308,7 @@ extension DocumentModel {
     }
 
     /// Ink and items change together, and one “Undo” takes back both.
-    private func set(_ ink: PKDrawing, items new: [PageItem], on key: InkKey) {
+    func set(_ ink: PKDrawing, items new: [PageItem], on key: InkKey) {
         guard let page = (0..<pageCount).first(where: { self.key(of: $0) == key }) else { return }
         let oldInk = drawing(for: key), oldItems = items(on: page)
         put(new, on: page)
@@ -356,19 +356,6 @@ struct TypingState: Equatable {
 
 private extension CGFloat {
     func clamped(to range: ClosedRange<CGFloat>) -> CGFloat { Swift.min(Swift.max(self, range.lowerBound), range.upperBound) }
-}
-
-extension PKStroke {
-    /// Tells the lines of one page apart.
-    struct Mark: Hashable {
-        var date: Date
-        var x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat
-        var points: Int
-    }
-
-    var mark: Mark {
-        Mark(date: path.creationDate, x: renderBounds.minX, y: renderBounds.minY, width: renderBounds.width, height: renderBounds.height, points: path.count)
-    }
 }
 
 /// A picture as it is kept: not larger than a page needs.

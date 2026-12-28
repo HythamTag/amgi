@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import Foundation
+import Handwriting
 
 /// What the pen means on a map: a rough rectangle is a box, and a line that
 /// begins at a box leads to another one. Everything else is writing.
@@ -16,6 +17,14 @@ struct MapPen {
         case line(from: UUID, to: UUID)
         /// It ends on empty paper: a new box goes there.
         case branch(from: UUID, end: CGPoint)
+        /// Drawn around whole boxes: someone chooses them.
+        case choice(Set<UUID>, lines: Int)
+    }
+
+    /// What a line would do if it ended now.
+    enum Hint: Equatable {
+        case boxes(Set<UUID>)
+        case newBox(CGRect)
     }
 
     /// A rectangle can be drawn with one line for each side.
@@ -33,9 +42,21 @@ struct MapPen {
     func meaning(of lines: [[CGPoint]]) -> Meaning {
         guard scale > 0, let newest = lines.last, newest.count > 1 else { return .writing }
         for count in 1...max(min(lines.count, Self.mostLines), 1) {
-            if let rect = box(Array(lines.suffix(count))) { return isFree(rect) ? .box(rect, lines: count) : .writing }
+            guard let rect = box(Array(lines.suffix(count))) else { continue }
+            let around = boxes(within: rect)
+            return !around.isEmpty ? .choice(around, lines: count) : isFree(rect) ? .box(rect, lines: count) : .writing
         }
         return connection(newest)
+    }
+
+    func hint(for line: [CGPoint]) -> Hint? {
+        switch meaning(of: [line]) {
+        case .writing: nil
+        case .box(let rect, _): .newBox(rect)
+        case .line(_, let to): .boxes([to])
+        case .branch(let from, let end): .newBox(place(from: from, end: end))
+        case .choice(let ids, _): .boxes(ids)
+        }
     }
 
     // MARK: Boxes
@@ -92,6 +113,13 @@ struct MapPen {
             guard !common.isNull else { return true }
             return common.width * common.height < min(box.width * box.height, rect.width * rect.height) * 0.3
         }
+    }
+
+    /// The ones that lie in it as a whole. Around empty boxes alone it takes
+    /// their place.
+    private func boxes(within rect: CGRect) -> Set<UUID> {
+        let inside = boxes.filter { Self.common($0.value, rect) >= $0.value.width * $0.value.height * 0.85 }
+        return inside.keys.allSatisfy(empty.contains) ? [] : Set(inside.keys)
     }
 
     /// The empty box that this rectangle was drawn over.
@@ -156,7 +184,80 @@ struct MapPen {
         CGSize(width: min(max(240 / scale, 150), 600), height: min(max(96 / scale, 84), 260))
     }
 
+    // MARK: Crossing out
+
+    /// The boxes below a scribble. One that stays inside of a box is only about
+    /// something in it.
+    func boxes(below scribble: Scribble) -> Set<UUID> {
+        let near = 6 / scale, over = scribble.bounds.insetBy(dx: -near, dy: -near)
+        return Set(boxes.filter { _, rect in
+            let isAcross = over.minX <= rect.minX && over.maxX >= rect.maxX, isDown = over.minY <= rect.minY && over.maxY >= rect.maxY
+            return (isAcross || isDown) && scribble.share(of: rect) >= 0.5
+        }.keys)
+    }
+
+    /// The lines below a scribble that lies on empty paper. Branches share a
+    /// part of their way, and there all of them are meant.
+    func lines(below scribble: Scribble, on plan: MapPlan) -> (above: Set<UUID>, between: Set<UUID>) {
+        let step = 3 / scale
+        func covered(_ way: [CGPoint]) -> CGFloat {
+            zip(way, way.dropFirst()).reduce(0) { sum, side in
+                let length = Self.distance(side.0, side.1), parts = max(Int((length / step).rounded(.up)), 1)
+                let below = (0..<parts).count { part in
+                    let share = (CGFloat(part) + 0.5) / CGFloat(parts)
+                    return scribble.covers(CGPoint(x: side.0.x + (side.1.x - side.0.x) * share, y: side.0.y + (side.1.y - side.0.y) * share))
+                }
+                return sum + length * CGFloat(below) / CGFloat(parts)
+            }
+        }
+        let branches = plan.branches.map { (id: $0.child, length: covered($0.points)) }
+        let curves = plan.curves.map { id, curve in (id: id, length: covered((0...24).map { curve.point(at: CGFloat($0) / 24) })) }
+        let most = max(branches.map(\.length).max() ?? 0, curves.map(\.length).max() ?? 0)
+        guard most * scale >= 12 else { return ([], []) }
+        func isMeant(_ length: CGFloat) -> Bool { length >= most * 0.9 }
+        return (Set(branches.filter { isMeant($0.length) }.map(\.id)), Set(curves.filter { isMeant($0.length) }.map(\.id)))
+    }
+
     // MARK: Measuring
+
+    /// What lies close together is one place. `ways` are the lines of the map:
+    /// writing at one of them is not on empty paper.
+    static func places(of rects: [CGRect], scale: CGFloat, ways: [[CGPoint]] = []) -> [[Int]] {
+        guard scale > 0, !rects.isEmpty else { return [] }
+        let letter = InkLines.letterHeight(of: rects), near = min(max(letter * 1.5, 24 / scale), 80 / scale)
+        // Around a "=" in a row there is a lot more room than between two rows.
+        let beside = min(max(letter * 3.5, 60 / scale), 200 / scale)
+        func isNear(_ a: CGRect, _ b: CGRect) -> Bool {
+            let aside = max(a.minX, b.minX) - min(a.maxX, b.maxX), apart = max(a.minY, b.minY) - min(a.maxY, b.maxY)
+            return aside <= near && apart <= near || aside <= beside && apart <= letter * 0.3
+        }
+        var place = Array(rects.indices)
+        func first(_ number: Int) -> Int {
+            var number = number
+            while place[number] != number { number = place[number] }
+            return number
+        }
+        for number in rects.indices {
+            for other in 0..<number where isNear(rects[number], rects[other]) { place[first(number)] = first(other) }
+        }
+        let all = Dictionary(grouping: rects.indices, by: first).values.sorted { $0[0] < $1[0] }
+        return all.filter { numbers in
+            // Nobody writes letters as tall as this.
+            guard numbers.allSatisfy({ rects[$0].height * scale <= 200 }) else { return false }
+            let area = around(numbers.map { rects[$0] }).insetBy(dx: -14 / scale, dy: -14 / scale)
+            return !ways.contains { way in
+                zip(way, way.dropFirst()).contains { from, to in
+                    let steps = max(Int((distance(from, to) * scale / 10).rounded(.up)), 1)
+                    return (0...steps).contains { step in
+                        let share = CGFloat(step) / CGFloat(steps)
+                        return area.contains(CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share))
+                    }
+                }
+            }
+        }
+    }
+
+    static func around(_ rects: [CGRect]) -> CGRect { around(rects.flatMap { [CGPoint(x: $0.minX, y: $0.minY), CGPoint(x: $0.maxX, y: $0.maxY)] }) }
 
     static func around(_ points: [CGPoint]) -> CGRect {
         guard let first = points.first else { return .null }
@@ -217,6 +318,16 @@ extension MindMap {
             attach(from, under: to)
         } else {
             connect(from, to)
+        }
+    }
+
+    /// The line above a box goes. The box and what is below it stay in place.
+    mutating func cut(above id: UUID) {
+        guard id != middle.id, let box = self[id], box.isLoose != true else { return }
+        if box.parent != middle.id { move([id], under: middle.id) }
+        change(id) {
+            $0.place = box.place
+            $0.isLoose = true
         }
     }
 

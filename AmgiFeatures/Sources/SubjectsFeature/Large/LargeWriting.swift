@@ -179,6 +179,7 @@ final class LargeCanvasView: UIView, PKCanvasViewDelegate {
         }
         model.tools.attach(canvas)
         model.inkChanged = { [weak self] key, ink in self?.changed(key, ink) }
+        canvas.onWish = { [weak self] in self?.fulfil($0) ?? true }
     }
 
     @available(*, unavailable)
@@ -191,6 +192,12 @@ final class LargeCanvasView: UIView, PKCanvasViewDelegate {
         let look = model.look(of: spot.page)
         backgroundColor = look.tint.color
         canvas.isOnDarkPaper = look.tint.isDark
+    }
+
+    private func fulfil(_ wish: PenWish) -> Bool {
+        guard model.map == nil else { return true }
+        guard case .crossOut(let line, let scribble, let gone) = wish else { return false }
+        return model.crossOut(line, scribble, gone, on: model.key(of: large.spot.page))
     }
 
     /// Someone wrote on the page itself.

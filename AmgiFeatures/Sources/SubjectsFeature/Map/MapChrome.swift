@@ -97,7 +97,7 @@ struct MapChrome: ViewModifier {
                 Button(L("Show All")) { map.setFocus(nil) }
             }
         } else if model.mode == .write, !knowsPen, drawsBoxes, model.large == nil, map.naming == nil, !map.hasBar {
-            DocumentHint(L("Draw a box and write in it. A line out of a box makes the next one.")) {
+            DocumentHint(L("Write anywhere, or draw a box first. A line out of a box makes the next one.")) {
                 Button(L("Got It")) { knowsPen = true }
             }
             .accessibilityIdentifier("map.pen.hint")

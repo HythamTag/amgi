@@ -111,6 +111,18 @@ class TourCase: XCTestCase {
         print("WORDS \(name) after \(Date.now.timeIntervalSince(start).formatted(.number.precision(.fractionLength(1)))) s")
     }
 
+    /// One line through all of these places, without lifting the finger. They
+    /// are parts of the paper, from 0 to 1.
+    /// - Parameter hold: seconds that the finger stands still at the end.
+    func draw(_ places: [(Double, Double)], on paper: XCUIElement, seconds: Double = 0.9, hold: Double = 0) {
+        let frame = paper.frame, page = app.frame
+        FingerLine.send(places.map { x, y in
+            let point = CGPoint(x: frame.minX + frame.width * x, y: frame.minY + frame.height * y)
+            // The iPad counts from the corner of an upright screen.
+            return page.width > page.height ? CGPoint(x: page.height - point.y, y: point.x) : point
+        }, seconds: seconds, hold: hold)
+    }
+
     func tap(_ element: XCUIElement) {
         guard element.waitForExistence(timeout: 10), element.isHittable else {
             XCTFail("Cannot tap \(element)")
@@ -168,5 +180,69 @@ class TourCase: XCTestCase {
         // On iPad the menu at the side has all places.
         let bar = app.tabBars.buttons["Home"].firstMatch
         if UIDevice.current.userInterfaceIdiom == .pad, bar.exists, bar.isHittable { print("BAR is back at \(name)") }
+    }
+}
+
+/// XCTest itself only drags from one place to another. A loop or a scribble
+/// needs the events that it makes of a drag.
+@MainActor
+private enum FingerLine {
+    private typealias Begin = @convention(c) (UnsafeRawPointer, Selector, CGPoint, Double) -> UnsafeRawPointer?
+    private typealias Move = @convention(c) (AnyObject, Selector, CGPoint, Double) -> Void
+    private typealias Lift = @convention(c) (AnyObject, Selector, Double) -> Void
+    private typealias Name = @convention(c) (UnsafeRawPointer, Selector, NSString, Int) -> UnsafeRawPointer?
+    private typealias Add = @convention(c) (AnyObject, Selector, AnyObject) -> Void
+    private typealias Done = @convention(block) @Sendable (ObjCBool, NSError?) -> Void
+    private typealias Send = @convention(c) (AnyObject, Selector, AnyObject, @escaping Done) -> Void
+
+    static func send(_ corners: [CGPoint], seconds: Double, hold: Double) {
+        let places = steps(corners)
+        guard let first = places.first, let last = places.last,
+              let paths: AnyClass = NSClassFromString("XCPointerEventPath"), let records: AnyClass = NSClassFromString("XCSynthesizedEventRecord"),
+              let sender = XCUIDevice.shared.value(forKey: "eventSynthesizer") as? NSObject,
+              let begin = method("initForTouchAtPoint:offset:", of: paths, as: Begin.self), let move = method("moveToPoint:atOffset:", of: paths, as: Move.self),
+              let lift = method("liftUpAtOffset:", of: paths, as: Lift.self), let name = method("initWithName:interfaceOrientation:", of: records, as: Name.self),
+              let add = method("addPointerEventPath:", of: records, as: Add.self),
+              let send = method("synthesizeEvent:completion:", of: type(of: sender), as: Send.self),
+              let path = make(paths, { begin.call($0, begin.name, first, 0) }), let record = make(records, { name.call($0, name.name, "line", 1) })
+        else {
+            XCTFail("This XCTest cannot draw a line")
+            return
+        }
+        for (number, place) in places.enumerated().dropFirst() { move.call(path, move.name, place, seconds * Double(number) / Double(places.count - 1)) }
+        // A finger that stands still trembles.
+        if hold > 0 { move.call(path, move.name, CGPoint(x: last.x + 0.5, y: last.y), seconds + hold) }
+        lift.call(path, lift.name, seconds + hold + 0.02)
+        add.call(record, add.name, path)
+        let done = XCTestExpectation(description: "The line is drawn")
+        send.call(sender, send.name, record) { _, error in
+            if let error { XCTFail("No line: \(error.localizedDescription)") }
+            done.fulfill()
+        }
+        XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: seconds + hold + 20), .completed)
+    }
+
+    /// A point every six, as a finger leaves them.
+    private static func steps(_ corners: [CGPoint]) -> [CGPoint] {
+        var places = Array(corners.prefix(1))
+        for (from, to) in zip(corners, corners.dropFirst()) {
+            let count = max(Int(hypot(to.x - from.x, to.y - from.y) / 6), 1)
+            for step in 1...count {
+                let part = CGFloat(step) / CGFloat(count)
+                places.append(CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part))
+            }
+        }
+        return places
+    }
+
+    private static func method<T>(_ name: String, of kind: AnyClass, as: T.Type) -> (name: Selector, call: T)? {
+        let selector = NSSelectorFromString(name)
+        return class_getInstanceMethod(kind, selector).map { (selector, unsafeBitCast(method_getImplementation($0), to: T.self)) }
+    }
+
+    /// What begins with “init” takes the new object and gives one back.
+    private static func make(_ kind: AnyClass, _ begin: (UnsafeRawPointer) -> UnsafeRawPointer?) -> AnyObject? {
+        guard let new = class_createInstance(kind, 0) as AnyObject? else { return nil }
+        return begin(Unmanaged.passRetained(new).toOpaque()).map { Unmanaged<AnyObject>.fromOpaque($0).takeRetainedValue() }
     }
 }

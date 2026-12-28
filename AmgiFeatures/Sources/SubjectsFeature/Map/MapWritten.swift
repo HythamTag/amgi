@@ -41,6 +41,28 @@ struct MapWritten {
         }
     }
 
+    /// When it can be the name of a box: words without a formula.
+    var name: String? {
+        guard case .text(let line) = content, line.style == .text, line.parts.allSatisfy({ $0.formula == nil }) else { return nil }
+        let words = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return words.isEmpty ? nil : words
+    }
+
+    /// Someone wrote this, and did not draw it. In a sketch there are letters
+    /// too, but most of its lines are none.
+    static func isText(_ all: [MapWritten]) -> Bool {
+        var clear = 0, signs = 0
+        for one in all {
+            switch one.content {
+            case .formula: signs += 2
+            case .text(let line): signs += line.text.count { $0.isLetter || $0.isNumber } + 2 * line.parts.count { $0.formula != nil }
+            case .writing: continue
+            }
+            clear += one.strokes.count
+        }
+        return signs >= 2 && clear * 4 >= all.reduce(0) { $0 + $1.strokes.count } * 3
+    }
+
     /// Whether the last row had no more room.
     func isFull(in room: ClosedRange<CGFloat>) -> Bool {
         guard case .text = content else { return false }

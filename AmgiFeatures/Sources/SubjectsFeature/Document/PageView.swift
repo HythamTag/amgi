@@ -111,6 +111,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
         addSubview(canvas)
         if let mapView { addSubview(mapView.controls) }
         canvas.delegate = self
+        canvas.onWish = { [weak self] in self?.fulfil($0) ?? true }
+        if let pen = model.map?.pen { canvas.onTrail = { [weak pen] in pen?.trail($0) } }
         canvas.load(model.drawing(for: key))
         isLoading = false
         colourPaper()
@@ -680,6 +682,13 @@ final class PageView: UIView, PKCanvasViewDelegate {
         // On a map its boxes turn into type instead.
         if model.map == nil { model.liveType?.wrote(on: number) }
         onWritingEnd?()
+    }
+
+    /// On a map its own pen finds out what a line was meant to do.
+    private func fulfil(_ wish: PenWish) -> Bool {
+        guard model.map == nil else { return true }
+        guard case .crossOut(let line, let scribble, let gone) = wish else { return false }
+        return model.crossOut(line, scribble, gone, on: key)
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {

@@ -14,6 +14,8 @@ import UIKit
 package final class WritingTools {
     package enum Keys {
         package static let allowsFinger = "subjects.allowsFinger"
+        package static let crossesOut = "pens.crossesOut"
+        package static let cleansShapes = "pens.cleansShapes"
     }
 
     /// Room for the pen bar below the last line.
@@ -65,6 +67,7 @@ package final class WritingTools {
     @ObservationIgnored private weak var down: PKCanvasView?
     @ObservationIgnored private var lastMove = Date.distantPast
     @ObservationIgnored private var rest = PenRest()
+    @ObservationIgnored let wishes: PenWishes
     @ObservationIgnored private lazy var hover = PenHover { [weak self] in self?.rest.hovers(at: .now) }
     /// Between the first touch and the first line.
     private static let patience: TimeInterval = 0.35
@@ -87,13 +90,19 @@ package final class WritingTools {
         self.fingerKey = fingerKey
         box = defaults === UserDefaults.standard ? .shared : PenBox(defaults: defaults)
         allowsFinger = defaults.object(forKey: fingerKey) as? Bool ?? !supportsPencil
+        wishes = PenWishes(defaults: defaults)
+        wishes.isWriting = { [weak self] in self?.isWriting == true }
     }
+
+    /// What a line was meant to do besides being there. `nil` for writing.
+    package func wish(of line: PKStroke, among ink: [PKStroke]) -> PenWish? { wishes.wish(of: line, among: ink) }
 
     package func attach(_ canvas: PKCanvasView) {
         canvases.add(canvas)
         canvas.drawingPolicy = allowsFinger ? .anyInput : .pencilOnly
         box.attach(canvas)
         hover.watch(canvas)
+        wishes.watch(canvas)
     }
 
     /// The pens follow the paper that is written on.
