@@ -375,7 +375,7 @@ jobs:
 
       - name: Take pictures of the screens
         id: tour
-        if: always() && steps.build.outcome == 'success'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
         # So that the iPhone gets its turn even when a tour hangs.
         timeout-minutes: 80
@@ -437,7 +437,7 @@ jobs:
       # A few screens on an iPhone, which is also a narrow window of an iPad.
       - name: Take pictures on an iPhone
         id: phone
-        if: always() && matrix.part == 4 && steps.build.outcome == 'success'
+        if: ${{ !cancelled() && matrix.part == 4 && steps.build.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 15
         run: |
