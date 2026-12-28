@@ -5,7 +5,7 @@
 #
 #     publish_shots.sh "<how far the build is>" <result bundles that are new>...
 #
-# Needs TOKEN, and runs on a Mac of GitHub.
+# Needs TOKEN and PART, and runs on a Mac of GitHub.
 set -u
 STAGE=$1
 shift
@@ -29,10 +29,12 @@ for log in build.log test.log tour.log phone.log; do
   if [ -f "$log" ]; then gzip -c "$log" > "$OUT/$log.gz"; fi
 done
 READERS=$(python3 scripts/readers/prepare.py --check > /dev/null 2>&1 && echo there || echo missing)
-echo "commit $GITHUB_SHA run $GITHUB_RUN_ID readers $READERS, $STAGE" > "$OUT/status.txt"
+echo "commit $GITHUB_SHA run $GITHUB_RUN_ID readers $READERS, part $PART, $STAGE" > "$OUT/status.txt"
 
-BRANCH=build-shots-macos-26
+# Every Mac has a branch of its own, or they would push over each other.
+BRANCH=build-tests
 if [ "$GITHUB_REF_NAME" = feature/pencil-next ]; then BRANCH=$BRANCH-next; fi
+BRANCH=$BRANCH-$PART
 cd "$OUT" || exit 1
 git init -q -b "$BRANCH"
 git config user.name "github-actions"
