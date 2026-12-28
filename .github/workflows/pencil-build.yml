@@ -216,7 +216,7 @@ jobs:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     runs-on: ${{ github.ref_name == 'feature/pencil-next' && 'xcode-27' || matrix.part <= 2 && 'macos-15' || 'macos-26' }}
     timeout-minutes: 120
-    outputs:
+    outputs: &screens-outputs
       mac1: ${{ steps.mac.outputs.part1 }}
       mac2: ${{ steps.mac.outputs.part2 }}
       mac3: ${{ steps.mac.outputs.part3 }}
@@ -480,11 +480,11 @@ jobs:
     timeout-minutes: 5
     outputs:
       parts: ${{ steps.missing.outputs.parts }}
-    steps:
+    env:
+      PARTS: ${{ needs.plan.outputs.parts }}
+      THERE: ${{ toJSON(needs.screens.outputs) }}
+    steps: &missing-steps
       - id: missing
-        env:
-          PARTS: ${{ needs.plan.outputs.parts }}
-          THERE: ${{ toJSON(needs.screens.outputs) }}
         run: |
           python3 - <<'END' | tee -a "$GITHUB_OUTPUT"
           import json, os
@@ -500,6 +500,32 @@ jobs:
       matrix:
         part: ${{ fromJSON(needs.missing.outputs.parts) }}
     runs-on: ${{ github.ref_name == 'feature/pencil-next' && 'xcode-27' || matrix.part <= 2 && 'macos-26' || 'macos-15' }}
+    timeout-minutes: 120
+    outputs: *screens-outputs
+    env: *screens-env
+    steps: *screens-steps
+
+  # Both kinds can be full. Later there are Macs again.
+  missing-2:
+    needs: [missing, screens-2]
+    if: "!cancelled() && needs.screens-2.result != 'skipped' && needs.screens-2.result != 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.missing.outputs.parts }}
+    env:
+      PARTS: ${{ needs.missing.outputs.parts }}
+      THERE: ${{ toJSON(needs.screens-2.outputs) }}
+    steps: *missing-steps
+
+  screens-3:
+    needs: [plan, missing-2]
+    if: "!cancelled() && needs.missing-2.result == 'success' && needs.missing-2.outputs.parts != '[]'"
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.missing-2.outputs.parts) }}
+    runs-on: ${{ github.ref_name == 'feature/pencil-next' && 'xcode-27' || matrix.part <= 2 && 'macos-15' || 'macos-26' }}
     timeout-minutes: 120
     env: *screens-env
     steps: *screens-steps
