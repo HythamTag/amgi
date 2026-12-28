@@ -65,6 +65,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("Take the AI Pen, loop the formula and tap Write Beside It."),
             L("Paper opens next to the slide. It grows as long as you write."),
             L("The slide shows a small line where the derivation is. Tap it to open it again."),
+            L("A whole file fits there too: choose Open a Second File behind the three dots."),
         ]
         case .cover: [
             L("Take the AI Pen, loop a piece and tap Cover for Testing."),

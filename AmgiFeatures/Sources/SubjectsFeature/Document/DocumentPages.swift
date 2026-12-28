@@ -508,6 +508,8 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { paper }
 
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) { model.comesToFront() }
+
     func scrollViewDidScroll(_ scrollView: UIScrollView) { updatePages() }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale pinch: CGFloat) {

@@ -201,13 +201,14 @@ struct WritingHistory: Sendable {
 }
 
 extension WritingIndex {
-    /// Without what only says where someone was reading. For this alone there
-    /// is no older version.
+    /// Without what only says where someone was reading, and with what beside
+    /// it. For this alone there is no older version.
     var written: WritingIndex {
         var new = self
         new.lastPage = 0
         new.boardView = nil
         new.id = nil
+        new.second = nil
         return new
     }
 }

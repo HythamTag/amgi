@@ -692,6 +692,49 @@ final class ScreenTourUITests: TourCase {
     }
 
     /// The recording of a lecture beside its slides.
+    /// The slides, and a notebook beside them with the same pens.
+    func testSecondFile() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        openFile("Policy Gradients")
+        let pages = app.scrollViews.matching(identifier: "subjects.document")
+        XCTAssertTrue(pages.firstMatch.waitForExistence(timeout: 15))
+        openPageMenu("subjects.second")
+        let files = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'second.file.'"))
+        XCTAssertTrue(files.firstMatch.waitForExistence(timeout: 10))
+        shot("second-1-choose")
+        tap(files.firstMatch)
+        XCTAssertTrue(app.buttons["second.close"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(pages.count, 2)
+        // There is one bar of pens for both.
+        XCTAssertEqual(app.otherElements.matching(identifier: "pens.bar").count, 1)
+        shot("second-2-both", settle: 2)
+        write(on: pages.element(boundBy: 1), from: 0.3, to: 0.7)
+        write(on: pages.element(boundBy: 0), from: 0.3, to: 0.7)
+        shot("second-3-written", settle: 2)
+        tap(app.buttons["pens.undo"].firstMatch)
+        shot("second-4-undo")
+        tap(app.buttons["notebook.add"].firstMatch)
+        shot("second-5-add")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9)).tap()
+        loop(from: CGVector(dx: 0.2, dy: 0.35), to: CGVector(dx: 0.8, dy: 0.5), picture: "second-6-loop", side: 1)
+        shot("second-7-menu")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9)).tap()
+        let handle = app.otherElements["second.handle"].firstMatch
+        if handle.waitForExistence(timeout: 5) {
+            handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.5)))
+            shot("second-8-moved", settle: 2)
+        } else {
+            XCTFail("Nothing to move between the two files")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        shot("second-9-upright", settle: 3)
+        tap(app.buttons["second.close"].firstMatch)
+        XCTAssertTrue(app.buttons["second.close"].firstMatch.waitForNonExistence(timeout: 5))
+        shot("second-10-closed", settle: 2)
+    }
+
     func testLectureVideo() {
         launch(.landscapeLeft, .light)
         open("Reinforcement Learning")
@@ -1624,10 +1667,11 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["Save"].firstMatch)
     }
 
-    private func loop(from start: CGVector, to end: CGVector, picture: String? = nil) {
+    /// - Parameter side: 1 for the second of two files.
+    private func loop(from start: CGVector, to end: CGVector, picture: String? = nil, side: Int = 0) {
         tap(app.buttons["subjects.loop"].firstMatch)
         if let picture { shot(picture) }
-        let picker = app.otherElements["subjects.formulaPicker"].firstMatch
+        let picker = app.otherElements.matching(identifier: "subjects.formulaPicker").element(boundBy: side)
         guard picker.waitForExistence(timeout: 5) else {
             XCTFail("Nothing to draw the loop on")
             return

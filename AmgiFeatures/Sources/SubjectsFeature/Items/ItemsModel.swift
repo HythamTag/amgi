@@ -329,9 +329,6 @@ extension DocumentModel {
 
     // MARK: Slides of pieces
 
-    /// This one and those it goes back to.
-    var openDocuments: [DocumentModel] { Array(sequence(first: self) { $0.origin }) }
-
     func source(of piece: Piece) -> PageItem.Source { source(page: piece.page, rect: piece.rect) }
 
     /// Pages of a notebook can have moved since then.

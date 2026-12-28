@@ -6,6 +6,7 @@
 import AnkiKit
 import AppShared
 import Dependencies
+import Handwriting
 import SwiftUI
 
 extension FolderStore {
@@ -17,17 +18,23 @@ extension FolderStore {
     }
 
     /// The same without a note in the list of the last files.
-    func document(_ file: SubjectFile, of subject: Subject) throws -> DocumentModel {
+    /// - Parameter tools: those of the file that it lies beside.
+    func document(_ file: SubjectFile, of subject: Subject, tools: WritingTools? = nil) throws -> DocumentModel {
         let file = try files.upgraded(file), settings = settings(of: subject)
         let model = DocumentModel(
-            file: file, folder: files.writing(on: file, of: subject), deckID: settings.deckID.map { DeckID($0) }, subject: subject.id
+            file: file, folder: files.writing(on: file, of: subject), tools: tools ?? WritingTools(),
+            deckID: settings.deckID.map { DeckID($0) }, subject: subject.id
         )
         model.cards = DocumentCards(files: files, subject: subject, settings: settings)
         model.maps = SubjectMaps(files: files, subject: subject)
         model.subjectFolder = subject.url
         model.openSource = { [weak self] in
             guard let self else { throw SubjectFileError.gone($0.name) }
-            return try open($0, besides: $1)
+            return try open($0, besides: $1, tools: $2)
+        }
+        model.seconds = SecondFileSource { [files] in files.contents(of: subject) } open: { [weak self] in
+            guard let self else { throw SubjectFileError.gone($0.name) }
+            return try document($0, of: subject, tools: $1)
         }
         model.onClosed = { [weak self, weak model] in
             if let self, let model { nameByItself(model, in: subject) }
@@ -37,11 +44,11 @@ extension FolderStore {
 
     /// The document that a piece is from, at that place. One that is open
     /// already is never opened twice: each would save over the other.
-    private func open(_ source: PageItem.Source, besides openNow: [DocumentModel]) throws -> DocumentModel {
+    private func open(_ source: PageItem.Source, besides openNow: [DocumentModel], tools: WritingTools?) throws -> DocumentModel {
         // What is open may not have its identity on disk yet.
         openNow.forEach { $0.save() }
         guard let (subject, file) = files.find(source, in: places) else { throw SubjectFileError.gone(source.name) }
-        let model = try openNow.first { $0.subject == subject.id && $0.file.id == file.id } ?? open(file, of: subject)
+        let model = try openNow.first { $0.subject == subject.id && $0.file.id == file.id } ?? (tools == nil ? open(file, of: subject) : document(file, of: subject, tools: tools))
         model.show(source)
         return model
     }
@@ -52,13 +59,15 @@ extension DocumentModel {
     /// new writing, and this one would save over it.
     func reopened() throws -> DocumentModel? {
         let pages = index.notebook?.pages ?? []
-        return try openSource?(
+        let new = try openSource?(
             PageItem.Source(
                 subject: subject, file: file.id, name: file.name, page: currentPage,
                 sheet: pages.indices.contains(currentPage) ? pages[currentPage].id : nil, rect: .zero, document: nil
             ),
-            []
+            [], nil
         )
+        new?.leftSecond = leftSecond
+        return new
     }
 }
 

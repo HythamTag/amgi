@@ -487,18 +487,18 @@ struct ItemTests {
         // The page moves, and the piece still finds it.
         from.movePages([1], before: 0)
         from.save()
-        let opened = try #require(try to.openSource?(source, [to]))
+        let opened = try #require(try to.openSource?(source, [to], nil))
         #expect(opened.file.id == one.id && opened.target?.page == 0)
         // A document that is open already is never opened twice.
         opened.origin = to
         let back = PageItem.Source(subject: place.subject.id, file: two.id, name: "Two", page: 0, rect: .zero)
-        #expect(try opened.openSource?(back, opened.openDocuments) === to)
+        #expect(try opened.document(of: back) === to)
         #expect(to.target?.rect == nil, "a map would jump to its empty corner")
         var missing = source
         missing.file = "Notebooks/Gone.amginotebook"
         missing.name = "Gone"
         missing.document = nil
-        #expect(throws: SubjectFileError.self) { try to.openSource?(missing, [to]) }
+        #expect(throws: SubjectFileError.self) { try to.openSource?(missing, [to], nil) }
     }
 
     /// After the cards of a page the same page is there again, read from the

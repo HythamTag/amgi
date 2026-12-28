@@ -1,0 +1,220 @@
+//
+//  DocumentPane.swift
+//  SubjectsFeature
+//
+
+import AnkiKit
+import AppShared
+import Handwriting
+import SwiftUI
+import Theme
+import UI
+
+/// The pages of one open file with everything that belongs to them: the menu
+/// at a loop, the bar of a map, the paper of a derivation, new cards. Two files
+/// side by side have one each.
+struct DocumentPane: View {
+    /// The cards are read again after every change of the collection, and
+    /// sorted again when the pages of a notebook change.
+    private struct CardsKey: Equatable {
+        let generation: Int?
+        let sheets: [UUID]?
+        let round: Int
+    }
+
+    /// The words are read again after something went on a map.
+    private struct WordsKey: Equatable {
+        let isOn: Bool
+        let isOnItsWay: Bool
+    }
+
+    @Bindable var model: DocumentModel
+    @Bindable var actions: DocumentActions
+    /// The whole width of an iPad: room for a derivation beside the page.
+    let isRoomy: Bool
+    /// `nil` where a round of cards can't start.
+    let onStudy: ((DeckID) -> Void)?
+    /// Shows everything that was found in it.
+    let onFound: () -> Void
+
+    /// The loop in the coordinates of the page view: its menu points there.
+    @State private var loopFrame = CGRect.zero
+    @State private var wordFrame = CGRect.zero
+    @AppStorage(LiveType.key) private var turnsIntoType = false
+    @AppStorage(WordLinks.key) private var linksWords = true
+    @Environment(\.palette) private var palette
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// In parts: all of it at once is too much for the compiler.
+    var body: some View {
+        withMaps(withMakers(sides))
+            .task {
+                model.map?.pen.opened()
+                guard model.asksForMap else { return }
+                model.asksForMap = false
+                actions.makesMap = true
+            }
+            .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.notebook?.pages.map(\.id), round: model.round)) {
+                await model.cards?.load(for: model)
+            }
+            .task(id: WordsKey(isOn: linksWords, isOnItsWay: actions.mapPiece != nil || actions.makesMap)) {
+                await model.words.load(for: model, isOn: linksWords)
+            }
+    }
+
+    // MARK: Pages and derivation
+
+    private var sides: some View {
+        VStack(spacing: 0) {
+            let layout = isRoomy ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                pages
+                if let derivation = model.openDerivation {
+                    Divider()
+                    DerivationPanel(
+                        model: model, derivation: derivation, onMakeCard: { actions.makeCard(from: derivation) },
+                        onPutOnMap: model.maps == nil || model.map != nil ? nil : {
+                            actions.mapPiece = Piece(id: UUID(), page: derivation.page, rect: derivation.rect)
+                        }
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            if let large = model.large {
+                LargeWritingPanel(model: model, large: large)
+                    .padding(.bottom, WritingTools.barHeight)
+            }
+        }
+    }
+
+    private var pages: some View {
+        DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent), onPiece: { piece, frame in
+            guard let map = model.map, map.picksBoxes else {
+                loopFrame = frame
+                model.take(piece)
+                return
+            }
+            model.isLooping = false
+            map.choose(in: piece.rect)
+        }, onWord: { word, frame in
+            wordFrame = frame
+            model.openWord = word
+        })
+        .id(PagesID(model: ObjectIdentifier(model), round: model.round))
+        .popover(item: $model.piece, attachmentAnchor: .rect(.rect(loopFrame))) { piece in
+            PieceMenu(
+                isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, hasWriting: !model.writing(in: piece).isEmpty,
+                hasWords: model.printedWords(in: piece) != nil, tint: model.canHighlight ? .some(model.tint(of: piece)) : nil
+            ) { tint in
+                actions.colour(piece, tint)
+            } onChoose: { actions.choose($0, for: piece) }
+        }
+        .popover(item: $model.openWord, attachmentAnchor: .rect(.rect(wordFrame))) { word in
+            if let maps = model.maps {
+                WordMeaningView(link: word, folder: maps.folder(of: word.map).url, canStudy: onStudy != nil) {
+                    actions.choose($0, for: word, maps, onStudy)
+                }
+            }
+        }
+        .modifier(MapChrome(
+            model: model, onStudy: onStudy, onCard: { actions.makeCard(of: $0) },
+            onSlide: { actions.grant(.source($0)) }, onTomorrow: { actions.askTomorrow($0) },
+            onDone: { actions.say($0, undo: $1) }
+        ))
+        // Where the pens or the bar of a map lie along the lower edge, it is
+        // above.
+        .overlay(alignment: isRoomy || (!model.hasCompany && isFreeBelow) ? .bottomTrailing : .topTrailing) {
+            if model.isBoard, !model.isLooping { BoardZoomBar(model: model) }
+        }
+        .overlay(alignment: .bottomLeading) {
+            StudyClock(clock: $model.clock)
+                .padding(.bottom, model.large == nil ? model.tools.room : 0)
+        }
+        .overlay(alignment: .top) { if model.isLooping { loopHint } }
+        .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil, model.found == nil { testHint } }
+        .overlay(alignment: .top) {
+            if let found = model.found, !model.isLooping { FoundBar(model: model, found: found, onList: onFound) }
+        }
+    }
+
+    private var isFreeBelow: Bool {
+        model.mode != .write && model.openDerivation == nil && (model.map == nil || sizeClass != .compact)
+    }
+
+    private var loopHint: some View {
+        DocumentHint(model.map?.picksBoxes == true ? L("Draw a loop around the boxes you want") : L("Draw a loop around a piece")) {
+            Button(L("Cancel")) { model.stopLooping() }
+        }
+    }
+
+    /// Without covers there is nothing to test, so it says how to make one.
+    @ViewBuilder
+    private var testHint: some View {
+        if model.index.covers.isEmpty {
+            DocumentHint(L("Nothing is covered yet")) {
+                Button(L("Cover a Piece")) { model.isLooping = true }
+            }
+        } else if !model.liftedCovers.isEmpty {
+            DocumentHint(L("\(model.liftedCovers.count) of \(model.index.covers.count) shown")) {
+                Button(L("Hide All Again")) { model.hideAllAgain() }
+            }
+        }
+    }
+
+    // MARK: Sheets
+
+    /// Cards, formulas and type.
+    private func withMakers(_ view: some View) -> some View {
+        view
+            .sheet(item: $actions.shared) { ShareSheet(items: [$0.item]) }
+            .sheet(item: $actions.cardMaker) { maker in
+                CardMakerSheet(model: maker, tools: model.tools) { deck in
+                    let name = deck.title
+                    actions.say(L("Card added to \(name)"))
+                }
+            }
+            .sheet(item: $actions.formula) { FormulaSheet(request: $0) }
+            .background {
+                if let live = model.liveType { FormulaWebView(page: live.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true) }
+                if let pen = model.map?.pen, model.mode == .write || pen.isAwake {
+                    FormulaWebView(page: pen.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+            .onChange(of: turnsIntoType, initial: true) { model.setLiveType(turnsIntoType) }
+            .sheet(item: $actions.typeMaker) { maker in
+                TypeSheet(model: maker, folder: model.folder) { text, keeps in
+                    actions.perform { try model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: maker.page, keeps: keeps) }
+                }
+            }
+    }
+
+    /// What goes on a map.
+    private func withMaps(_ view: some View) -> some View {
+        view
+            .sheet(item: $actions.summary) { summary in
+                SummarySheet(model: summary, document: model) { actions.goOn(with: summary, $0) }
+            }
+            .sheet(item: $actions.asked) { asked in
+                AskSheet(model: asked, document: model) { actions.goOn(with: asked, $0) }
+            }
+            .sheet(item: $actions.mapPiece) { piece in
+                if let maps = model.maps {
+                    PutOnMapSheet(model: model, maps: maps, piece: piece, summary: actions.mapSummary?.piece.id == piece.id ? actions.mapSummary : nil) { done in
+                        actions.say(L("It is on the map “\(done.map.name)”")) {
+                            actions.perform { try model.change(done.map, of: maps) { $0.remove([done.box]) } }
+                        }
+                    }
+                }
+            }
+            .sheet(isPresented: $actions.makesMap) {
+                if let maps = model.maps {
+                    LectureMapSheet(model: model, maps: maps) { file in actions.grant(.source(maps.source(of: file))) }
+                }
+            }
+            .onChange(of: model.wish) { _, wish in
+                guard let wish else { return }
+                model.wish = nil
+                actions.grant(wish)
+            }
+    }
+}

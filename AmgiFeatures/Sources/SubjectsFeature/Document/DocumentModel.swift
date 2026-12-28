@@ -73,11 +73,21 @@ final class DocumentModel: Identifiable {
     /// The one that shows what it means.
     var openWord: WordLink?
     /// Opens the document that a piece is from.
-    @ObservationIgnored var openSource: ((PageItem.Source, _ open: [DocumentModel]) throws -> DocumentModel)?
+    @ObservationIgnored var openSource: ((PageItem.Source, _ open: [DocumentModel], WritingTools?) throws -> DocumentModel)?
     /// The folder of its subject. The videos of its lecture can be there.
     @ObservationIgnored var subjectFolder: URL?
     /// Someone watched its lecture here before.
     @ObservationIgnored lazy var hasVideo = folder.loadVideo().last != nil
+    /// Beside this one, with the same pens.
+    private(set) var second: DocumentModel?
+    /// The second one was touched last.
+    private(set) var secondIsInFront = false
+    /// The first file, when this is the second.
+    @ObservationIgnored private(set) weak var host: DocumentModel?
+    /// Finds and opens the files that can lie beside this one.
+    @ObservationIgnored var seconds: SecondFileSource?
+    /// Was beside this one when it left the screen.
+    @ObservationIgnored var leftSecond: SubjectFile.ID?
     /// Closing this document goes back to the one with the piece on it.
     @ObservationIgnored var origin: DocumentModel?
     /// Off where the pages only lie beside something else: the document opens
@@ -185,8 +195,27 @@ final class DocumentModel: Identifiable {
 
     /// While something else is in front of its pages.
     func pauseTools(_ isPaused: Bool) {
-        tools.setInUse(!isPaused && (mode == .write || openDerivation != nil || draft != nil))
+        // Two files side by side share their pens.
+        if let host { return host.pauseTools(isPaused) }
+        tools.setInUse(!isPaused && (needsPens || second?.needsPens == true))
     }
+
+    private var needsPens: Bool { mode == .write || openDerivation != nil || draft != nil }
+
+    // MARK: The second file
+
+    func set(second new: DocumentModel?) {
+        second = new
+        if new == nil { secondIsInFront = false }
+        new?.host = self
+        new?.setMode(modeOfSecond)
+        updateTools()
+    }
+
+    func setSecondInFront(_ isInFront: Bool) { secondIsInFront = isInFront }
+
+    /// A test is about the first file. The second one can still be read.
+    private var modeOfSecond: DocumentMode { mode == .write ? .write : .read }
 
     private static func slides(of document: PDFDocument?) -> [CGSize] {
         guard let document, !document.isLocked else { return [] }
@@ -387,6 +416,7 @@ final class DocumentModel: Identifiable {
         liftedCovers = []
         if new == .test { found = nil }
         map?.setTest(new == .test ? MapTest(of: index.map) : nil)
+        second?.setMode(modeOfSecond)
         updateTools()
     }
 
@@ -402,8 +432,14 @@ final class DocumentModel: Identifiable {
 
     /// Its menu opens.
     func take(_ new: Piece) {
-        isLooping = false
+        stopLooping()
         piece = new
+    }
+
+    /// One loop is enough, on either of two files.
+    func stopLooping() {
+        isLooping = false
+        (host ?? second)?.isLooping = false
     }
 
     func writeBeside(_ piece: Piece) {

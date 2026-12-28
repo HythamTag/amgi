@@ -549,6 +549,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        model.comesToFront()
         if let mapView { return tapMap(mapView, at: gesture.location(in: self)) }
         guard model.mode == .write else {
             // In a test nothing happens by accident.
@@ -656,6 +657,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     // MARK: PKCanvasViewDelegate
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
+        model.comesToFront()
         model.endTyping()
         model.chosenItem = nil
         model.tools.began(on: canvas)
