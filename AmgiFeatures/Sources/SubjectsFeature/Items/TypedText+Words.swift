@@ -38,6 +38,11 @@ extension TypedText {
         return words
     }
 
+    func isFormula(_ word: Word) -> Bool {
+        guard lines.indices.contains(word.line) else { return false }
+        return lines[word.line].split(at: word.letters.upperBound).head.last?.formula != nil
+    }
+
     /// Lines that lose all of their words go too.
     func without(_ gone: Set<Word>) -> TypedText {
         var new = self

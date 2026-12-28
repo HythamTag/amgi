@@ -334,16 +334,59 @@ extension DocumentModel {
         set(self.drawing(for: key).appending(writing), items: items(on: item.page).filter { $0.id != item.id }, on: key)
     }
 
+    /// The pencil touched typed words, or the eraser a typed formula: my own
+    /// writing is on the paper again, and becomes type when the pen rests.
+    /// - Parameter dot: what the touch left on the paper.
+    /// - Returns: whether there is writing behind it.
+    @discardableResult
+    func reopen(_ item: PageItem, without dot: PKStroke? = nil) -> Bool {
+        guard mode == .write, map == nil, let writing = writing(of: item), !writing.strokes.isEmpty else { return false }
+        endTyping()
+        stopChoosing()
+        if liveType == nil { liveType = LiveType(model: self, turnsNew: false) }
+        let key = key(of: item.page), ink = drawing(for: key), mark = dot?.mark
+        let clean = mark == nil ? ink : PKDrawing(strokes: ink.strokes.filter { $0.mark != mark })
+        set(clean.appending(writing), items: items(on: item.page).filter { $0.id != item.id }, on: key, before: clean)
+        liveType?.open(item, writing)
+        return true
+    }
+
+    /// What someone changed in their own writing is type again, in its place.
+    /// - Parameter old: around the writing before.
+    func close(_ item: PageItem, with text: TypedText, writing strokes: [PKStroke], before old: CGRect) throws -> UUID? {
+        guard self.item(item.id) == nil, !strokes.isEmpty else { return nil }
+        let size = size(of: item.page), key = key(of: item.page), area = PKDrawing(strokes: strokes).bounds, gone = Set(strokes.map(\.mark))
+        guard size != .zero else { return nil }
+        let file = try folder.addItemFile(PKDrawing(strokes: strokes).dataRepresentation(), kind: "writing", type: "ink")
+        var new = item
+        new.text = text
+        new.rect.size.width = min(max(text.width, 40) + 2 * PageItem.padding, size.width * 0.9)
+        new.rect.origin = CGPoint(
+            x: max(min(item.rect.minX + area.minX - old.minX, size.width - new.rect.width), 0), y: max(item.rect.minY + area.minY - old.minY, 0)
+        )
+        new = placed(new)
+        new.writing = PageItem.Writing(file: file, origin: new.rect.origin)
+        set(PKDrawing(strokes: drawing(for: key).strokes.filter { !gone.contains($0.mark) }), items: items(on: item.page) + [new], on: key)
+        melt?(key, PKDrawing(strokes: strokes))
+        return new.id
+    }
+
     /// Ink and items change together, and one “Undo” takes back both.
-    func set(_ ink: PKDrawing, items new: [PageItem], on key: InkKey) {
+    /// - Parameter before: what "Undo" brings back, when that is not the ink
+    ///   as it is now.
+    /// - Parameter isStep: `false` when there is nothing to take back.
+    func set(_ ink: PKDrawing, items new: [PageItem], on key: InkKey, before: PKDrawing? = nil, isStep: Bool = true) {
         guard let page = (0..<pageCount).first(where: { self.key(of: $0) == key }) else { return }
-        let oldInk = drawing(for: key), oldItems = items(on: page)
+        let oldInk = before ?? drawing(for: key), oldItems = items(on: page)
         put(new, on: page)
         record(ink, for: key)
         showInk?(key, ink)
-        history?(key)?.registerUndo(withTarget: self) { model in
-            MainActor.assumeIsolated { model.set(oldInk, items: oldItems, on: key) }
+        if isStep {
+            history?(key)?.registerUndo(withTarget: self) { model in
+                MainActor.assumeIsolated { model.set(oldInk, items: oldItems, on: key) }
+            }
         }
+        liveType?.itemsChanged()
         contentChanged(on: page)
     }
 

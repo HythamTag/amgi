@@ -23,8 +23,39 @@ final class LiveType {
         /// Something small beside words that are type already, such as a
         /// square that was forgotten.
         var item: PageItem?
+        /// It goes on behind them, in the same line.
+        var isBehind = false
+        /// It is the writing of words that someone changes.
+        var open: UUID?
 
         var marks: Set<PKStroke.Mark> { Set(strokes.map(\.mark)) }
+    }
+
+    /// Typed words with their own writing on the paper, to change it.
+    private struct Open {
+        let item: PageItem
+        let key: InkKey
+        /// When its lines were written, and how they look.
+        let times: Set<Int>
+        let shapes: [Shape]
+        let area: CGRect
+        let letter: CGFloat
+        let since = Date.now
+        /// What could not be read, so it is not tried twice.
+        var tried: Set<PKStroke.Mark> = []
+    }
+
+    /// A line of the pen wherever it lies. With a piece rubbed out of it, it is
+    /// another one.
+    private struct Shape: Hashable {
+        let time: Int, points: Int, width: Int, height: Int
+
+        init(_ stroke: PKStroke) {
+            time = LiveType.time(of: stroke)
+            points = stroke.path.count
+            width = Int(stroke.renderBounds.width.rounded())
+            height = Int(stroke.renderBounds.height.rounded())
+        }
     }
 
     /// Read, and ready for the page.
@@ -41,8 +72,17 @@ final class LiveType {
     let pictures = FormulaPage()
 
     private weak var model: DocumentModel?
+    /// New writing becomes type by itself. Without this only what someone
+    /// changes does.
+    var turnsNew: Bool {
+        didSet { if turnsNew, !oldValue { start = .now } }
+    }
     /// Older writing is never touched.
-    private let start = Date.now
+    private var start = Date.now
+    private var open: [Open] = [] {
+        didSet { model?.openWriting = open.map { DocumentModel.Spot(page: $0.item.page, rect: $0.area.insetBy(dx: -8, dy: -8)) } }
+    }
+    private var lastLine = Date.distantPast
     /// By the time they were written: rows that were looked at once.
     private var seen: Set<Int> = []
     /// Those that are type now. When they are back, someone wants them so.
@@ -57,17 +97,82 @@ final class LiveType {
     /// they are not read again.
     private var made: [UUID: TypedText] = [:]
 
-    init(model: DocumentModel) { self.model = model }
+    init(model: DocumentModel, turnsNew: Bool = true) {
+        self.model = model
+        self.turnsNew = turnsNew
+    }
+
+    // MARK: Words that someone changes
+
+    func open(_ item: PageItem, _ writing: PKDrawing) {
+        guard let model else { return }
+        let ink = InkStroke.strokes(of: writing.strokes).map(\.bounds)
+        open.append(Open(
+            item: item, key: model.key(of: item.page), times: Set(writing.strokes.map(Self.time)), shapes: Self.shapes(of: writing.strokes),
+            area: writing.bounds, letter: min(max(InkLines.letterHeight(of: ink), 14), 60)
+        ))
+        // It will be read soon, so its row is new again.
+        turned.subtract(writing.strokes.map(Self.time))
+    }
+
+    /// Someone touches something else: what was only looked at is type again.
+    /// - Parameter isClosing: the page goes away, so nothing is read any more.
+    func leave(isClosing: Bool = false) {
+        guard !open.isEmpty else { return }
+        for one in open where !isChanged(one) { close(one) }
+        guard !isClosing, !open.isEmpty else { return }
+        // Now also "V(s) =", which waits for more.
+        pages.formUnion(open.map(\.item.page))
+        work?.cancel()
+        work = Task { [weak self] in await self?.turn(newest: nil) }
+    }
+
+    /// After "Undo" the words can be there again without that.
+    func itemsChanged() {
+        guard !open.isEmpty, let model else { return }
+        open.removeAll { model.item($0.item.id) != nil }
+    }
+
+    private static func shapes(of strokes: [PKStroke]) -> [Shape] { strokes.map(Shape.init).sorted { ($0.time, $0.width, $0.height) < ($1.time, $1.width, $1.height) } }
+
+    private func isChanged(_ one: Open) -> Bool { Self.shapes(of: ink(of: one)) != one.shapes }
+
+    /// The writing as it is now, with everything that was added to it.
+    private func ink(of one: Open) -> [PKStroke] {
+        guard let model else { return [] }
+        let all = model.drawing(for: one.key).strokes.filter { $0.ink.inkType != .marker }
+        var own = Set(all.indices.filter { Self.has(Self.time(of: all[$0]), in: one.times) })
+        let new = all.indices.filter { !own.contains($0) && all[$0].path.creationDate >= one.since }
+        let area = own.isEmpty ? one.area : one.area.union(own.map { all[$0].renderBounds }.reduce(CGRect.null) { $0.union($1) })
+        own.formUnion(LateInk.around(area, letter: one.letter, new.map { all[$0].renderBounds }).map { new[$0] })
+        return own.sorted().map { all[$0] }
+    }
+
+    /// As it was before, without a step to take back.
+    private func close(_ one: Open) {
+        open.removeAll { $0.item.id == one.item.id }
+        guard let model, model.item(one.item.id) == nil else { return }
+        let gone = Set(ink(of: one).map(\.mark))
+        turned.formUnion(one.times)
+        model.set(
+            PKDrawing(strokes: model.drawing(for: one.key).strokes.filter { !gone.contains($0.mark) }), items: model.items(on: one.item.page) + [one.item],
+            on: one.key, isStep: false
+        )
+    }
+
+    // MARK: When the pen rests
 
     /// After each line of the pen.
     func wrote(on page: Int) {
+        lastLine = .now
+        guard turnsNew || !open.isEmpty else { return }
         pages.insert(page)
         model?.questions.penMoves()
         work?.cancel()
         work = Task { [weak self] in await self?.turn(newest: page) }
     }
 
-    private func turn(newest: Int) async {
+    private func turn(newest: Int?) async {
         guard let tools = model?.tools, await tools.rests(share: ReaderSettings.early) else { return }
         var ready: [Ready] = [], left: [Row] = [], waiting: Set<Int> = []
         for page in pages.sorted() {
@@ -75,7 +180,7 @@ final class LiveType {
                 // The pen always comes first.
                 guard !Task.isCancelled, !tools.isWriting, let model else { return }
                 let (writing, item) = writing(of: row, in: model)
-                guard let maker = await read(writing, marks: row.marks, on: page) else { return }
+                guard var maker = await read(writing, marks: row.marks, on: page) else { return }
                 // More of it comes, so it waits until then.
                 if row.isNewest, maker.lines.contains(where: \.isUnfinished) {
                     waiting.insert(page)
@@ -83,18 +188,40 @@ final class LiveType {
                 }
                 var row = row
                 row.item = item
+                if row.isBehind, item != nil, !Self.isClear(maker) {
+                    // Together they make no sense, but it can on its own.
+                    row.item = nil
+                    known[row.marks] = nil
+                    guard let alone = await read(row.strokes, marks: row.marks, on: page) else { return }
+                    maker = alone
+                }
                 guard Self.isClear(maker), let text = try? await maker.text(pictures: pictures, folder: model.folder) else {
                     left.append(row)
                     if row.item == nil { ask(about: maker, row, on: page, in: model) }
                     continue
                 }
-                ready.append(Ready(row: row, page: page, maker: maker, text: text, writing: writing))
+                ready.append(Ready(row: row, page: page, maker: maker, text: text, writing: row.item == nil ? row.strokes : writing))
             }
         }
         // Everything changes in one moment, and "Undo" takes back all of it.
         guard await tools.rests(), !Task.isCancelled, let model else { return }
-        for row in left { seen.formUnion(row.strokes.map(Self.time)) }
+        for row in left {
+            if let place = open.firstIndex(where: { $0.item.id == row.open }) { open[place].tried = row.marks } else { seen.formUnion(row.strokes.map(Self.time)) }
+        }
         for one in ready { put(one, in: model) }
+        for one in open where lastLine > one.since {
+            let strokes = ink(of: one)
+            if strokes.isEmpty {
+                // All of it is rubbed out.
+                open.removeAll { $0.item.id == one.item.id }
+            } else if !one.tried.isEmpty, one.tried == Set(strokes.map(\.mark)), !isLast(strokes, on: one.key, in: model) {
+                // Nobody can read it, and the pen is somewhere else by now.
+                open.removeAll { $0.item.id == one.item.id }
+                seen.formUnion(strokes.map(Self.time))
+            } else if Self.shapes(of: strokes) == one.shapes {
+                close(one)
+            }
+        }
         pages = waiting
         known = [:]
         model.questions.penRests()
@@ -120,10 +247,27 @@ final class LiveType {
 
     // MARK: Which rows
 
-    /// New rows in the order of the page.
+    /// What someone changes, and then the new rows in the order of the page.
     func rows(on page: Int, isNewest: Bool) -> [Row] {
+        var rows: [Row] = [], taken: Set<PKStroke.Mark> = []
+        for one in open where one.item.page == page {
+            let strokes = ink(of: one)
+            let row = Row(strokes: strokes, isNewest: isNewest && model.map { isLast(strokes, on: one.key, in: $0) } == true, open: one.item.id)
+            taken.formUnion(row.marks)
+            if !row.strokes.isEmpty, Self.shapes(of: row.strokes) != one.shapes, row.marks != one.tried { rows.append(row) }
+        }
+        return turnsNew ? rows + newRows(on: page, isNewest: isNewest, without: taken) : rows
+    }
+
+    /// The newest line of the page is one of these.
+    private func isLast(_ strokes: [PKStroke], on key: InkKey, in model: DocumentModel) -> Bool {
+        let last = model.drawing(for: key).strokes.max { $0.path.creationDate < $1.path.creationDate }
+        return last.map { last in strokes.contains { $0.mark == last.mark } } == true
+    }
+
+    private func newRows(on page: Int, isNewest: Bool, without taken: Set<PKStroke.Mark>) -> [Row] {
         guard let model else { return [] }
-        let all = model.drawing(for: model.key(of: page)).strokes.filter { $0.ink.inkType != .marker }
+        let all = model.drawing(for: model.key(of: page)).strokes.filter { $0.ink.inkType != .marker && !taken.contains($0.mark) }
         // "Undo" or "Back to My Writing" brought them back.
         let back = all.map(Self.time).filter { Self.has($0, in: turned) }
         seen.formUnion(back)
@@ -147,7 +291,12 @@ final class LiveType {
             guard numbers.contains(where: { isNew[$0] }), numbers.allSatisfy({ all[$0].path.creationDate >= start && !Self.has(Self.time(of: all[$0]), in: turned) }),
                   !Self.isMark(lines) else { return nil }
             var found = Row(strokes: numbers.map { all[$0] }, isNewest: isNewest && numbers.contains(last))
-            found.item = items.first { LateInk.isLate(lines.bounds, for: Self.shown($0), size: CGFloat($0.text?.size ?? 20)) }
+            let area = lines.bounds
+            found.item = items.first { LateInk.isLate(area, for: Self.shown($0), size: CGFloat($0.text?.size ?? 20)) }
+            if found.item == nil {
+                found.item = items.first { $0.text?.lines.count == 1 && LateInk.goesOn(area, behind: Self.words(of: $0), size: CGFloat($0.text?.size ?? 20)) }
+                found.isBehind = found.item != nil
+            }
             return found
         }
     }
@@ -170,10 +319,17 @@ final class LiveType {
 
     private static func shown(_ item: PageItem) -> CGRect { item.rect.insetBy(dx: PageItem.padding, dy: PageItem.padding) }
 
+    /// Only as wide as the words in it.
+    private static func words(of item: PageItem) -> CGRect {
+        var rect = shown(item)
+        if let text = item.text { rect.size.width = min(rect.width, text.width) }
+        return rect
+    }
+
     private func writing(of row: Row, in model: DocumentModel) -> (all: [PKStroke], item: PageItem?) {
-        guard let item = row.item, let old = model.writing(of: item), let all = LateInk.joined(row.strokes, to: old, shownIn: Self.shown(item)) else {
-            return (row.strokes, nil)
-        }
+        guard let item = row.item, let old = model.writing(of: item),
+              let all = row.isBehind ? LateInk.joined(row.strokes, behind: old, shownIn: Self.words(of: item))
+                  : LateInk.joined(row.strokes, to: old, shownIn: Self.shown(item)) else { return (row.strokes, nil) }
         return (all, item)
     }
 
@@ -183,12 +339,18 @@ final class LiveType {
         guard Self.isThere(one.row.strokes, on: one.page, in: model) else { return }
         do {
             let id: UUID?
-            if let item = one.row.item {
+            if let open = open.first(where: { $0.item.id == one.row.open }) {
+                self.open.removeAll { $0.item.id == open.item.id }
+                var text = one.text
+                // As large as it was, also when someone had chosen that.
+                if let old = open.item.text { (text.size, text.font) = (old.size, old.font) }
+                id = try model.close(open.item, with: text, writing: one.row.strokes, before: open.area)
+            } else if let item = one.row.item {
                 id = try model.addToType(item, one.text, writing: one.writing, taking: one.row.strokes)
             } else {
                 id = try model.turnIntoType(one.text, strokes: one.row.strokes, colour: one.maker.colour, on: one.page, keeps: false, isChosen: false)
             }
-            size = one.maker.size
+            if one.row.open == nil { size = one.maker.size }
             if let id { made[id] = model.item(id)?.text }
             turned.formUnion(one.row.strokes.map(Self.time))
             if one.row.item != nil { turned.formUnion(one.writing.map(Self.time)) }
@@ -231,7 +393,7 @@ final class LiveType {
     // MARK: Which strokes
 
     /// Files keep the time a little less exactly.
-    private static func time(of stroke: PKStroke) -> Int { Int((stroke.path.creationDate.timeIntervalSinceReferenceDate * 50).rounded()) }
+    private nonisolated static func time(of stroke: PKStroke) -> Int { Int((stroke.path.creationDate.timeIntervalSinceReferenceDate * 50).rounded()) }
 
     private static func has(_ time: Int, in all: Set<Int>) -> Bool { all.contains(time) || all.contains(time - 1) || all.contains(time + 1) }
 }

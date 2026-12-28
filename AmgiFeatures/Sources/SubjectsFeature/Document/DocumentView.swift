@@ -104,6 +104,7 @@ struct DocumentView: View {
         // In a narrow window there is room for one file.
         .onChange(of: sizeClass) { if sizeClass == .compact { model.closeSecond() } }
         .onDisappear {
+            putAway()
             finish()
             closeVideo()
             model.asked = nil
@@ -366,6 +367,7 @@ struct DocumentView: View {
     }
 
     private func close() {
+        putAway()
         finish()
         closeVideo()
         onClose()
@@ -418,6 +420,8 @@ struct DocumentView: View {
 
     /// Before the document goes away. The timer saves too, but then someone
     /// may still be typing.
+    private func putAway() { for file in [model, model.second].compactMap(\.self) { file.putAway() } }
+
     private func finish() {
         model.draft?.save()
         for file in [model, model.second].compactMap(\.self) {

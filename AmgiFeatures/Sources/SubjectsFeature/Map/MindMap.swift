@@ -154,6 +154,9 @@ struct MapPart: Codable, Identifiable, Hashable, Sendable {
     var size: CGSize
     /// The handwriting that it was made from.
     var written: String?
+    /// While that handwriting is on the paper, so that someone can change it:
+    /// how much room it takes.
+    var open: CGSize?
 
     init(id: UUID = UUID(), _ content: Content, size: CGSize = .zero, written: String? = nil) {
         self.id = id

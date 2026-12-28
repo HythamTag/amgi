@@ -211,6 +211,11 @@ extension MapPart {
         return written.map { ($0, false) }
     }
 
+    /// All of it as ink again, whatever it shows.
+    func handwriting(in folder: WritingFolder) -> PKDrawing? {
+        handwriting.flatMap { try? PKDrawing(data: Data(contentsOf: folder.url.appending(path: $0.file))) }
+    }
+
     /// As someone wrote it.
     func ink(in folder: WritingFolder) -> PKDrawing? {
         written.flatMap { try? PKDrawing(data: Data(contentsOf: folder.url.appending(path: $0))) }

@@ -134,12 +134,14 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored var history: ((InkKey) -> UndoManager?)?
     /// Writing that can be one of the formulas on the cards.
     @ObservationIgnored let questions = FormulaQuestions()
-    /// Only while lines turn into type by themselves.
-    private(set) var liveType: LiveType?
+    /// While lines turn into type by themselves, and while someone changes
+    /// typed words in their own writing.
+    var liveType: LiveType?
+    /// Around that writing.
+    var openWriting: [Spot] = []
 
     func setLiveType(_ isOn: Bool) {
-        guard isOn != (liveType != nil) else { return }
-        liveType = isOn ? LiveType(model: self) : nil
+        if let liveType { liveType.turnsNew = isOn } else if isOn { liveType = LiveType(model: self) }
     }
 
     /// Shows ink that did not come from the pen.
@@ -439,7 +441,7 @@ final class DocumentModel: Identifiable {
     /// The formula whose paper is open, for as long as it is open and wherever
     /// it is now. Otherwise what was gone to last, for a moment.
     var framed: Spot? {
-        guard let open = openDerivation else { return asked.map { Spot(page: $0.piece.page, rect: $0.piece.rect) } ?? pointed }
+        guard let open = openDerivation else { return asked.map { Spot(page: $0.piece.page, rect: $0.piece.rect) } ?? openWriting.last ?? pointed }
         if let map { return map.shownDerivation(open.id).map { Spot(page: $0.page, rect: $0.rect) } }
         return Spot(page: open.page, rect: open.rect)
     }
@@ -479,9 +481,19 @@ final class DocumentModel: Identifiable {
         isLooping = true
     }
 
+    /// The document is closed. Typed words that someone only looked at in their
+    /// own writing are type again.
+    func putAway() {
+        liveType?.leave(isClosing: true)
+        map?.pen.putAway()
+    }
+
     func setMode(_ new: DocumentMode) {
         guard new != mode else { return }
-        if mode == .write { map?.pen.finish() }
+        if mode == .write {
+            map?.pen.finish()
+            liveType?.leave()
+        }
         mode = new
         isLooping = false
         large = nil

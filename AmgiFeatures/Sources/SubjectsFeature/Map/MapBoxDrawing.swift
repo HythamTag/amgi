@@ -101,6 +101,10 @@ struct MapBoxDrawing: Equatable, Sendable {
         let title = hasBar ? Self.title(look).size(within: most - opener) : .zero
         var width = title.width + (hasBar ? opener : 0)
         for part in look.parts {
+            if let open = part.open {
+                width = max(width, open.width)
+                continue
+            }
             switch part.content {
             case .words(let text): width = max(width, min(text.width, most))
             // A long formula in small letters could not be read.
@@ -132,7 +136,9 @@ struct MapBoxDrawing: Equatable, Sendable {
         if !look.parts.isEmpty { top += Self.gap }
         for part in look.parts {
             var size = part.size
-            if case .words(let text) = part.content {
+            if let open = part.open {
+                size = CGSize(width: max(width, open.width), height: open.height)
+            } else if case .words(let text) = part.content {
                 size = CGSize(width: width, height: text.height(width: width))
             } else if part.derivation != nil {
                 size = CGSize(width: width, height: Self.line)
@@ -180,7 +186,7 @@ struct MapBoxDrawing: Equatable, Sendable {
     /// Formulas and single lines of words, and where they are drawn.
     var oneLiners: [(part: MapPart, place: CGRect)] {
         zip(look.parts, parts).compactMap { part, place in
-            guard look.cover == nil else { return nil }
+            guard look.cover == nil, part.open == nil else { return nil }
             switch part.content {
             case .formula where part.size.width > 0: return (part, Self.formula(part, in: place))
             // A line that is broken looks different from how it was written.
@@ -189,6 +195,19 @@ struct MapBoxDrawing: Equatable, Sendable {
             default: return nil
             }
         }
+    }
+
+    /// Where a part is in the box.
+    func place(of id: UUID) -> CGRect? { look.cover == nil ? zip(look.parts, parts).first { $0.0.id == id }?.1 : nil }
+
+    /// What someone wrote, at a point of the box. Its own writing can come
+    /// back.
+    func written(at point: CGPoint) -> UUID? {
+        guard look.cover == nil else { return nil }
+        return zip(look.parts, parts).first { part, place in
+            let area = if case .formula = part.content { Self.formula(part, in: place) } else { place }
+            return part.open == nil && part.handwriting != nil && area.insetBy(dx: -8, dy: -6).contains(point)
+        }?.0.id
     }
 
     /// It begins at the left as a line of words does. When the box grows it
@@ -219,7 +238,7 @@ struct MapBoxDrawing: Equatable, Sendable {
         guard look.cover == nil else { return nil }
         var new = withoutName(box, corner) { scribble.words(of: $0, shownAs: $1, at: $2, width: $3) }
         for (part, place) in zip(look.parts, parts) {
-            guard let number = new.parts.firstIndex(where: { $0.id == part.id }) else { continue }
+            guard part.open == nil, let number = new.parts.firstIndex(where: { $0.id == part.id }) else { continue }
             let area = place.offsetBy(dx: corner.x, dy: corner.y)
             if case .words(let text) = part.content {
                 guard let left = scribble.left(of: text, at: area.origin, width: area.width) else { continue }
@@ -246,21 +265,29 @@ struct MapBoxDrawing: Equatable, Sendable {
     }
 
     /// The box without what the eraser touched in it. Of handwriting only the
-    /// lines go that it touched, and the rest of them can be ink again.
+    /// lines go that it touched, and the rest of them can be ink again. A typed
+    /// formula is one thing: its own writing comes back first, so that the
+    /// eraser can take a part of it.
     /// - Parameter corner: of the box on the map.
     @MainActor
-    func left(of box: MapBox, _ rubber: Rubber, corner: CGPoint, in folder: WritingFolder) -> (box: MapBox, ink: [PKStroke])? {
+    func left(of box: MapBox, _ rubber: Rubber, corner: CGPoint, in folder: WritingFolder) -> (box: MapBox, ink: [PKStroke], open: [UUID])? {
         guard look.cover == nil, rubber.bounds.intersects(rect.offsetBy(dx: corner.x, dy: corner.y)) else { return nil }
-        var new = withoutName(box, corner) { rubber.words(of: $0, shownAs: $1, at: $2, width: $3) }, back: [PKStroke] = []
+        var new = withoutName(box, corner) { rubber.words(of: $0, shownAs: $1, at: $2, width: $3) }, back: [PKStroke] = [], open: [UUID] = []
         for (part, place) in zip(look.parts, parts) {
-            guard let number = new.parts.firstIndex(where: { $0.id == part.id }) else { continue }
+            guard part.open == nil, let number = new.parts.firstIndex(where: { $0.id == part.id }) else { continue }
             let area = place.offsetBy(dx: corner.x, dy: corner.y)
             switch part.content {
             case .words(let text):
+                if part.written != nil, rubber.words(of: text, shownAs: text.attributed(TypedLook(width: area.width)), at: area.origin, width: area.width)
+                    .contains(where: text.isFormula) {
+                    open.append(part.id)
+                    continue
+                }
                 guard let left = rubber.left(of: text, at: area.origin, width: area.width) else { continue }
                 if left.isEmpty { new.parts.remove(at: number) } else { new.parts[number].content = .words(left) }
             case .formula:
-                if rubber.touches(Self.formula(part, in: area)) { new.parts.remove(at: number) }
+                guard rubber.touches(Self.formula(part, in: area)) else { continue }
+                if part.written != nil { open.append(part.id) } else { new.parts.remove(at: number) }
             case .writing:
                 guard rubber.touches(area), let ink = handwriting(of: part.id, corner: corner, in: folder) else { continue }
                 let left = ink.filter { stroke in !InkStroke.strokes(of: stroke).contains { rubber.touches($0.points) } }
@@ -279,7 +306,7 @@ struct MapBoxDrawing: Equatable, Sendable {
             case .picture, .derivation: continue
             }
         }
-        return new == box ? nil : (new, back)
+        return new == box && open.isEmpty ? nil : (new, back, open)
     }
 
     /// The lines of a part that is still handwriting, where someone sees them.
@@ -312,7 +339,7 @@ struct MapBoxDrawing: Equatable, Sendable {
 
     /// Beside the last line in it, where someone goes on writing.
     var beside: CGRect? {
-        guard let part = look.parts.last, let place = parts.last else { return nil }
+        guard let part = look.parts.last, let place = parts.last, part.open == nil else { return nil }
         let left: CGFloat, height: CGFloat
         switch part.content {
         case .words(let text):
@@ -441,6 +468,13 @@ struct MapBoxDrawing: Equatable, Sendable {
 
     private func draw(_ part: MapPart, in place: CGRect, _ context: CGContext, _ folder: URL?) {
         let item: PageItem
+        guard part.open == nil else {
+            // The writing itself is ink on the paper. This says that it is one
+            // thing, and still in the box.
+            UIColor(look.tint.color(in: .light)).withAlphaComponent(0.12).setFill()
+            UIBezierPath(roundedRect: place.insetBy(dx: -6, dy: -4), cornerRadius: Self.coverCorner).fill()
+            return
+        }
         switch part.content {
         case .words(let text):
             item = PageItem(page: 0, rect: place.insetBy(dx: -PageItem.padding, dy: -PageItem.padding), content: .text(text))

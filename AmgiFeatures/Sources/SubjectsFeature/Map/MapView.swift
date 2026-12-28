@@ -580,7 +580,14 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             if let id { map.changeTest { $0.open(id) } }
             return
         }
+        // The pencil writes: it brings back the writing of what it touches.
+        // Fingers choose and move.
+        let written = isPen && !map.isChoosing && shown.connecting == nil ? map.pen.written(at: point) : nil
         map.pen.leave()
+        if let written, map.pen.reopen(written.part, in: written.box) {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            return
+        }
         becomeFirstResponder()
         // On a small map the arrow is too small to touch, so it is only a part
         // of the box there. The same for everything else in a box.

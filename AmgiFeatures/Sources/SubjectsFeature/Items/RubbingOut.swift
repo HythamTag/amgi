@@ -46,16 +46,26 @@ extension DocumentModel {
     ///   below it.
     func rubOut(_ rubber: Rubber, on page: Int, tookInk: Bool) {
         guard mode == .write, page < pageCount else { return }
-        let old = items(on: page), new = old.compactMap { left(of: $0, rubber) }
-        var isDone = tookInk
+        // A typed formula is one thing. My own writing of it comes back first,
+        // and there the eraser takes only what it touches.
+        let formulas = Set(items(on: page).filter { map == nil && $0.writing != nil && touchesFormula(of: $0, rubber) }.map(\.id))
+        let old = items(on: page), new = old.compactMap { formulas.contains($0.id) ? $0 : left(of: $0, rubber) }
+        var isDone = tookInk || !formulas.isEmpty
         if new != old {
             setItems(new, on: key(of: page))
             isDone = true
         }
+        for item in new where formulas.contains(item.id) { reopen(item) }
         if map?.pen.rubOut(rubber, isDone: isDone) == true { isDone = true }
         // Paper without a word on it is all that is left to mean.
         guard !isDone, let empty = old.last(where: { $0.isEmptyNote && rubber.touches($0.rect) }), load(on: empty).isEmpty else { return }
         delete(empty)
+    }
+
+    private func touchesFormula(of item: PageItem, _ rubber: Rubber) -> Bool {
+        guard let text = item.text, rubber.bounds.intersects(item.rect), text.lines.contains(where: { $0.parts.contains { $0.formula != nil } }) else { return false }
+        let corner = CGPoint(x: item.rect.minX + PageItem.padding, y: item.rect.minY + PageItem.padding), width = item.wordsWidth
+        return rubber.words(of: text, shownAs: text.attributed(TypedLook(width: width)), at: corner, width: width).contains(where: text.isFormula)
     }
 
     private func left(of item: PageItem, _ rubber: Rubber) -> PageItem? {

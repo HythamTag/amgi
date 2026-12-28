@@ -13,12 +13,16 @@ package enum PenWish {
     case clean(PKStroke, as: PKStroke, isStraight: Bool)
     /// Back and forth over something. `gone` is the older ink below it.
     case crossOut(PKStroke, Scribble, gone: [PKStroke])
+    /// The pencil only touched the paper. A dot of an "i" looks the same, so
+    /// the paper decides what it means.
+    case tap(PKStroke)
 
     /// What the paper loses.
     package var gone: [PKStroke] {
         switch self {
         case .clean(let line, _, _): [line]
         case .crossOut(let line, _, let gone): gone + [line]
+        case .tap: []
         }
     }
 
@@ -29,6 +33,7 @@ package enum PenWish {
         case .crossOut:
             let gone = Set(gone.map(\.mark))
             return ink.filter { !gone.contains($0.mark) }
+        case .tap: return ink
         }
     }
 }
@@ -51,6 +56,7 @@ final class PenWishes {
         var line: PenTrail.Line
         var shape: CleanShape?
         var scribble: Scribble?
+        var isTap = false
     }
 
     /// Lines in pieces on one paper.
@@ -160,10 +166,12 @@ final class PenWishes {
         paper?.onErase?(nil, true)
         guard let line, let tool = canvas.tool as? PKInkingTool else { return drop() }
         var found = Candidate(line: line, shape: line.isHeld ? shape : nil)
-        if found.shape == nil, tool.inkType != .marker, isOn(WritingTools.Keys.crossesOut), let ink = InkStroke(points: line.points) {
+        if tool.inkType != .marker, line.isTap {
+            found.isTap = true
+        } else if found.shape == nil, tool.inkType != .marker, isOn(WritingTools.Keys.crossesOut), let ink = InkStroke(points: line.points) {
             found.scribble = Scribble(ink, scale: canvas.zoomScale)
         }
-        guard found.shape != nil || found.scribble != nil else { return drop() }
+        guard found.shape != nil || found.scribble != nil || found.isTap else { return drop() }
         candidates = (candidates + [found]).suffix(8)
         Task { [weak self, weak canvas] in
             // First the paper has to have the line, and the next one must not
@@ -189,6 +197,7 @@ final class PenWishes {
     func wish(of stroke: PKStroke, among ink: [PKStroke]) -> PenWish? {
         guard let found = candidates.last(where: { $0.line.isSame(stroke) }) else { return nil }
         if let shape = found.shape { return .clean(stroke, as: shape.stroke(like: stroke), isStraight: shape.isStraight) }
+        if found.isTap { return .tap(stroke) }
         guard let scribble = found.scribble else { return nil }
         return .crossOut(stroke, scribble, gone: scribble.crossedOut(ink.filter { $0.path.creationDate < stroke.path.creationDate }))
     }
@@ -199,6 +208,11 @@ private extension PenWish {
 }
 
 private extension PenTrail.Line {
+    var isTap: Bool {
+        guard pieces == 1, end.timeIntervalSince(start) < 0.3, let first = points.first else { return false }
+        return points.allSatisfy { hypot($0.x - first.x, $0.y - first.y) * scale <= 6 }
+    }
+
     /// PencilKit draws the line a little smoother, and counts its time on its
     /// own.
     func isSame(_ stroke: PKStroke) -> Bool {

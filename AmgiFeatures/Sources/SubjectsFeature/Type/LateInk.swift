@@ -26,6 +26,40 @@ enum LateInk {
         return old.strokes + PKDrawing(strokes: new).transformed(using: move).strokes
     }
 
+    /// The same for what goes on behind a line. The new lines keep their size:
+    /// people write them as large as the ones before.
+    static func joined(_ new: [PKStroke], behind old: PKDrawing, shownIn type: CGRect) -> [PKStroke]? {
+        let ink = InkStroke.strokes(of: old.strokes).bounds, late = InkStroke.strokes(of: new).bounds
+        guard ink.width > 0, ink.height > 0, !new.isEmpty else { return nil }
+        let gap = min(max(late.minX - type.maxX, 6), InkLines.letterHeight(of: InkStroke.strokes(of: new).map(\.bounds)) * 0.8 + 6)
+        let move = CGAffineTransform(translationX: ink.maxX + gap - late.minX, y: ink.midY - type.midY)
+        return old.strokes + PKDrawing(strokes: new).transformed(using: move).strokes
+    }
+
+    /// In the same line as the type, and soon behind it.
+    static func goesOn(_ ink: CGRect, behind type: CGRect, size: CGFloat) -> Bool {
+        let low = min(ink.maxY, type.maxY) - max(ink.minY, type.minY)
+        return ink.minX > type.maxX - size * 0.5 && ink.minX < type.maxX + size * 2.5
+            && low > min(ink.height, type.height) * 0.4 && ink.height < max(type.height, size) * 2.5
+    }
+
+    /// Which of the new lines belong to writing that someone changes: those in
+    /// it and close to it, and what goes on from there.
+    /// - Parameter letter: how high its letters are.
+    static func around(_ area: CGRect, letter: CGFloat, _ new: [CGRect]) -> Set<Int> {
+        var area = area, found: Set<Int> = [], isDone = false
+        while !isDone {
+            isDone = true
+            let near = area.insetBy(dx: -letter * 1.6, dy: -letter * 0.9)
+            for (number, rect) in new.enumerated() where !found.contains(number) && near.contains(CGPoint(x: min(rect.midX, rect.minX + letter), y: rect.midY)) {
+                found.insert(number)
+                area = area.isNull ? rect : area.union(rect)
+                isDone = false
+            }
+        }
+        return found
+    }
+
     /// Small, and in the type or close to it. Whoever goes on beside it writes
     /// something larger, or further away.
     static func isLate(_ ink: CGRect, for type: CGRect, size: CGFloat) -> Bool {

@@ -907,6 +907,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             return
         }
         model.endTyping()
+        model.liveType?.leave()
         if tapMore(at: gesture.location(in: self)) { return }
         guard let item = item(at: gesture.location(in: self)) else {
             model.stopChoosing()
@@ -1057,8 +1058,38 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// On a map its own pen finds out what a line was meant to do.
     private func fulfil(_ wish: PenWish) -> Bool {
         guard model.map == nil else { return true }
+        if case .tap(let dot) = wish { return touched(dot) }
         guard case .crossOut(let line, let scribble, let gone) = wish else { return false }
         return model.crossOut(line, scribble, gone, on: key)
+    }
+
+    /// The pencil touched typed words, to change them. When more follows at
+    /// once it was the dot of a letter.
+    /// - Returns: `false` for a dot that stays.
+    private func touched(_ dot: PKStroke) -> Bool {
+        let place = CGPoint(x: dot.renderBounds.midX, y: dot.renderBounds.midY)
+        guard model.mode == .write, let item = model.items(on: number).last(where: { $0.rect.contains(place) }) else { return false }
+        let isFormula = if case .formula = item.content { true } else { false }
+        guard item.writing != nil || isFormula else { return false }
+        // The dot of an "i" beside it, for example.
+        let time = dot.path.creationDate, near = dot.renderBounds.insetBy(dx: -60, dy: -60)
+        guard !model.drawing(for: key).strokes.contains(where: {
+            $0.mark != dot.mark && $0.renderBounds.intersects(near) && time.timeIntervalSince($0.path.creationDate).magnitude < 2.5
+        }) else { return false }
+        let end = lastPen
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self, lastPen == end, !isWriting, model.item(item.id) == item else { return }
+            if model.reopen(item, without: dot) {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } else if isFormula {
+                // It was typed, so there is no writing behind it.
+                let mark = dot.mark, ink = model.drawing(for: key)
+                model.set(PKDrawing(strokes: ink.strokes.filter { $0.mark != mark }), items: model.items(on: number), on: key, isStep: false)
+                model.wish = .formula(PageSpot(page: number, point: item.rect.origin), item: item)
+            }
+        }
+        return true
     }
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {

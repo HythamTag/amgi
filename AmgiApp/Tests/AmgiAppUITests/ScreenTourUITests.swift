@@ -810,7 +810,7 @@ final class ScreenTourUITests: TourCase {
         shot("video-2b-moved", settle: 1)
         XCTAssertGreaterThan(window.frame.midX, first.midX + 200)
         let knob = app.descendants(matching: .any)["video.size"].firstMatch, small = window.frame.width
-        knob.press(forDuration: 0.05, thenDragTo: knob.coordinate(withNormalizedOffset: CGVector(dx: -3, dy: 3)))
+        knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: knob.coordinate(withNormalizedOffset: CGVector(dx: -3, dy: 3)))
         shot("video-2c-larger", settle: 1)
         XCTAssertGreaterThan(window.frame.width, small + 50)
         tap(app.buttons["video.list"].firstMatch)
