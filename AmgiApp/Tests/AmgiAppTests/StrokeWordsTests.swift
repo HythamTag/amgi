@@ -67,6 +67,31 @@ struct StrokeWordsTests {
         #expect(OwnWords.agreed("", seen: "Bellman", names: names) == "")
     }
 
+    /// "HE AL TH MAN", as the picture of wide letters is read.
+    @Test func aTornWordIsJoined() {
+        let known: Set<String> = ["he", "heal", "health", "man", "in", "to", "into", "the", "then", "is"]
+        func joined(_ texts: [String], gaps: [CGFloat]) -> String {
+            var x: CGFloat = 0, words: [RowPart.Word] = [], strokes: [CGRect] = []
+            for (number, text) in texts.enumerated() {
+                if number > 0 { x += gaps[number - 1] }
+                let start = x
+                for _ in text {
+                    strokes.append(CGRect(x: x, y: 0, width: 20, height: 40))
+                    x += 24
+                }
+                x -= 4
+                words.append(RowPart.Word(text: text, rect: CGRect(x: start - 3, y: 0, width: x - start + 6, height: 40)))
+            }
+            return TornWords.joined(words, strokes: strokes, isWord: known.contains).map(\.text).joined(separator: " ")
+        }
+        #expect(joined(["HE", "AL", "TH", "MAN"], gaps: [14, 14, 32]) == "HEALTH MAN")
+        #expect(joined(["the", "HE", "ALTH,"], gaps: [32, 14]) == "the HEALTH,")
+        // Real words stay, and so does a sign of a formula and what is far away.
+        #expect(joined(["in", "to"], gaps: [14]) == "in to")
+        #expect(joined(["the", "n", "is"], gaps: [14, 14]) == "the n is")
+        #expect(joined(["HE", "ALTH"], gaps: [32]) == "HE ALTH")
+    }
+
     @Test(arguments: [("abc", "abc", 0), ("abc", "abd", 1), ("abc", "ab", 1), ("", "ab", 2), ("abcdef", "a", 3)])
     func wrongLettersAreCounted(_ one: String, _ other: String, _ count: Int) {
         #expect(OwnWords.distance(one, other, most: 2) == count)

@@ -203,7 +203,8 @@ extension RowPart {
         // Without the place of every word there is only the whole row.
         let words = found.words.count == found.text.split(whereSeparator: \.isWhitespace).count
             ? found.words : [Word(text: found.text, rect: strokes.bounds)]
-        return split(words, strokes: strokes.map(\.bounds), isWord: KnownWords.check(languages))
+        let boxes = strokes.map(\.bounds), isWord = KnownWords.check(languages)
+        return split(TornWords.joined(words, strokes: boxes, isWord: isWord), strokes: boxes, isWord: isWord)
     }
 }
 

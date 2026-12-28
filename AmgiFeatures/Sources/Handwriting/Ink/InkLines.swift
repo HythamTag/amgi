@@ -38,6 +38,7 @@ package enum InkLines {
         joinRows(&lines, letter: letter, gap: gap * letter)
         joinSmall(&lines, boxes, letter: letter)
         joinParts(&lines, boxes, letter: letter)
+        joinScripts(&lines, boxes, letter: letter)
         return lines.sorted { $0.rect.midY < $1.rect.midY }.map { $0.strokes.sorted() }
     }
 
@@ -132,6 +133,55 @@ package enum InkLines {
             return isRest(part.rect, own, of: row.rect, letter: letter)
                 || signs(all, letter: letter).contains { hangs(part.rect, own, on: $0.sign, $0.others, letter: letter) }
         }
+    }
+
+    /// The squares of "x² + y²" are all at one height, like a row of their own.
+    /// But each of them hangs on its own sign, and words below other words
+    /// never do that.
+    private static func joinScripts(_ lines: inout [Line], _ boxes: [CGRect], letter: CGFloat) {
+        var number = 0
+        while number < lines.count {
+            let own = lines[number], parts = pieces(own.strokes, boxes, letter: letter)
+            guard parts.count > 1, own.strokes.allSatisfy({ boxes[$0].height < letter * 1.1 }) else {
+                number += 1
+                continue
+            }
+            // Between two rows the nearer one counts.
+            let rows = lines.indices.filter { $0 != number }.compactMap { row -> (row: Int, apart: CGFloat)? in
+                let rect = lines[row].rect
+                guard max(rect.minY, own.rect.minY) - min(rect.maxY, own.rect.maxY) < letter * 1.4 else { return nil }
+                let signs = signs(lines[row].strokes.map { boxes[$0] }, letter: letter)
+                var sum: CGFloat = 0
+                for part in parts {
+                    let rects = part.map { boxes[$0] }, around = around(part, boxes)
+                    let apart = signs.filter { hangs(around, rects, on: $0.sign, $0.others, letter: letter) }
+                        .map { max($0.sign.minY, around.minY) - min($0.sign.maxY, around.maxY) }.min()
+                    guard let apart else { return nil }
+                    sum += apart
+                }
+                return (row, sum)
+            }
+            guard let best = rows.min(by: { $0.apart < $1.apart }) else {
+                number += 1
+                continue
+            }
+            lines[best.row].strokes += own.strokes
+            lines[best.row].rect = around(lines[best.row].strokes, boxes)
+            lines.remove(at: number)
+            // The row can hang on another one itself now.
+            number = 0
+        }
+    }
+
+    /// From left to right, with room between them.
+    private static func pieces(_ strokes: [Int], _ boxes: [CGRect], letter: CGFloat) -> [[Int]] {
+        var pieces: [[Int]] = [], end = -CGFloat.infinity
+        for stroke in strokes.sorted(by: { boxes[$0].minX < boxes[$1].minX }) {
+            if boxes[stroke].minX - end > letter * 0.6 { pieces.append([]) }
+            pieces[pieces.count - 1].append(stroke)
+            end = max(end, boxes[stroke].maxX)
+        }
+        return pieces
     }
 
     /// Dots at the end: "+ …".
