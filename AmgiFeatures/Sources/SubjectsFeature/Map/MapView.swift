@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import Handwriting
 import PencilKit
 import Theme
@@ -40,7 +41,7 @@ extension MapModel {
 
 /// The boxes and lines of a map on a page, below the ink. The pencil draws and
 /// writes over them. A finger taps and moves them, without any mode for it.
-final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
+final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate, TakesNoLetters {
     private let model: DocumentModel
     private let map: MapModel
     private var shown: MapShown?
@@ -60,7 +61,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
     private let addChild = MapRoundButton()
     private let addNeighbour = MapRoundButton()
     private let mark = UIView()
-    private var field: MapNameField?
+    private lazy var field = makeField()
     private var fieldBox: UUID?
     private var drag: Drag?
     private let pan = UIPanGestureRecognizer(), press = UILongPressGestureRecognizer()
@@ -82,6 +83,8 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
         self.model = model
         self.map = map
         super.init(frame: .zero)
+        inputAssistantItem.leadingBarButtonGroups = []
+        inputAssistantItem.trailingBarButtonGroups = []
         accessibilityIdentifier = "map"
         lines.isUserInteractionEnabled = false
         lines.layer.addSublayer(rules)
@@ -449,63 +452,66 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
 
     private func showField(_ new: MapShown) {
         guard let naming = new.naming, let rect = new.plan.rects[naming.box], let drawing = new.boxes[naming.box] else {
-            guard let old = field else { return }
-            field = nil
+            guard fieldBox != nil else { return }
             fieldBox = nil
-            old.isHidden = true
+            field.isInUse = false
+            field.isHidden = true
             let goesOn = !new.isTest && !new.chosen.isEmpty
             // The keyboard moves after the update. In the middle of it the
             // whole app can stop.
             Task { [weak self] in
-                old.resignFirstResponder()
-                old.removeFromSuperview()
-                if goesOn, let self, field == nil, window != nil { becomeFirstResponder() }
+                guard let self, fieldBox == nil else { return }
+                field.resignFirstResponder()
+                if goesOn, window != nil { becomeFirstResponder() }
             }
             return
         }
-        if field == nil || fieldBox != naming.box {
-            let old = field
-            field = nil
-            let made = MapNameField()
+        if fieldBox != naming.box {
             fieldBox = naming.box
-            made.text = drawing.look.title
-            made.placeholder = L("Name")
-            made.returnKeyType = .done
-            made.delegate = self
-            made.backgroundColor = .white
-            made.textColor = PaperTint.white.color(of: WordTint.black)
-            made.overrideUserInterfaceStyle = .light
-            made.accessibilityIdentifier = "map.name"
-            made.addAction(UIAction { [weak self, weak made] _ in self?.map.typed = made?.text }, for: .editingChanged)
-            made.onTab = { [weak self] in
+            field.text = drawing.look.title
+            field.isInUse = true
+            field.isHidden = false
+            field.onTab = { [weak self] in
                 guard let self else { return }
                 map.endNaming()
                 // Without a name it is gone.
                 if map.map[naming.box] != nil { map.addChild(of: naming.box, types: true) }
             }
-            controls.addSubview(made)
-            field = made
-            map.typed = made.text
-            old?.isHidden = true
+            if field.superview == nil { controls.addSubview(field) }
+            map.typed = field.text
             Task { [weak self] in
+                await self?.window?.menuIsGone()
                 // Someone can be done with it already.
-                if self?.field === made, made.window != nil {
-                    made.becomeFirstResponder()
-                    if !naming.isNew { made.selectAll(nil) }
-                }
-                old?.removeFromSuperview()
+                guard let self, fieldBox == naming.box, window != nil else { return }
+                field.becomeFirstResponder()
+                if !naming.isNew { field.selectAll(nil) }
             }
         }
         let area = onScreen(rect)
-        field?.font = MapBoxDrawing.font(drawing.look).withSize(MapBoxDrawing.font(drawing.look).pointSize * scale)
-        field?.frame = CGRect(x: area.minX, y: area.minY, width: max(area.width, 330 * scale), height: max(drawing.name, 44) * scale)
-        field?.layer.cornerRadius = MapBoxDrawing.corner * scale
-        field?.layer.borderWidth = 2.5
-        field?.layer.borderColor = tintColor.cgColor
+        field.font = MapBoxDrawing.font(drawing.look).withSize(MapBoxDrawing.font(drawing.look).pointSize * scale)
+        field.frame = CGRect(x: area.minX, y: area.minY, width: max(area.width, 330 * scale), height: max(drawing.name, 44) * scale)
+        field.layer.cornerRadius = MapBoxDrawing.corner * scale
+        field.layer.borderWidth = 2.5
+        field.layer.borderColor = tintColor.cgColor
+    }
+
+    /// One for all boxes. A new one for each would leave its keyboard behind.
+    private func makeField() -> MapNameField {
+        let made = MapNameField()
+        made.placeholder = L("Name")
+        made.returnKeyType = .done
+        made.delegate = self
+        made.backgroundColor = .white
+        made.textColor = PaperTint.white.color(of: WordTint.black)
+        made.overrideUserInterfaceStyle = .light
+        made.accessibilityIdentifier = "map.name"
+        made.addAction(UIAction { [weak self, weak made] _ in self?.map.typed = made?.text }, for: .editingChanged)
+        made.isHidden = true
+        return made
     }
 
     /// Where someone types, in the coordinates of the page on screen.
-    var typingFrame: CGRect? { field?.frame }
+    var typingFrame: CGRect? { fieldBox == nil ? nil : field.frame }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         map.endNaming()
@@ -513,7 +519,7 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
     }
 
     func textFieldDidEndEditing(_ textField: UITextField) {
-        if textField === field { map.endNaming() }
+        if fieldBox != nil { map.endNaming() }
     }
 
     // MARK: Touches
@@ -709,6 +715,11 @@ final class MapView: UIView, UIGestureRecognizerDelegate, UITextFieldDelegate {
     // MARK: Keyboard
 
     override var canBecomeFirstResponder: Bool { shown?.isTest == false && shown?.isFixed == false }
+
+    // It takes keys as shortcuts. That is no reason for a keyboard, but without
+    // this one comes up with every menu.
+    private let noKeyboard = UIView()
+    override var inputView: UIView? { noKeyboard }
 
     override var keyCommands: [UIKeyCommand]? {
         guard canBecomeFirstResponder, shown?.naming == nil else { return nil }

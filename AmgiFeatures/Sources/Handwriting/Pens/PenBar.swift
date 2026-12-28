@@ -8,8 +8,8 @@ import Theme
 import UI
 
 /// The pens along the lower edge: undo, the pens, the one that asks for an
-/// answer, eraser and lasso, what can be added, and the rest behind three
-/// dots. The same bar on every paper of the app.
+/// answer, eraser and lasso, what can be added, and how the pens write. The
+/// same bar on every paper of the app.
 package struct PenBar<New: View, More: View>: View {
     private enum Options: Hashable { case pen(Pen.ID), eraser }
 
@@ -196,9 +196,9 @@ package struct PenBar<New: View, More: View>: View {
                 .accessibilityIdentifier("pens.hide")
             }
         } label: {
-            PenBarSymbol(symbol: "ellipsis")
+            PenBarSymbol(symbol: "slider.horizontal.3")
         }
-        .accessibilityLabel(L("More Tools"))
+        .accessibilityLabel(L("Pen Settings"))
         .accessibilityIdentifier("pens.more")
     }
 

@@ -51,7 +51,7 @@ package struct SettingsView: View {
             guard let new else { return }
             path = switch new {
             case .list: NavigationPath()
-            case .storage: NavigationPath([SettingsCategory.storage])
+            case .storage: NavigationPath([SettingsCategory.safety, .storage])
             }
             request = nil
         }
@@ -63,28 +63,17 @@ package struct SettingsView: View {
         List {
             Group {
                 Section {
-                    row(.profiles, detail: AccountStore.shared.current.displayName)
-                    row(.sync)
-                }
-                Section(L("Learning")) {
-                    row(.review)
-                    row(.reminder)
-                    row(.templates)
-                    row(.language)
-                }
-                Section(L("Slides and Writing")) {
-                    row(.paper)
                     row(.handwriting)
                     row(.assistant)
+                    row(.review)
                 }
-                Section(L("Keep It Safe and Tidy")) {
-                    row(.backups)
-                    row(.storage)
+                Section {
+                    row(.appearance)
+                    row(.language)
                 }
-                Section(L("App")) {
-                    row(.appearance, detail: themeName)
-                    row(.howTo)
-                    row(.about, detail: appVersion)
+                Section {
+                    row(.safety)
+                    row(.help)
                 }
             }
             .groupedRows()
@@ -105,7 +94,12 @@ package struct SettingsView: View {
         NavigationLink(value: category) {
             HStack(spacing: AmgiSpacing.md) {
                 SettingsIconTile(systemImage: category.symbol, tone: category.tone)
-                Text(category.title).foregroundStyle(palette.textPrimary)
+                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                    Text(category.title).foregroundStyle(palette.textPrimary)
+                    if let contents = category.contents {
+                        Text(contents).amgiFont(.caption).foregroundStyle(palette.textSecondary)
+                    }
+                }
                 Spacer(minLength: AmgiSpacing.sm)
                 if let detail {
                     Text(detail)
@@ -113,6 +107,7 @@ package struct SettingsView: View {
                         .lineLimit(1)
                 }
             }
+            .padding(.vertical, category.contents == nil ? 0 : AmgiSpacing.xs)
             .accessibilityElement(children: .combine)
         }
         .accessibilityIdentifier("settings.\(category)")
@@ -123,30 +118,41 @@ package struct SettingsView: View {
     @ViewBuilder
     private func page(_ category: SettingsCategory) -> some View {
         switch category {
-        case .profiles: AccountsSettingsView(onSwitchProfile: onSwitchProfile)
-        case .sync: SyncSettingsView()
-        case .review: ReviewSettingsView()
-        case .reminder: ReminderSettingsView(store: store)
-        case .templates: DeckTemplateListView()
-        case .language: LanguageSettingsView()
-        case .paper: PaperSettingsView()
         case .handwriting: HandwritingSettingsView()
         case .assistant: AssistantSettingsList()
+        case .review: ReviewSettingsView(store: store)
+        case .templates: DeckTemplateListView()
+        case .appearance: AppearanceSettingsView(manager: .shared)
+        case .language: LanguageSettingsView()
+        case .safety:
+            pages(of: category) {
+                row(.sync)
+                row(.backups)
+                row(.storage)
+                row(.profiles, detail: AccountStore.shared.current.displayName)
+            }
+        case .sync: SyncSettingsView()
         case .backups: BackupView(username: AccountStore.shared.current.displayName)
         case .storage:
             StorageView(store: store) { MediaCheckResultView() } emptyCards: { EmptyCardsView() } repair: { MaintenanceView() }
-        case .appearance: AppearanceSettingsView(manager: .shared)
+        case .profiles: AccountsSettingsView(onSwitchProfile: onSwitchProfile)
+        case .help:
+            pages(of: category) {
+                row(.howTo)
+                row(.about, detail: appVersion)
+            }
         case .howTo: HowThingsWorkView()
         case .about: AboutView()
         }
     }
 
-    // MARK: - Trailing values
-
-    private var themeName: String? {
-        let id = ThemeManager.shared.themeID.rawValue
-        return ThemeRegistry.shared.allThemes().first { $0.id == id }?.displayName
+    private func pages(of category: SettingsCategory, @ViewBuilder _ rows: @escaping () -> some View) -> some View {
+        SettingsPage { Section { rows() } }
+            .navigationTitle(category.title)
+            .navigationBarTitleDisplayMode(.inline)
     }
+
+    // MARK: - Trailing values
 
     private var appVersion: String? {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
@@ -158,29 +164,41 @@ package enum SettingsRequest: Equatable {
     case list, storage
 }
 
-private enum SettingsCategory: Hashable {
-    case profiles, sync
-    case review, reminder, templates, language
-    case paper, handwriting, assistant
-    case backups, storage
-    case appearance, howTo, about
+enum SettingsCategory: Hashable {
+    /// The first page. Each says in a few words what is in it.
+    case handwriting, assistant, review, appearance, language, safety, help
+    /// One page further.
+    case templates, sync, backups, storage, profiles, howTo, about
 
     var title: String {
         switch self {
-        case .profiles: L("Profiles")
-        case .sync: L("Sync")
-        case .review: L("While I Study")
-        case .reminder: L("Reminder")
-        case .templates: L("Card Templates")
+        case .handwriting: L("Writing")
+        case .assistant: L("AI Help")
+        case .review: L("Studying")
+        case .appearance: L("Look")
         case .language: L("Language Learning")
-        case .paper: L("Pencil and Slides")
-        case .handwriting: L("Turn Into Type")
-        case .assistant: L("Explain and Solve")
+        case .safety: L("Sync and Backups")
+        case .help: L("Help")
+        case .templates: L("Card Templates")
+        case .sync: L("Sync")
         case .backups: L("Backups")
         case .storage: L("Files and Space")
-        case .appearance: L("Appearance")
+        case .profiles: L("Profiles")
         case .howTo: L("How Things Work")
         case .about: L("About Amgi")
+        }
+    }
+
+    var contents: String? {
+        switch self {
+        case .handwriting: L("Pencil, finger, and writing that turns into type")
+        case .assistant: L("Who explains and solves for you")
+        case .review: L("Reminder, breaks, and how cards look")
+        case .appearance: L("Colours, slides, icon and font")
+        case .language: L("Books, dictionaries, word of the day")
+        case .safety: L("Other devices, copies, space, profiles")
+        case .help: L("How things work, and about the app")
+        default: nil
         }
     }
 
@@ -189,11 +207,11 @@ private enum SettingsCategory: Hashable {
         case .profiles: "person.crop.circle"
         case .sync: "arrow.triangle.2.circlepath"
         case .review: "rectangle.on.rectangle"
-        case .reminder: "bell"
         case .templates: "doc.text"
         case .language: "character.book.closed"
-        case .paper: "pencil.tip"
-        case .handwriting: "function"
+        case .handwriting: "pencil.tip"
+        case .safety: "arrow.triangle.2.circlepath"
+        case .help: "questionmark"
         case .assistant: "lightbulb"
         case .backups: "clock.arrow.circlepath"
         case .storage: "internaldrive"
@@ -205,11 +223,11 @@ private enum SettingsCategory: Hashable {
 
     var tone: SettingsTone {
         switch self {
-        case .profiles, .about: .accent
-        case .sync, .handwriting, .storage: .info
+        case .profiles, .about, .handwriting: .accent
+        case .sync, .storage, .safety: .info
         case .appearance, .backups: .mature
-        case .review, .paper, .howTo, .assistant: .review
-        case .templates, .reminder: .learning
+        case .review, .howTo, .assistant: .review
+        case .templates, .help: .learning
         case .language: .danger
         }
     }

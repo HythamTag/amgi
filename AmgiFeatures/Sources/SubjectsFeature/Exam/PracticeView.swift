@@ -11,12 +11,13 @@ import SwiftUI
 import Theme
 import UI
 
-/// Everything to practise with in one folder: an exam from the cards, the
-/// exams and worksheets among the files, and how good it was so far.
+/// Everything to practise with in one folder: an exam from the cards, maps,
+/// covers and derivations to know by heart, the exams and worksheets among the
+/// files, and how good it was so far.
 struct PracticeView: View {
     let store: FolderStore
     let subject: Subject
-    let documents: [SubjectFile]
+    let files: [SubjectFile]
     /// `nil` when the folder has no cards.
     let deck: DeckTreeNode?
     /// Changes when an exam was closed.
@@ -25,6 +26,9 @@ struct PracticeView: View {
     let onStart: (SubjectFile) -> Void
     let onOpen: (ExamRun) -> Void
     let onStudy: ([Int64]) -> Void
+    let onTest: (SelfTest) -> Void
+
+    private var documents: [SubjectFile] { files.filter { $0.kind == nil } }
 
     /// Reading the tries of hundreds of sheets takes a moment.
     private struct Loaded: Sendable {
@@ -32,17 +36,19 @@ struct PracticeView: View {
         var solved: Set<SubjectFile.ID> = []
         var bySheet: [SubjectFile.ID: [KeptTry]] = [:]
         var fromCards: [KeptTry] = []
+        var tests: [SelfTest] = []
 
         var all: [KeptTry] { (bySheet.values.flatMap(\.self) + fromCards).sorted { $0.exam.started > $1.exam.started } }
     }
 
     private struct Key: Equatable {
-        let documents: [SubjectFile.ID]
+        let files: [SubjectFile.ID]
         let changes: Int
     }
 
     @State private var loaded: Loaded?
     @State private var search = ""
+    @State private var showsAllTests = false
     @State private var deleting: KeptTry?
     @Environment(\.palette) private var palette
 
@@ -52,6 +58,7 @@ struct PracticeView: View {
                 newExam
                 let open = loaded.all.filter { $0.exam.handedIn == nil }
                 if !open.isEmpty { unfinished(open) }
+                tests(loaded.tests)
                 let checked = loaded.all.filter(\.exam.isChecked)
                 if checked.count > 1 { results(checked) }
                 weak(loaded)
@@ -61,7 +68,7 @@ struct PracticeView: View {
         }
         .groupedPage(isLeading: true)
         .navigationTitle(subject.name)
-        .task(id: Key(documents: documents.map(\.id), changes: changes)) { await load() }
+        .task(id: Key(files: files.map(\.id), changes: changes)) { await load() }
         .confirmationDialog(
             L("Delete this exam?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             titleVisibility: .visible, presenting: deleting
@@ -114,6 +121,45 @@ struct PracticeView: View {
             Text("Not Finished", bundle: .module)
         }
         .groupedRows()
+    }
+
+    /// Everything that hides an answer, wherever in the folder it is.
+    @ViewBuilder
+    private func tests(_ all: [SelfTest]) -> some View {
+        let most = 6
+        Section {
+            ForEach(showsAllTests ? all : Array(all.prefix(most))) { test in
+                Button { onTest(test) } label: { testRow(test) }
+                    .accessibilityIdentifier("practice.test")
+            }
+            if all.count > most, !showsAllTests {
+                Button(L("Show All \(all.count)")) { showsAllTests = true }
+            }
+        } header: {
+            Text("Test Myself", bundle: .module)
+        } footer: {
+            if all.isEmpty {
+                Text("Maps come here by themselves, and so do places you cover on a slide and derivations you write beside it.", bundle: .module)
+            }
+        }
+        .groupedRows()
+    }
+
+    private func testRow(_ test: SelfTest) -> some View {
+        HStack(spacing: AmgiSpacing.md) {
+            Image(systemName: test.symbol)
+                .foregroundStyle(palette.accent)
+                .frame(width: 30)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                Text(test.title).amgiFont(.body).foregroundStyle(palette.textPrimary)
+                Text(test.detail).amgiFont(.caption).foregroundStyle(palette.textSecondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "play.fill").foregroundStyle(palette.accent).accessibilityHidden(true)
+        }
+        .frame(minHeight: 44)
+        .contentShape(.rect)
     }
 
     private func results(_ checked: [KeptTry]) -> some View {
@@ -220,7 +266,7 @@ struct PracticeView: View {
     // MARK: Loading
 
     private func load() async {
-        let files = store.files, subject = subject, documents = documents
+        let store = store.files, subject = subject, all = files, documents = documents
         let found = try? await backendOffload {
             var loaded = Loaded()
             let known = ExamSheets(documents)
@@ -228,12 +274,16 @@ struct PracticeView: View {
             loaded.solved = Set(known.sheets.filter { known.solution(for: $0) != nil }.map(\.id))
             // Any document can have been solved, whatever its name is.
             for file in documents {
-                let tries = files.tries(of: file, in: subject)
+                let tries = store.tries(of: file, in: subject)
                 guard !tries.isEmpty else { continue }
                 loaded.bySheet[file.id] = tries
                 if !known.sheets.contains(file) { loaded.sheets.append(file) }
             }
-            loaded.fromCards = files.cardExams(in: subject)
+            loaded.fromCards = store.cardExams(in: subject)
+            loaded.tests = all.flatMap { file in
+                let writing = store.writing(on: file, of: subject)
+                return SelfTest.all(in: file, writing.loadIndex()) { writing.ink(.derivation($0)) != nil }
+            }
             return loaded
         }
         if !Task.isCancelled { loaded = found ?? Loaded() }

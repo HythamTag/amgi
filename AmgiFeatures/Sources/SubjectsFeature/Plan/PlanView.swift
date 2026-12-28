@@ -3,17 +3,17 @@
 //  SubjectsFeature
 //
 
-package import AnkiKit
+import AnkiKit
 import AppCore
 import AppShared
 import DecksFeature
-package import SwiftUI
+import SwiftUI
 import Theme
 import UI
 
 /// What to do on which day: the cards, which plan themselves, and everything
 /// else, which people put there.
-package struct PlanView: View {
+struct PlanView: View {
     private enum Span: CaseIterable {
         case week, month
 
@@ -39,7 +39,7 @@ package struct PlanView: View {
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
 
-    package init(store: FolderStore, onStudy: @escaping (DeckID) -> Void) {
+    init(store: FolderStore, onStudy: @escaping (DeckID) -> Void) {
         self.store = store
         self.onStudy = onStudy
     }
@@ -54,7 +54,7 @@ package struct PlanView: View {
     private var plan: PlanStore { store.plan }
     private var isWide: Bool { width > 760 }
 
-    package var body: some View {
+    var body: some View {
         let today = StudyDay.today()
         ScrollView {
             VStack(alignment: .leading, spacing: AmgiSpacing.lg) {

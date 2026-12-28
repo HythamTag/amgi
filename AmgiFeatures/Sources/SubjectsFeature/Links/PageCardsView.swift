@@ -37,7 +37,7 @@ struct PageCardsView: View {
                         Text("No cards yet", bundle: .module)
                             .foregroundStyle(palette.textSecondary)
                     }
-                    Button(L("Add a Card"), systemImage: "plus") {
+                    Button(L("New Card…"), systemImage: "plus") {
                         dismiss()
                         onAdd()
                     }

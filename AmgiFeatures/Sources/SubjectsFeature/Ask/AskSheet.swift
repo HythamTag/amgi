@@ -52,7 +52,7 @@ struct AskSheet: View {
         }
         if let last = model.turns.last {
             ToolbarItem(placement: .primaryAction) {
-                Button(L("Make a Card")) {
+                Button(L("New Card…")) {
                     dismiss()
                     onDone(.card(last.answer, question: last.question))
                 }

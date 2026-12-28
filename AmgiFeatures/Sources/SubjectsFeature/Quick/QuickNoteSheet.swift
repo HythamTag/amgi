@@ -35,7 +35,7 @@ struct QuickNoteSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(L("Make a Card"), systemImage: "rectangle.stack.badge.plus") {
+                        Button(L("New Card…"), systemImage: "rectangle.stack.badge.plus") {
                             cardMaker = CardMakerModel(deckID: deck, ink: model.ink)
                         }
                         .labelStyle(.titleAndIcon)

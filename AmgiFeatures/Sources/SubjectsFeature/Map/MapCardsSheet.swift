@@ -42,12 +42,12 @@ struct MapCardsSheet: View {
             .overlay {
                 if model.boxes.isEmpty, model.lists.isEmpty {
                     ContentUnavailableView(
-                        L("No Box to Make a Card Of"), systemImage: "rectangle.on.rectangle.slash",
+                        L("No Box for a New Card"), systemImage: "rectangle.on.rectangle.slash",
                         description: Text("A box needs something in it, and a name in it or above it. Boxes that have a card are not here.", bundle: .module)
                     )
                 }
             }
-            .navigationTitle(L("Make Cards"))
+            .navigationTitle(L("New Cards"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { close() } }

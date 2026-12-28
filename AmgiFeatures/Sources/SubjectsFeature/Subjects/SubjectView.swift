@@ -216,8 +216,8 @@ package struct SubjectView: View {
                 }
         case .practice:
             PracticeView(
-                store: store, subject: subject, documents: contents.documents, deck: deck, changes: examsClosed,
-                onNew: { makesExam = true }, onStart: { solved = $0 }, onOpen: { exam = $0 }, onStudy: study
+                store: store, subject: subject, files: contents.documents + contents.notebooks, deck: deck, changes: examsClosed,
+                onNew: { makesExam = true }, onStart: { solved = $0 }, onOpen: { exam = $0 }, onStudy: study, onTest: test
             )
         case .cards:
             if let deck {
@@ -606,6 +606,14 @@ package struct SubjectView: View {
 
     private func show(_ file: SubjectFile) {
         perform { opened = try store.open(file, of: subject) }
+    }
+
+    private func test(_ test: SelfTest) {
+        perform {
+            let model = try store.open(test.file, of: subject)
+            model.start(test)
+            opened = model
+        }
     }
 
     private func chooseFiles() {

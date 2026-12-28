@@ -107,9 +107,9 @@ package enum ReadingError: LocalizedError, Equatable {
     package var errorDescription: String? {
         switch self {
         case .noModel: L("This version of the app has no reader for formulas in it. Use the online reader.")
-        case .noToken: L("The online reader needs your token. You can put it in under Settings → Turn Into Type.")
-        case .notConnected: L("This reader is not set up yet, so this iPad read it. You can do that under Settings → Turn Into Type.")
-        case .wrongToken: L("The online reader does not know your token. Check it under Settings → Turn Into Type.")
+        case .noToken: L("The online reader needs your token. You can put it in under Settings → Writing.")
+        case .notConnected: L("This reader is not set up yet, so this iPad read it. You can do that under Settings → Writing.")
+        case .wrongToken: L("The online reader does not know your token. Check it under Settings → Writing.")
         case .tooMuch: L("The online reader has no more free pages for today.")
         case .tooSlow: L("The online reader took too long.")
         case .badAnswer: L("The online reader sent something that can't be read.")

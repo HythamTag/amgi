@@ -1,5 +1,5 @@
 //
-//  ReminderSettingsView.swift
+//  ReminderSections.swift
 //  SettingsFeature
 //
 
@@ -11,8 +11,9 @@ import SwiftUI
 import Theme
 import UIKit
 
-/// One reminder a day, and only when there is something to do.
-struct ReminderSettingsView: View {
+/// One reminder a day, and only when there is something to do. A part of the
+/// page about studying.
+struct ReminderSections: View {
     let store: FolderStore
 
     @AppStorage(StudyReminder.key) private var data = Data()
@@ -30,24 +31,24 @@ struct ReminderSettingsView: View {
         let isActive: Bool
     }
 
+    @ViewBuilder
     var body: some View {
-        SettingsPage {
-            Section {
-                Toggle(L("Remind Me to Study"), isOn: isOn)
-                    .accessibilityIdentifier("reminder.on")
-                if reminder.isOn {
-                    DatePicker(L("At"), selection: time, displayedComponents: .hourAndMinute)
-                        .accessibilityIdentifier("reminder.time")
-                }
-                if isDenied { denied }
-            } footer: {
-                Text("Once a day. It stays silent when all cards are done, on your free days, and on the day of an exam.", bundle: .module)
+        Section {
+            Toggle(L("Remind Me to Study"), isOn: isOn)
+                .accessibilityIdentifier("reminder.on")
+                // On the row: a list would begin it once for each section.
+                .task(id: LoadKey(data: data, generation: collection.generation, isActive: scenePhase == .active)) { await load() }
+            if reminder.isOn {
+                DatePicker(L("At"), selection: time, displayedComponents: .hourAndMinute)
+                    .accessibilityIdentifier("reminder.time")
             }
-            if reminder.isOn, !isDenied { preview }
+            if isDenied { denied }
+        } header: {
+            Text("Reminder", bundle: .module)
+        } footer: {
+            Text("Once a day. It stays silent when all cards are done, on your free days, and on the day of an exam.", bundle: .module)
         }
-        .navigationTitle(L("Reminder"))
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: LoadKey(data: data, generation: collection.generation, isActive: scenePhase == .active)) { await load() }
+        if reminder.isOn, !isDenied { preview }
     }
 
     @ViewBuilder

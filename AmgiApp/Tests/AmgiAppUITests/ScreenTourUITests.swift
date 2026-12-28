@@ -15,7 +15,7 @@ final class ScreenTourUITests: TourCase {
     func testAMenu() {
         launch(.landscapeLeft, .light)
         shot("menu-1-beside", settle: 2)
-        for place in ["Cards", "All Cards", "Plan", "Stats", "Settings", "Reinforcement Learning", "Search"] {
+        for place in ["Cards", "All Cards", "Plan", "Progress", "Settings", "Reinforcement Learning", "Search"] {
             open(place)
             shot("menu-2-\(place.lowercased())", settle: 2)
             let onTop = app.tabBars.buttons["Home"].firstMatch
@@ -92,7 +92,7 @@ final class ScreenTourUITests: TourCase {
 
         open("Settings")
         shot("details-h-settings", settle: 2)
-        for page in ["sync", "review", "templates", "language", "paper", "backups", "storage", "appearance", "about"] {
+        for page in ["handwriting", "assistant", "review", "templates", "appearance", "language", "safety", "sync", "backups", "storage", "help", "about"] {
             openSetting(page)
             shot("details-h-\(page)", settle: 2)
         }
@@ -259,6 +259,12 @@ final class ScreenTourUITests: TourCase {
 
         loop(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5), picture: "subjects-4-loop")
         shot("subjects-4b-loop-menu")
+        tap(app.buttons["subjects.piece.more"].firstMatch)
+        shot("subjects-4c-loop-more")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9)).tap()
+        if !app.buttons["subjects.piece.write"].firstMatch.waitForExistence(timeout: 2) {
+            loop(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5))
+        }
         tap(app.buttons["subjects.piece.write"].firstMatch)
         let paper = app.scrollViews["subjects.paper"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 10))
@@ -330,6 +336,8 @@ final class ScreenTourUITests: TourCase {
 
         tap(app.buttons["subjects.document.menu"].firstMatch)
         shot("notebook-4-menu")
+        tap(app.buttons["document.look"].firstMatch)
+        shot("notebook-4b-look")
         tap(app.buttons["notebook.paper"].firstMatch)
         tap(app.buttons["paper.colour.FFF8E7"].firstMatch)
         tap(app.buttons["paper.pattern.squares"].firstMatch)
@@ -468,8 +476,7 @@ final class ScreenTourUITests: TourCase {
             shot("map-4-\(way.lowercased())", settle: 2)
         }
         for panel in ["map.shape", "map.look"] {
-            tap(app.buttons["subjects.document.menu"].firstMatch)
-            tap(app.buttons[panel].firstMatch)
+            openPageMenu(panel, inLook: true)
             shot(panel.replacingOccurrences(of: ".", with: "-"), settle: 2)
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
         }
@@ -482,6 +489,8 @@ final class ScreenTourUITests: TourCase {
     /// From the "+" of the pens, with its name typed.
     private func newBox(_ name: String) {
         tap(app.buttons["notebook.add"].firstMatch)
+        XCTAssertTrue(app.buttons["map.new"].firstMatch.waitForExistence(timeout: 10))
+        noKeyboard("over the menu before \(name)")
         tap(app.buttons["map.new"].firstMatch)
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "No keyboard for \(name)")
         app.typeText(name + "\n")
@@ -866,7 +875,7 @@ final class ScreenTourUITests: TourCase {
     /// The reminder, what takes space, and the pages behind them.
     func testReminderAndSpace() {
         launch(.landscapeLeft, .light)
-        openSetting("reminder")
+        openSetting("review")
         shot("space-1-reminder-off")
         let isOn = app.switches["reminder.on"].firstMatch
         tap(isOn.switches.firstMatch.exists ? isOn.switches.firstMatch : isOn)
@@ -1075,6 +1084,8 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(app.buttons["pens.more"].firstMatch.waitForExistence(timeout: 5))
         shot("pen-8-pens", settle: 1)
         tap(app.buttons["subjects.document.menu"].firstMatch)
+        XCTAssertTrue(app.buttons["map.tidy"].firstMatch.waitForExistence(timeout: 5))
+        noKeyboard("over the menu after a box was chosen")
         tap(app.buttons["map.tidy"].firstMatch)
         shot("pen-9-tidy", settle: 2)
     }
@@ -1146,6 +1157,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["subjects.document.menu"].firstMatch)
         XCTAssertTrue(app.buttons["map.tidy"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertLessThan(Date.now.timeIntervalSince(start), 6)
+        noKeyboard("over the menu of a full map")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
         shot("stress-2-type", settle: 12)
         paper.pinch(withScale: 0.6, velocity: -1)
@@ -1444,17 +1456,19 @@ final class ScreenTourUITests: TourCase {
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
         tap(app.segmentedControls.buttons["Write"].firstMatch)
-        whileWriting(nil)
+        openPageMenu()
         shot("while-1-menu", settle: 1)
         tap(app.buttons["subjects.draft"].firstMatch)
         let paper = app.scrollViews["subjects.paper"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 5))
         write(on: paper, from: 0.1, to: 0.6)
-        whileWriting("subjects.clock")
+        openPageMenu("subjects.clock")
         shot("while-2-draft", settle: 3)
         tap(app.buttons["draft.keep"].firstMatch)
         shot("while-3-kept", settle: 1)
-        whileWriting("subjects.large")
+        tap(app.buttons["pens.more"].firstMatch)
+        shot("while-3b-pens", settle: 1)
+        tap(app.buttons["subjects.large"].firstMatch)
         let large = app.scrollViews["large.paper"].firstMatch
         XCTAssertTrue(large.waitForExistence(timeout: 5))
         shot("while-4-large", settle: 3)
@@ -1467,11 +1481,6 @@ final class ScreenTourUITests: TourCase {
         shot("while-7-large-next-line", settle: 2)
         tap(app.buttons["large.done"].firstMatch)
         shot("while-8-done", settle: 2)
-    }
-
-    private func whileWriting(_ item: String?) {
-        tap(app.buttons["pens.more"].firstMatch)
-        if let item { tap(app.buttons[item].firstMatch) }
     }
 
     private func lookBack() {
@@ -1496,10 +1505,10 @@ final class ScreenTourUITests: TourCase {
         shot("goal-4-back", settle: 3)
     }
 
-    /// The first page of Stats, one day, the progress of a subject, all charts.
+    /// The first page of Progress, one day, the progress of a subject, all charts.
     func testStats() {
         launch(.landscapeLeft, .light)
-        open("Stats")
+        open("Progress")
         shot("stats-1-overview", settle: 6)
         let days = app.buttons["stats.days"].firstMatch
         if days.waitForExistence(timeout: 5) {
@@ -1514,7 +1523,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["stats.charts"].firstMatch)
         shot("stats-4-charts", settle: 4)
         XCUIDevice.shared.orientation = .portrait
-        open("Stats")
+        open("Progress")
         shot("stats-5-portrait", settle: 4)
     }
 
@@ -1596,7 +1605,7 @@ final class ScreenTourUITests: TourCase {
         if openFirstCard() {
             shot("\(name)-7-note", settle: 2)
         }
-        for tab in ["Plan", "Stats", "Decks"] {
+        for tab in ["Plan", "Progress", "Decks"] {
             open(tab)
             shot("\(name)-8-\(tab.lowercased())", settle: tab == "Decks" ? 1 : 3)
         }

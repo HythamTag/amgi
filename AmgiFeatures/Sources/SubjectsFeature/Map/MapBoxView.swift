@@ -131,6 +131,10 @@ final class MapRoundButton: UIButton {
 final class MapNameField: UITextField {
     /// Tab: this one is done, and one below it comes next.
     var onTab: (() -> Void)?
+    /// It stays on the map without a box. Nobody may give it the keyboard then.
+    var isInUse = false
+
+    override var canBecomeFirstResponder: Bool { isInUse }
 
     override var keyCommands: [UIKeyCommand]? {
         let tab = UIKeyCommand(input: "\t", modifierFlags: [], action: #selector(tabbed))

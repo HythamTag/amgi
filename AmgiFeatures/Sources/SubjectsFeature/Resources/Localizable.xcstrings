@@ -111,6 +111,28 @@
         }
       }
     },
+    "%lld covered places" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld covered place"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld covered places"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld boxes" : {
       "localizations" : {
         "en" : {

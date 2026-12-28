@@ -97,7 +97,7 @@ struct MapBar: View {
                 Button(L("Study Its Cards"), systemImage: "play") { onStudy([box.id]) }
             }
             if !isMiddle, model.cards != nil, !map.map.children(of: box.id).isEmpty {
-                Button(L("Make Cards From This Branch…"), systemImage: "rectangle.stack.badge.plus") {
+                Button(L("New Cards From This Branch…"), systemImage: "rectangle.stack.badge.plus") {
                     map.cardsWish = .init(boxes: Set(map.map.branch(of: box.id).map(\.id)))
                 }
             }
@@ -134,7 +134,7 @@ struct MapBar: View {
                 MapBarButton(title: L("Study"), symbol: "play") { onStudy(map.chosen) }
             }
             if model.cards != nil {
-                MapBarButton(title: L("Make Cards"), symbol: "rectangle.stack.badge.plus") { map.cardsWish = .init(boxes: map.chosen) }
+                MapBarButton(title: L("New Cards"), symbol: "rectangle.stack.badge.plus") { map.cardsWish = .init(boxes: map.chosen) }
                     .accessibilityIdentifier("map.cards.chosen")
             }
             if map.chosen.count > 1 {

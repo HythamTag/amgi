@@ -247,7 +247,7 @@ struct VideoPanel: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .contextMenu { Button(L("Card From This"), systemImage: "rectangle.stack.badge.plus") { onCard(model.moment(at: time)) } }
+                .contextMenu { Button(L("New Card…"), systemImage: "rectangle.stack.badge.plus") { onCard(model.moment(at: time)) } }
                 .listRowBackground(palette.surface)
             }
             .onDelete { rows in rows.map { model.marks[$0] }.forEach(model.unmark) }
@@ -268,7 +268,7 @@ struct VideoPanel: View {
                 model.player.pause()
                 onCard(model.moment(at: model.time))
             } label: {
-                Label(L("Card From This"), systemImage: "rectangle.stack.badge.plus").frame(maxWidth: .infinity)
+                Label(L("New Card…"), systemImage: "rectangle.stack.badge.plus").frame(maxWidth: .infinity)
             }
             .accessibilityIdentifier("video.card")
             Button { model.mark(model.time) } label: {
@@ -401,7 +401,7 @@ private struct VideoWords: View {
         .buttonStyle(.plain)
         .id(line.id)
         .contextMenu {
-            Button(L("Card From This"), systemImage: "rectangle.stack.badge.plus") { onCard(model.moment(at: line.start)) }
+            Button(L("New Card…"), systemImage: "rectangle.stack.badge.plus") { onCard(model.moment(at: line.start)) }
             Button(L("Mark the Time"), systemImage: "flag") { model.mark(line.start) }
         }
     }

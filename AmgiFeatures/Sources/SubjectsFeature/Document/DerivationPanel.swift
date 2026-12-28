@@ -52,6 +52,10 @@ struct DerivationPanel: View {
         .background(palette.surface)
         .task(id: derivation.id) {
             typed = nil
+            if model.testedDerivation == derivation.id {
+                model.testedDerivation = nil
+                startTest()
+            }
             if let reading = model.folder.reading(of: derivation.id), reading.isShown { showType(reading) }
             await loadFormula()
         }
@@ -97,7 +101,7 @@ struct DerivationPanel: View {
                 }
                 .disabled(!model.writtenDerivations.contains(derivation.id))
                 .accessibilityIdentifier("subjects.derivation.typed")
-                Button(L("Make a Card"), systemImage: "rectangle.stack.badge.plus", action: onMakeCard)
+                Button(L("New Card…"), systemImage: "rectangle.stack.badge.plus", action: onMakeCard)
                     .disabled(!model.writtenDerivations.contains(derivation.id))
                 if let onPutOnMap {
                     Button(L("Put on a Map…"), systemImage: NotebookKind.map.symbol, action: onPutOnMap)
@@ -134,10 +138,7 @@ struct DerivationPanel: View {
     private var testButton: some View {
         switch test {
         case .off:
-            Button(L("Test Me")) {
-                attempt = PKDrawing()
-                test = .writing
-            }
+            Button(L("Test Me"), action: startTest)
             .buttonStyle(.bordered)
             .disabled(!model.writtenDerivations.contains(derivation.id))
             .accessibilityIdentifier("subjects.derivation.test")
@@ -149,6 +150,11 @@ struct DerivationPanel: View {
             Button(L("Done")) { test = .off }
                 .buttonStyle(.amgiProminent)
         }
+    }
+
+    private func startTest() {
+        attempt = PKDrawing()
+        test = .writing
     }
 
     // MARK: Formula

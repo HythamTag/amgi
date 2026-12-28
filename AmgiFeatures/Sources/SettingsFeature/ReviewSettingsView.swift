@@ -11,8 +11,11 @@ import Theme
 import Sharing
 import ReviewCore
 import ReviewFeature
+import SubjectsFeature
 
 struct ReviewSettingsView: View {
+    let store: FolderStore
+
     @Shared(.appStorage(ReviewPreferences.Keys.cardContentAlignment))
     private var cardContentAlignment: String = CardWebViewContentAlignment.center.rawValue
 
@@ -33,12 +36,13 @@ struct ReviewSettingsView: View {
 
     var body: some View {
         SettingsPage {
+            ReminderSections(store: store)
+            breakSection
             cardDisplaySection
             answerButtonsSection
-            breakSection
             audioSection
         }
-        .navigationTitle(L("While I Study"))
+        .navigationTitle(L("Studying"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -49,6 +53,8 @@ struct ReviewSettingsView: View {
                 Text("In the middle", bundle: .module).tag(CardWebViewContentAlignment.center.rawValue)
                 Text("At the top", bundle: .module).tag(CardWebViewContentAlignment.top.rawValue)
             }
+            NavigationLink(value: SettingsCategory.templates) { Text("Card Templates", bundle: .module) }
+                .accessibilityIdentifier("settings.templates")
         } header: {
             Text(L("Cards"))
         } footer: {
@@ -94,7 +100,7 @@ struct ReviewSettingsView: View {
 
 #Preview {
     NavigationStack {
-        ReviewSettingsView()
+        ReviewSettingsView(store: FolderStore())
     }
 }
 #endif

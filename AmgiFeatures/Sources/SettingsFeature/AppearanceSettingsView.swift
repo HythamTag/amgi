@@ -7,6 +7,7 @@
 
 import SwiftUI
 import AppCore
+import SubjectsFeature
 import Theme
 import UI
 import Sharing
@@ -15,6 +16,7 @@ struct AppearanceSettingsView: View {
     @Bindable var manager: ThemeManager
     @Shared(.appStorage(AppearancePreferences.Keys.appFont))
     private var appFontRaw: String = AppFont.system.rawValue
+    @AppStorage(SlideColour.key) private var slides = SlideColour.white
 
     var body: some View {
         SettingsPage {
@@ -37,6 +39,18 @@ struct AppearanceSettingsView: View {
                 }
             }
 
+            Section {
+                Picker(L("Slide Colour"), selection: $slides) {
+                    ForEach(SlideColour.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text("Slide Colour", bundle: .module)
+            } footer: {
+                Text("Only on the screen. The PDFs stay as they are.", bundle: .module)
+            }
+
             #if os(iOS)
             Section(L("App Icon")) {
                 AppIconPicker()
@@ -53,7 +67,7 @@ struct AppearanceSettingsView: View {
                 Text(L("For the words of the app. Your cards keep their own font."))
             }
         }
-        .navigationTitle(L("Appearance"))
+        .navigationTitle(L("Look"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

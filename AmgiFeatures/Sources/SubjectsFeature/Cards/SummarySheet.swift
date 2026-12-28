@@ -173,7 +173,7 @@ struct SummarySheet: View {
 
     private var goals: some View {
         HStack(spacing: AmgiSpacing.md) {
-            Button(L("Make a Card"), systemImage: "rectangle.stack.badge.plus") { finish(.card) }
+            Button(L("New Card…"), systemImage: "rectangle.stack.badge.plus") { finish(.card) }
                 .accessibilityIdentifier("summary.card")
             if document.maps != nil {
                 Button(L("Put on a Map…"), systemImage: NotebookKind.map.symbol) { finish(.map) }

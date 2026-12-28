@@ -12,7 +12,15 @@ struct PieceMenu: View {
     enum Choice: Hashable, CaseIterable, Identifiable {
         /// Somebody else answers them. They stand in a row on top.
         case explain, solve, ask
-        case card, summary, map, type, write, cover, copyWords, copy, share
+        /// What the piece becomes. The row below.
+        case card, map, type
+        case write, cover
+        /// Behind “More”.
+        case summary, copyWords, copy, share
+
+        static let questions: [Choice] = [.explain, .solve, .ask]
+        static let results: [Choice] = [.card, .map, .type]
+        static let more: [Choice] = [.summary, .copyWords, .copy, .share]
 
         var id: Self { self }
 
@@ -21,9 +29,9 @@ struct PieceMenu: View {
             case .explain: L("Explain")
             case .solve: L("Solve")
             case .ask: L("Ask…")
-            case .card: L("Make a Card")
+            case .card: L("New Card")
             case .summary: L("My Summary…")
-            case .map: L("Put on a Map…")
+            case .map: L("Put on a Map")
             case .type: L("Turn Into Type")
             case .write: L("Write Beside It")
             case .cover: L("Cover for Testing")
@@ -78,70 +86,79 @@ struct PieceMenu: View {
 
     @Environment(\.palette) private var palette
 
-    private var choices: [Choice] {
-        Choice.allCases.filter { choice in
-            switch choice {
-            case .explain, .solve, .ask: false
-            case .summary: hasWords
-            case .map: hasMaps
-            case .type: hasWriting
-            case .write: !isOnBoard
-            case .copyWords: hasWords
-            default: true
-            }
+    private func isPossible(_ choice: Choice) -> Bool {
+        switch choice {
+        case .summary, .copyWords: hasWords
+        case .map: hasMaps
+        case .type: hasWriting
+        case .write: !isOnBoard
+        default: true
         }
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            questions
+        VStack(spacing: AmgiSpacing.sm) {
+            tiles(Choice.questions)
+            tiles(Choice.results.filter(isPossible))
+            Divider()
             if let tint { tints(tint) }
-            ForEach(choices) { choice in
-                if choice == .copyWords || (choice == .copy && !hasWords) { Divider() }
-                Button { onChoose(choice) } label: {
-                    HStack(spacing: AmgiSpacing.md) {
-                        Text(choice.title)
-                            .amgiFont(.body)
-                            .foregroundStyle(palette.textPrimary)
-                        Spacer(minLength: AmgiSpacing.xl)
-                        Image(systemName: choice.symbol)
-                            .foregroundStyle(palette.accent)
-                            .accessibilityHidden(true)
+            VStack(spacing: 0) {
+                ForEach([Choice.write, .cover].filter(isPossible)) { choice in
+                    Button { onChoose(choice) } label: { row(choice.title, choice.symbol) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier(choice.identifier)
+                }
+                Menu {
+                    ForEach(Choice.more.filter(isPossible)) { choice in
+                        Button(choice.title, systemImage: choice.symbol) { onChoose(choice) }
+                            .accessibilityIdentifier(choice.identifier)
                     }
-                    .padding(.horizontal, AmgiSpacing.lg)
-                    .frame(minHeight: 48)
+                } label: {
+                    row(L("More"), "ellipsis")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("subjects.piece.more")
+            }
+        }
+        .padding(.vertical, AmgiSpacing.sm)
+        .frame(minWidth: 320)
+        .fixedSize()
+        .presentationCompactAdaptation(.popover)
+    }
+
+    private func row(_ title: String, _ symbol: String) -> some View {
+        HStack(spacing: AmgiSpacing.md) {
+            Text(title)
+                .amgiFont(.body)
+                .foregroundStyle(palette.textPrimary)
+            Spacer(minLength: AmgiSpacing.xl)
+            Image(systemName: symbol)
+                .foregroundStyle(palette.accent)
+                .accessibilityHidden(true)
+        }
+        .padding(.horizontal, AmgiSpacing.lg)
+        .frame(minHeight: 48)
+        .contentShape(.rect)
+    }
+
+    /// What people want most, large enough to hit without looking for it.
+    private func tiles(_ choices: [Choice]) -> some View {
+        HStack(spacing: AmgiSpacing.sm) {
+            ForEach(choices) { choice in
+                Button { onChoose(choice) } label: {
+                    VStack(spacing: AmgiSpacing.xs) {
+                        Image(systemName: choice.symbol).foregroundStyle(palette.accent).accessibilityHidden(true)
+                        Text(choice.title).amgiFont(.caption).foregroundStyle(palette.textPrimary).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 60)
+                    .background(palette.accent.opacity(0.1), in: .rect(cornerRadius: AmgiRadius.small))
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier(choice.identifier)
             }
         }
-        .padding(.vertical, AmgiSpacing.sm)
-        .frame(minWidth: 260)
-        .fixedSize()
-        .presentationCompactAdaptation(.popover)
-    }
-
-    private var questions: some View {
-        VStack(spacing: AmgiSpacing.sm) {
-            HStack(spacing: AmgiSpacing.sm) {
-                ForEach([Choice.explain, .solve, .ask]) { choice in
-                    Button { onChoose(choice) } label: {
-                        VStack(spacing: AmgiSpacing.xs) {
-                            Image(systemName: choice.symbol).foregroundStyle(palette.accent).accessibilityHidden(true)
-                            Text(choice.title).amgiFont(.caption).foregroundStyle(palette.textPrimary)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 56)
-                        .background(palette.accent.opacity(0.1), in: .rect(cornerRadius: AmgiRadius.small))
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier(choice.identifier)
-                }
-            }
-            .padding(.horizontal, AmgiSpacing.sm)
-            Divider()
-        }
+        .padding(.horizontal, AmgiSpacing.sm)
     }
 
     /// The colours come before the rest: that is what most people want with

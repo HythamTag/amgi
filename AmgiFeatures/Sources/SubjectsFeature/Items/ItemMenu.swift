@@ -25,7 +25,7 @@ struct ItemMenu {
                 model.wish = .source(source)
             })
         }
-        elements.append(UIAction(title: L("Make a Card"), image: UIImage(systemName: "rectangle.stack.badge.plus")) { _ in
+        elements.append(UIAction(title: L("New Card…"), image: UIImage(systemName: "rectangle.stack.badge.plus")) { _ in
             model.wish = .card(item)
         })
         if item.writing != nil {

@@ -648,47 +648,14 @@ struct DocumentView: View {
                 } else {
                     pageItems
                 }
+                if let map = model.map, model.mode != .test { boxItems(map) }
             }
-            // Otherwise it has its button in the bar.
-            if canShowVideo, sizeClass == .compact || !(video != nil || model.hasVideo) { videoButton }
-            if let maps = model.maps { mapItems(maps) }
+            if let map = model.map { cardItems(map) }
+            Section(L("Study Help")) { helpers }
             Section {
-                if model.isNotebook {
-                    Button(L("Paper…"), systemImage: "squareshape.split.3x3") { paperPage = PaperPage(id: model.currentPage) }
-                        .accessibilityIdentifier("notebook.paper")
-                }
-                if model.document != nil {
-                    SlideColourMenu()
-                    if model.maps != nil {
-                        Toggle(isOn: $linksWords) { Label(L("Underline Words From My Maps"), systemImage: "link") }
-                            .accessibilityIdentifier("subjects.wordLinks")
-                    }
-                }
-                if !model.isBoard { spaceItems }
-                if model.mode != .write { helpers }
-            }
-            Section {
-                if let map = model.map {
-                    Menu(L("Save or Share"), systemImage: "square.and.arrow.up") {
-                        Button(L("As a PDF…"), systemImage: "doc.richtext") { Task { await export() } }
-                        Button(L("As a Picture…"), systemImage: "photo") { Task { await export(asPicture: true) } }
-                        Button(L("For Another Map App…"), systemImage: "list.bullet.indent") { exportText(of: map) }
-                            .accessibilityIdentifier("map.save.text")
-                    }
-                    .disabled(isExporting)
-                } else {
-                    Button(model.isNotebook ? L("Save as a PDF…") : L("Share as New PDF…"), systemImage: "square.and.arrow.up") {
-                        Task { await export() }
-                    }
-                    .disabled(isExporting)
-                }
-                if model.folder.keepsOlder {
-                    Button(model.map == nil ? L("Older Writing…") : L("Older Versions…"), systemImage: "clock.arrow.circlepath", action: lookBack)
-                        .accessibilityIdentifier("subjects.older")
-                }
-                if let kind = model.file.kind {
-                    Button(kind.colourItem, systemImage: kind == .pages ? "book.closed" : "paintpalette") { changesCover = true }
-                }
+                Menu(L("How It Looks"), systemImage: "paintpalette") { lookItems }
+                    .accessibilityIdentifier("document.look")
+                saveItems
             }
             if model.isNotebook, !model.isBoard {
                 Section {
@@ -702,7 +669,69 @@ struct DocumentView: View {
     }
 
     @ViewBuilder
+    private var pageItems: some View {
+        let isBookmarked = model.index.bookmarks.contains(model.currentPage)
+        Button(L("Pages, Highlights and Search"), systemImage: "square.grid.2x2") { show(.pages) }
+            .keyboardShortcut("f", modifiers: .command)
+            .accessibilityIdentifier("subjects.pages")
+        Button(
+            isBookmarked ? L("Remove Bookmark") : L("Bookmark This Page"),
+            systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
+        ) { model.toggleBookmark(model.currentPage) }
+        Button(model.isNotebook ? L("Make This Page Longer") : L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") {
+            model.addSpace(below: model.currentPage)
+        }
+        if model.canRemoveSpace(below: model.currentPage) {
+            Button(L("Remove Empty Space"), systemImage: "rectangle.compress.vertical") {
+                model.removeSpace(below: model.currentPage)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func boxItems(_ map: MapModel) -> some View {
+        if model.mode == .write, map.style == .map {
+            Button(L("Choose Several Boxes"), systemImage: "checkmark.circle") { model.pickBoxes() }
+                .accessibilityIdentifier("map.select")
+            Button(L("Tidy Up the Map"), systemImage: "wand.and.stars") { map.setTidy(true) }
+                .disabled(map.map.isTidy)
+                .accessibilityIdentifier("map.tidy")
+        }
+        MapStylePicker(map: map)
+    }
+
+    /// The cards of a map, and the lecture that it is about.
+    private func cardItems(_ map: MapModel) -> some View {
+        Section {
+            if let onStudy {
+                let cards = map.cards(below: [map.map.middle.id])
+                if !cards.isEmpty {
+                    Button(L("Study the \(cards.count) Cards of This Map"), systemImage: "play") { model.study(cards, onStudy) }
+                        .accessibilityIdentifier("map.studyAll")
+                }
+            }
+            if model.cards != nil {
+                Button(L("New Cards From This Map…"), systemImage: "rectangle.stack.badge.plus") { map.cardsWish = .init() }
+                    .accessibilityIdentifier("map.cards")
+            }
+            if let about = map.map.about {
+                Button(L("Go to “\(about.name)”"), systemImage: "doc.richtext") { grant(.source(about)) }
+                    .accessibilityIdentifier("map.lecture")
+            }
+        }
+    }
+
+    /// Always here, whether someone reads, writes or tests themselves.
+    @ViewBuilder
     private var helpers: some View {
+        // A lecture that was watched here before has its button in the bar.
+        if canShowVideo, sizeClass == .compact || !(video != nil || model.hasVideo) { videoButton }
+        if let maps = model.maps, model.map == nil, !model.isNotebook {
+            Button(L("Map of This Lecture"), systemImage: NotebookKind.map.symbol) {
+                if let file = maps.map(about: model.identity) { grant(.source(maps.source(of: file))) } else { makesMap = true }
+            }
+            .accessibilityIdentifier("subjects.lectureMap")
+        }
         Toggle(isOn: Binding(get: { model.draft != nil }, set: { _ in model.toggleDraft() })) {
             Label(L("Draft Paper"), systemImage: "note")
         }
@@ -711,20 +740,58 @@ struct DocumentView: View {
             .accessibilityIdentifier("subjects.clock")
     }
 
-    /// Behind the three dots of the pens.
+    @ViewBuilder
+    private var lookItems: some View {
+        if let map = model.map, model.mode != .test {
+            Button(L("Shape of the Map…"), systemImage: "list.bullet.indent") {
+                map.stopChoosing()
+                mapPanel = .shape
+            }
+            .accessibilityIdentifier("map.shape")
+            Button(L("What I See…"), systemImage: "eye") { mapPanel = .look }
+                .accessibilityIdentifier("map.look")
+        }
+        if model.isNotebook {
+            Button(L("Paper…"), systemImage: "squareshape.split.3x3") { paperPage = PaperPage(id: model.currentPage) }
+                .accessibilityIdentifier("notebook.paper")
+        }
+        if model.document != nil {
+            SlideColourMenu()
+            if model.maps != nil {
+                Toggle(isOn: $linksWords) { Label(L("Underline Words From My Maps"), systemImage: "link") }
+                    .accessibilityIdentifier("subjects.wordLinks")
+            }
+        }
+        if let kind = model.file.kind {
+            Button(kind.colourItem, systemImage: kind == .pages ? "book.closed" : "paintpalette") { changesCover = true }
+        }
+    }
+
+    @ViewBuilder
+    private var saveItems: some View {
+        if let map = model.map {
+            Menu(L("Save or Share"), systemImage: "square.and.arrow.up") {
+                Button(L("As a PDF…"), systemImage: "doc.richtext") { Task { await export() } }
+                Button(L("As a Picture…"), systemImage: "photo") { Task { await export(asPicture: true) } }
+                Button(L("For Another Map App…"), systemImage: "list.bullet.indent") { exportText(of: map) }
+                    .accessibilityIdentifier("map.save.text")
+            }
+            .disabled(isExporting)
+        } else {
+            Button(model.isNotebook ? L("Save as a PDF…") : L("Share as New PDF…"), systemImage: "square.and.arrow.up") {
+                Task { await export() }
+            }
+            .disabled(isExporting)
+        }
+        if model.folder.keepsOlder {
+            Button(model.map == nil ? L("Older Writing…") : L("Older Versions…"), systemImage: "clock.arrow.circlepath", action: lookBack)
+                .accessibilityIdentifier("subjects.older")
+        }
+    }
+
+    /// Only how the pens write. Everything else is behind the three dots.
     @ViewBuilder
     private var writingItems: some View {
-        if model.map != nil {
-            Button(L("Choose Several Boxes"), systemImage: "checkmark.circle") { model.pickBoxes() }
-                .accessibilityIdentifier("map.select")
-        }
-        Section {
-            helpers
-            Toggle(isOn: Binding(get: { model.large != nil }, set: { _ in model.toggleLarge() })) {
-                Label(L("Write in Large"), systemImage: "plus.magnifyingglass")
-            }
-            .accessibilityIdentifier("subjects.large")
-        }
         Section {
             if model.map == nil {
                 Toggle(isOn: $turnsIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
@@ -735,6 +802,10 @@ struct DocumentView: View {
                 Toggle(isOn: $turnsBoxesIntoType) { Label(L("Turn Boxes Into Type"), systemImage: "textformat") }
                     .accessibilityIdentifier("map.pen.types")
             }
+            Toggle(isOn: Binding(get: { model.large != nil }, set: { _ in model.toggleLarge() })) {
+                Label(L("Write in Large"), systemImage: "plus.magnifyingglass")
+            }
+            .accessibilityIdentifier("subjects.large")
         }
     }
 
@@ -750,76 +821,6 @@ struct DocumentView: View {
             draft.replace(with: PKDrawing())
             model.toggleDraft()
             show(message: name.map { L("Kept in this folder as “\($0)”") } ?? L("It is a page of this notebook now"))
-        }
-    }
-
-    /// From the slides to their map, and from the map to its slides.
-    @ViewBuilder
-    private func mapItems(_ maps: SubjectMaps) -> some View {
-        if let map = model.map {
-            if model.mode != .test { MapStylePicker(map: map) }
-            Section {
-                if let onStudy {
-                    let cards = map.cards(below: [map.map.middle.id])
-                    if !cards.isEmpty {
-                        Button(L("Study the \(cards.count) Cards of This Map"), systemImage: "play") { model.study(cards, onStudy) }
-                            .accessibilityIdentifier("map.studyAll")
-                    }
-                }
-                if let about = map.map.about {
-                    Button(L("Go to “\(about.name)”"), systemImage: "doc.richtext") { grant(.source(about)) }
-                        .accessibilityIdentifier("map.lecture")
-                }
-                if model.cards != nil {
-                    Button(L("Make Cards From This Map…"), systemImage: "rectangle.stack.badge.plus") { map.cardsWish = .init() }
-                        .accessibilityIdentifier("map.cards")
-                }
-            }
-            if model.mode != .test {
-                Section {
-                    Button(L("Shape of the Map…"), systemImage: "list.bullet.indent") {
-                        map.stopChoosing()
-                        mapPanel = .shape
-                    }
-                    .accessibilityIdentifier("map.shape")
-                    Button(L("What I See…"), systemImage: "eye") { mapPanel = .look }
-                        .accessibilityIdentifier("map.look")
-                    Button(L("Tidy Up the Map"), systemImage: "wand.and.stars") { map.setTidy(true) }
-                        .disabled(map.map.isTidy)
-                        .accessibilityIdentifier("map.tidy")
-                }
-            }
-        } else if !model.isNotebook {
-            Section {
-                Button(L("Map of This Lecture"), systemImage: NotebookKind.map.symbol) {
-                    if let file = maps.map(about: model.identity) { grant(.source(maps.source(of: file))) } else { makesMap = true }
-                }
-                .accessibilityIdentifier("subjects.lectureMap")
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var pageItems: some View {
-        let isBookmarked = model.index.bookmarks.contains(model.currentPage)
-        Button(
-            isBookmarked ? L("Remove Bookmark") : L("Bookmark This Page"),
-            systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
-        ) { model.toggleBookmark(model.currentPage) }
-        Button(L("Pages, Highlights and Search"), systemImage: "square.grid.2x2") { show(.pages) }
-            .keyboardShortcut("f", modifiers: .command)
-            .accessibilityIdentifier("subjects.pages")
-    }
-
-    @ViewBuilder
-    private var spaceItems: some View {
-        Button(model.isNotebook ? L("Make This Page Longer") : L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") {
-            model.addSpace(below: model.currentPage)
-        }
-        if model.canRemoveSpace(below: model.currentPage) {
-            Button(L("Remove Empty Space"), systemImage: "rectangle.compress.vertical") {
-                model.removeSpace(below: model.currentPage)
-            }
         }
     }
 

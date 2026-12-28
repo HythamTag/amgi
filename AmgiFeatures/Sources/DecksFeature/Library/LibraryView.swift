@@ -12,17 +12,16 @@ import UI
 
 /// What the first page of the cards opens.
 package enum LibraryPlace: Hashable {
-    case allCards, stats
+    case allCards
     case deck(DeckID)
 }
 
 /// Everything about cards in one place: what there is today, and below it the
 /// decks as piles of cards. Each page opens on top of it, so that there is
 /// never a second list beside the menu.
-package struct LibraryView<AllCards: View, Stats: View>: View {
+package struct LibraryView<AllCards: View>: View {
     private let actions: LibraryActions
     private let allCards: AllCards
-    private let stats: Stats
     private let onSwitchProfile: (AmgiAccount) async -> Void
     private let onSync: () -> Void
     private let onImport: () -> Void
@@ -44,12 +43,10 @@ package struct LibraryView<AllCards: View, Stats: View>: View {
         onSync: @escaping () -> Void,
         onImport: @escaping () -> Void,
         actions: LibraryActions,
-        @ViewBuilder allCards: () -> AllCards,
-        @ViewBuilder stats: () -> Stats
+        @ViewBuilder allCards: () -> AllCards
     ) {
         _path = path
         self.allCards = allCards()
-        self.stats = stats()
         self.onSwitchProfile = onSwitchProfile
         self.onSync = onSync
         self.onImport = onImport
@@ -165,7 +162,6 @@ package struct LibraryView<AllCards: View, Stats: View>: View {
         }
         if !model.decks.isEmpty {
             ToolbarItem(placement: .topBarTrailing) { opener(.allCards, L("All Cards"), "magnifyingglass", id: "library.all") }
-            ToolbarItem(placement: .topBarTrailing) { opener(.stats, L("Stats"), "chart.bar", id: "library.stats") }
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
@@ -188,7 +184,6 @@ package struct LibraryView<AllCards: View, Stats: View>: View {
     private func page(_ place: LibraryPlace) -> some View {
         switch place {
         case .allCards: allCards
-        case .stats: stats
         case .deck(let id):
             if let deck = model.deck(id) {
                 DeckDetailView(deck: deck.asDeckInfo).id(deck.fullName)

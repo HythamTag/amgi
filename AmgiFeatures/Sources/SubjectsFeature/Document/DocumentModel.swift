@@ -38,6 +38,8 @@ final class DocumentModel: Identifiable {
     private(set) var currentPage = 0
     /// Derivations with something on their paper, as far as they were opened.
     private(set) var writtenDerivations: Set<UUID> = []
+    /// Its steps stay hidden until they were written again from memory.
+    var testedDerivation: UUID?
     /// The next stroke is a loop around a piece of a slide.
     var isLooping = false {
         didSet { if !isLooping { map?.picksBoxes = false } }

@@ -360,7 +360,7 @@ struct MapBoxSheet: View {
             if box.cards.isEmpty {
                 Text("No cards yet", bundle: .module).foregroundStyle(palette.textSecondary)
             }
-            Button(L("Make a Card of This Box"), systemImage: "plus") { finish(.card(box)) }
+            Button(L("New Card…"), systemImage: "plus") { finish(.card(box)) }
                 .accessibilityIdentifier("map.box.card")
             if canStudy, !box.cards.isEmpty {
                 Button(box.cards.count == 1 ? L("Study This Card") : L("Study These \(box.cards.count)"), systemImage: "play") {

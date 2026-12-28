@@ -56,7 +56,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .loop: [
             L("Open a slide and tap the AI Pen."),
             L("Draw around a formula, a sentence or a picture."),
-            L("Tap Make a Card. The piece is the question, you write the answer."),
+            L("Tap New Card. The piece is the question, you write the answer."),
         ]
         case .beside: [
             L("Take the AI Pen, loop the formula and tap Write Beside It."),

@@ -9,7 +9,7 @@ final class PhoneTourUITests: TourCase {
         shot("phone-1-home", settle: 3)
         app.swipeUp()
         shot("phone-2-home-below")
-        for place in ["Plan", "Stats", "Decks", "All Cards"] {
+        for place in ["Plan", "Progress", "Decks", "All Cards"] {
             open(place)
             shot("phone-3-\(place.lowercased())", settle: 3)
         }

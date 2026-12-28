@@ -72,7 +72,10 @@ struct MainTabView: View {
             if old == nil || selection == .folder(old ?? "") || homeFolder?.id == old { open(folder) }
         }
         .sheet(isPresented: $showsSettings) { settings { showsSettings = false } }
-        .onAppear { folders.load() }
+        .onAppear {
+            folders.load()
+            StrayKeyboard.watch()
+        }
         .task(id: ExamPlansKey(
             generation: collection.generation, exams: folders.examPlansKey, free: folders.plan.days.free,
             lectures: folders.lecturesKey, isActive: scenePhase == .active
@@ -209,7 +212,11 @@ struct MainTabView: View {
             }
             Tab(L("Home"), systemImage: "house", value: Place.home) { place { home } }
             Tab(L("Plan"), systemImage: "calendar", value: Place.plan) {
-                place { NavigationStack { PlanView(store: folders, onStudy: onStudy).sideMenuButton() } }
+                place {
+                    NavigationStack {
+                        PlanAndProgress(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }.sideMenuButton()
+                    }
+                }
             }
             Tab(L("Cards"), systemImage: "rectangle.stack", value: Place.cards) {
                 place {
@@ -221,8 +228,6 @@ struct MainTabView: View {
                         actions: deckActions
                     ) {
                         BrowseView(deckRequest: $browseRequest, onStudy: onStudy)
-                    } stats: {
-                        StatsOverview(store: folders, actions: deckActions) { StatsDashboardView(refreshID: refreshID) }
                     }
                 }
             }
@@ -295,7 +300,7 @@ struct MainTabView: View {
                 VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
                     row(L("Search"), "magnifyingglass", .search)
                     row(L("Home"), "house", .home)
-                    row(L("Plan"), "calendar", .plan)
+                    row(L("Plan and Progress"), "calendar", .plan, id: "menu.Plan")
                     row(L("Cards"), "rectangle.stack", .cards)
                     if showReaderTab { row(L("Read"), "book", .read) }
                     folderRows
@@ -348,8 +353,10 @@ struct MainTabView: View {
         if !folders.putAway.isEmpty { row(L("Put Away"), "archivebox", .putAway) }
     }
 
-    private func row(_ title: String, _ symbol: String, _ place: Place, book: FolderTint? = nil, count: Int = 0) -> some View {
-        SideMenuRow(title: title, symbol: symbol, book: book, count: count, isChosen: selection == place) {
+    private func row(
+        _ title: String, _ symbol: String, _ place: Place, id: String? = nil, book: FolderTint? = nil, count: Int = 0
+    ) -> some View {
+        SideMenuRow(title: title, symbol: symbol, book: book, count: count, isChosen: selection == place, id: id) {
             if selection == place { goToFirstPage(of: place) }
             selection = place
             menu.close()

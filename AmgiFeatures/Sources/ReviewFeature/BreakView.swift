@@ -61,7 +61,7 @@ struct BreakView: View {
                 goOn
                 Button(L("Stop for Today"), action: onStop).buttonStyle(.bordered)
             }
-            Text("You can change this in Settings → While I Study.", bundle: .module)
+            Text("You can change this in Settings → Studying.", bundle: .module)
                 .amgiFont(.caption)
                 .foregroundStyle(palette.textSecondary)
         }

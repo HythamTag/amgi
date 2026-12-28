@@ -108,7 +108,7 @@ package struct UnsortedView: View {
                 .accessibilityIdentifier("quick.move")
                 if file.isNotebook {
                     Button { makeCard(of: file) } label: {
-                        Label(L("Make a Card"), systemImage: "rectangle.stack.badge.plus").frame(maxWidth: .infinity)
+                        Label(L("New Card…"), systemImage: "rectangle.stack.badge.plus").frame(maxWidth: .infinity)
                     }
                 }
             }

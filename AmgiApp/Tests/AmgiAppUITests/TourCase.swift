@@ -28,8 +28,14 @@ class TourCase: XCTestCase {
     /// The places are in the bar on iPhone and in the menu at the side on
     /// iPad, which is behind a button when there is no room for it.
     func open(_ place: String) {
+        // The other half of the plan.
+        if place == "Progress" {
+            openPlace("Plan")
+            tap(app.segmentedControls["page.part"].firstMatch.buttons["Progress"].firstMatch)
+            return
+        }
         // They are in one place.
-        let inside = ["All Cards": "library.all", "Stats": "library.stats", "Decks": "library.all"][place]
+        let inside = ["All Cards": "library.all", "Decks": "library.all"][place]
         openPlace(inside == nil ? place : "Cards")
         guard let inside else { return }
         let button = app.buttons[inside].firstMatch
@@ -59,6 +65,12 @@ class TourCase: XCTestCase {
     /// A page of the settings, from anywhere.
     func openSetting(_ name: String) {
         if !app.buttons["settings.\(name)"].firstMatch.exists { open("Settings") }
+        // Some are one page further.
+        let group = [
+            "sync": "safety", "backups": "safety", "storage": "safety", "profiles": "safety",
+            "howTo": "help", "about": "help", "templates": "review",
+        ][name]
+        if let group, !app.buttons["settings.\(name)"].firstMatch.exists { openSetting(group) }
         let row = app.buttons["settings.\(name)"].firstMatch
         if !row.waitForExistence(timeout: 3) { open("Settings") }
         tapBelow(row)
@@ -115,6 +127,19 @@ class TourCase: XCTestCase {
             return
         }
         front.tap()
+    }
+
+    /// Nobody types: a keyboard would only cover the page.
+    func noKeyboard(_ place: String) {
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "A keyboard without a reason: \(place)")
+    }
+
+    /// Something behind the three dots of an open page. How it looks has a
+    /// menu of its own there.
+    func openPageMenu(_ item: String? = nil, inLook: Bool = false) {
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        if inLook { tap(app.buttons["document.look"].firstMatch) }
+        if let item { tap(app.buttons[item].firstMatch) }
     }
 
     /// A file of the open folder.

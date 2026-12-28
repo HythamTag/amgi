@@ -60,7 +60,7 @@ package struct AssistantSettingsList: View {
             }
         }
         .groupedPage()
-        .navigationTitle(isInSheet ? L("Who Should Answer?") : L("Explain and Solve"))
+        .navigationTitle(isInSheet ? L("Who Should Answer?") : L("AI Help"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             ready = AssistantKind.allCases.filter(\.isSetUp)

@@ -3,13 +3,17 @@
 //  SettingsFeature
 //
 
+import AppCore
 import Handwriting
 import Sharing
 import SwiftUI
 import Theme
+import UIKit
 
-/// Who turns handwriting into type, and how.
+/// Everything about the pencil: who writes, and how handwriting becomes type.
 struct HandwritingSettingsView: View {
+    @AppStorage(WritingTools.Keys.allowsFinger) private var fingerOnPages = UIDevice.current.userInterfaceIdiom != .pad
+    @AppStorage(ReviewPreferences.Keys.inkAllowsFinger) private var fingerOnCards = false
     @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
     @Shared(.appStorage(ReaderSettings.Keys.model)) private var model = FormulaModel.standard
     @Shared(.appStorage(ReaderSettings.Keys.languages)) private var languages = ReaderSettings.Languages.english
@@ -24,16 +28,29 @@ struct HandwritingSettingsView: View {
 
     var body: some View {
         SettingsPage {
+            fingerSection
+            whileWritingSection
+            resultSection
             readerSection
             wordsSection
-            resultSection
-            whileWritingSection
         }
-        .navigationTitle(L("Turn Into Type"))
+        .navigationTitle(L("Writing"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             ready = Set(ReaderSettings.Place.allCases.filter(\.isSetUp))
             correctionCount = LearnedStore.shared.signs.fixes.reduce(0) { $0 + $1.times }
+        }
+    }
+
+    private var fingerSection: some View {
+        Section {
+            Toggle(L("On slides and paper"), isOn: $fingerOnPages)
+                .accessibilityIdentifier("settings.finger")
+            Toggle(L("On cards"), isOn: $fingerOnCards)
+        } header: {
+            Text("Write With a Finger", bundle: .module)
+        } footer: {
+            Text("Off: only the pencil writes, and a finger moves the page. On: two fingers move it.", bundle: .module)
         }
     }
 
@@ -92,6 +109,8 @@ struct HandwritingSettingsView: View {
                 ForEach(ReaderSettings.waits, id: \.self) { Text(L("\(Int($0)) seconds")).tag($0) }
             }
             .accessibilityIdentifier("handwriting.wait")
+        } header: {
+            Text("Turn Into Type", bundle: .module)
         } footer: {
             Text(L("Nothing changes while you write: every new line starts the wait again. Writing that is not clear stays as it is. This also counts for maps, cards and questions."))
         }

@@ -3,15 +3,15 @@
 //  SubjectsFeature
 //
 
-package import AnkiKit
-package import DecksFeature
-package import SwiftUI
+import AnkiKit
+import DecksFeature
+import SwiftUI
 import AppShared
 import Theme
 import UI
 
 /// How the subjects go, in words first. The charts are one tap away.
-package struct StatsOverview<Charts: View>: View {
+struct StatsOverview<Charts: View>: View {
     private enum Place: Hashable {
         case charts
         case deck(DeckInfo, name: String, DeckPart)
@@ -36,13 +36,13 @@ package struct StatsOverview<Charts: View>: View {
     @State private var isStarting = false
     @Environment(\.palette) private var palette
 
-    package init(store: FolderStore, actions: LibraryActions, @ViewBuilder charts: @escaping () -> Charts) {
+    init(store: FolderStore, actions: LibraryActions, @ViewBuilder charts: @escaping () -> Charts) {
         self.store = store
         self.actions = actions
         self.charts = charts
     }
 
-    package var body: some View {
+    var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AmgiSpacing.lg) {
                 if model.isLoaded { content } else { ProgressView().frame(maxWidth: .infinity).padding(.top, AmgiSpacing.xxl) }
@@ -52,7 +52,7 @@ package struct StatsOverview<Charts: View>: View {
             .frame(maxWidth: .infinity)
         }
         .background(palette.background)
-        .navigationTitle(L("Stats"))
+        .navigationTitle(L("Progress"))
         .task(id: LoadKey(generation: model.generation, folders: store.active, settings: store.settings, days: store.plan.days)) {
             await load()
         }

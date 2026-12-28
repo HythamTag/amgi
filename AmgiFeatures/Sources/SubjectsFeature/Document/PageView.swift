@@ -522,6 +522,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             textView = view
             model.undoTyping = { [weak view] isRedo in if isRedo { view?.redoTyping() } else { view?.undoTyping() } }
             Task { [weak self] in
+                await view.window?.menuIsGone()
                 if self?.textView === view, view.window != nil { view.becomeFirstResponder() }
             }
         }
