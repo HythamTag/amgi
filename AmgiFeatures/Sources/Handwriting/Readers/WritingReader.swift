@@ -56,7 +56,9 @@ package struct WritingReader: Sendable {
             for (number, part) in parts.enumerated() {
                 let own = part.strokes.map { strokes[$0] }
                 var text = part.kind == .words ? part.words : ""
-                if part.kind == .words, let better = await StrokeWords.read(own, languages: settings.languages.codes) { text = better }
+                if part.kind == .words, let better = await StrokeWords.read(own, languages: settings.languages.codes) {
+                    text = OwnWords.agreed(better, seen: text, names: names)
+                }
                 lines.append(ReadLine(strokes: own, kind: part.kind, words: text, isBeside: number > 0))
             }
         }

@@ -228,13 +228,14 @@ private struct SubjectStats<Place: Hashable>: View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
             NavigationLink(value: onOpen) {
                 VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-                    HStack {
+                    HStack(alignment: .firstTextBaseline) {
                         Text(row.subject.name)
                             .amgiFont(.cardTitle)
                             .foregroundStyle(palette.textPrimary)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
                         Spacer(minLength: AmgiSpacing.sm)
-                        state
+                        state.fixedSize()
                     }
                     CardProgressBar(progress: row.progress)
                     Text(text)

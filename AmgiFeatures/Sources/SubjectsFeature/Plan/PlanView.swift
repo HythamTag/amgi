@@ -176,6 +176,10 @@ struct PlanActions {
 }
 
 extension FolderStore {
+    func exams(on day: StudyDay) -> [Subject] {
+        active.filter { settings(of: $0).examDate.map { StudyDay($0) } == day }
+    }
+
     /// The document of a task, at its first page.
     func open(_ task: PlanTask) throws -> DocumentModel? {
         guard let source = task.source else { return nil }

@@ -173,6 +173,9 @@ struct HomeTests {
             folders.append(folder)
         }
         store.load()
+        let day = StudyDay(try #require(store.settings(of: folders[1]).examDate))
+        #expect(store.exams(on: day).map(\.name) == ["Soon"])
+        #expect(store.exams(on: day.adding(1)).isEmpty)
         let first = try #require(LastOpened.first(in: store))
         #expect(first.subject.name == "Soon")
         #expect(first.file.name == "1 Start")

@@ -26,6 +26,7 @@ struct PlanDayRow: View {
     private var plan: PlanStore { store.plan }
     private var tasks: [PlanTask] { plan.plan.tasks(on: day) }
     private var isFree: Bool { plan.days.free.contains(day) }
+    private var exams: [Subject] { store.exams(on: day) }
 
     var body: some View {
         Group {
@@ -40,12 +41,12 @@ struct PlanDayRow: View {
             } else {
                 VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
                     HStack(alignment: .top, spacing: AmgiSpacing.sm) {
-                        date
+                        date.layoutPriority(-1)
                         Spacer(minLength: 0)
-                        cards
+                        cards.fixedSize(horizontal: true, vertical: false)
                         add
                     }
-                    if !tasks.isEmpty || isFree { list }
+                    if !tasks.isEmpty || !exams.isEmpty || isFree { list }
                 }
             }
         }
@@ -165,10 +166,28 @@ struct PlanDayRow: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 0) {
+            ForEach(exams) { exam in
+                Button { store.datingExam = exam } label: {
+                    Label {
+                        Text("Exam: \(exam.name)", bundle: .module).foregroundStyle(palette.textPrimary)
+                    } icon: {
+                        Image(systemName: "graduationcap.fill")
+                            .foregroundStyle(palette.warning)
+                            .frame(width: 44)
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .amgiFont(.bodyEmphasis)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(L("Changes the date"))
+                .accessibilityIdentifier("plan.exam")
+            }
             ForEach(tasks) { task in
                 PlanTaskRow(task: task, store: store, showsFolder: isWide, actions: actions)
             }
-            if tasks.isEmpty, isFree {
+            if tasks.isEmpty, exams.isEmpty, isFree {
                 Text("No cards today. They come on the days around it.", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)

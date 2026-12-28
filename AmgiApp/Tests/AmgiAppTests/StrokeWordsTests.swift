@@ -54,4 +54,21 @@ struct StrokeWordsTests {
         #expect(await StrokeWords.read(ink("MEAN"), languages: ["xx"]) == nil)
         #expect(await StrokeWords.read([], languages: ["en-US"]) == nil)
     }
+
+    @Test func aWordOfTheCardsCountsWhenBothReadersNearlySayIt() {
+        let names = ["Jacobian", "Bellman", "softmax", "Q-learning"]
+        #expect(OwnWords.agreed("the Jacobean, of f", seen: "the Jacobian, of f", names: names) == "the Jacobian, of f")
+        #expect(OwnWords.agreed("The Bell man", seen: "The Bellman", names: names) == "The Bell man")
+        #expect(OwnWords.agreed("Sofimax is smooth", seen: "softmax is smooth", names: names) == "Softmax is smooth")
+        // The picture alone is not enough, and neither are the lines.
+        #expect(OwnWords.agreed("a better way", seen: "a Bellman way", names: names) == "a better way")
+        #expect(OwnWords.agreed("the Jacobean", seen: "the Jacobean", names: names) == "the Jacobean")
+        #expect(OwnWords.agreed("two Jacobians", seen: "two Jacobian", names: names) == "two Jacobians")
+        #expect(OwnWords.agreed("", seen: "Bellman", names: names) == "")
+    }
+
+    @Test(arguments: [("abc", "abc", 0), ("abc", "abd", 1), ("abc", "ab", 1), ("", "ab", 2), ("abcdef", "a", 3)])
+    func wrongLettersAreCounted(_ one: String, _ other: String, _ count: Int) {
+        #expect(OwnWords.distance(one, other, most: 2) == count)
+    }
 }

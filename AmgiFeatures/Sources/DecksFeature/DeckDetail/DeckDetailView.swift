@@ -201,6 +201,7 @@ struct DeckDetailView: View {
                     Text(detail)
                         .foregroundStyle(isLate ? palette.warning : palette.textSecondary)
                         .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
                     Image(systemName: "chevron.forward")
                         .amgiFont(.caption)
                         .foregroundStyle(palette.textTertiary)
