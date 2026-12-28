@@ -4,8 +4,8 @@
     tours.py parts           which Macs are needed, as JSON
     tours.py <part>          the tours of one of them, one per line
 
-With "[tours Map|Card]" in the commit message ($MESSAGE) only those run, on one
-Mac. $NOW says what is worked on: it comes first on every Mac.
+With "[tours Map|Card]" in the first line of the commit message ($MESSAGE) only
+those run, on one Mac. $NOW says what is worked on: it comes first on every Mac.
 """
 import json
 import os
@@ -45,7 +45,8 @@ def shared(tours, parts):
 
 def main():
     tours = re.findall(r"func (test[A-Za-z]*)", open(SOURCE).read())
-    only = re.search(r"\[tours ([\w|]+)\]", os.environ.get("MESSAGE", ""))
+    # Further down a message can also tell about these words.
+    only = re.search(r"\[tours ([\w|]+)\]", os.environ.get("MESSAGE", "").partition("\n")[0])
     parts = PARTS
     if only:
         chosen = [tour for tour in tours if re.search(only[1], tour)]
