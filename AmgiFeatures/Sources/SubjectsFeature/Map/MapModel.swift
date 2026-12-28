@@ -130,10 +130,11 @@ final class MapModel {
     /// What was written on the paper of the map.
     var ink: [PKStroke] { model.drawing(for: key).strokes }
 
-    /// Writing that becomes type in the boxes.
-    func turn(_ strokes: [PKStroke], left: @escaping ([PKStroke]) -> [PKStroke], _ change: (inout MindMap) -> Void) {
+    /// Writing that becomes type in the boxes, and what someone drew that
+    /// becomes a box or a line.
+    func turn(_ strokes: [PKStroke], isStep: Bool = true, left: @escaping ([PKStroke]) -> [PKStroke], _ change: (inout MindMap) -> Void) {
         let before = added
-        self.change(ink: left, change)
+        self.change(ink: left, isStep: isStep, change)
         let now = added, move = CGAffineTransform(translationX: now.width - before.width, y: now.height - before.height)
         model.melt?(key, PKDrawing(strokes: strokes).transformed(using: move))
     }

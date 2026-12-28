@@ -277,7 +277,7 @@ final class MapPenModel {
         recent = (recent + [Recent(mark: mark, points: points, end: end)]).suffix(MapPen.mostLines)
 
         if let line = lastLine, time.timeIntervalSince(line.time) < 2.5, pen.isHead(points, ofLineTo: line.end) {
-            map.change(ink: Self.without([mark]), isStep: false) { _ in }
+            map.turn([stroke], isStep: false, left: Self.without([mark])) { _ in }
             return true
         }
         pen.empty = empty(on: map, paper)
@@ -309,7 +309,7 @@ final class MapPenModel {
     /// The lines go, and a box or a line comes. That is one step back.
     private func draw(_ marks: Set<Mark>, on map: MapModel, _ change: (inout MindMap) -> Void) {
         let plan = map.plan
-        map.change(ink: Self.without(marks)) {
+        map.turn(map.ink.filter { marks.contains(Mark($0)) }, left: Self.without(marks)) {
             // Boxes stay where someone draws them.
             if $0.isTidy { $0.keepPlaces(plan) }
             change(&$0)
