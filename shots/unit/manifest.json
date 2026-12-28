@@ -1,0 +1,75 @@
+[
+  {
+    "attachments" : [
+      {
+        "arguments" : [
+          "\"page\"",
+          "(1366.0, 1024.0)"
+        ],
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "F476D76D-BFC1-4339-B94C-E44263DE9ED9.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "review-page-1366x1024_0_B701A5F2-A6FE-4945-90FB-A888421DF3FC.png",
+        "timestamp" : 1798479035.406
+      },
+      {
+        "arguments" : [
+          "\"page\"",
+          "(1024.0, 1366.0)"
+        ],
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "34599307-DD5B-4507-9C95-025A3D7A644C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "review-page-1024x1366_0_5EC90B70-557B-47EC-8AEA-AEB7875EF64E.png",
+        "timestamp" : 1798479040.532
+      },
+      {
+        "arguments" : [
+          "\"card\"",
+          "(1366.0, 1024.0)"
+        ],
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "BD01C33A-061F-494C-9B76-7A140CF06C0F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "review-card-1366x1024_0_04323AC4-9066-4591-9D0F-ADB998E3CBEF.png",
+        "timestamp" : 1798479045.856
+      },
+      {
+        "arguments" : [
+          "\"card\"",
+          "(1024.0, 1366.0)"
+        ],
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "457DE5A7-155B-481C-87A5-5E5A1A86FAAA.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "review-card-1024x1366_0_0239C61D-E873-45A2-9E33-4279D2D2DEF8.png",
+        "timestamp" : 1798479051.27
+      }
+    ],
+    "testIdentifier" : "InkScreenTests/reviewerShowsWriting(placement:size:)",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppTests/InkScreenTests/reviewerShowsWriting(placement:size:)"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "6A4A19BC-2FE0-470E-B839-BA7A0DDC10A2.ips",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Crash Log 2026-12-28 at 05.33.03 PM.ips",
+        "timestamp" : 1798479183.983
+      }
+    ],
+    "testIdentifier" : "MapPenTests/aNameThatWasLeftInTheMiddleIsReadTheNextTime()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppTests/MapPenTests/aNameThatWasLeftInTheMiddleIsReadTheNextTime()"
+  }
+]

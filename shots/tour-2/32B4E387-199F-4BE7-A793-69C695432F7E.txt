@@ -1,0 +1,5 @@
+Query chain:
+ →Find: Target Application 'com.amgiapp.AmgiApp'
+  ↪︎Find: Descendants matching type Any
+    ↪︎Find: Elements matching predicate '"review.slide" IN identifiers'
+      ↪︎Find: First Match

@@ -1,0 +1,5 @@
+Query chain:
+ →Find: Target Application 'com.amgiapp.AmgiApp'
+  ↪︎Find: Descendants matching type Button
+    ↪︎Find: Elements matching predicate '"Machine Learning" IN identifiers'
+      ↪︎Find: First Match

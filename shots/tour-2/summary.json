@@ -1,0 +1,105 @@
+{
+  "devicesAndConfigurations" : [
+    {
+      "device" : {
+        "architecture" : "arm64",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "modelName" : "iPad Pro 13-inch (M5)",
+        "osBuildNumber" : "24B8117",
+        "osVersion" : "27.2",
+        "platform" : "iOS Simulator"
+      },
+      "expectedFailures" : 0,
+      "failedTests" : 5,
+      "passedTests" : 3,
+      "skippedTests" : 0,
+      "testPlanConfiguration" : {
+        "configurationId" : "1",
+        "configurationName" : "Test Scheme Action"
+      }
+    }
+  ],
+  "environmentDescription" : "AmgiApp · Built with macOS 27.0.1",
+  "expectedFailures" : 0,
+  "failedTests" : 5,
+  "finishTime" : 1798481840.105,
+  "passedTests" : 3,
+  "result" : "Failed",
+  "runtimeWarnings" : [
+    {
+      "issueType" : "Runtime Warning",
+      "message" : "A Shared app storage key (\"assistant.choice\") contains an invalid character (\".\") for key-value observation. External updates will be observed less efficiently and accurately via notification center, instead.\n\nPlease reformat this key by removing invalid characters in order to ensure efficient, cross-process observation.\n\nIf you cannot control the format of this key and would like to silence this warning, override the '\\.appStorageKeyFormatWarningEnabled' dependency at the entry point of your application. For example:\n\n    import Dependencies\n\n    @main\n    struct MyApp: App {\n      init() {\n        prepareDependencies {\n          $0.appStorageKeyFormatWarningEnabled = false\n        }\n        // ...\n      }\n      // ...\n    }"
+    },
+    {
+      "issueType" : "Runtime Warning",
+      "message" : "This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread."
+    }
+  ],
+  "skippedTests" : 0,
+  "startTime" : 1798480792.658,
+  "statistics" : [
+
+  ],
+  "testFailures" : [
+    {
+      "failureText" : "failed - Cannot tap \"menu.Cards\" Button",
+      "targetName" : "AmgiAppUITests",
+      "testIdentifier" : 1,
+      "testIdentifierString" : "ScreenTourUITests/testAMenu()",
+      "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testAMenu",
+      "testName" : "testAMenu()"
+    },
+    {
+      "failureText" : "failed - Cannot tap \"home.in.Reinforcement Learning\" Button",
+      "targetName" : "AmgiAppUITests",
+      "testIdentifier" : 3,
+      "testIdentifierString" : "ScreenTourUITests/testBegin()",
+      "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testBegin",
+      "testName" : "testBegin()"
+    },
+    {
+      "failureText" : "failed - Cannot tap \"subjects.add.note\" Button",
+      "targetName" : "AmgiAppUITests",
+      "testIdentifier" : 4,
+      "testIdentifierString" : "ScreenTourUITests/testBoard()",
+      "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testBoard",
+      "testName" : "testBoard()"
+    },
+    {
+      "failureText" : "failed - Cannot tap \"subjects.slides\" Button",
+      "targetName" : "AmgiAppUITests",
+      "testIdentifier" : 6,
+      "testIdentifierString" : "ScreenTourUITests/testCardsOfASlide()",
+      "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testCardsOfASlide",
+      "testName" : "testCardsOfASlide()"
+    },
+    {
+      "failureText" : "failed - Cannot tap \"map.new\" Button",
+      "targetName" : "AmgiAppUITests",
+      "testIdentifier" : 8,
+      "testIdentifierString" : "ScreenTourUITests/testWordLinks()",
+      "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testWordLinks",
+      "testName" : "testWordLinks()"
+    }
+  ],
+  "title" : "Test - AmgiApp",
+  "topInsights" : [
+    {
+      "category" : "Common Failures",
+      "impact" : "20% of failures",
+      "text" : "3 runs of 1 test failed with failed - Cannot tap \"menu.Cards\" Button"
+    },
+    {
+      "category" : "Common Failures",
+      "impact" : "40% of failures",
+      "text" : "2 runs of 2 tests failed with failed - Cannot tap \"menu.Reinforcement Learning\" Button"
+    },
+    {
+      "category" : "Common Failures",
+      "impact" : "20% of failures",
+      "text" : "2 runs of 1 test failed with failed - Cannot tap \"menu.Home\" Button"
+    }
+  ],
+  "totalTestCount" : 8
+}

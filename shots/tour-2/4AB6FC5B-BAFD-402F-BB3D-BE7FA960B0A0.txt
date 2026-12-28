@@ -1,0 +1,5 @@
+Query chain:
+ →Find: Target Application 'com.amgiapp.AmgiApp'
+  ↪︎Find: Descendants matching type TextField
+    ↪︎Find: Elements matching predicate '"map.box.name" IN identifiers'
+      ↪︎Find: First Match

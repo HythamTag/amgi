@@ -1,0 +1,18 @@
+A Shared app storage key ("handwriting.learns") contains an invalid character (".") for key-value observation. External updates will be observed less efficiently and accurately via notification center, instead.
+
+Please reformat this key by removing invalid characters in order to ensure efficient, cross-process observation.
+
+If you cannot control the format of this key and would like to silence this warning, override the '\.appStorageKeyFormatWarningEnabled' dependency at the entry point of your application. For example:
+
+    import Dependencies
+
+    @main
+    struct MyApp: App {
+      init() {
+        prepareDependencies {
+          $0.appStorageKeyFormatWarningEnabled = false
+        }
+        // ...
+      }
+      // ...
+    }

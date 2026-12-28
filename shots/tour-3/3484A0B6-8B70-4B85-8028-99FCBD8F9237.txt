@@ -1,0 +1,6 @@
+Query chain:
+ →Find: Target Application 'com.amgiapp.AmgiApp'
+  ↪︎Find: Descendants matching type WebView
+    ↪︎Find: Descendants matching type StaticText
+      ↪︎Find: Elements matching predicate 'label CONTAINS "apprendre"'
+        ↪︎Find: First Match

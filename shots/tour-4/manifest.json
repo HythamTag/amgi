@@ -1,0 +1,563 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "202B7643-AA9B-4658-ADDE-52D9B4B1397F.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "howto-2-search_0_A0A3F50A-5C80-4D2B-8119-9DFE17B07479.png",
+        "timestamp" : 1798483549.82
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "137B8C13-FE95-41E6-B9AD-3C3AFDF30183.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "howto-2-exam_0_C7AF1D2D-76CC-44F1-AA14-D6BEBA298A40.png",
+        "timestamp" : 1798483540.315
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "E5B277C5-F5AF-40F3-9D6A-5798946A102E.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "howto-2-times_0_7685BA3E-02E3-4FC9-9DE4-FCC02CF84F36.png",
+        "timestamp" : 1798483530.575
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "D0D3E034-3061-4209-91D4-B8D004D19208.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "howto-2-type_0_0375A0F6-30E2-4C45-B6ED-0E449A441CC7.png",
+        "timestamp" : 1798483520.925
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "9CFDC1CA-412A-4F2C-84A5-4C385CAD82E8.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "howto-2-map_0_E005A5AA-51E1-4D4F-8374-004F0B2CBA7B.png",
+        "timestamp" : 1798483510.422
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "7650FE7C-32D9-4F26-AE11-313FC59C8227.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "howto-2-cover_0_8DCD1B3A-4EA9-40D1-9759-7063D204A486.png",
+        "timestamp" : 1798483500.144
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "CF50BD5F-C91B-4BA3-A343-4D60FF6A8F3C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "howto-2-beside_0_1070EF70-3CC3-499E-B337-217053200792.png",
+        "timestamp" : 1798483489.772
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "DA3D25B3-4531-443D-A864-05F75E3858F3.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "howto-2-loop_0_B317A698-993B-46AA-B67C-BDAD1DD20F8F.png",
+        "timestamp" : 1798483479.07
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "E6164907-3071-4FE1-8DEB-A31FA9DFF0AB.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "howto-1-all_0_630DC3BF-5ECD-4B58-AABC-5A303323B7EF.png",
+        "timestamp" : 1798483471.262
+      }
+    ],
+    "testIdentifier" : "ScreenTourUITests/testHowThingsWork()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testHowThingsWork"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "0077C568-25FE-4501-B534-D520993BFE05.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-8-settings_0_ADD9802B-FDEB-483A-A0AF-3DC8869A20C1.png",
+        "timestamp" : 1798483698.941
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "E6AD6F9D-5EE8-4D8A-B47F-D3529F600B01.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-8-decks_0_BD67E771-30D9-4B91-8DA0-42248BA736F6.png",
+        "timestamp" : 1798483684.589
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "0BBA85CD-2B6D-4009-A2F5-88133FD3AC80.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-8-stats_0_C0682CCB-F280-4A6E-988F-0C725B621845.png",
+        "timestamp" : 1798483675.443
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "4A027A1D-A0F7-49A0-A133-683D7DBD1250.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-8-plan_0_D24B1F65-904F-4599-B5A1-11E30F3F82B1.png",
+        "timestamp" : 1798483657.506
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "D4D9DBD6-D75B-4F3B-9913-C7E60C29351D.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-7-note_0_E443D408-CAC6-4669-956E-941983D3BC8B.png",
+        "timestamp" : 1798483649.744
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "73C97421-6E4C-4785-A4A4-1554206ACCD2.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-6-all-cards_0_4B1D274F-895B-4194-93EA-3CDA0AD6FBC1.png",
+        "timestamp" : 1798483639.42
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "09DB59F4-689D-433B-B1DD-154BBBEC8D53.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-5-pencil_0_20F284D6-9DDE-4B3E-8659-ECB5C60554DA.png",
+        "timestamp" : 1798483622.124
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "A4603ABC-0B15-4B4D-938A-7F20A9A0C60C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-4-answer_0_84C32558-A13C-4377-9E1C-CA6996EE9906.png",
+        "timestamp" : 1798483614.364
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "085F297C-2F65-4F4E-A943-6784D92CB5ED.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-3-question_0_5266BC34-C680-4838-8CC6-590D75F1E051.png",
+        "timestamp" : 1798483603.121
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "C0DDBCE9-F987-4204-A2E9-A4DA545BC918.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-2-deck_0_737F2D88-66EB-45C1-BDAA-2EE778888BA0.png",
+        "timestamp" : 1798483593.069
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "F4698C14-DF2C-45A2-9AD7-7C60A0BDA53C.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-1b-decks_0_F015D1E3-25FF-48A2-AE73-F755DBCEC439.png",
+        "timestamp" : 1798483580.797
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "90CBF312-2DBC-4333-9D95-3248321A7721.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "landscape-1-home_0_7C4F3FFD-41A7-47E1-B01E-7E22EB606D52.png",
+        "timestamp" : 1798483571.562
+      }
+    ],
+    "testIdentifier" : "ScreenTourUITests/testLandscape()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testLandscape"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "7AACADCF-B3F8-4D3B-B731-B690A5025386.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"file.Policy Gradients\" Button`_0_BAF8E269-AFCB-41B6-A92E-1785B2AB718A.txt",
+        "timestamp" : 1798483725.425
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "1D719F9E-B2AC-4C86-95F1-B05C119B8C62",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-28 at 06.48.40 PM",
+        "timestamp" : 1798483720.12
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "EDB44431-6006-4E26-A7C6-B93EB5294CFF.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-28 at 06.48.21 PM.mp4",
+        "timestamp" : 1798483701.125
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "D807A57F-0264-48DE-BD3F-11F2D75F4A24.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Spindump_0_69624321-9E16-4D6A-A514-2C028E5676A9.txt",
+        "timestamp" : 1798483837.601
+      }
+    ],
+    "testIdentifier" : "ScreenTourUITests/testLectureVideo()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testLectureVideo"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "4BD93205-C7F2-4FAB-9858-1AA315AE6733.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "ask-12-helpers_0_47C498B3-6A99-4138-A037-AAC30581D604.png",
+        "timestamp" : 1798483915.242
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "36E8EC65-E7DA-4343-B8E6-41F06FC09B7E.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "ask-11-readers_0_396C55FB-E9BA-4466-B23C-F854148E4DA7.png",
+        "timestamp" : 1798483902.737
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "6C382D42-4ED5-4D4E-AF89-21F76D73D021.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "ask-10-linked_0_45CFE231-7561-42CD-A1E2-B4139D600D21.png",
+        "timestamp" : 1798483886.901
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "74E10DCF-2A6A-496D-9FCB-C5462843FA0A.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "ask-9-link_0_BDB0CA08-A790-4894-98D9-5DB3AFFAD9AC.png",
+        "timestamp" : 1798483880.105
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "6A805931-86DC-40DB-961F-7888C9E0339C.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "B0DF2562-C222-4EAB-A109-33358EE21B21.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "99B99423-5D8B-4759-92EE-701E0F9E3435.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "D81812F8-429F-4AB3-BE12-0C36569C0095.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "723ACB8A-4647-49A2-B070-C18F74BE37FA.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "99CC8332-ADE9-4023-97C7-C8270F154FC0.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "19F52016-5520-4E82-8205-EB3D3DDE0CD4.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "5618EAE4-982F-4A46-88DA-30EE06FA501F.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "9F57A3F6-783B-4BF4-82B4-EB101F5D889A.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Complete Issue Description.txt"
+      }
+    ],
+    "testIdentifier" : "ScreenTourUITests/testLinkOfAComputer()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testLinkOfAComputer"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "6C17A250-2AF3-40C6-BC5F-7B2E7AF9E641.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "version-7-new_0_345AF003-B4CA-4C4E-A5F0-49A65FCB499E.png",
+        "timestamp" : 1798484023.05
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "E19EB9FA-9C3F-41CF-8475-31D922E2409E.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "version-6-old_0_BCF425AD-7F8D-4FBE-BB89-B9DC5F3813CC.png",
+        "timestamp" : 1798484014.357
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "182280C6-7716-478C-A182-BA6C47EE1081.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "version-5-done_0_CFC2FA83-812C-4146-BC23-3B33AF206419.png",
+        "timestamp" : 1798484009.105
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "C71CE1A0-C414-43EA-8D70-C87A20A3A919.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "version-4-pages_0_A944438C-3F1A-4DB2-9B3D-A8E94DDE17C6.png",
+        "timestamp" : 1798483999.793
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "E07E5EDF-0CE0-460B-B21E-AF264B2F03DB.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "version-3-overview_0_F2DC8C9D-D904-4D9A-9657-3D1A5F5938A2.png",
+        "timestamp" : 1798483992.073
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "5C81A370-9720-455F-B74E-7E921E7F3903.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "version-2-marked_0_C67A4DB6-4357-4DC2-A7A4-41AFCF8FBB91.png",
+        "timestamp" : 1798483983.595
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "C53AC6E8-8F52-4CA5-BC57-509A23DB5D94.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "version-1-question_0_A25B3552-ED4A-47F6-9372-B87626485D6C.png",
+        "timestamp" : 1798483937.885
+      }
+    ],
+    "testIdentifier" : "ScreenTourUITests/testNewVersion()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testNewVersion"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "04F22377-A98B-41BA-BCEB-D622C96F4BCC.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"home.quick\" Button`_0_1052AC49-ACC8-4AA1-BEC9-436FF124CDDF.txt",
+        "timestamp" : 1798484072.845
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "F0BC059E-29B7-4C38-8623-1841E563C983.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-28 at 06.53.44 PM.mp4",
+        "timestamp" : 1798484024.163
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "472C01C9-287B-466A-A926-B35FA0FA88FA.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Spindump_0_EF751037-8C6A-4B20-A7FB-F780EB425567.txt",
+        "timestamp" : 1798484179.273
+      }
+    ],
+    "testIdentifier" : "ScreenTourUITests/testNotebook()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testNotebook"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "C06F5AF2-90AC-40A7-8D06-4686C2B86251.txt",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Debug description for `\"file.Policy Gradients\" Button`_0_852C6593-E9D4-48E6-BD1A-D64B6E9EFFD1.txt",
+        "timestamp" : 1798484215.978
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "63321E88-7D14-419D-824C-751AC246A4CA",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Synthesized Event 2026-12-28 at 06.56.50 PM",
+        "timestamp" : 1798484210.689
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "D9212C9F-9935-4F01-B2C6-28974627CF76.mp4",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "Screen Recording 2026-12-28 at 06.56.27 PM.mp4",
+        "timestamp" : 1798484187.118
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "4A985968-2E29-4A50-A518-E971F28C235C.txt",
+        "isAssociatedWithFailure" : true,
+        "suggestedHumanReadableName" : "Spindump_0_6845BC14-7B7E-4E55-89E6-4C72BD247346.txt",
+        "timestamp" : 1798484323.368
+      }
+    ],
+    "testIdentifier" : "ScreenTourUITests/testOlderWriting()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testOlderWriting"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "00467FF4-5F75-4A10-9CC6-9E03E011BF68.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "colour-2-night_0_376CA544-8B17-4416-81E0-9679621A6A11.png",
+        "timestamp" : 1798484400.2
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "1913D33F-BFEF-4D58-9C51-2A0D3850BB54.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "colour-2-warm_0_AD8444E7-C827-466C-A04C-E08F25E06D59.png",
+        "timestamp" : 1798484388.479
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "3ABDB266-F9E8-4C06-BCE9-EDCFB1868AF7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "colour-1-menu_0_7C2BF4AA-F519-4AEE-8450-CC3E795CC0B0.png",
+        "timestamp" : 1798484381.986
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "3A4EFDCD-7737-4A7F-93F0-BBBF1867E872.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "password-3-open_0_0A52F50E-E0A2-45AC-9A99-B21C06C4DE39.png",
+        "timestamp" : 1798484373.974
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "4C8A1559-528D-4EFC-ACF3-DF02AC6E2DB5.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "password-2-wrong_0_55A32D20-AF7D-4B09-B851-7FA9790F54CE.png",
+        "timestamp" : 1798484365.521
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "85A84C82-EE92-4D03-9047-DA9CD73E095D",
+        "deviceName" : "iPad Pro 13-inch (M5)",
+        "exportedFileName" : "5DD0070B-8A6B-4694-BCD5-7EA88E97C808.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "password-1-asks_0_57C7ADA2-AD98-4A1A-85E1-B4D56BCD84C3.png",
+        "timestamp" : 1798484360.569
+      }
+    ],
+    "testIdentifier" : "ScreenTourUITests/testPasswordAndSlideColours()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/ScreenTourUITests/testPasswordAndSlideColours"
+  }
+]
