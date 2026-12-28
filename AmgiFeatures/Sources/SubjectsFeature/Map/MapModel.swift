@@ -78,7 +78,8 @@ final class MapModel {
     @ObservationIgnored private(set) lazy var pen = MapPenModel(map: self, model: model)
 
     @ObservationIgnored private var beforeNaming: State?
-    @ObservationIgnored private unowned let model: DocumentModel
+    /// It owns this map. Closed, there is nothing left to change.
+    @ObservationIgnored private weak var model: DocumentModel?
 
     init?(model: DocumentModel) {
         guard let map = model.index.map else { return nil }
@@ -89,14 +90,14 @@ final class MapModel {
     /// Something can have come onto the map while it was closed, and then the
     /// paper is too small.
     func fit() {
-        guard var page = model.index.notebook?.pages.first, page.grow(around: plan.bounds) != .zero || page != model.index.notebook?.pages.first
-        else { return }
+        guard let old = model?.index.notebook?.pages.first else { return }
+        var page = old
+        guard page.grow(around: plan.bounds) != .zero || page != old else { return }
         apply(isForced: true) { _ in }
     }
 
     var map: MindMap { artist.map }
     var plan: MapPlan { artist.plan }
-    private var key: InkKey { model.key(of: 0) }
 
     /// The only chosen one.
     var one: MapBox? { chosen.count == 1 ? map[chosen.first] : nil }
@@ -107,8 +108,8 @@ final class MapModel {
     // MARK: Changes
 
     private var state: State? {
-        guard let page = model.index.notebook?.pages.first else { return nil }
-        return State(map: map, page: page, items: model.index.items, covers: model.index.covers, ink: model.drawing(for: key))
+        guard let model, let page = model.index.notebook?.pages.first else { return nil }
+        return State(map: map, page: page, items: model.index.items, covers: model.index.covers, ink: model.drawing(for: model.key(of: 0)))
     }
 
     /// All changes go through here: the boxes find their places again, the
@@ -128,7 +129,7 @@ final class MapModel {
     }
 
     /// What was written on the paper of the map.
-    var ink: [PKStroke] { model.drawing(for: key).strokes }
+    var ink: [PKStroke] { model.map { $0.drawing(for: $0.key(of: 0)).strokes } ?? [] }
 
     /// Writing that becomes type in the boxes, and what someone drew that
     /// becomes a box or a line.
@@ -136,11 +137,12 @@ final class MapModel {
         let before = added
         self.change(ink: left, isStep: isStep, change)
         let now = added, move = CGAffineTransform(translationX: now.width - before.width, y: now.height - before.height)
-        model.melt?(key, PKDrawing(strokes: strokes).transformed(using: move))
+        guard let model else { return }
+        model.melt?(model.key(of: 0), PKDrawing(strokes: strokes).transformed(using: move))
     }
 
     /// How far the paper grew to the left and up, and everything on it moved.
-    private var added: CGSize { model.index.notebook?.pages.first?.added ?? .zero }
+    private var added: CGSize { model?.index.notebook?.pages.first?.added ?? .zero }
 
     /// Returns whether there was something to change.
     @discardableResult
@@ -180,6 +182,7 @@ final class MapModel {
     }
 
     private func set(_ new: State) {
+        guard let model else { return }
         draw(new.map)
         let old = added, now = new.page.added ?? .zero
         let move = CGSize(width: now.width - old.width, height: now.height - old.height)
@@ -190,6 +193,7 @@ final class MapModel {
             index.covers = new.covers
             if let center = index.boardView?.center { index.boardView?.center = center.moved(move) }
         }
+        let key = model.key(of: 0)
         if new.ink != model.drawing(for: key) {
             model.record(new.ink, for: key)
             model.showInk?(key, new.ink)
@@ -207,8 +211,10 @@ final class MapModel {
         artist = MapArtist(map, known: known, inside: inside, covers: test?.covers(on: map) ?? [:], isTest: test != nil, old: artist.boxes)
     }
 
+    private var history: UndoManager? { model.flatMap { $0.history?($0.key(of: 0)) } }
+
     private func allowUndo(to old: State) {
-        model.history?(key)?.registerUndo(withTarget: self) { map in
+        history?.registerUndo(withTarget: self) { map in
             MainActor.assumeIsolated {
                 map.dropNaming()
                 guard let now = map.state else { return }
@@ -233,7 +239,7 @@ final class MapModel {
             moves[id] = CGSize(width: place.minX - rect.minX, height: place.minY - rect.minY)
         }
         let isStill = shift == .zero && moves.values.allSatisfy { abs($0.width) < 0.01 && abs($0.height) < 0.01 }
-        guard !back.isEmpty || (!things.isEmpty && (!isStill || !hidden.isDisjoint(with: old.rects.keys))) else { return }
+        guard !back.isEmpty || (!things.isEmpty && (!isStill || !hidden.isDisjoint(with: old.rects.keys))), let folder = model?.folder else { return }
 
         let owners = MapNeighbours.owners(of: things, boxes: old.rects)
         var tucked: [UUID: (ink: [PKStroke], items: [PageItem], covers: [Cover])] = [:]
@@ -267,7 +273,7 @@ final class MapModel {
         }
 
         for (id, things) in tucked {
-            let file = things.ink.isEmpty ? nil : try? model.folder.addItemFile(
+            let file = things.ink.isEmpty ? nil : try? folder.addItemFile(
                 PKDrawing(strokes: things.ink).dataRepresentation(), kind: "writing", type: "ink"
             )
             if file == nil, !things.ink.isEmpty {
@@ -282,7 +288,7 @@ final class MapModel {
             let corner = CGSize(width: rect.minX, height: rect.minY)
             if let file = tucked.ink {
                 // What can't be read stays with the box for another time.
-                guard let data = try? Data(contentsOf: model.folder.url.appending(path: file)), let drawing = try? PKDrawing(data: data) else { continue }
+                guard let data = try? Data(contentsOf: folder.url.appending(path: file)), let drawing = try? PKDrawing(data: data) else { continue }
                 ink += drawing.strokes.map { $0.moved(corner) }
                 isOther = true
             }
@@ -392,7 +398,7 @@ final class MapModel {
         endNaming()
         let before = state
         var new: UUID?
-        if !types, style == .map, !model.tools.allowsFinger {
+        if !types, style == .map, model?.tools.allowsFinger == false {
             let room = MapPen.room(at: pen.scale)
             change { map in
                 let id = add(&map)
@@ -516,14 +522,14 @@ final class MapModel {
     func undo() {
         note = nil
         endNaming()
-        _ = model.history?(key)
-        model.undo()
+        _ = history
+        model?.undo()
     }
 
     func redo() {
         note = nil
-        _ = model.history?(key)
-        model.redo()
+        _ = history
+        model?.redo()
     }
 
     // MARK: How it looks
@@ -593,7 +599,7 @@ final class MapModel {
         if ids.contains(where: { plan.rects[$0] == nil }) { change { map in ids.forEach { map.reveal($0) } } }
         let rects = ids.compactMap { plan.rects[$0] }
         guard let first = rects.first else { return }
-        model.show(page: 0, rect: rects.dropFirst().reduce(first) { $0.union($1) })
+        model?.show(page: 0, rect: rects.dropFirst().reduce(first) { $0.union($1) })
     }
 
     func open(_ id: UUID) {
@@ -642,9 +648,9 @@ final class MapModel {
     func enter(_ id: UUID) {
         endNaming()
         if let source = map[id]?.inside ?? inside[id]?.source {
-            model.wish = .source(source)
+            model?.wish = .source(source)
         } else if let slide = map[id]?.slide, inside[id] != nil {
-            model.wish = .lectureMap(slide)
+            model?.wish = .lectureMap(slide)
         }
     }
 
@@ -660,6 +666,7 @@ final class MapModel {
 
     /// Everything below a box moves to a map of its own.
     func split(_ id: UUID, maps: SubjectMaps) throws {
+        guard let model else { return }
         endNaming()
         // What is written beside folded boxes comes back to this paper.
         let branch = map.branch(of: id)

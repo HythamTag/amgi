@@ -15,7 +15,7 @@ import UIKit
 @Observable @MainActor
 final class LargeWriting {
     private(set) var spot: LargeSpot
-    @ObservationIgnored private unowned let model: DocumentModel
+    @ObservationIgnored private weak var model: DocumentModel?
 
     init(model: DocumentModel) {
         self.model = model
@@ -25,8 +25,11 @@ final class LargeWriting {
         spot = LargeSpot(page: page, middle: middle, size: CGSize(width: 340, height: 48), in: paper, isBoard: model.isBoard)
     }
 
-    var paper: CGSize { model.layout.pages.indices.contains(spot.page) ? model.layout.pages[spot.page].size : .zero }
-    var key: InkKey { model.key(of: spot.page) }
+    var paper: CGSize {
+        guard let pages = model?.layout.pages, pages.indices.contains(spot.page) else { return .zero }
+        return pages[spot.page].size
+    }
+
     var isAtEnd: Bool { spot.isAtEnd(in: paper) }
 
     /// - Parameters:
@@ -45,14 +48,16 @@ final class LargeWriting {
     func nextLine() { spot.nextLine(in: paper) }
 
     func write(_ ink: PKDrawing) {
+        guard let model else { return }
+        let key = model.key(of: spot.page)
         model.record(ink, for: key)
         model.showInk?(key, ink)
     }
 
     /// The pen is up: long pages grow now.
     func wrote() {
-        model.contentChanged(on: spot.page)
-        model.liveType?.wrote(on: spot.page)
+        model?.contentChanged(on: spot.page)
+        model?.liveType?.wrote(on: spot.page)
     }
 }
 
@@ -181,7 +186,7 @@ final class LargeCanvasView: UIView, PKCanvasViewDelegate {
 
     private func load() {
         isLoading = true
-        canvas.load(model.drawing(for: large.key))
+        canvas.load(model.drawing(for: model.key(of: large.spot.page)))
         isLoading = false
         let look = model.look(of: spot.page)
         backgroundColor = look.tint.color
@@ -190,7 +195,7 @@ final class LargeCanvasView: UIView, PKCanvasViewDelegate {
 
     /// Someone wrote on the page itself.
     private func changed(_ key: InkKey, _ ink: PKDrawing) {
-        guard !isOwn, key == large.key, ink != canvas.drawing else { return }
+        guard !isOwn, key == model.key(of: large.spot.page), ink != canvas.drawing else { return }
         isLoading = true
         canvas.drawing = ink
         isLoading = false

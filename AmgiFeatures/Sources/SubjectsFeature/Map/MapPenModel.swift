@@ -168,7 +168,7 @@ final class MapPenModel {
     /// Whoever writes goes on sooner than this after a dot.
     private static let tap = Duration.milliseconds(300)
 
-    init(map: MapModel, model: DocumentModel, defaults: UserDefaults = .standard) {
+    init(map: MapModel, model: DocumentModel?, defaults: UserDefaults = .standard) {
         self.map = map
         self.model = model
         self.defaults = defaults
