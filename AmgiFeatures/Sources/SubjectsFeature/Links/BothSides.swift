@@ -7,8 +7,8 @@ import SwiftUI
 import Theme
 import UI
 
-/// Two papers to compare, each with its name above. Where there is no room for
-/// both, one at a time.
+/// Two papers to compare, each with its name above and a line between them that
+/// can be moved. Where there is no room for both, one at a time.
 struct BothSides<First: View, Second: View>: View {
     let first: String
     let second: String
@@ -18,6 +18,7 @@ struct BothSides<First: View, Second: View>: View {
     @ViewBuilder let right: Second
 
     @State private var showsSecond = false
+    @AppStorage("subjects.sides.share") private var share = FileShare.half
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -34,11 +35,11 @@ struct BothSides<First: View, Second: View>: View {
             }
         } else {
             GeometryReader { space in
-                let isWide = space.size.width > space.size.height
-                let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-                layout {
+                FileSplit(
+                    size: space.size, hasSecond: true, name: L("Room for the Two Sides"), handleID: "sides.handle", share: $share
+                ) {
                     part(first) { left }
-                    Divider()
+                } second: {
                     part(title ?? second) { right }
                 }
             }

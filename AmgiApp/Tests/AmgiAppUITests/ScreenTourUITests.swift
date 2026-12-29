@@ -670,7 +670,7 @@ final class ScreenTourUITests: TourCase {
 
     /// A sheet of the folder with the clock, and then beside its solution.
     func testExamSheet() {
-        launch(.landscapeLeft, .light)
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
         tap(app.buttons["Practice"].firstMatch)
         shot("exam-1-practice", settle: 3)
@@ -682,14 +682,22 @@ final class ScreenTourUITests: TourCase {
         shot("exam-2-start", settle: 3)
         tap(app.buttons["exam.start"].firstMatch)
         shot("exam-3-writing", settle: 4)
-        app.scrollViews.firstMatch.swipeUp()
+        // The exam on the left, and on the right the sheet for the answers.
+        let papers = app.scrollViews.matching(identifier: "subjects.document")
+        XCTAssertEqual(papers.count, 2)
+        write(on: papers.element(boundBy: 1), from: 0.2, to: 0.7)
+        shot("exam-3b-answer", settle: 1)
         tap(app.buttons["exam.questions"].firstMatch)
         shot("exam-4-menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        tap(app.buttons["Question 3, 6 points"].firstMatch)
+        shot("exam-4b-question", settle: 2)
         tap(app.buttons["exam.handIn"].firstMatch)
         shot("exam-5-question")
         tapLast("Hand In")
         shot("exam-6-check", settle: 4)
+        tap(app.segmentedControls["exam.own"].firstMatch.buttons.element(boundBy: 1))
+        shot("exam-6b-questions", settle: 2)
+        tap(app.segmentedControls["exam.own"].firstMatch.buttons.element(boundBy: 0))
         tap(app.buttons["exam.points.all"].firstMatch)
         tap(app.buttons["Next Question"].firstMatch)
         tap(app.buttons["exam.points.none"].firstMatch)

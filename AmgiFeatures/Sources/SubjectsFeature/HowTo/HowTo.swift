@@ -130,7 +130,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         ]
         case .exam: [
             L("Open a folder and choose Practice. Take an old exam, or one made of your cards."),
-            L("Write your answers with the pencil. The clock runs."),
+            L("Write your answers with the pencil. If the exam has an answer sheet, it lies beside the questions. The clock runs."),
             L("Hand in, compare with the solution and give yourself points."),
         ]
         case .search: [

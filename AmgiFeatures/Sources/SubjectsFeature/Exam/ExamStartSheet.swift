@@ -25,6 +25,9 @@ struct ExamStartSheet: View {
     @State private var hasLimit = true
     @State private var minutes: Int32 = 60
     @State private var solution: SubjectFile.ID?
+    /// The empty sheet for the answers that belongs to it.
+    @State private var paper: SubjectFile?
+    @State private var usesPaper = true
     @State private var documents: [SubjectFile] = []
     @State private var showsAnswers = false
     @State private var tries: [KeptTry] = []
@@ -80,6 +83,10 @@ struct ExamStartSheet: View {
             Toggle(L("Only a Certain Time"), isOn: $hasLimit)
                 .accessibilityIdentifier("exam.limit")
             if hasLimit { NumberRow(title: L("Minutes"), value: $minutes, range: 1...600) }
+            if paper != nil {
+                Toggle(L("Write on Its Answer Sheet"), isOn: $usesPaper)
+                    .accessibilityIdentifier("exam.answers")
+            }
             Picker(L("Solution"), selection: $solution) {
                 Text("None", bundle: .module).tag(SubjectFile.ID?.none)
                 ForEach(documents) { Text($0.name).tag(SubjectFile.ID?.some($0.id)) }
@@ -91,6 +98,7 @@ struct ExamStartSheet: View {
             VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
                 if let outline { Text(ExamText.found(outline)) }
                 if showsAnswers { Text("Careful: the name of this sheet says that the answers are on it.", bundle: .module) }
+                if paper != nil, usesPaper { Text("The questions lie beside the answer sheet, as in the real exam.", bundle: .module) }
                 Text("You write on a clean copy. The PDF and what you wrote on it before stay as they are.", bundle: .module)
             }
         }
@@ -122,6 +130,7 @@ struct ExamStartSheet: View {
         let sheets = ExamSheets(documents)
         showsAnswers = sheets.showsAnswers(file)
         solution = (sheets.solution(for: file) ?? (showsAnswers ? file : nil))?.id
+        paper = sheets.paper(for: file)
         let found = await ExamPages.outline(of: file.url)
         guard !Task.isCancelled else { return }
         if let found = found.minutes { minutes = Int32(clamping: found) }
@@ -132,7 +141,8 @@ struct ExamStartSheet: View {
         guard let outline else { return }
         let exam = ExamTry(
             minutes: hasLimit ? Int(minutes) : nil,
-            questions: outline.exercises.map { .init(title: $0.title, page: $0.page, points: $0.points ?? 5) }, solution: solution
+            questions: outline.exercises.map { .init(title: $0.title, page: $0.page, points: $0.points ?? 5) }, solution: solution,
+            answers: usesPaper ? paper?.id : nil
         )
         let kept = KeptTry(place: files.newPlace(for: exam, on: file, in: subject), exam: exam, sheet: file)
         do {

@@ -52,10 +52,12 @@ struct ExamTry: Codable, Equatable, Identifiable, Sendable {
     var questions: [Question]
     /// The document with the solution, as `SubjectFile.id`.
     var solution: String?
+    /// The answers are written on a sheet of their own, as `SubjectFile.id`.
+    var answers: String?
 
     init(
         id: UUID = UUID(), started: Date = .now, minutes: Int?, seconds: Double = 0, handedIn: Date? = nil, isStopped: Bool = false,
-        questions: [Question], solution: String? = nil
+        questions: [Question], solution: String? = nil, answers: String? = nil
     ) {
         self.id = id
         self.started = started
@@ -65,6 +67,7 @@ struct ExamTry: Codable, Equatable, Identifiable, Sendable {
         self.isStopped = isStopped
         self.questions = questions
         self.solution = solution
+        self.answers = answers
     }
 
     var points: Double { questions.reduce(0) { $0 + $1.points } }
@@ -115,6 +118,8 @@ struct ExamPlace: Hashable, Sendable {
     private static let file = "try.json"
 
     let folder: WritingFolder
+    /// What is written on the answer sheet.
+    var answers: WritingFolder { WritingFolder(url: folder.url.appending(path: "Answer Sheet", directoryHint: .isDirectory)) }
 
     func load() -> ExamTry? {
         guard let data = try? Data(contentsOf: folder.url.appending(path: Self.file)) else { return nil }

@@ -9,7 +9,7 @@ import Theme
 import UI
 
 /// An exam or a worksheet of the folder: first with the clock, then beside
-/// its solution.
+/// its solution. Some have a sheet of their own for the answers.
 struct SheetExamView: View {
     let run: ExamRun
     let files: SubjectFiles
@@ -31,16 +31,41 @@ struct SheetExamView: View {
             }
         }
         .onAppear {
-            // What is written lies in the folder of this try.
-            if model == nil { model = DocumentModel(file: sheet, folder: run.place.folder, subject: run.subject.id) }
+            if model == nil { model = opened() }
         }
-        .onDisappear { model?.save() }
+        .onDisappear { model?.saveSheets() }
+    }
+
+    /// What is written lies in the folder of this try.
+    private func opened() -> DocumentModel {
+        let new = DocumentModel(file: sheet, folder: run.place.folder, subject: run.subject.id)
+        if let paper = answerSheet {
+            new.show(second: DocumentModel(file: paper, folder: run.place.answers, tools: new.tools, subject: run.subject.id))
+        }
+        return new
+    }
+
+    private var answerSheet: SubjectFile? {
+        guard let id = run.exam.answers else { return nil }
+        let documents = files.contents(of: run.subject).documents
+        // It can lie somewhere else by now.
+        return documents.first { $0.id == id } ?? ExamSheets(documents).paper(for: sheet)
     }
 
     private func close() {
-        model?.save()
+        model?.saveSheets()
         run.save()
         onClose()
+    }
+}
+
+private extension DocumentModel {
+    /// The one with the answers, when it is not the exam itself.
+    var answers: DocumentModel? { second }
+
+    func saveSheets() {
+        save()
+        answers?.save()
     }
 }
 
@@ -50,6 +75,8 @@ private struct SheetExamWriting: View {
     let model: DocumentModel
     let onClose: () -> Void
 
+    /// Where the questions are on the answer sheet.
+    @State private var places: [String: Int] = [:]
     @State private var isPaused = false
     @State private var asksToHandIn = false
     @Environment(\.palette) private var palette
@@ -57,13 +84,13 @@ private struct SheetExamWriting: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        SlidePages(model: model)
+        sheets
             .ignoresSafeArea(edges: .bottom)
             .background(palette.background)
             .overlay(alignment: .bottom) {
-                PenBar(tools: model.tools, onUndo: model.undo, onRedo: model.redo) {
-                    Button(L("Space Below This Page"), systemImage: "rectangle.bottomhalf.inset.filled") { model.addSpace(below: model.currentPage) }
-                    Button(L("New Page Behind This One"), systemImage: "plus") { model.addPage(after: model.currentPage) }
+                PenBar(tools: model.tools, onUndo: front.undo, onRedo: front.redo) {
+                    Button(L("Space Below This Page"), systemImage: "rectangle.bottomhalf.inset.filled") { front.addSpace(below: front.currentPage) }
+                    Button(L("New Page Behind This One"), systemImage: "plus") { front.addPage(after: front.currentPage) }
                 }
                 .padding(.bottom, AmgiSpacing.sm)
             }
@@ -71,8 +98,36 @@ private struct SheetExamWriting: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .examClock(run, tools: model.tools, isPaused: $isPaused, onHandIn: handIn)
-            .onChange(of: scenePhase) { _, phase in if phase != .active { model.save() } }
-            .subjectError(Binding(get: { model.saveError ?? run.error }, set: { _ in (model.saveError, run.error) = (nil, nil) }))
+            .onChange(of: scenePhase) { _, phase in if phase != .active { model.saveSheets() } }
+            .task { await findPlaces() }
+            .sheetErrors(of: model, run)
+    }
+
+    /// The one that someone touched last.
+    private var front: DocumentModel { model.front }
+
+    @ViewBuilder
+    private var sheets: some View {
+        if let answers = model.answers {
+            BothSides(first: L("Questions"), second: L("Answer Sheet")) {
+                SlidePages(model: model)
+            } right: {
+                SlidePages(model: answers)
+            }
+        } else {
+            SlidePages(model: model)
+        }
+    }
+
+    private func findPlaces() async {
+        guard let answers = model.answers else { return }
+        let outline = await ExamPages.outline(of: answers.file.url)
+        if !Task.isCancelled { places = outline.pages(of: run.exam.questions.map(\.title)) }
+    }
+
+    private func show(_ question: ExamTry.Question) {
+        model.show(page: question.page)
+        if let page = places[question.title] { model.answers?.show(page: page) }
     }
 
     @ToolbarContentBuilder
@@ -85,7 +140,7 @@ private struct SheetExamWriting: View {
             ToolbarItem(placement: .topBarLeading) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(model.file.shortName).amgiFont(.bodyEmphasis).foregroundStyle(palette.textPrimary).lineLimit(1)
-                    Text(model.pageTitle)
+                    Text(front.pageTitle)
                         .amgiFont(.micro, .monospacedDigits)
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -103,7 +158,7 @@ private struct SheetExamWriting: View {
                     Button(L("Hand In"), action: handIn)
                     Button(L("Stop Without Handing In")) {
                         run.handIn(isStopped: true)
-                        model.save()
+                        model.saveSheets()
                     }
                 } message: {
                     Text("\(ExamText.left(run)) Then you see the solution beside your sheet.", bundle: .module)
@@ -114,7 +169,7 @@ private struct SheetExamWriting: View {
     private var menu: some View {
         Menu {
             ForEach(run.exam.questions) { question in
-                Button { model.show(page: question.page) } label: {
+                Button { show(question) } label: {
                     Text(verbatim: "\(question.title), \(question.points.pointsText)")
                 }
             }
@@ -125,7 +180,7 @@ private struct SheetExamWriting: View {
     }
 
     private func handIn() {
-        model.save()
+        model.saveSheets()
         run.handIn()
     }
 }
@@ -139,8 +194,11 @@ private struct SheetExamCheck: View {
     let onClose: () -> Void
 
     @State private var solution: DocumentModel?
-    /// Where the questions are in the solution.
+    /// Where the questions are in the solution, and on the answer sheet.
     @State private var places: [String: Int] = [:]
+    @State private var answerPlaces: [String: Int] = [:]
+    /// Instead of the answer sheet.
+    @State private var showsQuestions = false
     @State private var showsPoints = false
     @State private var choosesSolution = false
     @Environment(\.palette) private var palette
@@ -148,7 +206,7 @@ private struct SheetExamCheck: View {
     var body: some View {
         sides
             .overlay(alignment: .bottom) {
-                PenBar(tools: model.tools, onUndo: model.undo, onRedo: model.redo, more: {}).padding(.bottom, AmgiSpacing.sm)
+                PenBar(tools: model.tools, onUndo: model.front.undo, onRedo: model.front.redo, more: {}).padding(.bottom, AmgiSpacing.sm)
             }
             .background(palette.background)
             .safeAreaInset(edge: .bottom, spacing: 0) { ExamPointsBar(run: run) { showsPoints = true } }
@@ -164,20 +222,40 @@ private struct SheetExamCheck: View {
                     Button(L("Done"), action: onClose).accessibilityIdentifier("exam.done")
                 }
             }
+            .task { await findAnswers() }
             .task(id: run.exam.solution) { await loadSolution() }
             .onChange(of: run.open) { showQuestion() }
             .sheet(isPresented: $showsPoints) { ExamPointsSheet(run: run) }
             .sheet(isPresented: $choosesSolution) {
                 SolutionPicker(documents: files.contents(of: run.subject).documents, chosen: run.exam.solution) { run.setSolution($0) }
             }
-            .subjectError(Binding(get: { model.saveError ?? run.error }, set: { _ in (model.saveError, run.error) = (nil, nil) }))
+            .sheetErrors(of: model, run)
     }
 
     private var sides: some View {
         BothSides(first: L("My Sheet"), second: L("Solution"), title: solution.map { L("Solution: \($0.file.name)") }) {
-            SlidePages(model: model)
+            ownSide
         } right: {
             solutionSide
+        }
+    }
+
+    @ViewBuilder
+    private var ownSide: some View {
+        if let answers = model.answers {
+            VStack(spacing: 0) {
+                Picker(L("Show"), selection: $showsQuestions) {
+                    Text("Answer Sheet", bundle: .module).tag(false)
+                    Text("Questions", bundle: .module).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 320)
+                .padding([.horizontal, .bottom], AmgiSpacing.sm)
+                .accessibilityIdentifier("exam.own")
+                SlidePages(model: showsQuestions ? model : answers)
+            }
+        } else {
+            SlidePages(model: model)
         }
     }
 
@@ -209,15 +287,36 @@ private struct SheetExamCheck: View {
         solution = new
         let outline = await ExamPages.outline(of: file.url)
         guard !Task.isCancelled else { return }
-        places = Dictionary(outline.exercises.map { ($0.title, $0.page) }, uniquingKeysWith: { first, _ in first })
+        places = outline.pages(of: run.exam.questions.map(\.title))
         showQuestion()
     }
 
-    /// Both sides go to the question, when the solution names it too.
+    private func findAnswers() async {
+        guard let answers = model.answers else { return }
+        let outline = await ExamPages.outline(of: answers.file.url)
+        guard !Task.isCancelled else { return }
+        answerPlaces = outline.pages(of: run.exam.questions.map(\.title))
+        showQuestion()
+    }
+
+    /// All sheets go to the question, when they have it too.
     private func showQuestion() {
         guard let question = run.question else { return }
         model.show(page: question.page)
+        if let page = answerPlaces[question.title] { model.answers?.show(page: page) }
         if let page = places[question.title] { solution?.show(page: page) }
+    }
+}
+
+private extension View {
+    func sheetErrors(of model: DocumentModel, _ run: ExamRun) -> some View {
+        subjectError(Binding(
+            get: { model.saveError ?? model.answers?.saveError ?? run.error },
+            set: { _ in
+                (model.saveError, run.error) = (nil, nil)
+                model.answers?.saveError = nil
+            }
+        ))
     }
 }
 

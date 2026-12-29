@@ -48,6 +48,29 @@ struct ExamTests {
         #expect(outline.total == 20 && !outline.isIncomplete)
     }
 
+    /// On the first page of a solution, with another word than the exercises.
+    @Test func aTableOfPointsIsNotTheExercises() {
+        let outline = ExamReader.read([
+            "Solution\nQuestion 1 10 out of 10 points\nQuestion 2 9 out of 9 points\nTotal: 19 out of 19 points",
+            "Exercise 1 External Sensors (10 points)\n1. Range finders: 1 p.", "Exercise 2 Tactile Sensing (9 points)",
+        ])
+        #expect(outline.exercises.map(\.title) == ["Exercise 1: External Sensors", "Exercise 2: Tactile Sensing"])
+        #expect(outline.exercises.map(\.page) == [1, 2])
+    }
+
+    /// The exam, its answer sheet and its solution rarely use the same words.
+    @Test func theSameExerciseIsFoundOnEverySheet() {
+        let exam = ["Exercise 1: Internal/External Sensors", "Exercise 2: External Sensors"]
+        func outline(_ all: [(String, Int)]) -> ExamOutline { ExamOutline(exercises: all.map { .init(title: $0.0, page: $0.1) }) }
+        let other = outline([("Exercise 1: Internal Sensors", 1), ("Exercise 2: External Sensing", 3)])
+        #expect(exam.map { other.pages(of: exam)[$0] } == [1, 3])
+        #expect(outline([("Exercise 1", 1), ("Exercise 2", 2)]).pages(of: exam)[exam[1]] == 2)
+        #expect(outline([("Exercise 2", 4)]).pages(of: exam) == [exam[1]: 4])
+        // Without numbers, and as many: in their order.
+        #expect(outline([("Bandits", 0), ("Models", 2)]).pages(of: ["Decision Trees", "Kernels"]) == ["Decision Trees": 0, "Kernels": 2])
+        #expect(outline([]).pages(of: exam).isEmpty)
+    }
+
     @Test func aSolutionIsFoundByItsName() {
         let exam = file("E01_SS_2017_Exam", in: "Exams"), solution = file("E01_SS_2017_Sample-Solution", in: "Exams")
         let paper = file("E01_SS_2017_Answer-Sheet", in: "Exams"), other = file("E02_WS_2017-18_Sample-Solution", in: "Exams")
@@ -56,7 +79,7 @@ struct ExamTests {
         let sheets = ExamSheets([lecture, exam, paper, other, solution, mock, answers, alone, file("Exam Cheat Sheet")])
         #expect(sheets.sheets.map(\.name) == [exam, other, mock, alone].map(\.name))
         #expect(sheets.solution(for: exam)?.id == solution.id)
-        #expect(sheets.paper(for: exam)?.id == paper.id)
+        #expect(sheets.paper(for: exam)?.id == paper.id && sheets.paper(for: mock) == nil)
         #expect(sheets.solution(for: mock)?.id == answers.id)
         #expect(sheets.solution(for: alone) == nil && sheets.showsAnswers(alone))
         #expect(sheets.solution(for: lecture) == nil)

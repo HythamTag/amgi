@@ -23,6 +23,24 @@ struct ExamOutline: Codable, Equatable, Sendable {
     var points: Double { exercises.reduce(0) { $0 + ($1.points ?? 0) } }
     /// Some exercises are missing, or their points were read wrongly.
     var isIncomplete: Bool { total.map { abs($0 - points) > 0.01 } ?? false }
+
+    /// Where the exercises of another paper of the same exam are on this one.
+    /// The papers often name them a little differently: "Exercise 2: External
+    /// Sensors", and then "Exercise 2: External Sensing", or only "Exercise 2".
+    func pages(of titles: [String]) -> [String: Int] {
+        let numbers = Dictionary(exercises.compactMap { one in Self.number(one.title).map { ($0, one.page) } }, uniquingKeysWith: { first, _ in first })
+        var pages: [String: Int] = [:]
+        for (place, title) in titles.enumerated() {
+            pages[title] = exercises.first { $0.title == title }?.page ?? Self.number(title).flatMap { numbers[$0] }
+                ?? (titles.count == exercises.count ? exercises[place].page : nil)
+        }
+        return pages
+    }
+
+    /// "Exercise 2: Sensors" is the second one.
+    private static func number(_ title: String) -> Int? {
+        title.prefix { $0 != ":" }.split { !$0.isNumber }.last.flatMap { Int($0) }
+    }
 }
 
 /// Reads an exam or a worksheet from the text of its pages. What it can't find
@@ -123,10 +141,20 @@ enum ExamReader {
                 return sum + (one.element.points ?? partPoints(lines[(one.element.line + 1)..<end]) ?? 0)
             }
         }
-        let groups = Dictionary(grouping: all, by: \.kind)
+        var groups = Dictionary(grouping: all, by: \.kind)
             .map { (kind: $0.key, headings: $0.key == titledKind ? $0.value : sorted($0.value, lines)) }
             .filter { $0.headings.count > 1 || $0.headings.first?.points != nil }
             .map { (kind: $0.kind, headings: $0.headings, points: points($0.headings)) }
+            // The one with more parts first, and the same one every time.
+            .sorted { ($1.headings.count, $0.kind) < ($0.headings.count, $1.kind) }
+        // A table on the first page can have another word than the exercises:
+        // "Question 1: 10 out of 10 points".
+        let tables = groups.filter { group in
+            group.headings.allSatisfy { lines[$0.line].page == 0 } && groups.contains { other in
+                other.headings.count == group.headings.count && other.headings.count > 1 && other.headings.allSatisfy { lines[$0.line].page > 0 }
+            }
+        }.map(\.kind)
+        groups.removeAll { tables.contains($0.kind) }
         if let total {
             if let exact = groups.first(where: { abs($0.points - total) < 0.01 }) { return exact.headings }
             // "Multiple choice (30 points)", and then "Problem 1".
@@ -136,8 +164,9 @@ enum ExamReader {
                 }
             }
         }
-        // More than all points is a sign of parts that were counted twice.
-        let fitting = groups.filter { group in total.map { group.points <= $0 } ?? true }
+        // More than all points is a sign of parts that were counted twice. A
+        // little more is only a mistake on the sheet.
+        let fitting = groups.filter { group in total.map { group.points <= $0 * 1.05 } ?? true }
         return (fitting.isEmpty ? groups : fitting).max {
             ($0.points, $0.headings.count, $1.kind) < ($1.points, $1.headings.count, $0.kind)
         }?.headings ?? []

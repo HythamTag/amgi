@@ -1,13 +1,30 @@
-% A practice sheet for the simulator, written for this app. Twice:
+% A practice sheet for the simulator, written for this app. Three times:
 %   pdflatex -jobname "Exam Winter" make_exam.tex
 %   pdflatex -jobname "Exam Winter Solution" "\def\solved{1}\input{make_exam.tex}"
+%   pdflatex -jobname "Exam Winter Answer Sheet" "\def\paper{1}\input{make_exam.tex}"
 \documentclass[12pt,a4paper]{article}
 \usepackage[margin=22mm]{geometry}
-\usepackage{amsmath,amssymb}
+\usepackage{amsmath,amssymb,pgffor}
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
 \newcommand{\answer}[2]{\ifdefined\solved\par\medskip\textbf{Answer.} #2\par\bigskip\else\vspace{#1}\fi}
+\newcommand{\lines}[1]{\foreach \n in {1,...,#1}{\rule{0pt}{11mm}\dotfill\par}}
 \begin{document}
+\ifdefined\paper
+{\LARGE\bfseries Reinforcement Learning: Answer Sheet}
+
+\medskip Name: \dotfill\ Number: \dotfill
+\section*{Question 1}
+(a)\lines{7}
+
+(b)\lines{7}
+\newpage
+\section*{Question 2}
+\lines{18}
+\newpage
+\section*{Question 3}
+\lines{12}
+\else
 {\LARGE\bfseries Reinforcement Learning: Practice Sheet}
 
 \medskip Working time: 60 minutes \hfill Total: 20 points
@@ -25,4 +42,5 @@ Show that a baseline that depends only on the state does not change the average 
 \section*{Question 3 (6 points)}
 Name two reasons for a target network in deep Q-learning, and say how it is updated.
 \answer{90mm}{The target stays still for a while, and errors do not feed themselves. Copy the weights every $N$ steps, or move them a little in each step.}
+\fi
 \end{document}

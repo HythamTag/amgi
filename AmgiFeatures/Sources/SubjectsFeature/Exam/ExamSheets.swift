@@ -6,7 +6,7 @@
 import Foundation
 
 /// Which documents of a folder are exams or worksheets, and which ones belong
-/// to them: the solution, and the empty paper for the answers. Only names
+/// to them: the solution, and the empty sheet for the answers. Only names
 /// count: a folder can have hundreds of files.
 struct ExamSheets: Sendable {
     /// To solve, in the order of the folder.
