@@ -148,6 +148,12 @@ struct HomeTests {
         #expect(store.settings(of: renamed).tint == .teal)
         #expect(LastOpened.load(from: store).map(\.subject) == [renamed])
 
+        // Put away, it is over. Home doesn't ask to go on there.
+        store.change(renamed) { $0.putAway = .now }
+        #expect(LastOpened.load(from: store).isEmpty)
+        store.change(renamed) { $0.putAway = nil }
+        #expect(LastOpened.load(from: store).map(\.subject) == [renamed])
+
         // It can come back from the Trash, so its last files are only not shown.
         store.delete(renamed)
         #expect(store.subjects.isEmpty)

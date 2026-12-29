@@ -79,7 +79,7 @@ struct MissedCardSheet: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.fraction(0.75), .large])
         .accessibilityIdentifier("review.missed")
     }
 

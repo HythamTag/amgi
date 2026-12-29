@@ -215,9 +215,10 @@ struct LastOpened: Identifiable {
         written = folder.lastChange
     }
 
+    /// A folder that was put away is over. Home doesn't ask to go on there.
     @MainActor
     static func load(from store: FolderStore) -> [LastOpened] {
-        let folders = Dictionary(uniqueKeysWithValues: store.places.map { ($0.id, $0) })
+        let folders = Dictionary(uniqueKeysWithValues: (store.active + [store.files.unsorted]).map { ($0.id, $0) })
         var contents: [Subject.ID: SubjectContents] = [:]
         return store.recent.entries.compactMap { entry in
             guard let subject = folders[entry.folder] else { return nil }

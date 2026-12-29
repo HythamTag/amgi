@@ -14,6 +14,7 @@ public struct NumberRow: View {
     private let unit: String?
 
     @Environment(\.palette) private var palette
+    @ScaledMetric(relativeTo: .body) private var width = 72.0
 
     public init(title: String, value: Binding<Int32>, range: ClosedRange<Int32>, unit: String? = nil) {
         self.title = title
@@ -33,6 +34,9 @@ public struct NumberRow: View {
                     .monospacedDigit()
                     .foregroundStyle(palette.textPrimary)
                     .labelsHidden()
+                    // A field takes all the room it gets, and then a long title
+                    // pushes it into a second line.
+                    .frame(maxWidth: width)
                 if let unit { Text(unit) }
                 Stepper(title, value: $value, in: range)
                     .labelsHidden()

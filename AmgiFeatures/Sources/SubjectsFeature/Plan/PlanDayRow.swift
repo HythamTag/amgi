@@ -85,7 +85,8 @@ struct PlanDayRow: View {
     private var subtitle: String {
         let date = day.date().formatted(.dateTime.day().month(.wide))
         guard !isWide, let total else { return date }
-        return "\(date), \(PlanTime.text(total))"
+        // Side by side they would break in the middle of the date.
+        return "\(date)\n\(PlanTime.text(total))"
     }
 
     // MARK: Cards
