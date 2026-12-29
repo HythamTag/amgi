@@ -102,17 +102,20 @@ extension DocumentModel {
     /// first, and its header goes back.
     func show(second new: DocumentModel) {
         if let old = second, old !== new {
+            keepLoop(of: old)
             old.asked = nil
             old.save()
             if !old.waiting.contains(where: { $0 === new }) { new.origin = old }
         }
         set(second: new)
+        joinLoop(new)
     }
 
     /// - Parameter isLeaving: the first file goes away too, and with it comes
     ///   back.
     func closeSecond(isLeaving: Bool = false) {
         guard let second else { return }
+        keepLoop(of: second)
         for open in second.waiting {
             open.asked = nil
             open.map?.endNaming()

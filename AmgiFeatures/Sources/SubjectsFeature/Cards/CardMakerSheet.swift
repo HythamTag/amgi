@@ -87,6 +87,7 @@ struct CardMakerSheet: View {
             HStack(spacing: AmgiSpacing.md) {
                 PenOrKeyboard(kind: Binding(get: { model.answerKind }, set: { model.choose($0) }))
                     .accessibilityIdentifier("subjects.card.kind")
+                if model.canCircle { circle }
                 Spacer(minLength: 0)
                 if model.added > 0 {
                     Label(L("\(model.added) cards added"), systemImage: "checkmark.circle.fill")
@@ -103,6 +104,18 @@ struct CardMakerSheet: View {
         .padding(.vertical, AmgiSpacing.md)
         .frame(maxWidth: 900)
         .frame(maxWidth: .infinity)
+    }
+
+    /// The answer is often on a page already: in the solution, or some slides
+    /// further.
+    private var circle: some View {
+        Button(L("Circle the Answer"), systemImage: "lasso") {
+            dismiss()
+            model.onCircle?(model)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityHint(L("Goes back to the pages, and then comes back here"))
+        .accessibilityIdentifier("subjects.card.circle")
     }
 
     @ViewBuilder

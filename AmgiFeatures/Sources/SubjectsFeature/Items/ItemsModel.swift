@@ -37,6 +37,13 @@ enum ItemWish: Identifiable, Equatable {
     case source(PageItem.Source)
     /// Goes to the lecture and makes its map.
     case lectureMap(PageItem.Source)
+    /// The question of a new card. Its answer comes next.
+    case question(Piece)
+    /// The card that waited for its answer.
+    case goOn(CardMakerModel)
+
+    /// By what it is about: a card in the making can't be compared.
+    static func == (one: ItemWish, other: ItemWish) -> Bool { one.id == other.id }
 
     var id: String {
         switch self {
@@ -51,6 +58,8 @@ enum ItemWish: Identifiable, Equatable {
         case .paste(let spot): "paste\(spot.point)"
         case .source(let source): "source\(source.file)\(source.page)"
         case .lectureMap(let source): "lectureMap\(source.file)"
+        case .question(let piece): "question\(piece.id)"
+        case .goOn(let maker): "goOn\(ObjectIdentifier(maker))"
         }
     }
 }

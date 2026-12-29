@@ -81,7 +81,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .loop: [
             L("On a slide, take the lasso. Or hold an empty spot with a finger and drag."),
             L("Draw around a formula, a sentence or a picture."),
-            L("Tap New Card. The piece is the question, you write the answer. Other things to do with it are behind More."),
+            L("Tap New Card. The piece is the question. Write the answer, or tap Circle the Answer when it is on a page already."),
         ]
         case .hands: [
             L("Hold a word or a formula with a finger. It lifts: move it, also to the next page, or make it larger at a corner or with two fingers."),
@@ -131,7 +131,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .exam: [
             L("Open a folder and choose Practice. Take an old exam, or one made of your cards."),
             L("Write your answers with the pencil. If the exam has an answer sheet, it lies beside the questions. The clock runs."),
-            L("Hand in, compare with the solution and give yourself points."),
+            L("Hand in, compare with the solution and give yourself points. For a question you missed, tap Make a Card and circle the question and its answer."),
         ]
         case .search: [
             L("Tap Search on the left."),

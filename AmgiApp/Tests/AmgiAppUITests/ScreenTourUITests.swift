@@ -697,10 +697,31 @@ final class ScreenTourUITests: TourCase {
         shot("exam-6-check", settle: 4)
         tap(app.segmentedControls["exam.own"].firstMatch.buttons.element(boundBy: 1))
         shot("exam-6b-questions", settle: 2)
+        // A question that was missed becomes a card, with the solution as its
+        // answer.
+        lasso(from: CGVector(dx: 0.1, dy: 0.2), to: CGVector(dx: 0.9, dy: 0.4))
+        shot("exam-6c-piece", settle: 1)
+        tap(app.buttons["subjects.piece.card"].firstMatch)
+        tap(app.buttons["subjects.card.circle"].firstMatch)
+        shot("exam-6d-circle", settle: 1)
+        drawLoop(from: CGVector(dx: 0.1, dy: 0.2), to: CGVector(dx: 0.9, dy: 0.5), side: 1)
+        XCTAssertTrue(app.buttons["subjects.card.add"].firstMatch.waitForExistence(timeout: 10))
+        shot("exam-6e-card", settle: 2)
+        tap(app.buttons["subjects.card.add"].firstMatch)
+        shot("exam-6f-added", settle: 1)
         tap(app.segmentedControls["exam.own"].firstMatch.buttons.element(boundBy: 0))
         tap(app.buttons["exam.points.all"].firstMatch)
         tap(app.buttons["Next Question"].firstMatch)
         tap(app.buttons["exam.points.none"].firstMatch)
+        // Two loops make a card of what was missed.
+        tap(app.buttons["exam.card"].firstMatch)
+        shot("exam-6g-question", settle: 1)
+        drawLoop(from: CGVector(dx: 0.1, dy: 0.2), to: CGVector(dx: 0.9, dy: 0.4), side: 0)
+        shot("exam-6h-answer", settle: 1)
+        drawLoop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.9, dy: 0.5), side: 1)
+        XCTAssertTrue(app.buttons["subjects.card.add"].firstMatch.waitForExistence(timeout: 10))
+        shot("exam-6i-card", settle: 2)
+        tap(app.buttons["Cancel"].firstMatch)
         tap(app.buttons["exam.points.list"].firstMatch)
         shot("exam-7-points", settle: 2)
         tapLast("Done")
@@ -2158,6 +2179,11 @@ final class ScreenTourUITests: TourCase {
     private func loop(from start: CGVector, to end: CGVector, picture: String? = nil, side: Int = 0) {
         tap(app.buttons["subjects.loop"].firstMatch)
         if let picture { shot(picture) }
+        drawLoop(from: start, to: end, side: side)
+    }
+
+    /// - Parameter side: of two papers that wait for a loop.
+    private func drawLoop(from start: CGVector, to end: CGVector, side: Int) {
         let picker = app.otherElements.matching(identifier: "subjects.formulaPicker").element(boundBy: side)
         guard picker.waitForExistence(timeout: 5) else {
             XCTFail("Nothing to draw the loop on")

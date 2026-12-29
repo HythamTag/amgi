@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AnkiKit
 import Handwriting
 import SwiftUI
 import Theme
@@ -38,9 +39,10 @@ struct SheetExamView: View {
 
     /// What is written lies in the folder of this try.
     private func opened() -> DocumentModel {
-        let new = DocumentModel(file: sheet, folder: run.place.folder, subject: run.subject.id)
+        let deck = files.settings(of: run.subject).deckID.map { DeckID($0) }
+        let new = DocumentModel(file: sheet, folder: run.place.folder, deckID: deck, subject: run.subject.id)
         if let paper = answerSheet {
-            new.show(second: DocumentModel(file: paper, folder: run.place.answers, tools: new.tools, subject: run.subject.id))
+            new.show(second: DocumentModel(file: paper, folder: run.place.answers, tools: new.tools, deckID: deck, subject: run.subject.id))
         }
         return new
     }
@@ -186,7 +188,8 @@ private struct SheetExamWriting: View {
 }
 
 /// The own sheet beside the solution. It can still be written on, to correct
-/// it with another colour.
+/// it with another colour. What is in a loop can become a card here, and the AI
+/// Pen explains it.
 private struct SheetExamCheck: View {
     let run: ExamRun
     let model: DocumentModel
@@ -201,15 +204,22 @@ private struct SheetExamCheck: View {
     @State private var showsQuestions = false
     @State private var showsPoints = false
     @State private var choosesSolution = false
+    @State private var message = DocumentMessage()
     @Environment(\.palette) private var palette
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         sides
-            .overlay(alignment: .bottom) {
-                PenBar(tools: model.tools, onUndo: model.front.undo, onRedo: model.front.redo, more: {}).padding(.bottom, AmgiSpacing.sm)
+            .askWindow(for: papers, tools: model.tools) { space in
+                CGSize(width: space.size.width, height: max(space.size.height - model.tools.room, 0))
             }
+            .overlay(alignment: .bottom) {
+                PenBar(tools: model.tools, asks: Bindable(own).isAsking, onUndo: model.front.undo, onRedo: model.front.redo, more: {})
+                    .padding(.bottom, AmgiSpacing.sm)
+            }
+            .says(message, about: papers, above: model.tools.room)
             .background(palette.background)
-            .safeAreaInset(edge: .bottom, spacing: 0) { ExamPointsBar(run: run) { showsPoints = true } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { ExamPointsBar(run: run, onCard: makeCard) { showsPoints = true } }
             .navigationTitle(model.file.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -224,11 +234,15 @@ private struct SheetExamCheck: View {
             }
             .task { await findAnswers() }
             .task(id: run.exam.solution) { await loadSolution() }
+            .onChange(of: solution.map(ObjectIdentifier.init), initial: true) { loopTogether() }
+            .onChange(of: sizeClass) { loopTogether() }
+            .onChange(of: showsQuestions) { turnOver() }
             .onChange(of: run.open) { showQuestion() }
             .sheet(isPresented: $showsPoints) { ExamPointsSheet(run: run) }
             .sheet(isPresented: $choosesSolution) {
                 SolutionPicker(documents: files.contents(of: run.subject).documents, chosen: run.exam.solution) { run.setSolution($0) }
             }
+            .subjectError(Binding(get: { solution?.cards?.error }, set: { solution?.cards?.error = $0 }))
             .sheetErrors(of: model, run)
     }
 
@@ -252,17 +266,54 @@ private struct SheetExamCheck: View {
                 .frame(maxWidth: 320)
                 .padding([.horizontal, .bottom], AmgiSpacing.sm)
                 .accessibilityIdentifier("exam.own")
-                SlidePages(model: showsQuestions ? model : answers)
+                paper(showsQuestions ? model : answers)
             }
         } else {
-            SlidePages(model: model)
+            paper(model)
         }
+    }
+
+    private func paper(_ model: DocumentModel) -> some View {
+        ExamPaper(model: model, message: message).id(ObjectIdentifier(model))
+    }
+
+    /// The own one on the screen.
+    private var own: DocumentModel { model.answers.map { showsQuestions ? model : $0 } ?? model }
+
+    /// They wait for one loop together. The solution says so: the answer to a
+    /// question is mostly there.
+    private var papers: [DocumentModel] { [solution, own].compactMap(\.self) }
+
+    private func loopTogether() {
+        let own = own, solution = solution
+        for paper in papers {
+            paper.isAloneInFront = sizeClass == .compact
+            paper.loopsWith = { [weak own, weak solution] in [solution, own].compactMap(\.self) }
+        }
+    }
+
+    /// The question is on the exam, not on the sheet with the own answers.
+    private func makeCard() {
+        showsQuestions = true
+        loopTogether()
+        model.loopQuestion()
+    }
+
+    /// Whoever looks for a place to circle can also look on the other sheet.
+    private func turnOver() {
+        if let answers = model.answers {
+            let old = showsQuestions ? answers : model
+            own.keepLoop(of: old)
+            old.joinLoop(own)
+            old.isLooping = false
+        }
+        loopTogether()
     }
 
     @ViewBuilder
     private var solutionSide: some View {
         if let solution {
-            SlidePages(model: solution)
+            paper(solution)
         } else {
             ContentUnavailableView {
                 Label(L("No Solution Yet"), systemImage: "doc.questionmark")
@@ -281,7 +332,12 @@ private struct SheetExamCheck: View {
             places = [:]
             return
         }
-        let new = DocumentModel(file: file, folder: files.writing(on: file, of: run.subject), subject: run.subject.id)
+        let settings = files.settings(of: run.subject)
+        let new = DocumentModel(
+            file: file, folder: files.writing(on: file, of: run.subject), deckID: settings.deckID.map { DeckID($0) }, subject: run.subject.id
+        )
+        new.cards = DocumentCards(files: files, subject: run.subject, settings: settings)
+        new.maps = SubjectMaps(files: files, subject: run.subject)
         new.keepsPlace = false
         new.setMode(.read)
         solution = new
@@ -305,6 +361,28 @@ private struct SheetExamCheck: View {
         model.show(page: question.page)
         if let page = answerPlaces[question.title] { model.answers?.show(page: page) }
         if let page = places[question.title] { solution?.show(page: page) }
+    }
+}
+
+/// A paper with the menus of any other page. Without the pens of its own: they
+/// are the same for all of them.
+private struct ExamPaper: View {
+    let model: DocumentModel
+    @State private var actions: DocumentActions
+
+    init(model: DocumentModel, message: DocumentMessage) {
+        self.model = model
+        _actions = State(initialValue: DocumentActions(model, message: message) { _ in })
+    }
+
+    var body: some View {
+        if model.isLocked || model.pageCount == 0 {
+            // It says why nothing is there.
+            SlidePages(model: model)
+        } else {
+            DocumentPane(model: model, actions: actions, isRoomy: false, onStudy: nil) {}
+                .slideColour(of: model)
+        }
     }
 }
 

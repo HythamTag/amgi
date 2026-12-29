@@ -19,6 +19,10 @@ struct PageTarget: Equatable {
     var rect: CGRect?
 }
 
+/// What someone draws a loop for: to ask about the piece, to hide it, or to make
+/// it the question or the answer of a card.
+enum LoopGoal { case ask, cover, question, answer }
+
 /// An open document or notebook: its pages, everything written on them and the
 /// derivations. A PDF is only ever read.
 @Observable @MainActor
@@ -48,11 +52,19 @@ final class DocumentModel: Identifiable {
         didSet {
             guard !isLooping else { return }
             map?.picksBoxes = false
-            loopCovers = false
+            loopGoal = .ask
+            bringBackCard()
         }
     }
-    /// The next loop hides what is in it, and asks nothing.
-    private(set) var loopCovers = false
+    /// What the next loop is for.
+    private(set) var loopGoal = LoopGoal.ask
+    /// The card that was begun here. Its answer is still to be circled.
+    @ObservationIgnored private(set) var cardInWaiting: CardMakerModel?
+    /// The files on the screen that wait for one loop together, when it is not
+    /// this one and the one beside it.
+    @ObservationIgnored var loopsWith: (() -> [DocumentModel])?
+    /// The others are behind it, so it can't leave the hint to them.
+    @ObservationIgnored var isAloneInFront = false
     /// What was chosen last, until its menu is closed.
     var piece: Piece?
     /// The questions about what was looped with the AI pen, while their window
@@ -542,17 +554,75 @@ final class DocumentModel: Identifiable {
 
     /// - Parameter loop: on the screen.
     func looped(_ new: Piece, at loop: CGRect) {
-        let covers = loopCovers
         if let map, map.picksBoxes {
             stopLooping()
             return map.choose(in: new.rect)
         }
-        guard !covers else {
+        let goal = loopGoal
+        guard goal != .cover else {
             stopLooping()
             return cover(new)
         }
         let words = wholeWords(in: new.rect, on: new.page, hasWriting: !writing(in: new).isEmpty)
-        ask(about: new.text.isEmpty ? Piece(page: new.page, rect: words) : new, at: loop)
+        let piece = new.text.isEmpty ? Piece(page: new.page, rect: words) : new
+        switch goal {
+        case .answer: answer(with: piece)
+        case .question:
+            stopLooping()
+            wish = .question(piece)
+        case .ask, .cover: ask(about: piece, at: loop)
+        }
+    }
+
+    /// Two loops make a card: first the question, then its answer.
+    func loopQuestion() {
+        loopers.forEach { $0.isLooping = true }
+        loopers.forEach { $0.loopGoal = .question }
+    }
+
+    /// The circled answer goes on its card, which comes up again.
+    private func answer(with piece: Piece) {
+        let maker = loopers.lazy.compactMap { $0.takeCard() }.first
+        stopLooping()
+        guard let maker else { return }
+        Task {
+            await maker.answer(with: picture(page: piece.page, rect: piece.rect))
+            wish = .goOn(maker)
+        }
+    }
+
+    /// The answer can be on another page, or in the file beside this one.
+    func loopAnswer(for maker: CardMakerModel) {
+        loopers.forEach { $0.isLooping = true }
+        loopers.forEach { $0.loopGoal = .answer }
+        cardInWaiting = maker
+    }
+
+    /// The answer can also be in a file that is opened only now.
+    func joinLoop(_ new: DocumentModel) {
+        guard isLooping else { return }
+        new.isLooping = true
+        new.loopGoal = loopGoal
+    }
+
+    /// A card that waits in a file that is closed goes on waiting in this one.
+    func keepLoop(of old: DocumentModel) {
+        if let maker = old.takeCard() { cardInWaiting = maker }
+    }
+
+    private func takeCard() -> CardMakerModel? {
+        defer { cardInWaiting = nil }
+        return cardInWaiting
+    }
+
+    /// Nothing was circled. What was made so far is not lost.
+    private func bringBackCard() {
+        guard let maker = takeCard() else { return }
+        Task {
+            // Its sheet can still be on the way out.
+            try? await Task.sleep(for: .milliseconds(400))
+            wish = .goOn(maker)
+        }
     }
 
     /// Opens the window with the questions. One is enough, on either of two
@@ -570,9 +640,21 @@ final class DocumentModel: Identifiable {
         for file in [self, host, second] { if let file, file.asked?.isUnused == true { file.asked = nil } }
     }
 
+    /// The AI pen is taken: the next loop asks, on any of the files that wait
+    /// for one. A loop around boxes is not the one that asks.
+    var isAsking: Bool {
+        get { isLooping && loopGoal == .ask && map?.picksBoxes != true }
+        set {
+            // Whoever looks for the answer of a card goes back to the card.
+            let isOn = newValue && loopGoal != .answer
+            stopLooping()
+            if isOn { loopers.forEach { $0.isLooping = true } }
+        }
+    }
+
     func loopToCover() {
         isLooping = true
-        loopCovers = true
+        loopGoal = .cover
     }
 
     /// Its menu opens.
@@ -582,9 +664,17 @@ final class DocumentModel: Identifiable {
     }
 
     /// One loop is enough, on either of two files.
-    func stopLooping() {
-        isLooping = false
-        (host ?? second)?.isLooping = false
+    func stopLooping() { loopers.forEach { $0.isLooping = false } }
+
+    /// With the first one in front.
+    private var loopers: [DocumentModel] { loopsWith?() ?? (host.map { [$0, self] } ?? [self, second].compactMap(\.self)) }
+
+    /// Of files that wait for one loop, one says it for all. A question is
+    /// mostly on the last one, beside its solution.
+    var saysLoop: Bool {
+        guard isLooping, !isAloneInFront else { return isLooping }
+        let waiting = loopers.filter(\.isLooping)
+        return (loopGoal == .question ? waiting.last : waiting.first) === self
     }
 
     func writeBeside(_ piece: Piece) {

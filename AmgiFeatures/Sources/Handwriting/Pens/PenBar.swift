@@ -265,9 +265,10 @@ extension PenBar where New == EmptyView, More == EmptyView {
 
 extension PenBar where New == EmptyView {
     package init(
-        tools: WritingTools, onUndo: (() -> Void)? = nil, onRedo: (() -> Void)? = nil, onHide: (() -> Void)? = nil, @ViewBuilder more: () -> More
+        tools: WritingTools, asks: Binding<Bool>? = nil, onUndo: (() -> Void)? = nil, onRedo: (() -> Void)? = nil,
+        onHide: (() -> Void)? = nil, @ViewBuilder more: () -> More
     ) {
-        self.init(tools: tools, onUndo: onUndo, onRedo: onRedo, onHide: onHide, new: {}, more: more)
+        self.init(tools: tools, asks: asks, onUndo: onUndo, onRedo: onRedo, onHide: onHide, new: {}, more: more)
     }
 }
 

@@ -147,7 +147,7 @@ struct DocumentView: View {
             }
             // Outside too: the keyboard pushes it up when someone searches.
             .overlay { videoWindow }
-            .overlay { askWindow }
+            .askWindow(for: [model, model.second].compactMap(\.self), tools: model.tools, room: freeRoom)
             // Below the pages, not on the buttons of the video.
             .overlay(alignment: .bottom) { pens.padding(videoRoom(in: space)) }
             .overlay { if paperPage != nil || mapPanel != nil || cardsPage != nil { PanelShade(onTouch: closePanels) } }
@@ -209,29 +209,13 @@ struct DocumentView: View {
         return CGSize(width: space.size.width, height: max(space.size.height - pens, 0))
     }
 
-    /// Of two files, the one with the question.
-    private var askedFile: DocumentModel? { model.asked != nil ? model : model.second?.asked != nil ? model.second : nil }
-
-    @ViewBuilder
-    private var askWindow: some View {
-        if let file = askedFile, let asked = file.asked, sizeClass != .compact {
-            GeometryReader { space in
-                let corner = space.frame(in: .global).origin
-                AskWindow(model: asked, document: file, room: freeRoom(in: space), loop: asked.loop.offsetBy(dx: -corner.x, dy: -corner.y))
-            }
-            // Another loop opens another one beside it.
-            .id(asked.id)
-            .transition(.opacity)
-        }
-    }
-
     /// Not while someone types: the keyboard needs the room.
     @ViewBuilder
     private var pens: some View {
         if model.showsPens {
             if model.mode == .write {
                 let front = model.front
-                PenBar(tools: model.tools, asks: asks, onUndo: front.undo, onRedo: front.redo) { newItems(front) } more: { writingItems(front) }
+                PenBar(tools: model.tools, asks: $model.isAsking, onUndo: front.undo, onRedo: front.redo) { newItems(front) } more: { writingItems(front) }
                     .padding(.bottom, AmgiSpacing.sm)
                     .transition(AmgiMotion.slide(from: .bottom))
             } else {
@@ -241,17 +225,6 @@ struct DocumentView: View {
                     .transition(AmgiMotion.slide(from: .bottom))
             }
         }
-    }
-
-    /// A loop around boxes is not the one that asks. Of two files, the one
-    /// that gets the loop is asked about.
-    private var asks: Binding<Bool> {
-        Binding(get: { model.isLooping && model.map?.picksBoxes != true }, set: { isOn in
-            for file in [model, model.second].compactMap(\.self) {
-                file.map?.picksBoxes = false
-                file.isLooping = isOn
-            }
-        })
     }
 
     /// - Parameter isRoomy: beside a video or a second file there is no room
@@ -336,7 +309,7 @@ struct DocumentView: View {
             if model.mode != .write {
                 // On a map it is always with the pens.
                 if model.map == nil {
-                    Button(L("AI Pen"), systemImage: "lasso.and.sparkles") { asks.wrappedValue.toggle() }
+                    Button(L("AI Pen"), systemImage: "lasso.and.sparkles") { model.isAsking.toggle() }
                         .accessibilityIdentifier("subjects.loop")
                 }
             } else if model.front.typing != nil {
@@ -767,39 +740,14 @@ struct DocumentView: View {
             .sheet(item: sizeClass == .compact ? $cardsPage : .constant(nil)) { page in
                 if let cards = model.cards { pageCards(cards, page: page.id) }
             }
-            // On an iPhone there is no room beside the loop.
-            .sheet(item: sizeClass == .compact ? $model.asked : .constant(nil)) { asked in
-                AskPanel(model: asked, document: model) { model.asked = nil }
-                    .penBar(model.tools, isShown: !asked.isWorking && !asked.isTyping && asked.side == .written)
-                    .presentationDetents([.medium, .large])
-                    // A question that was written must not go with a stroke
-                    // near the edge.
-                    .interactiveDismissDisabled(!asked.isUnused)
-            }
     }
 
     /// What went wrong, and what was done.
     private func withMessages(_ view: some View) -> some View {
         view
-            .subjectError($message.error)
             .subjectError(Binding(get: { model.cards?.error }, set: { model.cards?.error = $0 }))
-            .overlay(alignment: .bottom) {
-                VStack(spacing: AmgiSpacing.sm) {
-                    FormulaQuestionBar(questions: model.questions)
-                    if let second = model.second { FormulaQuestionBar(questions: second.questions) }
-                    FeedbackToast(
-                        feedback: message.text, onUndo: message.undo.map { undo in { message.text = nil; undo() } }, onDismiss: { message.text = nil }
-                    )
-                }
-                // Above the pens, or the bar of a map.
-                .padding(.bottom, max(model.tools.room, model.map == nil ? AmgiSpacing.xxl : 88))
-            }
-            .animation(AmgiMotion.momentum, value: message.text)
-            .task(id: message.id) {
-                guard message.text != nil else { return }
-                try? await Task.sleep(for: .seconds(message.undo == nil ? 3 : 6))
-                if !Task.isCancelled { message.text = nil }
-            }
+            // Above the pens, or the bar of a map.
+            .says(message, about: [model, model.second].compactMap(\.self), above: max(model.tools.room, model.map == nil ? AmgiSpacing.xxl : 88))
             .alert(L("Couldn't save your writing"), isPresented: Binding(
                 get: { model.saveError != nil }, set: { if !$0 { model.saveError = nil } }
             )) {

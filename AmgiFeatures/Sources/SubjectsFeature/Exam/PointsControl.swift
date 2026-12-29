@@ -53,6 +53,8 @@ struct ExamPointsBar: View {
     let run: ExamRun
     /// Not where the sum stands on the page already.
     var showsSum = true
+    /// Makes a card of a question that was missed. `nil` where it is one.
+    var onCard: (() -> Void)?
     let onList: () -> Void
 
     @Environment(\.palette) private var palette
@@ -82,6 +84,12 @@ struct ExamPointsBar: View {
                     go(1, "chevron.right", L("Next Question"))
                 }
                 PointsControl(question: question) { run.give($0, to: question.id) }
+                if question.isMissed, let onCard {
+                    Button(L("Make a Card"), systemImage: "rectangle.stack.badge.plus", action: onCard)
+                        .buttonStyle(.bordered)
+                        .accessibilityHint(L("Circle the question, then its answer"))
+                        .accessibilityIdentifier("exam.card")
+                }
             } else {
                 Button(L("Add a Question"), systemImage: "plus") { run.addQuestion() }
                     .buttonStyle(.bordered)

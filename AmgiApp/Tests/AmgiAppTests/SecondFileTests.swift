@@ -172,6 +172,30 @@ final class SecondFileTests {
         #expect(second.piece != nil && model.piece == nil)
     }
 
+    @Test func theAnswerOfACardCanBeInTheOtherFile() async throws {
+        let model = try open(try notebook("Sheet")), maker = CardMakerModel(deckID: nil) { nil }
+        // The solution is opened only while someone looks for the answer.
+        model.loopAnswer(for: maker)
+        try model.openSecond(try notebook("Solution"))
+        let second = try #require(model.second)
+        #expect(second.isLooping && second.loopGoal == .answer)
+        #expect(model.saysLoop && !second.saysLoop, "one hint is enough")
+        second.looped(Piece(page: 0, rect: CGRect(x: 10, y: 10, width: 300, height: 100)), at: .zero)
+        #expect(!model.isLooping && !second.isLooping && model.cardInWaiting == nil)
+        // It comes up where the loop was drawn: that file is surely in sight.
+        for _ in 0..<200 where second.wish == nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(second.wish == .goOn(maker) && maker.hasAnswer)
+
+        // A file that is closed gives its card to the one that stays.
+        second.wish = nil
+        second.loopAnswer(for: maker)
+        model.closeSecond()
+        #expect(model.isLooping && model.cardInWaiting === maker)
+        model.stopLooping()
+        for _ in 0..<200 where model.wish == nil { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(model.wish == .goOn(maker))
+    }
+
     @Test func thePensMakeRoomForTheBarOfAMap() throws {
         let model = try open(try notebook("Sheet"))
         let file = try store.files.createMap("Value", in: subject)

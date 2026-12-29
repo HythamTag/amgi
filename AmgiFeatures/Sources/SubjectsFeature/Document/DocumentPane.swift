@@ -128,8 +128,7 @@ struct DocumentPane: View {
             StudyClock(clock: $model.clock)
                 .padding(.bottom, model.tools.room)
         }
-        // Of two files that wait for one loop, the first says it for both.
-        .overlay(alignment: .top) { if model.isLooping, model.host?.isLooping != true { loopHint } }
+        .overlay(alignment: .top) { if model.saysLoop { loopHint } }
         .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil, model.found == nil { testHint } }
         .overlay(alignment: .top) {
             if let found = model.found, !model.isLooping { FoundBar(model: model, found: found, onList: onFound) }
@@ -146,10 +145,14 @@ struct DocumentPane: View {
     }
 
     private var loopHint: some View {
-        DocumentHint(
-            model.map?.picksBoxes == true ? L("Draw a loop around the boxes you want")
-                : model.loopCovers ? L("Draw a loop around what to hide") : L("Circle what you want to ask about")
-        ) {
+        let text = switch model.loopGoal {
+        case _ where model.map?.picksBoxes == true: L("Draw a loop around the boxes you want")
+        case .cover: L("Draw a loop around what to hide")
+        case .question: L("Circle the question, here or on another page")
+        case .answer: L("Circle the answer, here or on another page")
+        case .ask: L("Circle what you want to ask about")
+        }
+        return DocumentHint(text) {
             Button(L("Cancel")) { model.stopLooping() }
         }
     }
@@ -215,7 +218,7 @@ struct DocumentPane: View {
                     LectureMapSheet(model: model, maps: maps) { file in actions.grant(.source(maps.source(of: file))) }
                 }
             }
-            .onChange(of: model.wish) { _, wish in
+            .onChange(of: model.wish, initial: true) { _, wish in
                 guard let wish else { return }
                 model.wish = nil
                 actions.grant(wish)

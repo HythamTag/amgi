@@ -130,6 +130,11 @@ final class DocumentActions {
             present(maker, for: piece.page, rect: piece.rect)
         case .source(let source): open(source)
         case .lectureMap(let source): open(source, asksForMap: true)
+        case .question(let piece):
+            let maker = CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: piece.page, rect: piece.rect) }
+            prepare(maker, for: piece.page, rect: piece.rect)
+            model.loopAnswer(for: maker)
+        case .goOn(let maker): cardMaker = maker
         }
     }
 
@@ -233,15 +238,21 @@ final class DocumentActions {
 
     /// A sheet can only come once the menu at the loop is gone.
     func present(_ maker: CardMakerModel, for page: Int, rect: CGRect = .null) {
+        prepare(maker, for: page, rect: rect)
+        Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            cardMaker = maker
+        }
+    }
+
+    /// It knows its page, and can go back to the pages for its answer.
+    private func prepare(_ maker: CardMakerModel, for page: Int, rect: CGRect) {
         if let cards = model.cards {
             maker.link = CardPageLink(title: model.map != nil ? L("Link to This Map") : model.isBoard ? L("Link to This Board") : L("Link to Page \(model.index.name(of: page))")) { [model] in
                 await cards.link($0, to: page, rect: rect, in: model)
             }
         }
-        Task {
-            try? await Task.sleep(for: .milliseconds(400))
-            cardMaker = maker
-        }
+        maker.onCircle = { [weak model] in model?.loopAnswer(for: $0) }
     }
 
     /// The formula is the question and what was written beside it the answer.

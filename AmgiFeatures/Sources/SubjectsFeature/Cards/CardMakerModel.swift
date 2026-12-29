@@ -50,11 +50,14 @@ final class CardMakerModel: Identifiable {
     /// `nil` when there is no page to go back to.
     var link: CardPageLink?
     var isLinked = true
+    /// Lets someone circle the answer on a page. `nil` without pages.
+    @ObservationIgnored var onCircle: ((CardMakerModel) -> Void)?
 
     /// What someone can lose: words and lines of the pen on both sides.
     private struct Work: Equatable {
         var words: [String]
         var lines: [Int]
+        var hasAnswerPicture: Bool
     }
 
     /// What was there when the sheet came up.
@@ -156,7 +159,22 @@ final class CardMakerModel: Identifiable {
         }
     }
 
-    private var work: Work { Work(words: [questionText, answerText], lines: [questionPen, answerPen].map(\.ink.strokes.count)) }
+    private var work: Work {
+        Work(words: [questionText, answerText], lines: [questionPen, answerPen].map(\.ink.strokes.count), hasAnswerPicture: answerPicture != nil)
+    }
+
+    /// An answer that is written already needs no other one.
+    var canCircle: Bool { onCircle != nil && answerPicture == nil && answerPen.isEmpty }
+
+    /// What was circled on a page is the answer. Words can be added to it.
+    func answer(with picture: UIImage?) {
+        guard let picture else {
+            error = L("The picture of this piece couldn't be made. Loop it once more.")
+            return
+        }
+        answerPicture = picture
+        answerKind = .typed
+    }
 
     /// Someone wrote something themselves. What came with the sheet comes again.
     var isChanged: Bool { start.map { $0 != work } ?? false }

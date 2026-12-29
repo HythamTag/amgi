@@ -486,13 +486,70 @@ struct SubjectsTests {
     @Test func aLoopCanCoverInstead() throws {
         let (model, _, _) = try open(pages: 1)
         model.loopToCover()
-        #expect(model.isLooping && model.loopCovers)
+        #expect(model.isLooping && model.loopGoal == .cover)
         model.looped(Piece(page: 0, rect: CGRect(x: 100, y: 100, width: 200, height: 60)), at: .zero)
-        #expect(model.index.covers.count == 1 && model.asked == nil && !model.isLooping && !model.loopCovers)
+        #expect(model.index.covers.count == 1 && model.asked == nil && !model.isLooping && model.loopGoal == .ask)
         // The next one asks again.
         model.isLooping = true
-        #expect(!model.loopCovers)
+        #expect(model.isAsking)
         model.stopLooping()
+    }
+
+    @Test func twoLoopsMakeACard() async throws {
+        let (model, _, _) = try open(pages: 2)
+        let actions = DocumentActions(model, message: DocumentMessage()) { _ in }
+        model.loopQuestion()
+        #expect(model.isLooping && model.loopGoal == .question && !model.isAsking && model.saysLoop)
+        model.looped(Piece(page: 0, rect: CGRect(x: 100, y: 100, width: 200, height: 60)), at: .zero)
+        #expect(!model.isLooping && model.asked == nil)
+        actions.grant(try #require(model.wish))
+        model.wish = nil
+        // No sheet yet: it goes straight on to the answer.
+        let maker = try #require(model.cardInWaiting)
+        #expect(actions.cardMaker == nil && model.isLooping && model.loopGoal == .answer && maker.hasPicture && !maker.hasAnswer)
+        model.looped(Piece(page: 1, rect: CGRect(x: 100, y: 300, width: 200, height: 60)), at: .zero)
+        for _ in 0..<200 where model.wish == nil { try await Task.sleep(for: .milliseconds(50)) }
+        actions.grant(try #require(model.wish))
+        #expect(actions.cardMaker === maker && maker.hasAnswer)
+    }
+
+    @Test func aLoopCanBeTheAnswerOfACard() async throws {
+        let (model, _, _) = try open(pages: 2)
+        let piece = Piece(page: 1, rect: CGRect(x: 100, y: 100, width: 200, height: 60))
+        func begun() -> CardMakerModel {
+            let maker = CardMakerModel(deckID: nil) { nil }
+            maker.onCircle = { [weak model] in model?.loopAnswer(for: $0) }
+            return maker
+        }
+        func cameBack(_ maker: CardMakerModel) async throws {
+            for _ in 0..<200 where model.wish == nil { try await Task.sleep(for: .milliseconds(50)) }
+            #expect(model.wish == .goOn(maker))
+            model.wish = nil
+        }
+
+        let maker = begun()
+        #expect(maker.canCircle && !maker.hasAnswer)
+        maker.onCircle?(maker)
+        #expect(model.isLooping && model.loopGoal == .answer && model.saysLoop)
+        #expect(!model.isAsking, "the AI Pen is not the one that is held")
+        model.looped(piece, at: .zero)
+        #expect(!model.isLooping && model.asked == nil && model.index.covers.isEmpty)
+        try await cameBack(maker)
+        #expect(maker.answerPicture != nil && maker.answerKind == .typed && maker.hasAnswer && !maker.canCircle)
+
+        // Whoever finds no answer gets the card back as it was.
+        let other = begun()
+        other.questionText = "Why?"
+        other.onCircle?(other)
+        model.stopLooping()
+        try await cameBack(other)
+        #expect(!other.hasAnswer && other.questionText == "Why?" && model.cardInWaiting == nil)
+
+        // The AI Pen is no way out either.
+        other.onCircle?(other)
+        model.isAsking = true
+        #expect(!model.isLooping)
+        try await cameBack(other)
     }
 
     @Test func whatIsPrintedInAreaIsAPieceOfTheSlide() throws {

@@ -40,6 +40,7 @@ private struct MemoryMapDrawing: View {
     let onClose: () -> Void
 
     @State private var actions: DocumentActions
+    @State private var message: DocumentMessage
     @State private var asksToStartAgain = false
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -47,7 +48,9 @@ private struct MemoryMapDrawing: View {
     init(memory: MemoryMap, onClose: @escaping () -> Void) {
         self.memory = memory
         self.onClose = onClose
-        _actions = State(initialValue: DocumentActions(memory.mine, message: DocumentMessage()) { _ in })
+        let message = DocumentMessage()
+        _message = State(initialValue: message)
+        _actions = State(initialValue: DocumentActions(memory.mine, message: message) { _ in })
     }
 
     private var model: DocumentModel { memory.mine }
@@ -55,7 +58,11 @@ private struct MemoryMapDrawing: View {
     var body: some View {
         DocumentPane(model: model, actions: actions, isRoomy: true, onStudy: nil) {}
             .ignoresSafeArea(edges: .bottom)
+            .askWindow(for: [model], tools: model.tools) { space in
+                CGSize(width: space.size.width, height: max(space.size.height - (model.hasPens ? model.tools.room : 0), 0))
+            }
             .overlay(alignment: .bottom) { if model.hasPens { pens } }
+            .says(message, about: [model], above: max(model.tools.room, 88))
             .animation(AmgiMotion.standard, value: model.hasPens)
             .disabled(memory.isReading)
             .overlay { if memory.isReading { reading } }
