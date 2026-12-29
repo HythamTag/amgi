@@ -9,6 +9,7 @@ import Handwriting
 package import SwiftUI
 import Theme
 import UI
+import UIKit
 
 /// A key that writes a piece of LaTeX.
 struct FormulaKey: Hashable, Identifiable {
@@ -102,51 +103,74 @@ struct FormulaKey: Hashable, Identifiable {
     }
 }
 
-/// LaTeX with a row of keys for what is hard to type, or a paper to write the
-/// formula on.
+/// A paper to write the formula on, or LaTeX with a row of keys for what is hard
+/// to type.
 package struct FormulaField: View {
-    private enum Way: Hashable { case keys, hand }
+    enum Way: String {
+        case hand, keys
+
+        /// On an iPad the pen is at hand. The way that was used last wins, and a
+        /// formula that is there already has something to correct.
+        static func first(for tex: String, last: String?, isPad: Bool) -> Way {
+            guard tex.allSatisfy(\.isWhitespace) else { return .keys }
+            return last.flatMap(Way.init) ?? (isPad ? .hand : .keys)
+        }
+    }
+
+    private static let lastKey = "formula.way"
 
     @Binding private var tex: String
-    @State private var way = Way.keys
+    @State private var way: Way
     @State private var written: ReadLine?
 
     @Environment(\.palette) private var palette
     @State private var selection: TextSelection?
     @FocusState private var isFocused: Bool
 
-    package init(tex: Binding<String>) { _tex = tex }
+    package init(tex: Binding<String>) {
+        _tex = tex
+        _way = State(initialValue: Way.first(
+            for: tex.wrappedValue, last: UserDefaults.standard.string(forKey: Self.lastKey), isPad: UIDevice.current.userInterfaceIdiom == .pad
+        ))
+    }
 
     package var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            Picker(L("How to write it"), selection: $way) {
-                Text("Keys", bundle: .module).tag(Way.keys)
+            Picker(L("How to write it"), selection: Binding(get: { way }, set: change)) {
                 Text("By Hand", bundle: .module).tag(Way.hand)
+                Text("Keys", bundle: .module).tag(Way.keys)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("formula.way")
-            TextField(L("LaTeX, for example x^2"), text: Binding(get: { tex }, set: { tex = FormulaKey.plain($0) }), selection: $selection, axis: .vertical)
-                .lineLimit(1...4)
-                .amgiFont(.body)
-                .monospaced()
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                .keyboardType(.asciiCapable)
-                #endif
-                .focused($isFocused)
-                .padding(AmgiSpacing.md)
-                .background(palette.background, in: .rect(cornerRadius: AmgiRadius.control))
-                .accessibilityIdentifier("formula.tex")
+            // Beside the pen it is only there to correct what was read.
+            if way == .keys || !tex.isEmpty { field }
             switch way {
             case .keys: keys
             case .hand: FormulaByHand(tex: $tex, written: $written)
             }
         }
-        .task { isFocused = true }
         // The keyboard would cover the paper.
-        .onChange(of: way) { isFocused = way == .keys }
+        .task(id: way) { isFocused = way == .keys }
         .onDisappear(perform: learn)
+    }
+
+    private var field: some View {
+        TextField(L("LaTeX, for example x^2"), text: Binding(get: { tex }, set: { tex = FormulaKey.plain($0) }), selection: $selection, axis: .vertical)
+            .lineLimit(1...4)
+            .amgiFont(.body)
+            .monospaced()
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .keyboardType(.asciiCapable)
+            .focused($isFocused)
+            .padding(AmgiSpacing.md)
+            .background(palette.background, in: .rect(cornerRadius: AmgiRadius.control))
+            .accessibilityIdentifier("formula.tex")
+    }
+
+    private func change(_ new: Way) {
+        way = new
+        UserDefaults.standard.set(new.rawValue, forKey: Self.lastKey)
     }
 
     /// Whatever was changed after the reading is a correction.

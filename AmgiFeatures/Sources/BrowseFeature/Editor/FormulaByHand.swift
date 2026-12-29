@@ -28,7 +28,7 @@ struct FormulaByHand: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
             WritingBox(strokes: $strokes, colour: PaperTint.white.color(of: .blue))
-                .frame(height: 180)
+                .frame(height: 220)
                 .background(Color(uiColor: PaperTint.white.color), in: .rect(cornerRadius: AmgiRadius.control))
                 .overlay {
                     if strokes.isEmpty {
