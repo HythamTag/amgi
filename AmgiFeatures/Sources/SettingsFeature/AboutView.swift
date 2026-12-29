@@ -32,6 +32,8 @@ struct AboutView: View {
 
             Section {
                 LabeledContent(L("Anki engine"), value: "ankitects/anki")
+                LabeledContent(L("Reads your formulas"), value: "TexTeller, TeXlet")
+                LabeledContent(L("Draws formulas"), value: "MathJax")
                 Link(destination: URL(string: "https://github.com/antigluten/amgi/blob/main/CONTRIBUTORS.md")!) {
                     LabeledContent(L("Community"), value: L("Contributors"))
                 }

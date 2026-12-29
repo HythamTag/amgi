@@ -171,9 +171,13 @@ private struct SheetExamWriting: View {
                         model.saveSheets()
                     }
                 } message: {
-                    Text("\(ExamText.left(run)) Then you see the solution beside your sheet.", bundle: .module)
+                    Text([ExamText.left(run), next].filter { !$0.isEmpty }.joined(separator: " "))
                 }
         }
+    }
+
+    private var next: String {
+        run.exam.solution == nil ? L("Then you give yourself points.") : L("Then you see the solution beside your sheet.")
     }
 
     private var menu: some View {

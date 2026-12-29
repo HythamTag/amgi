@@ -236,7 +236,7 @@ private struct HandInSheet: View {
                     .amgiFont(.sectionHeading)
                     .foregroundStyle(palette.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Text(ExamText.left(run)).foregroundStyle(palette.textSecondary)
+                if run.exam.minutes != nil { Text(ExamText.left(run)).foregroundStyle(palette.textSecondary) }
             }
             let answered = run.answered.count, empty = run.exam.questions.count - answered
             HStack(spacing: AmgiSpacing.lg) {

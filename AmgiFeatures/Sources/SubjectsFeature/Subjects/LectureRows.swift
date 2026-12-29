@@ -205,7 +205,7 @@ struct LectureArrivedSheet: View {
 
     private func row(_ choice: Way) -> some View {
         let (title, detail, symbol) = switch choice {
-        case .making: (L("Make cards while I read"), L("Draw a loop around a formula and tap “Card…”"), "lasso")
+        case .making: (L("Make cards while I read"), L("Draw a loop around a formula and tap “New Card…”"), "lasso")
         case .file: (L("Get cards from a file"), L("An Anki deck or a table"), "square.and.arrow.down")
         case .reading: (L("Only read it"), L("No cards for this lecture"), "book")
         }
