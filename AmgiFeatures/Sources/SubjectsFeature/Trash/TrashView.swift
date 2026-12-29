@@ -28,7 +28,7 @@ package struct TrashView: View {
                 .groupedRows()
             }
         }
-        .groupedPage()
+        .groupedPage(isLeading: true)
         .overlay {
             if store.trash.isEmpty {
                 ContentUnavailableView {

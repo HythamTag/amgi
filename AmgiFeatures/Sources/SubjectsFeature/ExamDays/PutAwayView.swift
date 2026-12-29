@@ -31,7 +31,7 @@ package struct PutAwayView<Page: View>: View {
                 .groupedRows()
             }
         }
-        .groupedPage()
+        .groupedPage(isLeading: true)
         .overlay {
             if store.putAway.isEmpty {
                 ContentUnavailableView {

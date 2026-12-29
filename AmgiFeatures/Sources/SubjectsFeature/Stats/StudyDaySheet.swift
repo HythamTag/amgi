@@ -44,7 +44,9 @@ struct StudyDaySheet: View {
             .navigationTitle(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Close")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(L("Close"), systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
+                }
                 ToolbarItemGroup(placement: .primaryAction) {
                     step(-1, L("Study Day Before"), symbol: "chevron.left")
                     step(1, L("Study Day After"), symbol: "chevron.right")

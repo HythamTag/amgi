@@ -35,7 +35,8 @@ struct OlderWritingView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L("Close")) { dismiss() }
+                    Button(L("Close"), systemImage: "xmark") { dismiss() }
+                        .labelStyle(.iconOnly)
                         .accessibilityIdentifier("older.close")
                 }
             }

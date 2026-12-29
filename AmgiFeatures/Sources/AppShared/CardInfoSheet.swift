@@ -160,7 +160,7 @@ public struct CardInfoSheet: View {
     /// The largest unit only, as on the answer buttons: "3d", "2mo".
     private func spanText(_ seconds: TimeInterval) -> String {
         let formatter = DateComponentsFormatter()
-        formatter.unitsStyle = .abbreviated
+        formatter.unitsStyle = .full
         formatter.maximumUnitCount = 1
         formatter.allowedUnits = seconds < 86_400 ? [.hour, .minute, .second] : [.year, .month, .day]
         return formatter.string(from: seconds) ?? ""

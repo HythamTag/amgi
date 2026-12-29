@@ -66,7 +66,7 @@ struct DocumentContentsSheet: View {
             .onAppear { searchText = model.found?.words ?? "" }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(L("Close")) { dismiss() }
+                    Button(L("Close"), systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly)
                 }
                 if !model.isBoard { ToolbarItem(placement: .principal) {
                     Picker(L("Show"), selection: $tab) {

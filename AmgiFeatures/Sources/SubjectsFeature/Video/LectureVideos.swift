@@ -168,9 +168,9 @@ struct LectureVideos: Sendable {
         return Set(name).isSuperset(of: subject) || isShort(name, for: subject) || isShort(subject, for: name)
     }
 
-    /// "Part 2", when the name says so.
+    /// "Part 2", when the name says so, or else the name without its lines.
     private static func title(of name: String) -> String {
-        guard let part = name.firstMatch(of: /(?i)\b(part|teil)\s*(\d{1,2})\b/) else { return name }
+        guard let part = name.firstMatch(of: /(?i)\b(part|teil)\s*(\d{1,2})\b/) else { return name.replacingOccurrences(of: "_", with: " ") }
         return L("Part \(String(part.2))")
     }
 }

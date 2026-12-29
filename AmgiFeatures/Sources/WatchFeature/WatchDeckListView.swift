@@ -97,7 +97,7 @@ struct WatchDeckListView: View {
                     WatchStatsView()
                 } label: {
                     Image(systemName: "chart.bar.fill")
-                        .accessibilityLabel(L("Stats"))
+                        .accessibilityLabel(L("Progress"))
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -248,7 +248,7 @@ private struct WatchDeckRow: View {
                         .frame(width: 20)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(L("Subdecks"))
+                .accessibilityLabel(L("Decks Inside"))
                 .accessibilityValue(isExpanded ? L("Expanded") : L("Collapsed"))
             }
         }

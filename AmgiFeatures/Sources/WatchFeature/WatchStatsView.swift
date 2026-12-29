@@ -38,7 +38,7 @@ struct WatchStatsView: View {
                 ProgressView(L("Loading statistics..."))
             case .failed(let error):
                 ContentUnavailableView {
-                    Label(L("Couldn't Load Stats"), systemImage: "exclamationmark.triangle")
+                    Label(L("That didn't work"), systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(error)
                 } actions: {
@@ -58,7 +58,7 @@ struct WatchStatsView: View {
                 }
             }
         }
-        .navigationTitle(L("Stats"))
+        .navigationTitle(L("Progress"))
         .task { await loadDecks() }
         // Keyed on the two inputs the query is built from, so changing either
         // cancels the in-flight fetch instead of racing it.
