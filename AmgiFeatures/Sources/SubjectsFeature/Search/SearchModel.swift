@@ -202,7 +202,10 @@ final class SearchModel {
 
     private func change(_ id: SearchDocument.ID, _ change: (inout SearchDocument) -> Void) {
         guard let place = documents.firstIndex(where: { $0.id == id }) else { return }
-        change(&documents[place])
+        // A copy, so `change` may read the documents.
+        var new = documents[place]
+        change(&new)
+        documents[place] = new
     }
 
     /// Not after every document: each time everything is searched again.

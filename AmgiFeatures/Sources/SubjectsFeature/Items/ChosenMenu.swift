@@ -14,6 +14,8 @@ struct ChosenMenu {
     /// Where it lies, with everything that is on the paper there.
     let piece: Piece
     let model: DocumentModel
+    /// Printed words are in it too.
+    var hasPrint = false
     /// What makes something else of it, such as typed words of handwriting.
     var change: UIAction?
     let onCard: () -> Void
@@ -42,7 +44,7 @@ struct ChosenMenu {
 
     private var more: [UIMenuElement] {
         let copy = UIAction(title: L("Duplicate"), image: UIImage(systemName: "plus.square.on.square")) { _ in onDuplicate() }
-        let all: [UIMenuElement] = [wish(.ask), copy, wish(.cover)] + (model.isBoard ? [] : [wish(.write)]) + [wish(.share)]
+        let all = [wish(.ask), copy, wish(.cover)] + (model.isBoard ? [] : [wish(.write)]) + (hasPrint ? [wish(.summary)] : []) + [wish(.share)]
         return own.isEmpty ? all : [UIMenu(options: .displayInline, children: own), UIMenu(options: .displayInline, children: all)]
     }
 

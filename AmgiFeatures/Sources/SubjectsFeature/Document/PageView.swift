@@ -66,7 +66,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         press.delegate = self
         return press
     }()
-    private var hands: PageHands?
+    private(set) var hands: PageHands?
     /// When the pencil was last on this page or close above it.
     private var lastPen = Date.distantPast
     /// What goes along with a thing that a finger holds.

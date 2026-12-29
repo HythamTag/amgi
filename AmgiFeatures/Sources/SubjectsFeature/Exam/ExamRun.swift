@@ -138,7 +138,10 @@ final class ExamRun: Identifiable {
 
     private func change(_ id: UUID, _ edit: (inout ExamTry.Question) -> Void) {
         guard let index = exam.questions.firstIndex(where: { $0.id == id }) else { return }
-        edit(&exam.questions[index])
+        // A copy, so `edit` may read the exam.
+        var new = exam.questions[index]
+        edit(&new)
+        exam.questions[index] = new
         save()
     }
 }

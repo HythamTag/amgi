@@ -102,7 +102,9 @@ package struct AfterExam {
         let model = TimingModel(deck: deck)
         await model.load()
         guard model.isLoaded else { throw NotSaved(errorDescription: model.error) }
-        change(&model.plan)
+        var plan = model.plan
+        change(&plan)
+        model.plan = plan
         guard model.hasChanges else { return }
         guard await model.save() else { throw NotSaved(errorDescription: model.error) }
     }

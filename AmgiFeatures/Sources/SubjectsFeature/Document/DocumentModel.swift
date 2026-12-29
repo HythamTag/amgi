@@ -401,8 +401,12 @@ final class DocumentModel: Identifiable {
         try? FileManager.default.removeItem(at: folder.url)
     }
 
+    /// A copy is changed: whoever changes it may read the index meanwhile. Both
+    /// at once on the same one stops the app.
     func changeIndex(_ change: (inout WritingIndex) -> Void) {
-        change(&index)
+        var new = index
+        change(&new)
+        index = new
         isIndexUnsaved = true
         saveSoon()
     }
@@ -484,7 +488,7 @@ final class DocumentModel: Identifiable {
 
     // MARK: Read, write, test
 
-    /// The bar for a test or a question of a map is there instead of the pens.
+    /// The bar for a test of a map is there instead of the pens.
     /// There is never more than one of them.
     var hasMapBar: Bool { map.map { $0.hasBar && $0.naming == nil } == true && !isLooping && openDerivation == nil }
 

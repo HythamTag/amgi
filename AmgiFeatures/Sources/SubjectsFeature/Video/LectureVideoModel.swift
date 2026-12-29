@@ -442,7 +442,10 @@ final class LectureVideoModel: Identifiable {
 
     private func change(_ change: (inout VideoNotes.Video) -> Void) {
         guard let video else { return }
-        change(&notes.videos[video.name, default: .init()])
+        // A copy, so `change` may read the notes.
+        var new = notes.videos[video.name] ?? .init()
+        change(&new)
+        notes.videos[video.name] = new
         save()
     }
 

@@ -15,7 +15,7 @@ struct PickMenu {
 
     var elements: [UIMenuElement] {
         ChosenMenu(
-            piece: Piece(page: picked.page, rect: picked.area ?? picked.rect), model: model,
+            piece: Piece(page: picked.page, rect: picked.area ?? picked.rect), model: model, hasPrint: picked.area != nil,
             change: picked.ink.isEmpty ? nil : UIAction(title: L("Turn Into Type"), image: UIImage(systemName: "textformat")) { _ in
                 model.wish = .type(picked)
             },

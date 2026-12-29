@@ -21,6 +21,11 @@ for part in "$@"; do
   find "shots/$part" -name '*.png' -size +200k -exec sips -Z 1600 {} \; > /dev/null || true
 done
 
+# What the app was doing when it closed by itself.
+for report in ~/Library/Logs/DiagnosticReports/AmgiApp-*.ips; do
+  if [ -f "$report" ]; then cp "$report" "shots/crash-$(basename "$report" .ips).txt"; fi
+done
+
 OUT="$RUNNER_TEMP/out"
 rm -rf "$OUT"
 mkdir -p "$OUT"

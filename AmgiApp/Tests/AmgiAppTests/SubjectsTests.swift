@@ -386,6 +386,27 @@ struct SubjectsTests {
         #expect(Set(page.canvas.ink.strokes.map(\.mark)) == Set(kept.strokes.map(\.mark)))
     }
 
+    /// Writing and printed words in one loop: that closed the app once.
+    @Test func aLoopTakesWritingAndPrintTogether() throws {
+        let (model, _, _) = try open()
+        let page = PageView(number: 0, model: model), layout = model.layout
+        page.place(at: layout.pages[0].origin, paper: layout.paper(of: 0), slide: layout.slides[0], scale: 1)
+        model.record(PKDrawing(strokes: [line(from: CGPoint(x: 200, y: 200), to: CGPoint(x: 400, y: 200))]), for: .page(0))
+        let hands = try #require(page.hands), loop = CGRect(x: 100, y: 100, width: 500, height: 200)
+        hands.pick(in: CGPath(rect: loop, transform: nil))
+        let picked = try #require(model.picked), area = try #require(picked.area)
+        #expect(picked.ink.count == 1)
+        #expect(area.contains(loop) && area.contains(picked.rect))
+    }
+
+    /// Whoever changes the index may read it meanwhile.
+    @Test func aChangeMayReadWhatItChanges() throws {
+        let (model, _, _) = try open()
+        model.changeIndex { $0.lastPage = model.index.lastPage + 2 }
+        model.changePages { $0.lastPage += model.index.lastPage }
+        #expect(model.index.lastPage == 4)
+    }
+
     @Test func derivationsAreNumberedInReadingOrder() throws {
         let (model, _, _) = try open()
         for (page, y) in [(3, 100.0), (1, 400.0), (1, 50.0)] {
@@ -764,6 +785,16 @@ struct SubjectsTests {
         #expect(CardText.rank(name: "Cloze", fieldCount: 2) == nil)
         #expect(CardText.rank(name: "Exam", fieldCount: 5) == nil)
         #expect(CardText.html("a < b\n\\(x\\)") == "a &lt; b<br>\\(x\\)")
+    }
+
+    /// Then the card is shown as it will look, and not as code.
+    @Test func aTypedSideKnowsItsFormulas() {
+        #expect(CardText.hasFormula("The weights \\(\\theta\\) go up."))
+        #expect(CardText.hasFormula("\\[\nV = R\n\\]"))
+        for text in ["", "a (b) and [c]", "it opens \\( and never closes", "\\) \\("] { #expect(!CardText.hasFormula(text), "\(text)") }
+        let short = CardText.height(of: "\\(x\\)"), long = CardText.height(of: Array(repeating: "\\(x\\)", count: 6).joined(separator: "\n"))
+        #expect(short < long)
+        #expect(CardText.height(of: String(repeating: "words ", count: 900)) == 340, "the rest is there to scroll")
     }
 
     @Test func aCardNeedsAnAnswer() async throws {

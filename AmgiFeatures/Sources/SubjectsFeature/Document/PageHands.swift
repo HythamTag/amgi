@@ -358,7 +358,8 @@ final class PageHands: NSObject {
         if load.isEmpty, let piece { return page.choose(piece) }
         page.opensMenu = !load.isEmpty
         model.pick(load, on: page.number)
-        if let piece { model.picked?.area = model.picked.map { $0.rect.union(piece.rect) } }
+        // Read first, then changed: both at once stops the app.
+        if let piece, let rect = model.picked?.rect { model.picked?.area = rect.union(piece.rect) }
     }
 
     /// The same with a loop.
