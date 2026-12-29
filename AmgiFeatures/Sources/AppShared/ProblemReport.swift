@@ -33,16 +33,23 @@ package struct ProblemReport: Identifiable {
     private nonisolated static let most = 40
     private nonisolated static var folder: URL { .applicationSupportDirectory.appending(path: "Reports", directoryHint: .isDirectory) }
 
+    /// - Returns: its folder, for the log.
     @concurrent
-    fileprivate func save(words: String) async throws {
+    fileprivate func save(words: String) async throws -> URL {
         let place = Self.folder.appending(path: date.formatted(.iso8601.timeSeparator(.omitted)), directoryHint: .isDirectory), files = FileManager.default
         try files.createDirectory(at: place, withIntermediateDirectories: true)
         try Data(words.utf8).write(to: place.appending(path: "words.txt"))
         try Data(steps.joined(separator: "\n").utf8).write(to: place.appending(path: "steps.txt"))
         if let picture = picture?.jpegData(compressionQuality: 0.8) { try picture.write(to: place.appending(path: "screen.jpg")) }
-        try? Data(Self.log(since: date.addingTimeInterval(-180)).joined(separator: "\n").utf8).write(to: place.appending(path: "log.txt"))
         let all = try files.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil).sorted { $0.lastPathComponent < $1.lastPathComponent }
         for old in all.dropLast(Self.most) { try? files.removeItem(at: old) }
+        return place
+    }
+
+    /// To read it can take a long time, so it comes when the rest is safe.
+    @concurrent
+    fileprivate func addLog(to place: URL) async {
+        try? Data(Self.log(since: date.addingTimeInterval(-180)).joined(separator: "\n").utf8).write(to: place.appending(path: "log.txt"))
     }
 
     /// What the app itself said in the last minutes.
@@ -109,7 +116,9 @@ package struct ProblemSheet: View {
         isSaving = true
         Task {
             do {
-                try await report.save(words: words)
+                let place = try await report.save(words: words)
+                // Nobody has to wait for the log.
+                Task(priority: .utility) { [report] in await report.addLog(to: place) }
                 dismiss()
                 onSaved()
             } catch {

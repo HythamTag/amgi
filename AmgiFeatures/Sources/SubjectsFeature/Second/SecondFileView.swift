@@ -79,8 +79,6 @@ struct SecondFilePanel: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            // The file can be held here too.
-            .highPriorityGesture(drag)
             .accessibilityHint(L("Shows another file here"))
             .accessibilityIdentifier("second.choose")
             Spacer(minLength: 0)
@@ -98,6 +96,7 @@ struct SecondFilePanel: View {
         }
         .padding(.leading, AmgiSpacing.lg)
         .padding(.trailing, AmgiSpacing.sm)
+        .holdsWindow(isWriting: { [model] in model.tools.isWriting }, onHand: place.onHand)
         .background {
             palette.surface
                 .overlay { WindowGrip(isWriting: { [model] in model.tools.isWriting }, onHand: place.onHand) }
@@ -131,12 +130,6 @@ struct SecondFilePanel: View {
         .accessibilityLabel(L("Place"))
         .accessibilityValue(place.side.label)
         .accessibilityIdentifier("second.place")
-    }
-
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .onChanged { place.onHand(.move($0.translation, at: $0.location, isDone: false)) }
-            .onEnded { place.onHand(.move($0.translation, at: $0.location, isDone: true)) }
     }
 }
 

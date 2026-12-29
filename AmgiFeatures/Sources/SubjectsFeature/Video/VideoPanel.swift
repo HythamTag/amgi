@@ -130,6 +130,7 @@ struct VideoPanel: View {
         .foregroundStyle(palette.accent)
         .frame(height: VideoPlace.header)
         .padding(.leading, AmgiSpacing.md)
+        .holdsWindow(isWriting: isWriting, onHand: window.onHand)
         .background {
             if let onHand = window.onHand {
                 palette.surface.overlay { WindowGrip(isWriting: isWriting, onHand: onHand) }
@@ -174,8 +175,6 @@ struct VideoPanel: View {
                 .frame(height: VideoPlace.header)
                 .contentShape(.rect)
             }
-            // The window can be held here too.
-            .highPriorityGesture(drag, including: window.onHand == nil ? .subviews : .all)
             .accessibilityHint(next == nil ? L("Shows all videos of this lecture") : "")
             .accessibilityIdentifier("video.title")
             .popover(isPresented: $model.showsList, arrowEdge: .top) {
@@ -189,12 +188,6 @@ struct VideoPanel: View {
                 .accessibilityAddTraits(.isHeader)
                 .allowsHitTesting(false)
         }
-    }
-
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .onChanged { window.onHand?(.move($0.translation, at: $0.location, isDone: false)) }
-            .onEnded { window.onHand?(.move($0.translation, at: $0.location, isDone: true)) }
     }
 
     /// What people do again and again while they watch.

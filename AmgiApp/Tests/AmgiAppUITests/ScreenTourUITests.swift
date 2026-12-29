@@ -113,7 +113,7 @@ final class ScreenTourUITests: TourCase {
     /// What can be held or swiped has its three dots in sight.
     func testDots() {
         launch(.landscapeLeft, .light)
-        tap(app.buttons["home.more.Reinforcement Learning"].firstMatch)
+        tapBelow(app.buttons["home.more.Reinforcement Learning"].firstMatch)
         shot("dots-1-folder", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
         open("Reinforcement Learning")
@@ -347,14 +347,15 @@ final class ScreenTourUITests: TourCase {
         write(on: pages, from: 0.62, to: 0.82)
         shot("subjects-3-slides", settle: 2)
 
-        lasso(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5))
+        // Printed words only: the tours before this one wrote on the same page.
+        lasso(from: CGVector(dx: 0.08, dy: 0.44), to: CGVector(dx: 0.28, dy: 0.5))
         shot("subjects-4b-loop-menu")
         tap(app.buttons["subjects.piece.more"].firstMatch)
         shot("subjects-4c-loop-more")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9)).tap()
         // The touch closed the short list, or everything.
         if !app.buttons["subjects.piece.more"].firstMatch.waitForExistence(timeout: 2) {
-            lasso(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5))
+            lasso(from: CGVector(dx: 0.08, dy: 0.44), to: CGVector(dx: 0.28, dy: 0.5))
         }
         tap(app.buttons["subjects.piece.more"].firstMatch)
         tap(app.buttons["subjects.piece.write"].firstMatch)
@@ -585,6 +586,9 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(choices.firstMatch.waitForNonExistence(timeout: 5))
         shot("preview-3-chosen", settle: 0)
         XCTAssertTrue(formula.waitForNonExistence(timeout: 80), "Then it becomes type")
+        // The computer of the tests always answers "G_t". That can't be all of
+        // this ink, so what the iPad read stays.
+        XCTAssertTrue(app.descendants(matching: .any)["subjects.item"].firstMatch.waitForExistence(timeout: 10), "It is still handwriting")
         shot("preview-4-type", settle: 2)
     }
 
@@ -1146,9 +1150,7 @@ final class ScreenTourUITests: TourCase {
 
         tap(app.buttons["document.page"].firstMatch)
         tap(app.buttons["page.delete"].firstMatch)
-        XCTAssertTrue(app.buttons["toast.undo"].firstMatch.waitForExistence(timeout: 10))
-        shot("ownpage-6-deleted")
-        XCTAssertFalse(own.exists)
+        // The message stays for six seconds, and each look here takes two.
         tap(app.buttons["toast.undo"].firstMatch)
         XCTAssertTrue(own.waitForExistence(timeout: 10))
         shot("ownpage-7-back", settle: 2)

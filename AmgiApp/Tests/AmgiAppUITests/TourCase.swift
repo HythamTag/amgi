@@ -173,7 +173,12 @@ class TourCase: XCTestCase {
     /// menu of its own there.
     func openPageMenu(_ item: String? = nil, inLook: Bool = false) {
         tap(app.buttons["subjects.document.menu"].firstMatch)
-        if inLook { tap(app.buttons["document.look"].firstMatch) }
+        if inLook {
+            let look = app.buttons["document.look"].firstMatch
+            tap(look)
+            // A long menu can move under the finger instead of opening the next.
+            if let item, !app.buttons[item].firstMatch.waitForExistence(timeout: 4) { tap(look) }
+        }
         if let item { tap(app.buttons[item].firstMatch) }
     }
 

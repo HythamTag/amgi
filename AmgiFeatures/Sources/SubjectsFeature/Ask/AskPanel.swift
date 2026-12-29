@@ -86,6 +86,7 @@ struct AskPanel: View {
         }
         .frame(height: 48)
         .padding(.leading, AmgiSpacing.md)
+        .holdsWindow(isWriting: { [tools = document.tools] in tools.isWriting }, onHand: onHand)
         .background {
             if let onHand {
                 palette.surface.overlay { WindowGrip(isWriting: { [tools = document.tools] in tools.isWriting }, onHand: onHand) }

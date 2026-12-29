@@ -111,12 +111,12 @@ package struct UnsortedView: View {
                 Menu {
                     MoveItems(store: store, file: file, from: place, onError: { error = $0 })
                 } label: {
-                    Label(L("Move…"), systemImage: "folder").frame(maxWidth: .infinity)
+                    Text("Move…", bundle: .module).frame(maxWidth: .infinity)
                 }
                 .accessibilityIdentifier("quick.move")
                 if file.isNotebook {
                     Button { makeCard(of: file) } label: {
-                        Label(L("New Card…"), systemImage: "rectangle.stack.badge.plus").frame(maxWidth: .infinity)
+                        Text("New Card…", bundle: .module).frame(maxWidth: .infinity)
                     }
                 }
                 MoreMenu(for: file.name) { others(file) }
@@ -124,6 +124,7 @@ package struct UnsortedView: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .padding([.horizontal, .bottom], AmgiSpacing.md)
         }
         .background(palette.surfaceElevated)

@@ -73,6 +73,50 @@ final class WindowHands: NSObject, UIGestureRecognizerDelegate {
     }
 }
 
+extension View {
+    /// For the buttons in the bar of a window: a touch is for them, and the
+    /// window can be held at them too. Nobody looks for the gap between two.
+    func holdsWindow(isWriting: @escaping () -> Bool, onHand: ((WindowHand) -> Void)?) -> some View {
+        modifier(WindowHold(isWriting: isWriting, onHand: onHand))
+    }
+}
+
+private struct WindowHold: ViewModifier {
+    let isWriting: () -> Bool
+    let onHand: ((WindowHand) -> Void)?
+
+    @State private var last: (way: CGSize, finger: CGPoint)?
+    @GestureState private var isDown = false
+
+    func body(content: Content) -> some View {
+        content
+            .highPriorityGesture(drag, including: onHand == nil ? .subviews : .all)
+            // The iPad can take the finger away, and then nothing else ends it.
+            .onChange(of: isDown) { if !isDown { letGo() } }
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .updating($isDown) { _, isDown, _ in isDown = true }
+            .onChanged { value in
+                guard last != nil || !isWriting() else { return }
+                last = (value.translation, value.location)
+                onHand?(.move(value.translation, at: value.location, isDone: false))
+            }
+            .onEnded { value in
+                guard last != nil else { return }
+                last = (value.translation, value.location)
+                letGo()
+            }
+    }
+
+    private func letGo() {
+        guard let end = last else { return }
+        last = nil
+        onHand?(.move(end.way, at: end.finger, isDone: true))
+    }
+}
+
 /// An empty place to hold a window at.
 struct WindowGrip: UIViewRepresentable {
     let isWriting: () -> Bool

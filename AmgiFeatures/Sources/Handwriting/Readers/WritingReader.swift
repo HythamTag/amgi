@@ -118,12 +118,15 @@ package struct WritingReader: Sendable {
         for helper in helpers {
             do {
                 let found = try await ask(helper, formulas.map { lines[$0].strokes })
+                var isHeard = false
                 for (place, tex) in zip(formulas, found) where !tex.isEmpty {
                     let signs = checked(TeXSigns.split(tex), against: reading.lines[place].read)
+                    guard !Self.isWorse(signs, than: reading.lines[place]) else { continue }
+                    isHeard = true
                     reading.lines[place].signs = self.formulas.fitted(signs)
                     reading.lines[place].read = signs
                 }
-                reading.source = .online(helper)
+                if isHeard { reading.source = .online(helper) }
                 problem = nil
                 break
             } catch is CancellationError {
@@ -139,6 +142,12 @@ package struct WritingReader: Sendable {
         }
         reading.isWaiting = false
         await onChange(reading)
+    }
+
+    /// This device has a sign for all of the ink, and the answer has not. Such
+    /// an answer is about something else, or it is only half of it.
+    static func isWorse(_ answer: [ReadSign], than own: ReadLine) -> Bool {
+        !own.signs.isEmpty && !own.missesInk && InkCheck.misses(answer, in: own.strokes)
     }
 
     /// The LaTeX of each line, empty where nothing was found.

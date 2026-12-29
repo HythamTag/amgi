@@ -209,6 +209,22 @@ struct AssistantTests {
         #expect(asked.value == [.computer])
     }
 
+    /// "x + 1 = 7", and somebody answers with something else.
+    @Test func anAnswerThatMissesHalfOfTheInkDoesNotCount() {
+        let ink: [[(Double, Double)]] = [
+            [(0, 0), (30, 40)], [(30, 0), (0, 40)], [(60, 20), (90, 20)], [(75, 5), (75, 35)], [(120, 0), (120, 40)],
+            [(150, 14), (180, 14)], [(150, 27), (180, 27)], [(210, 0), (235, 0), (215, 40)],
+        ]
+        var line = ReadLine(strokes: ink.compactMap { InkStroke(points: $0.map { CGPoint(x: $0.0, y: $0.1) }) }, kind: .formula)
+        let other = ["G", "_", "{", "t", "}"].map { ReadSign($0) }, right = ["x", "+", "1", "=", "7"].map { ReadSign($0) }
+        #expect(!WritingReader.isWorse(other, than: line), "Without an own reading every answer helps")
+        line.signs = right
+        #expect(!line.missesInk && WritingReader.isWorse(other, than: line) && !WritingReader.isWorse(right, than: line))
+        // Neither of them fits, so the better reader decides.
+        line.signs = other
+        #expect(!WritingReader.isWorse(other, than: line))
+    }
+
     @Test(arguments: [("a<b>c", "a<b>c"), ("$$x$$", "x"), (" \\[y\\] ", "y")])
     func aSmallerSignIsNoTag(_ answer: String, _ tex: String) { #expect(OnlineReader.bare(answer) == tex) }
 
