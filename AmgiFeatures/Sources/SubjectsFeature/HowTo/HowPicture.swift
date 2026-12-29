@@ -63,6 +63,7 @@ private struct HowScene {
     func draw(_ topic: HowTo, in context: GraphicsContext) {
         switch topic {
         case .add: add(context)
+        case .study: study(context)
         case .ask: ask(context)
         case .loop: loop(context)
         case .hands: hands(context)
@@ -162,6 +163,21 @@ private struct HowScene {
         box(sheet, context, radius: 4, fill: palette.surfaceElevated, line: palette.border)
         box(CGRect(x: sheet.minX + 8, y: sheet.minY + 9, width: sheet.width * 0.5, height: 6), context, radius: 3, fill: blue)
         words(CGRect(x: sheet.minX + 8, y: sheet.minY + 25, width: sheet.width - 16, height: 40), lines: way < 0.5 ? 4 : 2, context)
+    }
+
+    /// A lecture, and one list with everything about it.
+    private func study(_ context: GraphicsContext) {
+        let slide = CGRect(x: 14, y: 32, width: 112, height: 86), list = CGRect(x: 154, y: 10, width: 152, height: 130)
+        box(slide, context, fill: palette.surfaceElevated, line: palette.border)
+        box(CGRect(x: slide.minX + 12, y: slide.minY + 12, width: 60, height: 8), context, radius: 4, fill: ink)
+        words(CGRect(x: slide.minX + 12, y: slide.minY + 34, width: 88, height: 40), lines: 3, context)
+        box(list, context, radius: 10, fill: palette.surfaceElevated, line: palette.accent)
+        for (number, symbol) in ["book", "play.rectangle", "rectangle.stack", "doc.text"].enumerated() {
+            let from = 0.08 + Double(number) * 0.19, come = part(from, from + 0.18), row = faded(come, context)
+            let y = list.minY + 20 + CGFloat(number) * 30, x = slide.midX + (list.minX + 22 - slide.midX) * come
+            row.draw(Text(Image(systemName: symbol)).font(Letters.print.label(size: 14)).foregroundStyle(palette.accent), at: CGPoint(x: x, y: y))
+            box(CGRect(x: list.minX + 42, y: y - 3, width: [84, 66, 92, 58][number] * come, height: 6), row, radius: 3, fill: palette.textTertiary)
+        }
     }
 
     private func ask(_ context: GraphicsContext) {

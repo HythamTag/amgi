@@ -86,7 +86,7 @@ struct PracticeTopics: View {
     var body: some View {
         Section {
             ForEach(topics) { topic in
-                Button { onChoose(topic) } label: { TopicRow(topic: topic, results: results(topic)) }
+                Button { onChoose(topic) } label: { TopicRow(model: model, topic: topic) }
                     .accessibilityIdentifier("practice.topic")
             }
         } footer: {
@@ -94,36 +94,28 @@ struct PracticeTopics: View {
         }
         .groupedRows()
     }
-
-    private func results(_ topic: ExerciseTopic) -> [ExamTry.Question] {
-        topic.exercises.compactMap { model.loaded?.result(of: $0) }
-    }
 }
 
-private struct TopicRow: View {
+/// One thing that exams ask about, and how it went so far.
+struct TopicRow: View {
+    let model: PracticeModel
     let topic: ExerciseTopic
-    let results: [ExamTry.Question]
 
     @Environment(\.palette) private var palette
 
     var body: some View {
+        let results = topic.exercises.compactMap { model.loaded?.result(of: $0) }, count = topic.exercises.count
         let got = results.reduce(0) { $0 + ($1.got ?? 0) }, points = results.reduce(0) { $0 + $1.points }
-        HStack(spacing: AmgiSpacing.md) {
-            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(topic.name).amgiFont(.body).foregroundStyle(palette.textPrimary)
-                Text(results.isEmpty ? L("\(topic.exercises.count) exercises") : L("\(results.count) of \(topic.exercises.count) solved"))
-                    .amgiFont(.caption, .monospacedDigits)
-                    .foregroundStyle(palette.textSecondary)
-            }
-            Spacer(minLength: 0)
+        StudyRow(
+            title: topic.name, detail: results.isEmpty ? L("\(count) exercises") : L("\(results.count) of \(count) solved"),
+            symbol: results.isEmpty ? "square.stack" : "square.stack.fill"
+        ) {
             if points > 0 { PercentText(percent: Int((got / points * 100).rounded())) }
             Image(systemName: "chevron.forward")
                 .imageScale(.small)
                 .foregroundStyle(palette.textTertiary)
                 .accessibilityHidden(true)
         }
-        .frame(minHeight: 44)
-        .contentShape(.rect)
     }
 }
 
@@ -145,7 +137,8 @@ struct TopicActions {
     /// Of the folder.
     let deck: DeckTreeNode?
     let solve: (Exercise) -> Void
-    let read: (SubjectFile) -> Void
+    /// `nil` where someone comes from the lecture.
+    let read: ((SubjectFile) -> Void)?
     let study: (DeckID) -> Void
 
     /// The cards about it, the ones nearest to the top.
@@ -165,15 +158,14 @@ struct TopicExercises: View {
     let topic: ExerciseTopic
     let actions: TopicActions
 
-    @Environment(\.palette) private var palette
-
     var body: some View {
-        let lectures = (model.loaded?.lectures ?? []).filter { topic.isPart(of: $0.name) }.prefix(3), cards = actions.cards(about: topic)
+        let lectures = (actions.read == nil ? [] : model.loaded?.lectures ?? []).filter { topic.isPart(of: $0.name) }.prefix(3)
+        let cards = actions.cards(about: topic)
         List {
             if !lectures.isEmpty || cards != nil {
                 Section {
                     ForEach(lectures) { lecture in
-                        Button(lecture.name, systemImage: "book") { actions.read(lecture) }
+                        Button(lecture.name, systemImage: "book") { actions.read?(lecture) }
                             .accessibilityIdentifier("practice.lecture")
                     }
                     if let cards {
@@ -187,7 +179,7 @@ struct TopicExercises: View {
             }
             Section {
                 ForEach(topic.exercises) { exercise in
-                    Button { actions.solve(exercise) } label: { row(exercise) }
+                    Button { actions.solve(exercise) } label: { ExerciseRow(model: model, exercise: exercise) }
                         .accessibilityIdentifier("practice.exercise")
                 }
             } header: {
@@ -201,26 +193,22 @@ struct TopicExercises: View {
         .navigationTitle(topic.name)
         .navigationBarTitleDisplayMode(.inline)
     }
+}
 
-    private func row(_ exercise: Exercise) -> some View {
+private struct ExerciseRow: View {
+    let model: PracticeModel
+    let exercise: Exercise
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
         let result = model.loaded?.result(of: exercise)
-        return HStack(spacing: AmgiSpacing.md) {
-            Image(systemName: result == nil ? "doc.text" : "doc.text.fill")
-                .foregroundStyle(palette.accent)
-                .frame(width: 30)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(exercise.file.name).amgiFont(.body).foregroundStyle(palette.textPrimary)
-                Text(exercise.title).amgiFont(.caption).foregroundStyle(palette.textSecondary)
-            }
-            Spacer(minLength: 0)
+        StudyRow(title: exercise.file.name, detail: exercise.title, symbol: result == nil ? "doc.text" : "doc.text.fill") {
             if let result, let got = result.got, result.points > 0 {
                 PercentText(percent: Int((got / result.points * 100).rounded()))
             } else if let points = exercise.points {
                 Text(points.pointsText).amgiFont(.caption, .monospacedDigits).foregroundStyle(palette.textSecondary)
             }
         }
-        .frame(minHeight: 44)
-        .contentShape(.rect)
     }
 }

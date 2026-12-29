@@ -17,7 +17,6 @@ struct PracticeSheets: View {
     @State private var search = ""
     @State private var showsTopics = false
     @State private var topic: ExerciseTopic?
-    @Environment(\.palette) private var palette
 
     private var topics: [ExerciseTopic] { model.topics ?? [] }
 
@@ -40,7 +39,7 @@ struct PracticeSheets: View {
                 ForEach(groups, id: \.folder) { group in
                     Section {
                         ForEach(group.sheets) { file in
-                            Button { onStart(file) } label: { row(file, loaded) }
+                            Button { onStart(file) } label: { SheetRow(file: file, loaded: loaded) }
                                 .accessibilityIdentifier("practice.sheet")
                         }
                     } header: {
@@ -64,39 +63,12 @@ struct PracticeSheets: View {
         .navigationTitle(L("Questions and Old Exams"))
         .navigationBarTitleDisplayMode(.inline)
     }
-
-    private func row(_ file: SubjectFile, _ loaded: PracticeModel.Loaded) -> some View {
-        let tries = loaded.tries(of: file)
-        return HStack(spacing: AmgiSpacing.md) {
-            Image(systemName: tries.isEmpty ? "doc.text" : "doc.text.fill")
-                .foregroundStyle(palette.accent)
-                .frame(width: 30)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(file.name).amgiFont(.body).foregroundStyle(palette.textPrimary)
-                Text(state(of: tries, hasSolution: loaded.solved.contains(file.id)))
-                    .amgiFont(.caption, .monospacedDigits)
-                    .foregroundStyle(palette.textSecondary)
-            }
-            Spacer(minLength: 0)
-            if let percent = tries.lazy.compactMap(\.exam.percent).first { PercentText(percent: percent) }
-        }
-        .frame(minHeight: 44)
-        .contentShape(.rect)
-    }
-
-    private func state(of tries: [KeptTry], hasSolution: Bool) -> String {
-        guard let last = tries.first?.exam else { return hasSolution ? L("Not tried yet, with its answers") : L("Not tried yet") }
-        return tries.count == 1 ? ExamText.result(last) : "\(L("\(tries.count) tries")), \(ExamText.result(last))"
-    }
 }
 
 /// Everything that hides an answer, wherever in the folder it is.
 struct PracticeMemory: View {
     let model: PracticeModel
     let onTest: (SelfTest) -> Void
-
-    @Environment(\.palette) private var palette
 
     var body: some View {
         List {
@@ -120,7 +92,7 @@ struct PracticeMemory: View {
         if !tests.isEmpty {
             Section {
                 ForEach(tests) { test in
-                    Button { onTest(test) } label: { row(test) }
+                    Button { onTest(test) } label: { SelfTestRow(test: test) }
                         .accessibilityIdentifier("practice.test")
                 }
             } header: {
@@ -131,21 +103,63 @@ struct PracticeMemory: View {
             .groupedRows()
         }
     }
+}
 
-    private func row(_ test: SelfTest) -> some View {
+/// Something to do: what it is, and how far it is.
+struct StudyRow<Trailing: View>: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    @ViewBuilder let trailing: Trailing
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
         HStack(spacing: AmgiSpacing.md) {
-            Image(systemName: test.symbol)
+            Image(systemName: symbol)
                 .foregroundStyle(palette.accent)
                 .frame(width: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(test.title).amgiFont(.body).foregroundStyle(palette.textPrimary)
-                Text(test.detail).amgiFont(.caption).foregroundStyle(palette.textSecondary)
+                Text(verbatim: title).amgiFont(.body).foregroundStyle(palette.textPrimary)
+                Text(verbatim: detail).amgiFont(.caption, .monospacedDigits).foregroundStyle(palette.textSecondary)
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: 0)
-            Image(systemName: "play.fill").foregroundStyle(palette.accent).accessibilityHidden(true)
+            trailing
         }
         .frame(minHeight: 44)
         .contentShape(.rect)
     }
+}
+
+/// A sheet to solve, and how it went the last time.
+struct SheetRow: View {
+    let file: SubjectFile
+    let loaded: PracticeModel.Loaded
+
+    var body: some View {
+        let tries = loaded.tries(of: file)
+        StudyRow(title: file.name, detail: state(of: tries), symbol: tries.isEmpty ? "doc.text" : "doc.text.fill") {
+            if let percent = tries.lazy.compactMap(\.exam.percent).first { PercentText(percent: percent) }
+        }
+    }
+
+    private func state(of tries: [KeptTry]) -> String {
+        guard let last = tries.first?.exam else { return loaded.solved.contains(file.id) ? L("Not tried yet, with its answers") : L("Not tried yet") }
+        return tries.count == 1 ? ExamText.result(last) : "\(L("\(tries.count) tries")), \(ExamText.result(last))"
+    }
+}
+
+struct SelfTestRow: View {
+    let test: SelfTest
+
+    var body: some View { StudyRow(title: test.title, detail: test.detail, symbol: test.symbol) { PlayMark() } }
+}
+
+/// A tap starts it at once.
+struct PlayMark: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View { Image(systemName: "play.fill").foregroundStyle(palette.accent).accessibilityHidden(true) }
 }

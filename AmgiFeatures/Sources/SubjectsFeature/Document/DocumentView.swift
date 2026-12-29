@@ -49,6 +49,7 @@ struct DocumentView: View {
     @State private var changesCover = false
     @State private var choosesSecond = false
     @State private var solves = false
+    @State private var studies = false
     @State private var pageSource: PageSource?
     /// The next picture comes on a page and does not become one.
     @State private var isForPicture = false
@@ -383,6 +384,15 @@ struct DocumentView: View {
         .accessibilityIdentifier("subjects.video")
     }
 
+    private func watch(_ new: LectureVideo) {
+        if let video {
+            Task { await video.open(new) }
+            return
+        }
+        model.startsVideo = VideoStart(name: new.name)
+        video = LectureVideoModel(document: model)
+    }
+
     private func closeVideo() {
         video?.close()
         if let video { hasVideo = !video.found.videos.isEmpty }
@@ -554,6 +564,13 @@ struct DocumentView: View {
     /// Always here, whether someone reads, writes or tests themselves.
     @ViewBuilder
     private var helpers: some View {
+        if model.canBeStudied {
+            Button(L("Study This Lecture…"), systemImage: "play.circle") {
+                finish()
+                studies = true
+            }
+            .accessibilityIdentifier("subjects.studyLecture")
+        }
         // A lecture that has videos has its button in the bar.
         if canShowVideo, sizeClass == .compact || !(video != nil || hasVideo) { videoButton }
         if let maps = model.maps, model.map == nil, !model.isNotebook {
@@ -723,6 +740,7 @@ struct DocumentView: View {
                 }
             }
             .solves(model, isShown: $solves)
+            .studies(model, isShown: $studies, onWatch: watch, onStudy: onStudy)
             .pageImporter($pageSource, isPicture: isForPicture) { picked in
                 // Pages from the bar above are for the first file, and while
                 // someone writes everything is for the one in front.

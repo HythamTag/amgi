@@ -64,6 +64,8 @@ package struct SubjectView: View {
     @State private var showsOldVersions = false
     /// The sheet that someone wants to solve on clean pages.
     @State private var solved: SubjectFile?
+    /// The lecture that someone wants to study.
+    @State private var studied: SubjectFile?
     @State private var makesExam = false
     @State private var exam: ExamRun?
     @State private var examsClosed = 0
@@ -134,6 +136,7 @@ package struct SubjectView: View {
         .sheet(item: $solved, onDismiss: runAfterSheet) { file in
             ExamStartSheet(file: file, subject: subject, files: files) { run in afterSheet = { exam = run } }
         }
+        .sheet(item: $studied, onDismiss: runAfterSheet, content: study)
         .sheet(item: $version, onDismiss: askForVersion) { NewVersionSheet(version: $0, subject: subject, store: store) }
         .sheet(isPresented: $showsMarks, onDismiss: runAfterSheet) {
             FolderMarksSheet(subject: subject, files: files, all: marks) { file, mark in
@@ -557,6 +560,10 @@ package struct SubjectView: View {
 
     @ViewBuilder
     private func items(of file: SubjectFile) -> some View {
+        if file.isLecture {
+            Button(L("Study This Lecture…"), systemImage: "play.circle") { studied = file }
+                .accessibilityIdentifier("subjects.studyLecture")
+        }
         if file.kind != .board, file.kind != .map, file.folder != SubjectFiles.oldVersionsFolder { videoItems(of: file) }
         if !file.isNotebook {
             Button(L("Solve on Clean Pages…"), systemImage: "doc.badge.plus") { solved = file }
@@ -650,6 +657,18 @@ package struct SubjectView: View {
             model.startsVideo = video
             opened = model
         }
+    }
+
+    private func study(_ file: SubjectFile) -> some View {
+        LectureStudySheet(file: file, subject: subject, files: files, actions: .init(
+            read: { afterSheet = { show(file) } }, watch: { video in afterSheet = { show(file, video: VideoStart(name: video.name)) } },
+            study: { deck in afterSheet = { actions.study(deck) } }, test: { wish in afterSheet = { test(wish) } },
+            solve: { sheet in afterSheet = { solved = sheet } }, begin: { exercise in afterSheet = { begin(exercise) } }
+        ))
+    }
+
+    private func begin(_ exercise: Exercise) {
+        do { exam = ExamRun(try files.begin(exercise, in: subject), in: subject) } catch { self.error = error.localizedDescription }
     }
 
     private func test(_ test: SelfTest) {

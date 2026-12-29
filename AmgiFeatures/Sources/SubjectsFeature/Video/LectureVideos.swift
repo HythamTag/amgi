@@ -153,6 +153,8 @@ struct LectureVideos: Sendable {
     /// What the lecture is about: no numbers and no words that all have.
     private static func topic(_ words: [String]) -> [String] { words.filter { $0.count > 2 && !emptyWords.contains($0) && Int($0) == nil } }
 
+    static func topicWords(_ name: String) -> [String] { topic(words(name)) }
+
     /// "03_Reinforcement_Learning" and "RL" are Reinforcement Learning, and
     /// "Robotics 3" is Robotics III.
     private static func isAbout(_ subject: String, _ name: String) -> Bool {
@@ -168,10 +170,16 @@ struct LectureVideos: Sendable {
         return Set(name).isSuperset(of: subject) || isShort(name, for: subject) || isShort(subject, for: name)
     }
 
-    /// "Part 2", when the name says so, or else the name without its lines.
+    /// "Part 2: Backpropagation" of "08 - Neural Networks (Part 2 of 3 -
+    /// Backpropagation)", or else the name without its lines.
     private static func title(of name: String) -> String {
-        guard let part = name.firstMatch(of: /(?i)\b(part|teil)\s*(\d{1,2})\b/) else { return name.replacingOccurrences(of: "_", with: " ") }
-        return L("Part \(String(part.2))")
+        let name = name.replacingOccurrences(of: "_", with: " ")
+        guard let part = name.firstMatch(of: /(?i)\b(?:part|teil)\s*(\d{1,2})\b(?:\s*(?:of|von|\/)\s*\d{1,2}\b)?/) else { return name }
+        // Behind a line, or in the same brackets.
+        let rest = name[part.range.upperBound...].drop { !$0.isLetter && !$0.isNumber }
+        let about = rest.prefix { $0 != ")" }.trimmingCharacters(in: .whitespaces)
+        let number = L("Part \(String(part.1))")
+        return about.isEmpty ? number : "\(number): \(about)"
     }
 }
 
@@ -193,6 +201,16 @@ struct VideoNotes: Codable, Equatable, Sendable {
 
         /// Where it goes on. After the end that is the start.
         var start: Double { length.map { position > $0 - 10 } == true ? 0 : position }
+
+        /// "12:04 of 45:10"
+        var watched: String {
+            let length = length.map { ExamClock.text($0) }
+            if start > 5 {
+                let time = ExamClock.text(start)
+                return length.map { L("\(time) of \($0)") } ?? L("Stopped at \(time)")
+            }
+            return isDone == true ? L("Watched") : length ?? L("Not watched yet")
+        }
     }
 
     static let file = "video.json"

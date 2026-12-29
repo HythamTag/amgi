@@ -1,5 +1,6 @@
 import AnkiClients
 import AnkiKit
+import AppShared
 import Dependencies
 import Foundation
 import PencilKit
@@ -270,6 +271,66 @@ struct ExamTests {
         let actions = TopicActions(deck: deck, solve: { _ in }, read: { _ in }, study: { _ in })
         #expect(actions.cards(about: topics[0])?.id == slam.id)
         #expect(actions.cards(about: topics[1]) == nil)
+    }
+
+    /// The same lecture has other spellings in the deck and on its sheets.
+    @Test func aLectureFindsItsCardsAndSheets() {
+        func deck(_ id: Int64, _ name: String, _ children: [DeckTreeNode] = []) -> DeckTreeNode {
+            DeckTreeNode(id: DeckID(id), name: name, fullName: name, children: children)
+        }
+        let folder = deck(1, "Robotics", [
+            deck(2, "Lecture 01 - Introduction", [deck(3, "04 - Problems")]), deck(4, "Lecture 04 - Value-Based Methods", [deck(5, "06 - Critic")]),
+            deck(6, "Lecture 06 - Off-Policy Actor-Critic"), deck(7, "09"),
+        ])
+        let found = ["Lecture 01 - Introduction", "04 - Value Based Methods", "06 - Offpolicy Actor Critic", "09 - SLAM", "03a - Questions", "Handout"]
+            .map { LectureKin($0).deck(in: folder)?.id.rawValue }
+        #expect(found == [2, 4, 6, 7, nil, nil])
+        // A deck without the lectures says nothing.
+        #expect(LectureKin("04 - Value Based Methods").deck(in: deck(8, "All", [deck(9, "04 - Problems")])) == nil)
+
+        let lecture = LectureKin("05 - Tactile Sensors")
+        #expect(lecture.fits("Lecture 05 - Tactile Sensors - Questions"))
+        #expect(lecture.fits("Worksheet 5: Tactile Sensor"))
+        #expect(LectureKin("Lecture 01 - Introduction").fits("01 - Introduction - Questions"))
+        #expect(lecture.fits("Tactile Sensors"))
+        #expect(!lecture.fits("Mock Exam 05") && !lecture.fits("Lecture 06 - Tactile Sensors"))
+        #expect(LectureKin("Policy Gradients").fits("Policy gradient"))
+        #expect(!LectureKin("Policy Gradients").fits("Exam Winter"))
+    }
+
+    /// Everything about one lecture, wherever it lies in the folder.
+    @Test @MainActor func oneLectureWithAllThatBelongsToIt() async throws {
+        let files = SubjectFiles(root: root), subject = try subject
+        for path in ["Lectures/05 - Tactile Sensors", "Lectures/06 - Robot Vision", "Worksheets/05 - Tactile Sensors", "Worksheets/06 - Robot Vision"] {
+            let url = subject.url.appending(path: path + ".pdf")
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("%PDF".utf8).write(to: url)
+        }
+        let file = try #require(files.contents(of: subject).documents.first { $0.folder == "Lectures" && $0.name.hasPrefix("05") })
+        #expect(file.isLecture)
+        let writing = files.writing(on: file, of: subject)
+        var index = writing.loadIndex()
+        index.lastPage = 11
+        index.covers = [Cover(id: UUID(), page: 2, rect: CGRect(x: 0, y: 0, width: 50, height: 50))]
+        try writing.save(index)
+        var settings = files.settings(of: subject)
+        settings.deckID = 1
+        try files.save(settings, of: subject)
+        let tree = [DeckTreeNode(id: DeckID(1), name: "R3", fullName: "R3", children: [
+            DeckTreeNode(id: DeckID(5), name: "Lecture 05 - Tactile Sensors", fullName: "R3::Lecture 05 - Tactile Sensors"),
+        ])]
+        let model = withDependencies { $0.deckClient.fetchTree = { tree } } operation: {
+            withDependencies { $0.collectionStore = CollectionStore(profileID: { "test" }) } operation: {
+                LectureStudyModel(file: file, subject: subject, files: files)
+            }
+        }
+        await model.load(isOpen: false)
+        #expect(!model.isEmpty)
+        #expect(model.page == 11)
+        #expect(model.deck?.id == DeckID(5))
+        #expect(model.sheets.map(\.id) == ["Worksheets/05 - Tactile Sensors.pdf"])
+        #expect(model.tests.map(\.file.id) == [file.id])
+        #expect(model.topics.isEmpty && model.videos.isEmpty)
     }
 
     /// One exercise alone: begun once, and the whole sheet has no result of it.

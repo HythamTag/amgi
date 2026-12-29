@@ -38,6 +38,14 @@ struct VideoTests {
         #expect(found.others.map(\.name) == ["06 - Actor Critic", "Lecture_05 - Tactile Sensors"])
     }
 
+    /// Three parts are only easy to choose from when each says what it is about.
+    @Test func aPartSaysWhatItIsAbout() throws {
+        let name = "08 - Neural Networks"
+        try put("\(name) (Part 1 of 3 - Neurons and Architectures).mp4", "\(name) (Part 2 of 3 - Backpropagation, German).mp4", "\(name) (Teil 3 von 3).mp4")
+        let pile = VideoPile(of: "Machine Learning", in: [.init(url: root, isSubject: true)])
+        #expect(LectureVideos(for: name, in: pile).videos.map(\.title) == ["Part 1: Neurons and Architectures", "Part 2: Backpropagation, German", "Part 3"])
+    }
+
     @Test func inItsOwnFolderANumberIsEnough() throws {
         try put("Week 3/recording.mp4", "Videos/lecture-5.mov")
         #expect(names("05 Policy Gradient", "RL", isSubject: true) == ["lecture-5"])

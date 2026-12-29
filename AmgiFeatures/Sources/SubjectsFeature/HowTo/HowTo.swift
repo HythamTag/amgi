@@ -8,13 +8,14 @@ import Theme
 
 /// Something worth knowing, as a short moving picture with three steps.
 enum HowTo: String, CaseIterable, Identifiable, Hashable {
-    case add, ask, loop, hands, beside, watch, cover, map, pen, type, times, exam, search
+    case add, study, ask, loop, hands, beside, watch, cover, map, pen, type, times, exam, search
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .add: L("Add a Lecture")
+        case .study: L("Study One Lecture")
         case .ask: L("Ask About Anything")
         case .loop: L("Make a Card From a Piece")
         case .hands: L("Move What You Wrote")
@@ -33,6 +34,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
     var subtitle: String {
         switch self {
         case .add: L("from any app")
+        case .study: L("everything about it in one place")
         case .ask: L("circle it with the AI Pen")
         case .loop: L("in five seconds")
         case .hands: L("with one finger")
@@ -51,6 +53,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .add: "doc.badge.plus"
+        case .study: "play.circle"
         case .ask: "sparkles"
         case .loop: "lasso"
         case .hands: "hand.draw"
@@ -88,6 +91,11 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("Hold an empty spot and drag. The box chooses everything it touches, and a tap adds one more thing."),
             L("With the lasso you draw around it yourself. A tap on the frame shows what you can do with it."),
             L("Tap with two fingers to undo, and with three to bring it back."),
+        ]
+        case .study: [
+            L("Tap the three dots, on a lecture in its folder or while it is open, and choose Study This Lecture."),
+            L("You see where you stopped reading, its videos and its cards, what you can test from memory, its worksheets, and what old exams ask about it."),
+            L("It all comes by the names: the deck “Lecture 4” belongs to the file “04 - Value Based Methods”."),
         ]
         case .beside: [
             L("In a lecture, tap Page at the top. Choose empty paper on the right, on the left or below, or a new page behind the slide. The PDF itself stays as it is."),

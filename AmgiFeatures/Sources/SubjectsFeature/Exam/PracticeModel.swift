@@ -38,21 +38,14 @@ final class PracticeModel {
     private(set) var loaded: Loaded?
     /// `nil` until all sheets are read.
     private(set) var topics: [ExerciseTopic]?
-    /// What was read already, by file and the day it was changed.
-    @ObservationIgnored private var outlines: [String: ExamOutline] = [:]
 
     /// Reads what the exercises of the sheets are about.
     func loadTopics() async {
         guard let sheets = loaded?.sheets else { return }
         var read: [(file: SubjectFile, outline: ExamOutline)] = []
         for sheet in sheets {
-            let day = (try? sheet.url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            let key = "\(sheet.id) \(day?.timeIntervalSince1970 ?? 0)"
-            var outline = outlines[key]
-            if outline == nil { outline = await ExamPages.outline(of: sheet.url) }
-            guard !Task.isCancelled, let outline else { return }
-            outlines[key] = outline
-            read.append((sheet, outline))
+            read.append((sheet, await ExamPages.outline(of: sheet.url)))
+            if Task.isCancelled { return }
         }
         topics = ExerciseTopic.all(in: read)
     }

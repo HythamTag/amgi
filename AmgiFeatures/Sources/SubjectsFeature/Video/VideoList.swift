@@ -148,16 +148,7 @@ private struct VideoRow<Items: View>: View {
     private var detail: String {
         let site = video.isLink ? VideoLink.site(of: video.url) : nil
         // Its name is all that is known of it.
-        return [site == video.title ? nil : site, watched].compactMap(\.self).joined(separator: " · ")
-    }
-
-    private var watched: String {
-        let length = notes.length.map { ExamClock.text($0) }
-        if notes.start > 5 {
-            let time = ExamClock.text(notes.start)
-            return length.map { L("\(time) of \($0)") } ?? L("Stopped at \(time)")
-        }
-        return notes.isDone == true ? L("Watched") : length ?? L("Not watched yet")
+        return [site == video.title ? nil : site, notes.watched].compactMap(\.self).joined(separator: " · ")
     }
 }
 

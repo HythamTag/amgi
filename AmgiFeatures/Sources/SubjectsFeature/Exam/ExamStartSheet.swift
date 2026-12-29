@@ -7,6 +7,7 @@ import AnkiBackend
 import Foundation
 import PDFKit
 import SwiftUI
+import Synchronization
 import Theme
 import UI
 
@@ -166,10 +167,19 @@ struct ExamStartSheet: View {
 
 /// Reads the text of a sheet away from the screen.
 enum ExamPages {
+    /// It takes a moment, and many places want to know the same.
+    private static let known = Mutex<[String: ExamOutline]>([:])
+
     static func outline(of url: URL) async -> ExamOutline {
-        let found = try? await backendOffload {
-            guard let pdf = PDFDocument.readable(url) else { return ExamOutline() }
-            return ExamReader.read((0..<pdf.pageCount).map { page in autoreleasepool { pdf.page(at: page)?.string ?? "" } })
+        let found = try? await backendOffload { () -> ExamOutline? in
+            let changed = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+            let key = "\(url.path) \(changed?.timeIntervalSince1970 ?? 0)"
+            if let outline = known.withLock({ $0[key] }) { return outline }
+            // One with a password can be open the next time.
+            guard let pdf = PDFDocument.readable(url) else { return nil }
+            let outline = ExamReader.read((0..<pdf.pageCount).map { page in autoreleasepool { pdf.page(at: page)?.string ?? "" } })
+            known.withLock { $0[key] = outline }
+            return outline
         }
         return found ?? ExamOutline()
     }

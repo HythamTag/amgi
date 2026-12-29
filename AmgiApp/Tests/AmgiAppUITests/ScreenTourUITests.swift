@@ -204,6 +204,8 @@ final class ScreenTourUITests: TourCase {
         shot("choice-2-sheet", settle: 2)
         let parts = app.buttons.matching(identifier: "choice.part")
         if parts.firstMatch.exists { tapBelow(parts.firstMatch) }
+        tapBelow(app.buttons["choice.order"].firstMatch)
+        tap(app.buttons["Weakest first"].firstMatch)
         tapBelow(app.switches["choice.practise"].firstMatch)
         shot("choice-3-chosen", settle: 1)
         tap(app.buttons["choice.start"].firstMatch)
@@ -637,7 +639,7 @@ final class ScreenTourUITests: TourCase {
         let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label))
         let end = Date(timeIntervalSinceNow: 8)
         repeat {
-            for one in [app.menuItems[label].firstMatch, all.allElementsBoundByIndex.last(where: \.isHittable)].compactMap(\.self) where one.exists && one.isHittable {
+            for one in [app.buttons["beside.\(label)"].firstMatch, app.menuItems[label].firstMatch, all.allElementsBoundByIndex.last(where: \.isHittable)].compactMap(\.self) where one.exists && one.isHittable {
                 return one
             }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
@@ -753,6 +755,35 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["exam.done"].firstMatch)
         shot("topics-5-after", settle: 3)
         XCTAssertEqual(app.buttons.matching(identifier: "practice.exercise").count, 2)
+    }
+
+    /// One lecture: its video, its cards and its exercises are in one place,
+    /// from the folder and from the open lecture.
+    func testStudyLecture() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        chooseDeck()
+        let more = app.buttons["file.more.Policy Gradients"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 15))
+        tap(more)
+        shot("lecture-1-menu", settle: 1)
+        tap(app.buttons["subjects.studyLecture"].firstMatch)
+        XCTAssertTrue(app.buttons["lecture.read"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["lecture.topic"].firstMatch.waitForExistence(timeout: 20))
+        shot("lecture-2-all", settle: 2)
+        tap(app.buttons["lecture.topic"].firstMatch)
+        shot("lecture-3-exercises", settle: 1)
+        goBack(to: "Policy Gradients")
+        tap(app.buttons["lecture.read"].firstMatch)
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        shot("lecture-4-open-menu", settle: 1)
+        tap(app.buttons["subjects.studyLecture"].firstMatch)
+        shot("lecture-5-over-it", settle: 3)
+        tap(app.buttons["lecture.topic"].firstMatch)
+        tap(app.buttons["practice.exercise"].firstMatch)
+        shot("lecture-6-exercise", settle: 4)
+        XCTAssertTrue(app.buttons["exam.handIn"].firstMatch.waitForExistence(timeout: 15))
     }
 
     /// The way back can have the name of the page before.

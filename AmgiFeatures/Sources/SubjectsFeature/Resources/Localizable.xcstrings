@@ -441,6 +441,28 @@
         }
       }
     },
+    "%lld cards today" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld card today"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cards today"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld things are left over." : {
       "localizations" : {
         "en" : {
