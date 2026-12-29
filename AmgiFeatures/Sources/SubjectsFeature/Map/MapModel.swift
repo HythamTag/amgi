@@ -67,6 +67,8 @@ final class MapModel {
     var opened: UUID?
     /// It opens with a new line of words, ready to type in.
     @ObservationIgnored var opensForWords = false
+    /// The line that crosses something out right now.
+    @ObservationIgnored var scribble: PKStroke.Mark?
     /// All others are pale.
     private(set) var focus: UUID?
     /// The boxes with the words that someone looks for.
@@ -277,12 +279,19 @@ final class MapModel {
     private var history: UndoManager? { model.flatMap { $0.history?($0.key(of: 0)) } }
 
     private func allowUndo(to old: State) {
+        allowUndo(to: old, without: scribble)
+        if scribble != nil, let model { model.skipScribble(on: model.key(of: 0)) }
+    }
+
+    private func allowUndo(to old: State, without scribble: PKStroke.Mark?) {
+        var old = old
+        old.ink = old.ink.without(scribble)
         history?.registerUndo(withTarget: self) { map in
             MainActor.assumeIsolated {
                 map.dropNaming()
                 guard let now = map.state else { return }
                 map.set(old)
-                map.allowUndo(to: now)
+                map.allowUndo(to: now, without: scribble)
             }
         }
     }

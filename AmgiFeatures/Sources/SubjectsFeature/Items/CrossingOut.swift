@@ -55,9 +55,18 @@ extension DocumentModel {
         let old = items(on: page), new = gone.isEmpty ? old.compactMap { left(of: $0, scribble) } : old
         guard !gone.isEmpty || new != old else { return false }
         let all = gone + [line], marks = Set(all.map(\.mark))
-        set(PKDrawing(strokes: drawing(for: key).strokes.filter { !marks.contains($0.mark) }), items: new, on: key)
+        set(PKDrawing(strokes: drawing(for: key).strokes.filter { !marks.contains($0.mark) }), items: new, on: key, without: line.mark)
+        skipScribble(on: key)
         melt?(key, PKDrawing(strokes: all))
         return true
+    }
+
+    /// "Undo" after a scribble takes back the scribble too.
+    func skipScribble(on key: InkKey) {
+        (history?(key) as? PenHistory)?.skipScribble { [weak self] in
+            let index = self?.index
+            return { self?.index == index }
+        }
     }
 
     /// Where the typed words and formulas are that would go.

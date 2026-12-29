@@ -383,16 +383,19 @@ extension DocumentModel {
     /// Ink and items change together, and one “Undo” takes back both.
     /// - Parameter before: what "Undo" brings back, when that is not the ink
     ///   as it is now.
+    /// - Parameter scribble: the line that asked for it. It does not come back.
     /// - Parameter isStep: `false` when there is nothing to take back.
-    func set(_ ink: PKDrawing, items new: [PageItem], on key: InkKey, before: PKDrawing? = nil, isStep: Bool = true) {
+    func set(
+        _ ink: PKDrawing, items new: [PageItem], on key: InkKey, before: PKDrawing? = nil, without scribble: PKStroke.Mark? = nil, isStep: Bool = true
+    ) {
         guard let page = (0..<pageCount).first(where: { self.key(of: $0) == key }) else { return }
-        let oldInk = before ?? drawing(for: key), oldItems = items(on: page)
+        let oldInk = (before ?? drawing(for: key)).without(scribble), oldItems = items(on: page)
         put(new, on: page)
         record(ink, for: key)
         showInk?(key, ink)
         if isStep {
             history?(key)?.registerUndo(withTarget: self) { model in
-                MainActor.assumeIsolated { model.set(oldInk, items: oldItems, on: key) }
+                MainActor.assumeIsolated { model.set(oldInk, items: oldItems, on: key, without: scribble) }
             }
         }
         liveType?.itemsChanged()

@@ -484,6 +484,8 @@ final class MapPenModel {
         // A large letter in the middle of a word is no scribble.
         if !scribble.isStrong, isNext(line.rect, at: line.mark.time) { return false }
         let all = gone + [line.stroke], left = Self.without(Set(all.map(Mark.init))), plan = map.plan
+        map.scribble = line.stroke.mark
+        defer { map.scribble = nil }
         switch loss(by: scribble, gone.map(\.renderBounds), on: map) {
         case .boxes(let ids): map.takeOff(ids, ink: left)
         case .ink: map.turn(all, left: left) { _ in }

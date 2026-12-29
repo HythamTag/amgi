@@ -151,6 +151,46 @@ struct RubberTests {
         #expect(paper.words.isEmpty)
     }
 
+    /// The paper has the scribble as a step of its own. One "Undo" takes both.
+    @Test func undoAfterAScribbleTakesTheScribbleToo() {
+        let history = PenHistory(), paper = WordPaper(history)
+        history.groupsByEvent = false
+        paper.set(["word"])
+        paper.set(["word", "more"])
+        // The scribble: nobody sees any more that it can be taken back.
+        history.beginUndoGrouping()
+        history.registerUndo(withTarget: paper) { _ in }
+        history.endUndoGrouping()
+        history.beginUndoGrouping()
+        paper.keep()
+        paper.words = ["more"]
+        history.skipScribble { { true } }
+        history.endUndoGrouping()
+        history.undo()
+        #expect(paper.words == ["word", "more"])
+        history.undo()
+        #expect(paper.words == ["word"], "The next one is not lost on something that is gone")
+    }
+
+    /// A step that does change something is not skipped.
+    @Test func undoAfterAScribbleTakesNothingElse() {
+        let history = PenHistory(), paper = WordPaper(history)
+        history.groupsByEvent = false
+        paper.set(["word"])
+        history.beginUndoGrouping()
+        paper.keep()
+        paper.words = []
+        history.skipScribble {
+            let words = paper.words
+            return { paper.words == words }
+        }
+        history.endUndoGrouping()
+        history.undo()
+        #expect(paper.words == ["word"])
+        history.undo()
+        #expect(paper.words.isEmpty)
+    }
+
     // MARK: Questions
 
     @Test func noneOfTheseGivesTheInkBack() {

@@ -37,6 +37,7 @@ package final class PaperCanvasView: PKCanvasView, TakesPenWishes {
 
     override package init(frame: CGRect) {
         super.init(frame: frame)
+        history.ink = { [weak self] in self?.drawing.strokes.map(\.mark) ?? [] }
         inputAssistantItem.leadingBarButtonGroups = []
         inputAssistantItem.trailingBarButtonGroups = []
         backgroundColor = .clear

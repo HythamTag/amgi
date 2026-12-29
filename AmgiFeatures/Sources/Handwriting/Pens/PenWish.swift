@@ -265,7 +265,8 @@ final class PenWishes {
                 drop()
                 guard let wish = wish(of: stroke, among: canvas.drawing.strokes) else { return }
                 if (canvas as? any TakesPenWishes)?.onWish?(wish) != true, wish.gone.count > (wish.isCrossOut ? 1 : 0) {
-                    canvas.replace(with: PKDrawing(strokes: wish.applied(to: canvas.drawing.strokes)))
+                    canvas.replace(with: PKDrawing(strokes: wish.applied(to: canvas.drawing.strokes)), without: wish.isCrossOut ? stroke.mark : nil)
+                    if wish.isCrossOut { (canvas.undoManager as? PenHistory)?.skipScribble { { true } } }
                 }
                 return
             }
@@ -358,6 +359,13 @@ package extension Scribble {
     }
 }
 
+package extension PKDrawing {
+    func without(_ line: PKStroke.Mark?) -> PKDrawing {
+        guard let line, strokes.contains(where: { $0.mark == line }) else { return self }
+        return PKDrawing(strokes: strokes.filter { $0.mark != line })
+    }
+}
+
 extension PKCanvasView {
     /// How many lines are that new.
     fileprivate func inks(since: Date) -> Int { drawing.strokes.reversed().prefix { $0.path.creationDate >= since }.count }
@@ -378,10 +386,11 @@ extension PKCanvasView {
     }
 
     /// A change by the app that “Undo” takes back.
-    func replace(with new: PKDrawing) {
-        let old = drawing
+    /// - Parameter scribble: the line that asked for it. It does not come back.
+    func replace(with new: PKDrawing, without scribble: PKStroke.Mark? = nil) {
+        let old = drawing.without(scribble)
         undoManager?.registerUndo(withTarget: self) { canvas in
-            MainActor.assumeIsolated { canvas.replace(with: old) }
+            MainActor.assumeIsolated { canvas.replace(with: old, without: scribble) }
         }
         drawing = new
     }

@@ -38,6 +38,7 @@ final class InkCanvasView: PKCanvasView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        history.ink = { [weak self] in self?.drawing.strokes.map(\.mark) ?? [] }
         onWindowChange?()
     }
 
