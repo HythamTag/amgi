@@ -82,6 +82,7 @@ struct LongCardTests {
         } operation: {
             let page = CardEditorPage()
             page.show(names: ["Front", "Back"], values: html, css: ".card p { margin: 0 }")
+            #expect(page.waiting == ["Question", "Answer"], "an empty screen looks as if something was missing")
             let window = try show(UIHostingController(rootView: CardEditorWebView(page: page)))
             defer { window.isHidden = true }
             @MainActor func find(_ view: UIView) -> WKWebView? {
@@ -102,6 +103,10 @@ struct LongCardTests {
             while try await view.evaluateJavaScript("document.querySelectorAll('.amgi-content').length") as? Int != 2 {
                 try #require(ContinuousClock.now < deadline)
                 try await Task.sleep(for: .milliseconds(50))
+            }
+            while !page.waiting.isEmpty {
+                try #require(ContinuousClock.now < deadline)
+                try await Task.sleep(for: .milliseconds(20))
             }
             try await body(page, view) { script in
                 try await view.callAsyncJavaScript(script, arguments: [:], in: nil, contentWorld: .page)

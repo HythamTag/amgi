@@ -113,10 +113,10 @@ struct CardMakerSheet: View {
         } else {
             PaperBox(title: L("Question")) {
                 if model.hasPicture { piece }
-                TextField(model.hasPicture ? L("Add words to the question") : L("What should be asked?"), text: $model.questionText, axis: .vertical)
-                    .lineLimit(isWritten ? 1...3 : 1...12)
-                    .padding(AmgiSpacing.md)
-                    .accessibilityIdentifier("subjects.card.question")
+                TypedSide(
+                    hint: model.hasPicture ? L("Add words to the question") : L("What should be asked?"), text: $model.questionText,
+                    lines: isWritten ? 1...3 : 1...12, id: "subjects.card.question"
+                )
             } beside: {}
         }
     }
@@ -143,10 +143,7 @@ struct CardMakerSheet: View {
                 .frame(minHeight: 200, maxHeight: .infinity)
         case .typed:
             PaperBox(title: L("Answer")) {
-                TextField(L("Type the answer"), text: $model.answerText, axis: .vertical)
-                    .lineLimit(5...)
-                    .padding(AmgiSpacing.md)
-                    .accessibilityIdentifier("subjects.card.answer")
+                TypedSide(hint: L("Type the answer"), text: $model.answerText, lines: 5...40, id: "subjects.card.answer")
                 if let picture = model.answerPicture {
                     Image(uiImage: picture)
                         .resizable()

@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import CoreGraphics
 import Foundation
 
 /// One side of a new card: a picture, typed text, or both.
@@ -26,6 +27,19 @@ enum CardText {
             .replacingOccurrences(of: ">", with: "&gt;")
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\n", with: "<br>")
+    }
+
+    static func hasFormula(_ text: String) -> Bool {
+        text.firstRange(of: /\\\(.+?\\\)|(?s)\\\[.+?\\\]/) != nil
+    }
+
+    /// Enough for text that is drawn like a card. What is longer scrolls.
+    static func height(of text: String) -> CGFloat {
+        let lines = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n", omittingEmptySubsequences: false)
+        let rows = lines.reduce(0) { $0 + max(1, ($1.count + 74) / 75) }
+        // A formula on its own line is taller, and so is one with a fraction.
+        let tall = text.ranges(of: "\\[").count + text.ranges(of: "\\frac").count
+        return min(max(CGFloat(rows) * 27 + CGFloat(tall) * 30 + 44, 96), 340)
     }
 
     /// The picture comes first, then the text.

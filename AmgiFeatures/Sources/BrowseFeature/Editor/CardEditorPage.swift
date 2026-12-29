@@ -45,6 +45,9 @@ final class CardEditorPage: NSObject, WKScriptMessageHandler, WKNavigationDelega
     private(set) var formula: Formula?
     /// What is wrong with it.
     private(set) var formulaError: String?
+    /// The names of the fields until the page shows them. It takes a moment
+    /// to start, and an empty screen looks as if something was missing.
+    private(set) var waiting: [String] = []
 
     @ObservationIgnored var onInput: ((_ field: Int, _ html: String) -> Void)?
     @ObservationIgnored var onPicture: ((Data) -> Void)?
@@ -63,6 +66,7 @@ final class CardEditorPage: NSObject, WKScriptMessageHandler, WKNavigationDelega
     func show(names: [String], values: [String], css: String) {
         fields = zip(names, values).map { ["name": Self.title(of: $0), "html": $1] }
         self.css = css
+        if !isReady { waiting = names.map(Self.title) }
         formula = nil
         sendLook()
         sendFields()
@@ -173,7 +177,10 @@ final class CardEditorPage: NSObject, WKScriptMessageHandler, WKNavigationDelega
 
     private func sendFields() {
         guard isReady, !fields.isEmpty else { return }
-        run("amgiEditor.load({ list, hint })", ["list": fields, "hint": L("Empty")])
+        Task {
+            _ = await result("amgiEditor.load({ list, hint })", ["list": fields, "hint": L("Empty")])
+            waiting = []
+        }
     }
 
     private func run(_ script: String, _ arguments: [String: Any] = [:]) {

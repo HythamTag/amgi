@@ -33,6 +33,7 @@ struct CardEditor<Details: View, Tools: View>: View {
                 CardEditorWebView(page: page)
                     // The keyboard makes the page smaller, not the panel.
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .top) { WaitingFields(names: page.waiting) }
                 if let formula = page.formula {
                     FormulaPanel(page: page, formula: formula)
                         .transition(.move(edge: .bottom))
@@ -83,6 +84,30 @@ struct CardEditor<Details: View, Tools: View>: View {
                 pictureError = error.localizedDescription
             }
         }
+    }
+}
+
+/// The fields as they look before anybody writes in them. They stand where the
+/// page puts them a moment later.
+private struct WaitingFields: View {
+    let names: [String]
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ForEach(names.indices, id: \.self) { number in
+                Text(verbatim: names[number])
+                    .amgiFont(.captionBold)
+                    .foregroundStyle(palette.textSecondary)
+                    .padding(EdgeInsets(top: 14, leading: 18, bottom: 0, trailing: 18))
+                    .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+                    .background(palette.surface, in: .rect(cornerRadius: AmgiRadius.control))
+            }
+        }
+        .padding(16)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
