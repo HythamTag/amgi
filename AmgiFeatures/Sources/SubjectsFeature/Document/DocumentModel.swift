@@ -582,7 +582,8 @@ final class DocumentModel: Identifiable {
 
     /// The circled answer goes on its card, which comes up again.
     private func answer(with piece: Piece) {
-        let maker = loopers.lazy.compactMap { $0.takeCard() }.first
+        // Not lazy: that asks twice, and a card is taken only once.
+        let maker = loopers.compactMap { $0.takeCard() }.first
         stopLooping()
         guard let maker else { return }
         Task {

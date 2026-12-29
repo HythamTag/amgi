@@ -71,8 +71,11 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
         for grip in grips.values { grip.colour(accent, isHeld: false) }
     }
 
-    /// - Parameter places: the middle of each handle, on the screen.
-    func show(_ places: [PaperEdge: CGPoint], accent: UIColor) {
+    /// - Parameters:
+    ///   - places: the middle of each handle, on the screen.
+    ///   - fingersDraw: then a finger on a handle would draw a line below it too,
+    ///     so the handle keeps the paper out of it.
+    func show(_ places: [PaperEdge: CGPoint], accent: UIColor, fingersDraw: Bool = false) {
         guard held == nil, let screen else { return }
         for (edge, grip) in grips where places[edge] == nil {
             grip.removeFromSuperview()
@@ -81,6 +84,7 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
         for (edge, place) in places {
             let grip = grips[edge] ?? newGrip(edge, on: screen, accent: accent)
             if grip.center != place { grip.center = place }
+            grip.isUserInteractionEnabled = fingersDraw
         }
     }
 
@@ -166,7 +170,7 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
 /// Goes before everything that lies below a handle.
 final class EdgePull: UIPanGestureRecognizer {}
 
-/// Only a picture: the finger is found by `PaperGrips`.
+/// A picture: the finger is found by `PaperGrips`.
 private final class GripView: UIView {
     var wasMoving = false
     private let bar = UIView()

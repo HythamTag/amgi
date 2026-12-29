@@ -235,7 +235,7 @@ struct HandsTests {
         #expect((middle.midX - map.map.center.x).magnitude < 1)
         #expect(moved.minY > below.minY + 20 && (moved.minX - below.minX).magnitude < 1)
         let ink = try #require(map.ink.first), old = try #require(line.first)
-        #expect((ink.renderBounds.minY - old.renderBounds.minY - (moved.minY - below.minY)).magnitude < 1.5)
+        #expect((ink.renderBounds.minY - old.renderBounds.minY - (moved.minY - below.minY)).magnitude < 1.5, "\(old.renderBounds) \(ink.renderBounds), before \(ids.map { before[$0] ?? .null }), after \(ids.map { after[$0] ?? .null })")
         undo.undo()
         #expect(map.plan.rects[ids[2]] == below)
         model.history = nil

@@ -471,7 +471,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             let page = layout.pages[number]
             places[.below(number)] = CGPoint(x: page.midX * now - offset.x, y: page.maxY * now - offset.y)
         }
-        grips.show(places, accent: tintColor)
+        grips.show(places, accent: tintColor, fingersDraw: content.allowsFinger)
     }
 
     /// The height of a page whose lower end lies there on the screen.
