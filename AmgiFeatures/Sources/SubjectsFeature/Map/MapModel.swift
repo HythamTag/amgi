@@ -21,13 +21,6 @@ final class MapModel {
         var isNew: Bool
     }
 
-    /// Dropped on another box: that can mean three things.
-    struct Question: Identifiable, Equatable {
-        let id = UUID()
-        var boxes: Set<UUID>
-        var target: UUID
-    }
-
     /// What “Undo” brings back.
     private struct State {
         var map: MindMap
@@ -57,13 +50,12 @@ final class MapModel {
     var picksBoxes = false
     /// Something is asked or tested. Then the bar for it takes the place of the
     /// pens: there is never more than one.
-    var hasBar: Bool { test != nil || question != nil }
+    var hasBar: Bool { test != nil }
     /// Every tap adds a box to the chosen ones, or takes it away.
     var isChoosing = false
     /// The next tap on a box draws a line to it from here.
     var connecting: UUID?
     private(set) var naming: Naming?
-    var question: Question?
     /// What was just done, with the way back.
     var note: String?
     /// The line whose words are being changed.
@@ -376,7 +368,7 @@ final class MapModel {
         offering?.cancel()
         offering = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled, let self, naming == nil, connecting == nil, question == nil else { return }
+            guard !Task.isCancelled, let self, naming == nil, connecting == nil else { return }
             onMenu?()
         }
     }
@@ -443,7 +435,6 @@ final class MapModel {
         endNaming()
         isChoosing = false
         connecting = nil
-        question = nil
         chosen = []
     }
 
@@ -545,13 +536,22 @@ final class MapModel {
     /// - Parameter move: how far, for a map that someone arranges by hand.
     func drop(_ ids: Set<UUID>, _ drop: MapDrop?, by move: CGSize) {
         note = nil
-        if case .onto(let target)? = drop {
-            question = Question(boxes: ids, target: target)
-        } else if !map.isTidy {
+        if case .onto(let target)? = drop, put(ids, under: target) || map.isTidy { return }
+        if !map.isTidy {
             change { $0.shift(ids, by: move) }
         } else if let drop {
             change { $0.drop(ids, drop) }
         }
+    }
+
+    /// It says so, with the way back: nobody is asked first.
+    private func put(_ ids: Set<UUID>, under target: UUID) -> Bool {
+        let moved = map.tops(of: ids)
+        guard map.canMove(ids, under: target), moved.contains(where: { $0.parent != target || $0.isLoose == true }) else { return false }
+        change { $0.move(ids, under: target) }
+        let name = map[target]?.shownName ?? ""
+        note = if moved.count == 1, let one = moved.first { L("“\(one.shownName)” is under “\(name)” now") } else { L("\(moved.count) boxes are under “\(name)” now") }
+        return true
     }
 
     /// Two fingers, or the corner of a box. In a box that is no larger than its
@@ -599,27 +599,6 @@ final class MapModel {
             if number < ink.count { load.ink.insert(number) } else { load.items.insert(state.items[number - ink.count].id) }
         }
         return load
-    }
-
-    func canAnswer(_ question: Question, _ answer: MapDropAnswer) -> Bool {
-        switch answer {
-        case .under: map.canMove(question.boxes, under: question.target)
-        // What it is dropped on takes it in, so it can also be below it.
-        case .into: !question.boxes.contains(map.middle.id)
-        case .line: map.tops(of: question.boxes).count == 1
-        }
-    }
-
-    func answer(_ question: Question, _ answer: MapDropAnswer) {
-        self.question = nil
-        switch answer {
-        case .under: change { $0.move(question.boxes, under: question.target) }
-        case .into:
-            let boxes = map.tops(of: question.boxes).map(\.id)
-            change { map in boxes.forEach { map.join($0, into: question.target) } }
-            chosen = [question.target]
-        case .line: if let first = map.tops(of: question.boxes).first { connect(first.id, question.target) }
-        }
     }
 
     func connect(_ from: UUID, _ to: UUID) {
@@ -681,7 +660,6 @@ final class MapModel {
         let last = one?.id
         isChoosing = false
         connecting = nil
-        question = nil
         style = new
         if new == .map, let last { show([last]) } else { chosen = [] }
     }
@@ -853,12 +831,6 @@ final class MapModel {
         test = new
         draw(map)
     }
-}
-
-enum MapDropAnswer: CaseIterable, Identifiable {
-    case under, into, line
-
-    var id: Self { self }
 }
 
 // MARK: Moving things

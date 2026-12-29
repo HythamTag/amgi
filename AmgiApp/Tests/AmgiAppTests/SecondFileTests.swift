@@ -178,12 +178,12 @@ final class SecondFileTests {
         try model.openSecond(file)
         let second = try #require(model.second), map = try #require(second.map)
         #expect(model.showsPens)
-        // The menu of a box is beside it, a question needs the lower edge.
+        // The menu of a box is beside it, a test needs the lower edge.
         map.choose(map.map.middle.id)
         #expect(!second.hasMapBar && model.showsPens)
-        map.question = .init(boxes: [], target: map.map.middle.id)
+        map.setTest(MapTest(of: map.map))
         #expect(second.hasMapBar && !model.showsPens)
-        map.stopChoosing()
+        map.setTest(nil)
         #expect(model.showsPens)
     }
 
