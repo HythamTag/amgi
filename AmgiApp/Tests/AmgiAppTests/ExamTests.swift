@@ -77,6 +77,18 @@ struct ExamTests {
         #expect(mixed.solution(for: file("Sheet 3", in: "Exercises"))?.folder == "Exercises/Solutions")
     }
 
+    /// A sheet has the name of its lecture in every folder, so the list says
+    /// the folder.
+    @Test func theSheetsAreListedAsTheyLieInTheFolder() {
+        var loaded = PracticeModel.Loaded()
+        loaded.sheets = [file("01 - Bandits", in: "Worksheets"), file("02 - Models", in: "Questions"), file("01 - Bandits", in: "Questions"), file("Exam")]
+        #expect(loaded.groups("").map(\.folder) == ["", "Questions", "Worksheets"])
+        #expect(loaded.groups("").map(\.sheets.count) == [1, 2, 1])
+        let found = loaded.groups("bandits")
+        #expect(found.map(\.folder) == ["Questions", "Worksheets"] && found.allSatisfy { $0.sheets.count == 1 })
+        #expect(loaded.groups("nothing").isEmpty)
+    }
+
     // MARK: Time
 
     @Test func theClockStandsStillInABreak() {

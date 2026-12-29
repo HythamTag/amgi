@@ -11,9 +11,8 @@ import SwiftUI
 import Theme
 import UI
 
-/// Everything to practise with in one folder: an exam from the cards, maps,
-/// covers and derivations to know by heart, the exams and worksheets among the
-/// files, and how good it was so far.
+/// Practising in one folder: what is not finished, the three ways to practise,
+/// and how good it was so far.
 struct PracticeView: View {
     let store: FolderStore
     let subject: Subject
@@ -28,47 +27,39 @@ struct PracticeView: View {
     let onStudy: ([Int64]) -> Void
     let onTest: (SelfTest) -> Void
 
-    private var documents: [SubjectFile] { files.filter { $0.kind == nil } }
-
-    /// Reading the tries of hundreds of sheets takes a moment.
-    private struct Loaded: Sendable {
-        var sheets: [SubjectFile] = []
-        var solved: Set<SubjectFile.ID> = []
-        var bySheet: [SubjectFile.ID: [KeptTry]] = [:]
-        var fromCards: [KeptTry] = []
-        var tests: [SelfTest] = []
-
-        var all: [KeptTry] { (bySheet.values.flatMap(\.self) + fromCards).sorted { $0.exam.started > $1.exam.started } }
-    }
-
     private struct Key: Equatable {
         let files: [SubjectFile.ID]
         let changes: Int
     }
 
-    @State private var loaded: Loaded?
-    @State private var search = ""
-    @State private var showsAllTests = false
+    private enum Page: Hashable { case sheets, memory }
+
+    @State private var model = PracticeModel()
+    @State private var page: Page?
+    @State private var showsAllExams = false
     @State private var deleting: KeptTry?
+    @State private var isWide = false
     @Environment(\.palette) private var palette
 
     var body: some View {
         List {
-            if let loaded {
-                newExam
+            if let loaded = model.loaded {
                 let open = loaded.all.filter { $0.exam.handedIn == nil }
                 if !open.isEmpty { unfinished(open) }
-                tests(loaded.tests)
-                let checked = loaded.all.filter(\.exam.isChecked)
-                if checked.count > 1 { results(checked) }
-                weak(loaded)
-                if !loaded.fromCards.isEmpty { cardExams(loaded.fromCards.filter { $0.exam.handedIn != nil }) }
-                sheets(loaded)
+                ways(loaded)
+                soFar(loaded)
             }
         }
         .groupedPage(isLeading: true)
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 700 } action: { isWide = $0 }
         .navigationTitle(subject.name)
-        .task(id: Key(files: files.map(\.id), changes: changes)) { await load() }
+        .navigationDestination(item: $page) { page in
+            switch page {
+            case .sheets: PracticeSheets(model: model, onStart: onStart).sideMenuButton()
+            case .memory: PracticeMemory(model: model, onTest: onTest).sideMenuButton()
+            }
+        }
+        .task(id: Key(files: files.map(\.id), changes: changes)) { await model.load(files, of: subject, in: store.files) }
         .confirmationDialog(
             L("Delete this exam?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
             titleVisibility: .visible, presenting: deleting
@@ -79,179 +70,106 @@ struct PracticeView: View {
         }
     }
 
-    // MARK: Sections
-
-    private var newExam: some View {
-        Section {
-            VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-                VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
-                    Text("Practice Exam", bundle: .module)
-                        .amgiFont(.sectionHeading)
-                        .foregroundStyle(palette.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(deck == nil ? L("Give this folder some cards, and the app makes exams from them.")
-                        : L("Like the real one: a clock, points, and no help. The questions come from your cards."))
-                        .foregroundStyle(palette.textSecondary)
-                }
-                if deck != nil {
-                    Button(action: onNew) {
-                        // A list paints the symbol of a label in the colour
-                        // of the button, and it is gone.
-                        HStack(spacing: AmgiSpacing.sm) {
-                            Image(systemName: "play.fill")
-                            Text("Make an Exam…", bundle: .module)
-                        }
-                    }
-                        .buttonStyle(.amgiProminent)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.large)
-                        .accessibilityIdentifier("practice.new")
-                }
-            }
-            .amgiFont(.body)
-            .padding(.vertical, AmgiSpacing.sm)
-        }
-        .groupedRows()
-    }
+    // MARK: Go on
 
     private func unfinished(_ tries: [KeptTry]) -> some View {
         Section {
             ForEach(tries) { row($0) }
         } header: {
-            Text("Not Finished", bundle: .module)
+            Text("Go On", bundle: .module)
         }
         .groupedRows()
     }
 
-    /// Everything that hides an answer, wherever in the folder it is.
-    @ViewBuilder
-    private func tests(_ all: [SelfTest]) -> some View {
-        let most = 6
-        Section {
-            ForEach(showsAllTests ? all : Array(all.prefix(most))) { test in
-                Button { onTest(test) } label: { testRow(test) }
-                    .accessibilityIdentifier("practice.test")
+    // MARK: Practise now
+
+    private func ways(_ loaded: PracticeModel.Loaded) -> some View {
+        let layout = isWide
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: AmgiSpacing.md))
+            : AnyLayout(VStackLayout(spacing: AmgiSpacing.md))
+        return Section {
+            layout {
+                PracticeTile(
+                    title: L("Exam From My Cards"), symbol: "timer",
+                    text: deck == nil ? L("Give this folder some cards, and the app makes exams from them.") : L("With a clock and points, like the real one."),
+                    action: deck == nil ? nil : onNew
+                )
+                .accessibilityIdentifier("practice.new")
+                PracticeTile(
+                    title: L("Questions and Old Exams"), symbol: "doc.text",
+                    text: loaded.sheets.isEmpty ? L("Files with “exam”, “questions” or “worksheet” in their name come here by themselves.") : sheetsText(loaded),
+                    action: loaded.sheets.isEmpty ? nil : { page = .sheets }
+                )
+                .accessibilityIdentifier("practice.sheets")
+                PracticeTile(
+                    title: L("From Memory"), symbol: "brain",
+                    text: loaded.tests.isEmpty ? L("Maps come here by themselves, and so do places you cover on a slide and derivations you write beside it.")
+                        : memoryText(loaded.tests),
+                    action: loaded.tests.isEmpty ? nil : { page = .memory }
+                )
+                .accessibilityIdentifier("practice.memory")
             }
-            if all.count > most, !showsAllTests {
-                Button(L("Show All \(all.count)")) { showsAllTests = true }
-            }
+            .fixedSize(horizontal: false, vertical: true)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         } header: {
-            Text("Test Myself", bundle: .module)
-        } footer: {
-            if all.isEmpty {
-                Text("Maps come here by themselves, and so do places you cover on a slide and derivations you write beside it.", bundle: .module)
-            }
+            Text("Practise Now", bundle: .module)
         }
-        .groupedRows()
     }
 
-    private func testRow(_ test: SelfTest) -> some View {
-        HStack(spacing: AmgiSpacing.md) {
-            Image(systemName: test.symbol)
-                .foregroundStyle(palette.accent)
-                .frame(width: 30)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(test.title).amgiFont(.body).foregroundStyle(palette.textPrimary)
-                Text(test.detail).amgiFont(.caption).foregroundStyle(palette.textSecondary)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "play.fill").foregroundStyle(palette.accent).accessibilityHidden(true)
-        }
-        .frame(minHeight: 44)
-        .contentShape(.rect)
+    private func sheetsText(_ loaded: PracticeModel.Loaded) -> String {
+        let all = L("\(loaded.sheets.count) sheets"), solved = loaded.solved.count
+        return solved == 0 ? all + "." : all + ". " + (solved == loaded.sheets.count ? L("All have their answers.") : L("\(solved) have their answers."))
     }
 
-    private func results(_ checked: [KeptTry]) -> some View {
-        Section {
-            ResultChart(tries: checked.prefix(12).reversed().map(\.exam))
-        } header: {
-            Text("My Results", bundle: .module)
-        } footer: {
-            Text("Of 100. Each bar is one exam or sheet, the newest on the right.", bundle: .module)
+    private func memoryText(_ tests: [SelfTest]) -> String {
+        var maps = 0, covers = 0, derivations = 0
+        for test in tests {
+            switch test.kind {
+            case .map: maps += 1
+            case .covers: covers += 1
+            case .derivation, .boxDerivation: derivations += 1
+            }
         }
-        .groupedRows()
+        let parts = [
+            maps > 0 ? L("\(maps) maps") : nil, covers > 0 ? L("\(covers) files with covers") : nil,
+            derivations > 0 ? L("\(derivations) derivations") : nil,
+        ]
+        return parts.compactMap(\.self).joined(separator: ", ") + "."
     }
+
+    // MARK: How it is going
 
     @ViewBuilder
-    private func weak(_ loaded: Loaded) -> some View {
-        let exams = loaded.fromCards.map(\.exam), missed = ExamTry.missedNotes(exams)
-        let topics = ExamTry.topics(exams).filter { $0.share < 0.7 }.prefix(4)
-        if !topics.isEmpty || !missed.isEmpty {
+    private func soFar(_ loaded: PracticeModel.Loaded) -> some View {
+        let checked = loaded.all.filter(\.exam.isChecked), exams = loaded.fromCards.map(\.exam)
+        let missed = ExamTry.missedNotes(exams), topics = ExamTry.topics(exams).filter { $0.share < 0.7 }.prefix(4)
+        if checked.count > 1 || !topics.isEmpty || !missed.isEmpty {
             Section {
+                if checked.count > 1 { ResultChart(tries: checked.prefix(12).reversed().map(\.exam)) }
                 ForEach(Array(topics)) { TopicBar(topic: $0).padding(.vertical, AmgiSpacing.xs) }
                 if !missed.isEmpty {
                     Button(L("Study the \(L("\(missed.count) missed questions"))"), systemImage: "bolt") { onStudy(missed) }
                         .accessibilityIdentifier("practice.missed")
                 }
             } header: {
-                Text("Still Costs Points", bundle: .module)
+                Text("How It Is Going", bundle: .module)
+            } footer: {
+                if !topics.isEmpty { Text("These topics still cost you the most points.", bundle: .module) }
             }
             .groupedRows()
         }
-    }
-
-    @ViewBuilder
-    private func cardExams(_ tries: [KeptTry]) -> some View {
-        if !tries.isEmpty {
+        let done = loaded.fromCards.filter { $0.exam.handedIn != nil }
+        if !done.isEmpty {
             Section {
-                ForEach(tries) { row($0) }
+                ForEach(showsAllExams ? done : Array(done.prefix(4))) { row($0) }
+                if done.count > 4, !showsAllExams { Button(L("Show All \(done.count)")) { showsAllExams = true } }
             } header: {
-                Text("Exams From My Cards", bundle: .module)
+                Text("Exams I Took", bundle: .module)
             }
             .groupedRows()
         }
-    }
-
-    @ViewBuilder
-    private func sheets(_ loaded: Loaded) -> some View {
-        let found = search.isEmpty ? loaded.sheets : loaded.sheets.filter { $0.name.localizedStandardContains(search) }
-        Section {
-            if loaded.sheets.count > 12 {
-                TextField(L("Find a sheet"), text: $search)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-            }
-            ForEach(found) { file in
-                Button { onStart(file) } label: { sheetRow(file, loaded) }
-                    .accessibilityIdentifier("practice.sheet")
-            }
-        } header: {
-            Text("Exams and Worksheets", bundle: .module)
-        } footer: {
-            Text(loaded.sheets.isEmpty ? L("Files with “exam”, “worksheet” or “exercise” in their name come here by themselves.")
-                : L("Every try gets a clean copy, so you can solve the same sheet again. Your earlier answers are kept."))
-        }
-        .groupedRows()
-    }
-
-    private func sheetRow(_ file: SubjectFile, _ loaded: Loaded) -> some View {
-        let tries = loaded.bySheet[file.id] ?? []
-        return HStack(spacing: AmgiSpacing.md) {
-            Image(systemName: tries.isEmpty ? "doc.text" : "doc.text.fill")
-                .foregroundStyle(palette.accent)
-                .frame(width: 30)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(file.name).amgiFont(.body).foregroundStyle(palette.textPrimary)
-                Text(state(of: tries, hasSolution: loaded.solved.contains(file.id)))
-                    .amgiFont(.caption, .monospacedDigits)
-                    .foregroundStyle(palette.textSecondary)
-            }
-            Spacer(minLength: 0)
-            if let percent = tries.lazy.compactMap(\.exam.percent).first {
-                Text(verbatim: "\(percent) %")
-                    .amgiFont(.bodyEmphasis, .monospacedDigits)
-                    .foregroundStyle(percent < 50 ? palette.warning : palette.positive)
-            }
-        }
-        .frame(minHeight: 44)
-        .contentShape(.rect)
-    }
-
-    private func state(of tries: [KeptTry], hasSolution: Bool) -> String {
-        guard let last = tries.first?.exam else { return hasSolution ? L("Not tried yet, with a solution") : L("Not tried yet") }
-        return tries.count == 1 ? ExamText.result(last) : "\(L("\(tries.count) tries")), \(ExamText.result(last))"
     }
 
     private func row(_ kept: KeptTry) -> some View {
@@ -263,38 +181,50 @@ struct PracticeView: View {
             .accessibilityIdentifier("practice.try")
     }
 
-    // MARK: Loading
-
-    private func load() async {
-        let store = store.files, subject = subject, all = files, documents = documents
-        let found = try? await backendOffload {
-            var loaded = Loaded()
-            let known = ExamSheets(documents)
-            loaded.sheets = known.sheets
-            loaded.solved = Set(known.sheets.filter { known.solution(for: $0) != nil }.map(\.id))
-            // Any document can have been solved, whatever its name is.
-            for file in documents {
-                let tries = store.tries(of: file, in: subject)
-                guard !tries.isEmpty else { continue }
-                loaded.bySheet[file.id] = tries
-                if !known.sheets.contains(file) { loaded.sheets.append(file) }
-            }
-            loaded.fromCards = store.cardExams(in: subject)
-            loaded.tests = all.flatMap { file in
-                let writing = store.writing(on: file, of: subject)
-                return SelfTest.all(in: file, writing.loadIndex()) { writing.ink(.derivation($0)) != nil }
-            }
-            return loaded
-        }
-        if !Task.isCancelled { loaded = found ?? Loaded() }
-    }
-
     private func delete(_ kept: KeptTry) {
         do { try store.files.delete(kept) } catch { store.error = error.localizedDescription }
-        Task { await load() }
+        Task { await model.load(files, of: subject, in: store.files) }
     }
 }
 
+/// One way to practise. Without an action it says what is missing for it.
+private struct PracticeTile: View {
+    let title: String
+    let symbol: String
+    let text: String
+    let action: (() -> Void)?
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button { action?() } label: {
+            VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
+                Image(systemName: symbol)
+                    .amgiFont(.sectionHeading)
+                    .foregroundStyle(action == nil ? palette.textTertiary : palette.accent)
+                    .frame(minHeight: 32)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .amgiFont(.cardTitle)
+                    .foregroundStyle(action == nil ? palette.textSecondary : palette.textPrimary)
+                Text(text)
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                Spacer(minLength: 0)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(AmgiSpacing.lg)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.card))
+            .contentShape(.rect(cornerRadius: AmgiRadius.card))
+        }
+        .buttonStyle(.pressScale)
+        .disabled(action == nil)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Of 100. Each bar is one exam or sheet.
 private struct ResultChart: View {
     /// The oldest first.
     let tries: [ExamTry]
