@@ -207,6 +207,94 @@ struct HandsTests {
         #expect((after.width - room.width).magnitude < 1)
     }
 
+    /// By hand a box that becomes larger never lies over another one.
+    @Test func theOthersMakeWayForALargerBox() throws {
+        let model = open(try files.createMap("Value", in: subject) { _ in }), map = try #require(model.map), undo = UndoManager()
+        map.change { map in
+            for title in ["Bellman", "Return", "Policy"] { _ = map.add(MapBox(title: title), under: map.middle.id) }
+            _ = map.add(MapBox(title: "Discount"), under: map.boxes[2].id)
+        }
+        map.setTidy(false)
+        let ids = map.map.boxes.map(\.id), before = map.plan.rects, first = try #require(before[ids[1]]), below = try #require(before[ids[2]])
+        // What is written beside the box below goes with it.
+        let line = Capitals.lines("I", at: CGPoint(x: below.minX + 10, y: below.maxY + 14), height: 20).map { stroke($0) }
+        model.record(PKDrawing(strokes: line), for: model.key(of: 0))
+        undo.groupsByEvent = false
+        model.history = { _ in undo }
+        undo.beginUndoGrouping()
+        let room = CGSize(width: first.width + 40, height: first.height + 150)
+        map.resize(ids[1], to: CGRect(origin: first.origin, size: room), room: room)
+        undo.endUndoGrouping()
+
+        let after = map.plan.rects
+        for one in ids { for other in ids where other != one {
+            let a = try #require(after[one]), b = try #require(after[other])
+            #expect(!a.insetBy(dx: 2, dy: 2).intersects(b.insetBy(dx: 2, dy: 2)), "\(map.map[one]?.title ?? "") lies over \(map.map[other]?.title ?? "")")
+        } }
+        let middle = try #require(after[ids[0]]), moved = try #require(after[ids[2]])
+        #expect((middle.midX - map.map.center.x).magnitude < 1)
+        #expect(moved.minY > below.minY + 20 && (moved.minX - below.minX).magnitude < 1)
+        let ink = try #require(map.ink.first), old = try #require(line.first)
+        #expect((ink.renderBounds.minY - old.renderBounds.minY - (moved.minY - below.minY)).magnitude < 1.5)
+        undo.undo()
+        #expect(map.plan.rects[ids[2]] == below)
+        model.history = nil
+    }
+
+    /// Under the pen nothing moves. The others make way when it rests.
+    @Test func nothingMovesWhileSomeoneWrites() throws {
+        let model = open(try files.createMap("Value", in: subject) { _ in }), map = try #require(model.map)
+        map.change { map in for title in ["Bellman", "Return"] { _ = map.add(MapBox(title: title), under: map.middle.id) } }
+        map.setTidy(false)
+        let ids = map.map.boxes.map(\.id), first = try #require(map.plan.rects[ids[1]]), below = try #require(map.plan.rects[ids[2]])
+        map.grow(ids[1]) { $0.makeRoom(for: CGRect(x: first.minX, y: first.minY, width: first.width, height: first.height + 120), in: ids[1], first) }
+        #expect(map.isCrowded)
+        #expect(map.plan.rects[ids[2]] == below)
+        map.makeWay()
+        #expect(!map.isCrowded)
+        let moved = try #require(map.plan.rects[ids[2]]), large = try #require(map.plan.rects[ids[1]])
+        #expect(moved.minY >= large.maxY && moved.minX == below.minX)
+    }
+
+    /// A copy of a box has everything that is in it, below it and between it,
+    /// and files of its own.
+    @Test func aBranchCanBeDuplicatedAndPasted() throws {
+        let model = open(try files.createMap("Value", in: subject) { _ in }), map = try #require(model.map), derivation = UUID()
+        let picture = try model.folder.addItemFile(Data("picture".utf8), kind: "picture", type: "jpg")
+        try model.folder.save(PKDrawing(strokes: Capitals.lines("HI", at: CGPoint(x: 40, y: 40), height: 30).map { stroke($0) }).dataRepresentation(), for: .derivation(derivation))
+        map.change { map in
+            var box = MapBox(title: "Bellman")
+            box.parts = [MapPart(.picture(file: picture, source: nil), size: CGSize(width: 80, height: 60)), MapPart(.derivation(id: derivation, title: "Proof", source: nil))]
+            box.cards = [7]
+            let top = map.add(box, under: map.middle.id), one = map.add(MapBox(title: "Return"), under: top), two = map.add(MapBox(title: "Discount"), under: top)
+            _ = map.connect(one, two)
+            _ = map.add(MapBox(title: "Policy"), under: map.middle.id)
+        }
+        let first = try #require(map.map.boxes.first { $0.title == "Bellman" })
+        map.choose([first.id])
+        try map.duplicateChosen()
+
+        #expect(map.map.children(of: map.map.middle.id).map(\.title) == ["Bellman", "Bellman", "Policy"])
+        let copy = map.map.children(of: map.map.middle.id)[1]
+        #expect(copy.id != first.id && copy.cards.isEmpty && copy.colourName == map.map[first.id]?.colourName)
+        #expect(map.map.children(of: copy.id).map(\.title) == ["Return", "Discount"])
+        #expect(map.map.lines.count == 2)
+        #expect(map.chosen == [copy.id])
+        // Another picture file, and another paper for the derivation.
+        #expect(Set(copy.files).isDisjoint(with: first.files) && copy.files.count == first.files.count)
+        for file in copy.files { #expect(FileManager.default.fileExists(atPath: model.folder.url.appending(path: file).path)) }
+
+        // On another map it is a branch of the middle, or of the chosen box.
+        let other = open(try files.createMap("Other", in: subject) { _ in }), target = try #require(other.map)
+        var packed = MapCopy([first.id], of: map.map)
+        try packed.pack(from: model.folder)
+        #expect(packed.isWhole)
+        #expect(packed.words == "Bellman\n\tProof\n\tReturn\n\tDiscount")
+        try target.paste(try JSONDecoder().decode(MapCopy.self, from: JSONEncoder().encode(packed)))
+        #expect(target.map.rows(all: true).map(\.box.title) == ["Other", "Bellman", "Return", "Discount"])
+        for file in target.map.boxes.flatMap(\.files) { #expect(FileManager.default.fileExists(atPath: other.folder.url.appending(path: file).path)) }
+    }
+
     @Test func inkOnANoteBecomesNoBox() async throws {
         let model = open(try files.createMap("Value", in: subject) { _ in }), map = try #require(model.map), key = model.key(of: 0)
         map.pen.scale = 1

@@ -103,6 +103,10 @@ struct MapMenu {
         if let area = map.chosenArea {
             elements.append(button(PieceMenu.Choice.ask.title, PieceMenu.Choice.ask.symbol) { model.wish = .piece(.ask, Piece(page: 0, rect: area)) })
         }
+        if map.canCopy {
+            elements.append(button(PieceMenu.Choice.copy.title, PieceMenu.Choice.copy.symbol) { map.wish = .copy })
+            elements.append(button(L("Duplicate"), "plus.square.on.square") { map.wish = .duplicate })
+        }
         if !map.isChoosing { elements.append(button(L("Choose More Boxes"), "checkmark.circle") { map.isChoosing = true }) }
         return elements
     }

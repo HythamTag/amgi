@@ -242,7 +242,14 @@ struct MapChrome: ViewModifier {
         case .enter(let id): map.enter(id)
         case .fill(let id): map.fills = id
         case .derivation(let id): map.openDerivation(id, on: model)
+        case .copy: perform { try map.copyChosen() }
+        case .duplicate: perform { try map.duplicateChosen() }
+        case .paste: perform { _ = try model.paste() }
         }
+    }
+
+    private func perform(_ action: () throws -> Void) {
+        do { try action() } catch { self.error = error.localizedDescription }
     }
 }
 

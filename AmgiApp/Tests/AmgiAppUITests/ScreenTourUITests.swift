@@ -142,6 +142,12 @@ final class ScreenTourUITests: TourCase {
     }
 
     /// A card and its editor.
+    /// A new formula opens with the paper for the pen.
+    private func typesFormula() -> XCUIElement {
+        tap(app.segmentedControls["formula.way"].buttons["Keys"].firstMatch)
+        return app.textFields["formula.tex"].firstMatch
+    }
+
     private func editor() {
         shot("editor-1-card", settle: 2)
         tap(app.buttons["card.edit"].firstMatch)
@@ -149,7 +155,7 @@ final class ScreenTourUITests: TourCase {
         shot("editor-2-edit", settle: 3)
         app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1)).tap()
         tap(app.buttons["editor.formula"].firstMatch)
-        let tex = app.textFields["formula.tex"].firstMatch
+        let tex = typesFormula()
         XCTAssertTrue(tex.waitForExistence(timeout: 10))
         tex.typeText("x^2")
         shot("editor-3-formula", settle: 2)
@@ -451,7 +457,7 @@ final class ScreenTourUITests: TourCase {
 
         tap(app.buttons["notebook.add"].firstMatch)
         tap(app.buttons["subjects.add.formula"].firstMatch)
-        let tex = app.textFields["formula.tex"].firstMatch
+        let tex = typesFormula()
         XCTAssertTrue(tex.waitForExistence(timeout: 10))
         tex.typeText("\\nabla_\\theta J(\\theta) = E[G_t \\nabla_\\theta \\log \\pi_\\theta(a|s)]")
         shot("items-4-formula", settle: 3)
@@ -529,6 +535,15 @@ final class ScreenTourUITests: TourCase {
         tap(menuItem("Shape"))
         shot("map-2-shapes", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
+        // A second one like it, and back again with two fingers.
+        touch(box: "Baseline")
+        tap(menuItem("More"))
+        shot("map-2-more", settle: 1)
+        tap(menuItem("Duplicate"))
+        shot("map-2-duplicate", settle: 2)
+        app.scrollViews["subjects.document"].firstMatch.tap(withNumberOfTaps: 1, numberOfTouches: 2)
+        shot("map-2-undone", settle: 2)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
         tap(app.buttons["pens.more"].firstMatch)
         shot("map-2-pens-menu", settle: 1)
@@ -1372,7 +1387,7 @@ final class ScreenTourUITests: TourCase {
         shot("box-1-sheet", settle: 1)
         tap(app.buttons["map.box.formula"].firstMatch)
         shot("box-2-formula", settle: 2)
-        let tex = app.textFields["formula.tex"].firstMatch
+        let tex = typesFormula()
         XCTAssertTrue(tex.waitForExistence(timeout: 10))
         tex.tap()
         tex.typeText("V_n = V_{n-1} + \\frac{1}{n}(G_n - V_{n-1})")

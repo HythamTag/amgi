@@ -549,24 +549,28 @@ final class MapPenModel {
         if drawn[id] == nil { drawn[id] = map.map[id]?.room ?? .zero }
         // Some more, or it would grow with every letter.
         let more = CGRect(x: wanted.minX, y: wanted.minY, width: wanted.width + (wanted.maxX > box.maxX ? 60 : 0), height: wanted.height + (wanted.maxY > box.maxY ? 30 : 0))
-        map.change(ink: nil, isStep: false) { $0.makeRoom(for: more, in: id, box) }
+        map.grow(id) { $0.makeRoom(for: more, in: id, box) }
     }
 
     // MARK: When
 
     private func rest() {
-        guard types || !open.isEmpty else { return }
+        guard types || !open.isEmpty || map?.isCrowded == true else { return }
         pause?.cancel()
         pause = Task { [weak self] in
             guard let tools = self?.model?.tools, await tools.rests() else { return }
             self?.model?.questions.penRests()
             self?.turnAll(but: self?.active)
-            guard self?.active != nil || self?.hasLoose == true || self?.open.isEmpty == false else { return }
+            guard self?.active != nil || self?.hasLoose == true || self?.open.isEmpty == false || self?.map?.isCrowded == true else { return }
             // Someone may only think, and the box would move under the pen.
             guard await tools.rests(share: Self.think) else { return }
             self?.turnOpen()
             self?.turnAll()
             self?.turnLoose()
+            // Mostly the reading did it already.
+            await self?.queue?.value
+            guard !Task.isCancelled, self?.map?.isCrowded == true, await tools.rests() else { return }
+            self?.map?.makeWay()
         }
     }
 
@@ -574,7 +578,10 @@ final class MapPenModel {
     func finish() {
         active = nil
         turnOpen(all: true)
-        guard types else { return }
+        guard types else {
+            map?.makeWay()
+            return
+        }
         turnAll()
         turnLoose()
     }

@@ -28,6 +28,10 @@ enum MapBoxWish: Equatable {
     case fill(UUID)
     /// The paper beside the map.
     case derivation(UUID)
+    /// Of the chosen boxes.
+    case copy, duplicate
+    /// Below the chosen box.
+    case paste
 }
 
 /// Everything in one box. It changes the map once, when the sheet closes.

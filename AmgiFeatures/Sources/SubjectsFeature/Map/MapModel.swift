@@ -92,7 +92,7 @@ final class MapModel {
 
     @ObservationIgnored private var beforeNaming: State?
     /// It owns this map. Closed, there is nothing left to change.
-    @ObservationIgnored private weak var model: DocumentModel?
+    @ObservationIgnored private(set) weak var model: DocumentModel?
 
     init?(model: DocumentModel) {
         guard let map = model.index.map else { return nil }
@@ -181,10 +181,12 @@ final class MapModel {
         guard isForced || new.map != old.map || ink != nil else { return false }
         var plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan
         if keepCorners(of: &new.map, plan) { plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan }
+        if makeWay(on: &new.map, plan) { plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan }
         // There is always empty paper around the map.
         let shift = new.page.grow(around: plan.bounds)
         if shift != .zero {
             new.map.center = new.map.center.moved(shift)
+            crowded = crowded.mapValues { $0.offsetBy(dx: shift.width, dy: shift.height) }
             plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan
         }
         follow(from: self.plan, to: plan, shift, &new)
@@ -207,6 +209,40 @@ final class MapModel {
             hasMoved = true
         }
         return hasMoved
+    }
+
+    /// Boxes that became larger under the pen, and how they were before. The
+    /// others make way when it rests, because a map that moves while someone
+    /// writes is in the way.
+    @ObservationIgnored private var crowded: [UUID: CGRect] = [:]
+    @ObservationIgnored private var isUnderPen = false
+    var isCrowded: Bool { !crowded.isEmpty }
+
+    /// What is written needs more room than its box has.
+    func grow(_ id: UUID, _ change: (inout MindMap) -> Void) {
+        if crowded[id] == nil { crowded[id] = plan.rects[id] }
+        isUnderPen = true
+        defer { isUnderPen = false }
+        self.change(ink: nil, isStep: false, change)
+    }
+
+    /// The pen rests.
+    func makeWay() {
+        guard isCrowded else { return }
+        apply(isForced: true) { _ in }
+    }
+
+    /// By hand no box lies over another one only because it became larger.
+    private func makeWay(on new: inout MindMap, _ plan: MapPlan) -> Bool {
+        guard !isUnderPen else { return false }
+        let old = self.plan.rects.merging(crowded) { $1 }
+        crowded = [:]
+        guard !new.isTidy, !map.isTidy else { return false }
+        let moves = MapRoom(from: old, to: plan.rects, middle: new.middle.id).moves
+        guard !moves.isEmpty else { return false }
+        new.keepPlaces(plan)
+        new.shift(moves, plan)
+        return true
     }
 
     private func set(_ new: State) {

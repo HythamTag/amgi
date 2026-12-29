@@ -230,7 +230,7 @@ private struct MemoryMapList: View {
             .groupedRows()
         }
         .groupedPage()
-        .frame(minWidth: 340, idealWidth: 380, minHeight: 300, idealHeight: 480)
+        .frame(minWidth: 340, idealWidth: 380, minHeight: 220, idealHeight: min(CGFloat(comparison.asked.count) * 66 + 120, 560))
         .accessibilityIdentifier("memory.boxes")
     }
 

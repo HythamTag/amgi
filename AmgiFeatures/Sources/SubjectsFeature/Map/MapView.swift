@@ -818,13 +818,22 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
             (UIKeyCommand.inputLeftArrow, #selector(keyLeft), ""), (UIKeyCommand.inputRightArrow, #selector(keyRight), ""),
             (UIKeyCommand.inputEscape, #selector(keyEscape), ""),
         ]
-        return keys.map { input, action, title in
-            let command = UIKeyCommand(input: input, modifierFlags: [], action: action)
-            command.title = title
-            command.wantsPriorityOverSystemBehavior = true
-            return command
-        }
+        let copying: [(String, Selector, String)] = [
+            ("c", #selector(keyCopy), L("Copy")), ("v", #selector(keyPaste), L("Paste")), ("d", #selector(keyDuplicate), L("Duplicate")),
+        ]
+        return keys.map { key($0.0, [], $0.1, $0.2) } + copying.map { key($0.0, .command, $0.1, $0.2) }
     }
+
+    private func key(_ input: String, _ flags: UIKeyModifierFlags, _ action: Selector, _ title: String) -> UIKeyCommand {
+        let command = UIKeyCommand(input: input, modifierFlags: flags, action: action)
+        command.title = title
+        command.wantsPriorityOverSystemBehavior = true
+        return command
+    }
+
+    @objc private func keyCopy() { if map.canCopy { map.wish = .copy } }
+    @objc private func keyPaste() { map.wish = .paste }
+    @objc private func keyDuplicate() { if map.canCopy { map.wish = .duplicate } }
 
     @objc private func keyChild() { map.addChild(types: true) }
     @objc private func keyNeighbour() { if let id = map.one?.id { map.addNeighbour(of: id, types: true) } else { map.addChild(types: true) } }

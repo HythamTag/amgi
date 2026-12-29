@@ -108,6 +108,17 @@ extension MindMap {
         setBoxes(all)
     }
 
+    /// Each box on its own way, with what is folded away in it.
+    mutating func shift(_ moves: [UUID: CGSize], _ plan: MapPlan) {
+        var all = boxes
+        for number in all.indices {
+            guard let move = plan.shown(all[number].id, in: self).flatMap({ moves[$0] }) else { continue }
+            all[number].place?.x += move.width
+            all[number].place?.y += move.height
+        }
+        setBoxes(all)
+    }
+
     /// With everything below them. The middle takes the whole map along.
     mutating func shift(_ ids: Set<UUID>, by move: CGSize) {
         if ids.contains(middle.id) {

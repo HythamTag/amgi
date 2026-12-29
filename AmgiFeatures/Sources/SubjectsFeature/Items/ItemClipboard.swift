@@ -15,6 +15,7 @@ enum ItemClipboard {
     private static let itemType = "com.amgiapp.page-item"
     private static let fileType = "com.amgiapp.page-item-file"
     private static let groupType = "com.amgiapp.page-group"
+    private static let boxesType = "com.amgiapp.map-boxes"
 
     /// Handwriting and things that were in one frame, from its corner on.
     struct Group: Codable {
@@ -50,14 +51,22 @@ enum ItemClipboard {
         copy(item, files: ["": made.data])
     }
 
+    /// Boxes of a map. Everywhere else they are a list.
+    static func copy(_ boxes: MapCopy) {
+        var types: [String: Any] = [boxesType: (try? JSONEncoder().encode(boxes)) ?? Data()]
+        if !boxes.words.isEmpty { types["public.utf8-plain-text"] = boxes.words }
+        UIPasteboard.general.setItems([types])
+    }
+
     /// Without a look at what it is: the iPad would ask whether it may.
     static var hasSomething: Bool {
         let board = UIPasteboard.general
-        return board.hasStrings || board.hasImages || board.contains(pasteboardTypes: [groupType, itemType])
+        return board.hasStrings || board.hasImages || board.contains(pasteboardTypes: [groupType, itemType, boxesType])
     }
 
     enum Found {
         case group(Group)
+        case boxes(MapCopy)
         case item(PageItem, files: [String: Data])
         case picture(Data)
         case words(String)
@@ -70,6 +79,7 @@ enum ItemClipboard {
             let files = board.data(forPasteboardType: fileType).flatMap { try? JSONDecoder().decode([String: Data].self, from: $0) }
             return .item(item, files: files ?? [:])
         }
+        if let data = board.data(forPasteboardType: boxesType), let boxes = try? JSONDecoder().decode(MapCopy.self, from: data) { return .boxes(boxes) }
         if let picture = board.image?.pngData() { return .picture(picture) }
         return board.string.flatMap { $0.isEmpty ? nil : .words($0) }
     }
@@ -101,8 +111,10 @@ extension DocumentModel {
 
     /// Whether there was something to paste.
     func paste(at spot: PageSpot? = nil) throws -> Bool {
-        let spot = spot ?? middleSpot
+        let wanted = spot, spot = spot ?? middleSpot
         switch ItemClipboard.read() {
+        case .boxes(let boxes):
+            if let map { try map.paste(boxes, at: wanted?.point) } else if !boxes.words.isEmpty { addWords(boxes.words, at: spot) } else { return false }
         case .group(let group): try paste(group, at: spot)
         case .item(let item, let files): try paste(item, files: files, at: spot)
         case .picture(let data): try addPicture(data, name: L("Picture"), at: spot)
@@ -156,7 +168,7 @@ private extension PageItem.Content {
     }
 }
 
-private extension TypedText {
+extension TypedText {
     func renamed(_ names: [String: String]) -> TypedText {
         var new = self
         for line in new.lines.indices {
