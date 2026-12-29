@@ -7,8 +7,10 @@ on:
   push:
     branches: ['feature/pencil-writing', 'feature/pencil-next']
 
+# A new push stops the older build. One that only builds the app again lets the
+# tests of the same code go on.
 concurrency:
-  group: pencil-app-${{ github.ref }}
+  group: pencil-app-${{ github.ref }}${{ contains(github.event.head_commit.message, '[app only]') && '-again' || '' }}
   cancel-in-progress: true
 
 env:
@@ -231,6 +233,30 @@ jobs:
     needs: app-2
     if: "!cancelled() && needs.app-2.result != 'skipped' && needs.app-2.result != 'success' && needs.app-2.outputs.mac != 'yes'"
     runs-on: macos-26
+    timeout-minutes: 90
+    outputs: *mac-outputs
+    steps: *app-steps
+
+  app-4:
+    needs: app-3
+    if: "!cancelled() && needs.app-3.result != 'skipped' && needs.app-3.result != 'success' && needs.app-3.outputs.mac != 'yes'"
+    runs-on: macos-15
+    timeout-minutes: 90
+    outputs: *mac-outputs
+    steps: *app-steps
+
+  app-5:
+    needs: app-4
+    if: "!cancelled() && needs.app-4.result != 'skipped' && needs.app-4.result != 'success' && needs.app-4.outputs.mac != 'yes'"
+    runs-on: macos-26
+    timeout-minutes: 90
+    outputs: *mac-outputs
+    steps: *app-steps
+
+  app-6:
+    needs: app-5
+    if: "!cancelled() && needs.app-5.result != 'skipped' && needs.app-5.result != 'success' && needs.app-5.outputs.mac != 'yes'"
+    runs-on: macos-15
     timeout-minutes: 90
     outputs: *mac-outputs
     steps: *app-steps
