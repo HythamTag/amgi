@@ -157,7 +157,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         canvas.load(model.drawing(for: key))
         isLoading = false
         colourPaper()
-        model.tools.attach(canvas)
+        model.tools.attach(canvas, takesTaps: false)
         tap.addTarget(self, action: #selector(tapped))
         tap.allowedTouchTypes = Self.fingers
         tap.delegate = self

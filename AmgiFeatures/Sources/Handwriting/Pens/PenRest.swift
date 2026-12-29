@@ -59,6 +59,13 @@ package struct PenRest: Sendable {
         return min(max(wait, long * 1.4), wait * 2)
     }
 
+    /// How long ago the last line ended, also with the pencil above the paper.
+    /// `0` while the pen is down.
+    package func sinceLine(at time: Date) -> TimeInterval {
+        let time = time.timeIntervalSince(lastLine)
+        return isDown ? 0 : time < 0 ? .infinity : time
+    }
+
     /// How long nothing has happened. `0` while the pen is down.
     package func quiet(at time: Date) -> TimeInterval {
         guard !isDown else { return 0 }

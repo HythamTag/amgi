@@ -24,7 +24,7 @@ struct ActionTile: View {
         Button(action: action) {
             VStack(spacing: AmgiSpacing.xs) {
                 Image(systemName: symbol).foregroundStyle(palette.accent).accessibilityHidden(true)
-                Text(title).amgiFont(.caption).foregroundStyle(palette.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).amgiFont(.caption).foregroundStyle(palette.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
             }
             .padding(.horizontal, AmgiSpacing.xs)
             .frame(maxWidth: .infinity, minHeight: 60)

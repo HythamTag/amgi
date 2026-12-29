@@ -184,6 +184,7 @@ final class DocumentActions {
                 try? await Task.sleep(for: .milliseconds(400))
                 mapPiece = piece
             }
+        case .ask: model.ask(about: piece, at: model.place?(piece) ?? .zero)
         case .write: model.writeBeside(piece)
         case .cover:
             model.cover(piece)

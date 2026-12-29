@@ -3,6 +3,7 @@
 //  Handwriting
 //
 
+import AppShared
 package import SwiftUI
 import Theme
 import UI
@@ -22,6 +23,8 @@ package struct PenBar<New: View, More: View>: View {
     private let more: More
 
     @State private var options: Options?
+    /// For a moment, so that nobody wonders what two fingers did.
+    @State private var glow: HistoryTap?
     @Environment(\.palette) private var palette
     @Environment(\.preferredPencilDoubleTapAction) private var doubleTap
     @Environment(\.preferredPencilSqueezeAction) private var squeeze
@@ -59,8 +62,11 @@ package struct PenBar<New: View, More: View>: View {
             }
         }
         .padding(.horizontal, AmgiSpacing.sm)
+        .closesPanel(options != nil) { options = nil }
         .animation(AmgiMotion.quick, value: box.held)
         .animation(AmgiMotion.quick, value: isAsking)
+        .animation(AmgiMotion.quick, value: glow)
+        .onChange(of: tools.lastTap) { light(tools.lastTap) }
         .animation(AmgiMotion.standard, value: box.isSmall)
         .sensoryFeedback(.selection, trigger: box.held)
         .onPencilDoubleTap { _ in answer(doubleTap) }
@@ -96,7 +102,7 @@ package struct PenBar<New: View, More: View>: View {
 
     private var small: some View {
         HStack(spacing: 0) {
-            tool(L("Undo"), "arrow.uturn.backward", action: onUndo).opacity(tools.canUndo ? 1 : 0.35)
+            tool(L("Undo"), "arrow.uturn.backward", isHeld: glow?.isRedo == false, action: onUndo).opacity(tools.canUndo ? 1 : 0.35)
             Button { box.setSmall(false) } label: {
                 Group {
                     switch box.held {
@@ -123,11 +129,11 @@ package struct PenBar<New: View, More: View>: View {
     /// Dim when there is nothing to undo, but never dead: a tap costs nothing.
     private var history: some View {
         HStack(spacing: 0) {
-            tool(L("Undo"), "arrow.uturn.backward", action: onUndo)
+            tool(L("Undo"), "arrow.uturn.backward", isHeld: glow?.isRedo == false, action: onUndo)
                 .opacity(tools.canUndo ? 1 : 0.35)
                 .keyboardShortcut("z", modifiers: .command)
                 .accessibilityIdentifier("pens.undo")
-            tool(L("Redo"), "arrow.uturn.forward", action: onRedo)
+            tool(L("Redo"), "arrow.uturn.forward", isHeld: glow?.isRedo == true, action: onRedo)
                 .opacity(tools.canRedo ? 1 : 0.35)
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 .accessibilityIdentifier("pens.redo")
@@ -211,6 +217,14 @@ package struct PenBar<New: View, More: View>: View {
     }
 
     // MARK: Actions
+
+    private func light(_ tap: HistoryTap?) {
+        glow = tap
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if glow == tap { glow = nil }
+        }
+    }
 
     private func hold(_ new: PenBox.Held) {
         asks?.wrappedValue = false

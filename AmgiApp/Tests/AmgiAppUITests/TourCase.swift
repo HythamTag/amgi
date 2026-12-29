@@ -130,11 +130,21 @@ class TourCase: XCTestCase {
     }
 
     func tap(_ element: XCUIElement) {
-        guard element.waitForExistence(timeout: 10), element.isHittable else {
+        guard canBeReached(element) else {
             XCTFail("Cannot tap \(element)")
             return
         }
         element.tap()
+    }
+
+    /// A sheet in front of it may still be on its way out.
+    private func canBeReached(_ element: XCUIElement) -> Bool {
+        guard element.waitForExistence(timeout: 10) else { return false }
+        for _ in 0..<12 {
+            if element.isHittable { return true }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        return element.isHittable
     }
 
     /// The one that can be reached, when the page below has the same button.

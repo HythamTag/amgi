@@ -115,6 +115,7 @@ struct DocumentPane: View {
                 }
             }
         }
+        .overlay { if model.piece != nil || model.openWord != nil { PanelShade(onTouch: closeMenus) } }
         .modifier(MapChrome(
             model: model, onStudy: onStudy, onCard: { actions.makeCard(of: $0) },
             onSlide: { actions.grant(.source($0)) }, onTomorrow: { actions.askTomorrow($0) },
@@ -135,6 +136,11 @@ struct DocumentPane: View {
         .overlay(alignment: .top) {
             if let found = model.found, !model.isLooping { FoundBar(model: model, found: found, onList: onFound) }
         }
+    }
+
+    private func closeMenus() {
+        model.piece = nil
+        model.openWord = nil
     }
 
     private var isFreeBelow: Bool {

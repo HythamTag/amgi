@@ -72,6 +72,7 @@ final class DocumentModel: Identifiable {
     }
     enum Keys {
         static let hands = "hands.knows"
+        static let change = "hands.change.knows"
     }
 
     /// Someone used the pen since it was opened.
@@ -131,6 +132,8 @@ final class DocumentModel: Identifiable {
     /// Set by the pages on screen: what is in their middle, and what the undo
     /// button takes back.
     @ObservationIgnored var middle: (() -> PageSpot?)?
+    /// Where a piece is on the screen.
+    @ObservationIgnored var place: ((Piece) -> CGRect)?
     @ObservationIgnored var history: ((InkKey) -> UndoManager?)?
     /// Writing that can be one of the formulas on the cards.
     @ObservationIgnored let questions = FormulaQuestions()
@@ -138,7 +141,9 @@ final class DocumentModel: Identifiable {
     /// typed words in their own writing.
     var liveType: LiveType?
     /// Around that writing.
-    var openWriting: [Spot] = []
+    var openWriting: [Spot] = [] {
+        didSet { if !openWriting.isEmpty { UserDefaults.standard.set(true, forKey: Keys.change) } }
+    }
 
     func setLiveType(_ isOn: Bool) {
         if let liveType { liveType.turnsNew = isOn } else if isOn { liveType = LiveType(model: self) }

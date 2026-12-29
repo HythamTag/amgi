@@ -121,9 +121,10 @@ struct OwnWritingTests {
         #expect(model.reopen(item))
         let live = try #require(model.liveType)
         let more = written("O", at: CGPoint(x: 330, y: 300), after: 1) + written("L", at: CGPoint(x: 325, y: 300), after: 2)
-        add(more + written("MAN", at: CGPoint(x: 200, y: 900), after: 3), to: model)
+        let far = written("MAN", at: CGPoint(x: 200, y: 900), after: 3)
+        add(more + far, to: model)
         let rows = live.rows(on: 0, isNewest: true)
-        #expect(rows.map(\.strokes.count) == [ink.count + more.count, 5])
+        #expect(rows.map(\.strokes.count) == [ink.count + more.count, far.count])
         #expect(rows.first?.open == item.id && rows.first?.isNewest == false)
         #expect(rows.last?.open == nil && rows.last?.isNewest == true)
         // With a part of it rubbed out it is read again too.

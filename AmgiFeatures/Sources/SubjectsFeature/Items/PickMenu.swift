@@ -14,32 +14,14 @@ struct PickMenu {
     let model: DocumentModel
 
     var elements: [UIMenuElement] {
-        var elements: [UIMenuElement] = [
-            UIAction(title: L("Copy"), image: UIImage(systemName: "doc.on.doc")) { _ in model.copy(picked) },
-            UIMenu(title: L("Colour"), image: UIImage(systemName: "paintpalette"), children: colours),
-        ]
-        if !picked.ink.isEmpty {
-            elements.append(UIAction(title: L("Turn Into Type"), image: UIImage(systemName: "textformat")) { _ in model.wish = .type(picked) })
-        }
-        elements.append(UIAction(title: L("New Card…"), image: UIImage(systemName: "rectangle.stack.badge.plus")) { _ in model.wish = .cardOf(picked) })
-        if model.maps != nil, model.map == nil { elements.append(action(.map)) }
-        elements += [
-            UIMenu(title: L("More"), image: UIImage(systemName: "ellipsis"), children: more),
-            UIAction(title: L("Delete"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in model.delete(picked) },
-        ]
-        return elements
-    }
-
-    private var more: [UIMenuElement] {
-        let copy = UIAction(title: L("Duplicate"), image: UIImage(systemName: "plus.square.on.square")) { _ in model.duplicate(picked) }
-        return [copy, action(.cover)] + (model.isBoard ? [] : [action(.write)]) + [action(.share)]
-    }
-
-    /// With everything that is on the paper there.
-    private func action(_ choice: PieceMenu.Choice) -> UIAction {
-        UIAction(title: choice.title, image: UIImage(systemName: choice.symbol)) { _ in
-            model.wish = .piece(choice, Piece(page: picked.page, rect: picked.area ?? picked.rect))
-        }
+        ChosenMenu(
+            piece: Piece(page: picked.page, rect: picked.area ?? picked.rect), model: model,
+            change: picked.ink.isEmpty ? nil : UIAction(title: L("Turn Into Type"), image: UIImage(systemName: "textformat")) { _ in
+                model.wish = .type(picked)
+            },
+            onCard: { model.wish = .cardOf(picked) }, onCopy: { model.copy(picked) }, colours: colours,
+            onDuplicate: { model.duplicate(picked) }, onDelete: { model.delete(picked) }
+        ).elements
     }
 
     /// Typed words have four of them, so writing gets the nearest four too when

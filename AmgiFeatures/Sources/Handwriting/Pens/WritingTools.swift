@@ -6,7 +6,13 @@
 package import Foundation
 package import Observation
 package import PencilKit
-import UIKit
+package import UIKit
+
+/// Two fingers tapped the paper, or three.
+package struct HistoryTap: Equatable, Sendable {
+    let id: Int
+    package let isRedo: Bool
+}
 
 /// The pens on one screen: which paper they write on, and what can be undone
 /// there.
@@ -16,6 +22,8 @@ package final class WritingTools {
         package static let allowsFinger = "subjects.allowsFinger"
         package static let crossesOut = "pens.crossesOut"
         package static let cleansShapes = "pens.cleansShapes"
+        package static let tapsUndo = "pens.tapsUndo"
+        package static let knowsTaps = "pens.knowsTaps"
     }
 
     /// Room for the pen bar below the last line.
@@ -27,6 +35,10 @@ package final class WritingTools {
     package private(set) var isInUse = true
     package private(set) var canUndo = false
     package private(set) var canRedo = false
+    /// The last tap that undid something. The bar shows it at its button.
+    package private(set) var lastTap: HistoryTap?
+    /// How often something was undone here.
+    package private(set) var undoCount = 0
     /// Black ink is white there, and the pens in the bar show it.
     package private(set) var isOnDarkPaper = false
 
@@ -80,6 +92,8 @@ package final class WritingTools {
     @ObservationIgnored private lazy var hover = PenHover { [weak self] in self?.rest.hovers(at: .now) }
     /// Between the first touch and the first line.
     private static let patience: TimeInterval = 0.35
+    /// After a line, before a tap counts.
+    private static let pauseForTaps: TimeInterval = 0.4
 
     /// What the bar covers at the lower edge.
     package var room: CGFloat { isInUse ? Self.barHeight : 0 }
@@ -106,12 +120,15 @@ package final class WritingTools {
     /// What a line was meant to do besides being there. `nil` for writing.
     package func wish(of line: PKStroke, among ink: [PKStroke]) -> PenWish? { wishes.wish(of: line, among: ink) }
 
-    package func attach(_ canvas: PKCanvasView) {
+    /// - Parameter takesTaps: `false` where the view around it hears the taps
+    ///   that undo.
+    package func attach(_ canvas: PKCanvasView, takesTaps: Bool = true) {
         canvases.add(canvas)
         canvas.drawingPolicy = allowsFinger ? .anyInput : .pencilOnly
         box.attach(canvas)
         hover.watch(canvas)
         wishes.watch(canvas)
+        if takesTaps { takeTaps(on: canvas) }
     }
 
     /// The pens follow the paper that is written on.
@@ -174,6 +191,7 @@ package final class WritingTools {
     // MARK: Undo
 
     package func undo() {
+        undoCount += 1
         active?.undoManager?.undo()
         lookAtHistory()
     }
@@ -181,6 +199,29 @@ package final class WritingTools {
     package func redo() {
         active?.undoManager?.redo()
         lookAtHistory()
+    }
+
+    /// Two fingers that tap the paper undo, three redo. Never while someone
+    /// writes: then it is the hand that lies down.
+    /// - Parameter isPossible: such as not while the keyboard is there.
+    package func takeTaps(on paper: UIView, where isPossible: @escaping () -> Bool = { true }) {
+        // Asking twice for the same paper changes nothing.
+        guard paper.gestureRecognizers?.contains(where: { $0 is FingerTapRecognizer }) != true else { return }
+        let taps = FingerTapRecognizer { [weak self] in self?.tapped(with: $0) }
+        taps.isPossible = { [weak self] in
+            guard let self, defaults.object(forKey: Keys.tapsUndo) as? Bool ?? true else { return false }
+            return !isWriting && rest.sinceLine(at: .now) > Self.pauseForTaps && isPossible()
+        }
+        paper.addGestureRecognizer(taps)
+    }
+
+    private func tapped(with fingers: Int) {
+        lookAtHistory()
+        let isRedo = fingers == 3
+        guard isRedo ? canRedo : canUndo else { return }
+        if isRedo { redo() } else { undo() }
+        lastTap = HistoryTap(id: (lastTap?.id ?? 0) + 1, isRedo: isRedo)
+        defaults.set(true, forKey: Keys.knowsTaps)
     }
 
     /// Also after another page or card came onto the same paper.

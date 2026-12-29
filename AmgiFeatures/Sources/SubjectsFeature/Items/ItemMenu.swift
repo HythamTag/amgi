@@ -15,19 +15,20 @@ struct ItemMenu {
     let onEdit: () -> Void
 
     var elements: [UIMenuElement] {
-        var elements: [UIMenuElement] = []
-        if case .picture = item.content {} else {
-            elements.append(UIAction(title: L("Edit"), image: UIImage(systemName: "pencil")) { _ in onEdit() })
-        }
-        elements += formulas
-        if let source = item.source {
-            elements.append(UIAction(title: L("Show the Slide"), image: UIImage(systemName: "doc.text.magnifyingglass")) { _ in
-                model.wish = .source(source)
-            })
-        }
-        elements.append(UIAction(title: L("New Card…"), image: UIImage(systemName: "rectangle.stack.badge.plus")) { _ in
-            model.wish = .card(item)
-        })
+        ChosenMenu(
+            piece: Piece(page: item.page, rect: item.shownRect), model: model, change: edit,
+            onCard: { model.wish = .card(item) }, onCopy: { model.copy(item) }, colours: colours, own: own,
+            onDuplicate: { model.duplicate(item) }, onDelete: { model.delete(item) }
+        ).elements
+    }
+
+    private var edit: UIAction? {
+        if case .picture = item.content { return nil }
+        return UIAction(title: L("Edit"), image: UIImage(systemName: "pencil")) { _ in onEdit() }
+    }
+
+    private var own: [UIMenuElement] {
+        var elements = formulas
         if item.writing != nil {
             elements.append(UIAction(title: L("Back to My Writing"), image: UIImage(systemName: "scribble")) { _ in model.bringBackWriting(of: item) })
         }
@@ -41,14 +42,11 @@ struct ItemMenu {
                 model.change(new)
             }))
         }
-        if !colours.isEmpty {
-            elements.append(UIMenu(title: L("Colour"), image: UIImage(systemName: "paintpalette"), children: colours))
+        if let source = item.source {
+            elements.append(UIAction(title: L("Show the Slide"), image: UIImage(systemName: "doc.text.magnifyingglass")) { _ in
+                model.wish = .source(source)
+            })
         }
-        elements += [
-            UIAction(title: L("Copy"), image: UIImage(systemName: "doc.on.doc")) { _ in model.copy(item) },
-            UIAction(title: L("Duplicate"), image: UIImage(systemName: "plus.square.on.square")) { _ in model.duplicate(item) },
-            UIAction(title: L("Delete"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in model.delete(item) },
-        ]
         return elements
     }
 

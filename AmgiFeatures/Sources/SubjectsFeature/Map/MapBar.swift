@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import SwiftUI
 import Theme
 import UI
@@ -39,6 +40,7 @@ struct MapBar: View {
         }
         .padding(.horizontal, AmgiSpacing.md)
         .padding(.bottom, AmgiSpacing.md)
+        .closesPanel(panel != nil) { panel = nil }
         .animation(AmgiMotion.quick, value: map.chosen.count)
     }
 

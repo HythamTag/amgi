@@ -132,15 +132,23 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         grips.onCancel = { [weak self] in self?.showGrips() }
         grips.onStep = { [weak self] in self?.stepped($0, isMore: $1) }
         model.middle = { [weak self] in self?.middle }
+        model.place = { [weak self] in self?.place(of: $0) ?? .zero }
         model.history = { [weak self] in self?.history(of: $0) }
         model.showInk = { [weak self] key, ink in self?.pages.values.first { $0.key == key }?.show(ink: ink) }
         model.melt = { [weak self] key, ink in self?.pages.values.first { $0.key == key }?.melt(ink) }
         model.zoomBoard = { [weak self] in self?.zoomBoard($0) }
+        model.tools.takeTaps(on: self) { [weak model] in
+            guard let model else { return false }
+            return model.mode == .write && model.typing == nil && model.map?.isFixed != true
+        }
         apply(content)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
+
+    /// Three fingers mean the same with and without a keyboard.
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
 
     private static let hands = [UITouch.TouchType.direct, .indirect, .indirectPointer].map { NSNumber(value: $0.rawValue) }
     private static let handsAndPencil = hands + [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
@@ -617,6 +625,13 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     private func chose(_ piece: Piece, on page: PageView) {
         let frame = convert(page.onScreen(piece.rect), from: page).intersection(bounds)
         onPiece?(piece, frame.isNull ? CGRect(x: bounds.midX, y: bounds.midY, width: 1, height: 1) : frame)
+    }
+
+    /// On the screen, as far as it can be seen.
+    private func place(of piece: Piece) -> CGRect {
+        guard let page = pages[piece.page] else { return .zero }
+        let frame = convert(page.onScreen(piece.rect), from: page).intersection(bounds)
+        return frame.isNull ? .zero : convert(frame, to: nil)
     }
 
     // MARK: UIScrollViewDelegate

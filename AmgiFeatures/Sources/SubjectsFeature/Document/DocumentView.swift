@@ -147,8 +147,16 @@ struct DocumentView: View {
             .overlay { askWindow }
             // Below the pages, not on the buttons of the video.
             .overlay(alignment: .bottom) { pens.padding(videoRoom(in: space)) }
+            .overlay { if paperPage != nil || mapPanel != nil || cardsPage != nil { PanelShade(onTouch: closePanels) } }
             .animation(AmgiMotion.standard, value: model.showsPens)
         }
+    }
+
+    /// The small windows of the bar at the top.
+    private func closePanels() {
+        paperPage = nil
+        mapPanel = nil
+        cardsPage = nil
     }
 
     private func files(in size: CGSize) -> some View {

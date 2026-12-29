@@ -121,8 +121,10 @@ struct PickTests {
 
     @Test func oneThingAloneKeepsItsOwnFrame() throws {
         let words = write()
-        model.addNote(at: PageSpot(page: 0, point: CGPoint(x: 700, y: 900)))
-        model.endTyping()
+        inOneStep {
+            model.addNote(at: PageSpot(page: 0, point: CGPoint(x: 700, y: 900)))
+            model.endTyping()
+        }
         let note = try #require(model.items(on: 0).first)
         model.pick(load([], [note.id]), on: 0)
         #expect(model.chosenItem == note.id && model.picked == nil && model.addsMore)
@@ -163,9 +165,11 @@ struct PickTests {
 
     @Test func largerInkAndLettersGoTogether() throws {
         let words = write()
-        model.addText(at: PageSpot(page: 0, point: CGPoint(x: 300, y: 420)))
-        model.typed(TypedText(plain: "a policy"))
-        model.endTyping()
+        inOneStep {
+            model.addText(at: PageSpot(page: 0, point: CGPoint(x: 300, y: 420)))
+            model.typed(TypedText(plain: "a policy"))
+            model.endTyping()
+        }
         let text = try #require(model.items(on: 0).first), size = try #require(text.text?.size)
         model.pick(load(words.hello, [text.id]), on: 0)
         let old = try #require(model.picked), first = rects[0]

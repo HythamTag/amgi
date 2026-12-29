@@ -133,7 +133,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     }
 
     /// The side of a hand is larger than a finger.
-    static func isPalm(_ touch: UITouch) -> Bool { touch.type == .direct && touch.majorRadius > 45 }
+    static func isPalm(_ touch: UITouch) -> Bool { touch.isPalm }
 
     static let hands = [UITouch.TouchType.direct, .indirect, .indirectPointer].map { NSNumber(value: $0.rawValue) }
 

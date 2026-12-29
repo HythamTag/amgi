@@ -265,10 +265,11 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["subjects.piece.more"].firstMatch)
         shot("subjects-4c-loop-more")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.9)).tap()
-        if !app.buttons["subjects.piece.write"].firstMatch.waitForExistence(timeout: 2) {
+        // The touch closed the short list, or everything.
+        if !app.buttons["subjects.piece.more"].firstMatch.waitForExistence(timeout: 2) {
             lasso(from: CGVector(dx: 0.15, dy: 0.35), to: CGVector(dx: 0.85, dy: 0.5))
-            tap(app.buttons["subjects.piece.more"].firstMatch)
         }
+        tap(app.buttons["subjects.piece.more"].firstMatch)
         tap(app.buttons["subjects.piece.write"].firstMatch)
         let paper = app.scrollViews["subjects.paper"].firstMatch
         XCTAssertTrue(paper.waitForExistence(timeout: 10))

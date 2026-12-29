@@ -8,24 +8,25 @@ import SwiftUI
 import Theme
 
 /// What to do with a piece of a page that was chosen with the lasso, a finger
-/// or a colour. It opens right there. Questions about it have their own pen.
+/// or a colour. It opens right there, with the order of `ChosenMenu`.
 struct PieceMenu: View {
     enum Choice: Hashable, CaseIterable, Identifiable {
         case card, map, copy, cover
         /// Behind “More”.
-        case write, summary, copyWords, copyPicture, share
+        case ask, write, summary, copyWords, copyPicture, share
 
         static let first: [Choice] = [.card, .map, .copy, .cover]
-        static let more: [Choice] = [.write, .summary, .copyWords, .copyPicture, .share]
+        static let more: [Choice] = [.ask, .write, .summary, .copyWords, .copyPicture, .share]
 
         var id: Self { self }
 
         var title: String {
             switch self {
-            case .card: L("New Card")
-            case .map: L("Put on a Map")
+            case .card: L("New Card…")
+            case .map: L("Put on a Map…")
             case .copy: L("Copy")
             case .cover: L("Cover")
+            case .ask: L("Ask About It")
             case .write: L("Write Beside It")
             case .summary: L("My Summary…")
             case .copyWords: L("Copy the Words")
@@ -40,6 +41,7 @@ struct PieceMenu: View {
             case .map: NotebookKind.map.symbol
             case .copy: "doc.on.doc"
             case .cover: "eye.slash"
+            case .ask: "sparkles"
             case .write: "square.and.pencil"
             case .summary: "text.badge.checkmark"
             case .copyWords: "text.quote"
@@ -66,6 +68,7 @@ struct PieceMenu: View {
     let onChoose: (Choice) -> Void
 
     @Environment(\.palette) private var palette
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private func isPossible(_ choice: Choice) -> Bool {
         switch choice {
@@ -109,7 +112,8 @@ struct PieceMenu: View {
         }
         .padding(.top, AmgiSpacing.md)
         .padding(.bottom, AmgiSpacing.xs)
-        .frame(minWidth: 340)
+        // Every name in one line, and on an iPhone as wide as there is room.
+        .frame(minWidth: sizeClass == .compact ? 340 : 440)
         .fixedSize()
         .presentationCompactAdaptation(.popover)
     }

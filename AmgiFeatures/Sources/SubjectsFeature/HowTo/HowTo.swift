@@ -70,12 +70,13 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .loop: [
             L("On a slide, take the lasso. Or hold an empty spot with a finger and drag."),
             L("Draw around a formula, a sentence or a picture."),
-            L("Tap New Card. The piece is the question, you write the answer."),
+            L("Tap New Card. The piece is the question, you write the answer. Other things to do with it are behind More."),
         ]
         case .hands: [
             L("Hold a word or a formula with a finger. It lifts: move it, or make it larger at a corner or with two fingers."),
             L("Hold an empty spot and drag. The box chooses everything it touches, and a tap adds one more thing."),
-            L("With the lasso you draw around it yourself. Undo takes the whole change back."),
+            L("With the lasso you draw around it yourself. A tap on the frame shows what you can do with it."),
+            L("Tap with two fingers to undo, and with three to bring it back."),
         ]
         case .beside: [
             L("In a lecture, tap Page at the top. Choose empty paper on the right, on the left or below, or a new page behind the slide. The PDF itself stays as it is."),

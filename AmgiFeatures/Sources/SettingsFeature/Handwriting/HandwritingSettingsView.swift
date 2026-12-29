@@ -16,6 +16,7 @@ struct HandwritingSettingsView: View {
     @AppStorage(ReviewPreferences.Keys.inkAllowsFinger) private var fingerOnCards = false
     @AppStorage(WritingTools.Keys.crossesOut) private var crossesOut = true
     @AppStorage(WritingTools.Keys.cleansShapes) private var cleansShapes = true
+    @AppStorage(WritingTools.Keys.tapsUndo) private var tapsUndo = true
     @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
     @Shared(.appStorage(ReaderSettings.Keys.model)) private var model = FormulaModel.standard
     @Shared(.appStorage(ReaderSettings.Keys.languages)) private var languages = ReaderSettings.Languages.english
@@ -32,6 +33,7 @@ struct HandwritingSettingsView: View {
         SettingsPage {
             fingerSection
             penSection
+            tapSection
             whileWritingSection
             resultSection
             readerSection
@@ -67,6 +69,15 @@ struct HandwritingSettingsView: View {
             Text("With the Pen", bundle: .module)
         } footer: {
             Text("Everywhere you write. Undo takes it back.", bundle: .module)
+        }
+    }
+
+    private var tapSection: some View {
+        Section {
+            Toggle(L("Tap with two fingers to undo"), isOn: $tapsUndo)
+                .accessibilityIdentifier("settings.tapsUndo")
+        } footer: {
+            Text("Three fingers bring it back.", bundle: .module)
         }
     }
 

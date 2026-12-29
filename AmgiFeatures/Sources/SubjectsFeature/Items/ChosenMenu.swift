@@ -1,0 +1,57 @@
+//
+//  ChosenMenu.swift
+//  SubjectsFeature
+//
+
+import Theme
+import UIKit
+
+/// The menu beside something that was chosen. Typed words and handwriting have
+/// the same buttons in the same order, and a piece of a slide has them too, so
+/// nobody has to look for one. What a thing can't do is missing.
+@MainActor
+struct ChosenMenu {
+    /// Where it lies, with everything that is on the paper there.
+    let piece: Piece
+    let model: DocumentModel
+    /// What makes something else of it, such as typed words of handwriting.
+    var change: UIAction?
+    let onCard: () -> Void
+    let onCopy: () -> Void
+    var colours: [UIAction] = []
+    /// What only this kind of thing can do.
+    var own: [UIMenuElement] = []
+    let onDuplicate: () -> Void
+    let onDelete: () -> Void
+
+    var elements: [UIMenuElement] {
+        var elements: [UIMenuElement] = []
+        if let change { elements.append(change) }
+        elements.append(Self.button(.card, action: onCard))
+        if model.maps != nil, model.map == nil { elements.append(wish(.map)) }
+        elements.append(Self.button(.copy, action: onCopy))
+        if !colours.isEmpty {
+            elements.append(UIMenu(title: L("Colour"), image: UIImage(systemName: "paintpalette"), children: colours))
+        }
+        elements += [
+            UIMenu(title: L("More"), image: UIImage(systemName: "ellipsis"), children: more),
+            UIAction(title: L("Delete"), image: UIImage(systemName: "trash"), attributes: .destructive) { _ in onDelete() },
+        ]
+        return elements
+    }
+
+    private var more: [UIMenuElement] {
+        let copy = UIAction(title: L("Duplicate"), image: UIImage(systemName: "plus.square.on.square")) { _ in onDuplicate() }
+        let all: [UIMenuElement] = [wish(.ask), copy, wish(.cover)] + (model.isBoard ? [] : [wish(.write)]) + [wish(.share)]
+        return own.isEmpty ? all : [UIMenu(options: .displayInline, children: own), UIMenu(options: .displayInline, children: all)]
+    }
+
+    private func wish(_ choice: PieceMenu.Choice) -> UIAction {
+        Self.button(choice) { [model, piece] in model.wish = .piece(choice, piece) }
+    }
+
+    /// The same words and pictures as in the menu of a slide.
+    private static func button(_ choice: PieceMenu.Choice, action: @escaping () -> Void) -> UIAction {
+        UIAction(title: choice.title, image: UIImage(systemName: choice.symbol)) { _ in action() }
+    }
+}
