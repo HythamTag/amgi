@@ -29,11 +29,11 @@ class Door(BaseHTTPRequestHandler):
         task = question["task"]
         print(task, len(question["pictures"]), "pictures,", len(question["earlier"]), "earlier", flush=True)
         if task == "hello":
-            found = {"answer": "test"}
+            found = {"answer": "test", "programs": ["claude", "chatgpt", "gemini"]}
         elif task == "read":
             found = {"formulas": ["G_t"] * len(question["pictures"])}
         else:
-            found = {"answer": ANSWERS[task]}
+            found = {"answer": ANSWERS[task], "who": question.get("who", "claude")}
         nonce = os.urandom(12)
         self.reply(200, nonce + KEY.encrypt(nonce, json.dumps(found).encode(), b"amgi answer " + question["id"].encode()))
 

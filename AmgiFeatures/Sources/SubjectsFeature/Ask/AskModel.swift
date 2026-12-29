@@ -20,11 +20,11 @@ final class AskModel: Identifiable {
         let answer: AnswerText
         /// As it came. The next question goes with it.
         let words: String
-        let who: AssistantKind
+        let who: String
     }
 
-    /// Finds someone who answers. Another one in tests.
-    typealias Finder = @Sendable ([AssistantKind]) async throws -> (kind: AssistantKind, assistant: any Assistant)
+    /// Asks one after the other until somebody answers. Another one in tests.
+    typealias Reply = @Sendable (AssistantQuestion, [AssistantKind]) async throws -> AssistantAnswer
 
     nonisolated static let questionsKey = "assistant.questions"
 
@@ -39,6 +39,9 @@ final class AskModel: Identifiable {
     /// What is being answered right now.
     private(set) var waiting: String?
     private(set) var problem: String?
+    /// The question is in a chat outside of the app, and its answer comes with
+    /// the clipboard.
+    private(set) var handed: (question: String, chat: ChatApp)?
     var words = ""
     var side: CardMakerModel.AnswerKind
     private(set) var pen = PenText()
@@ -52,7 +55,7 @@ final class AskModel: Identifiable {
     var isTyping = false
 
     @ObservationIgnored private let loadPicture: @MainActor () async -> UIImage?
-    @ObservationIgnored private let find: Finder
+    @ObservationIgnored private let reply: Reply
     @ObservationIgnored private let order: () -> [AssistantKind]
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var last: (kind: Kind, question: String, ink: UIImage?)?
@@ -63,14 +66,14 @@ final class AskModel: Identifiable {
     init(
         piece: Piece, topic: String, loop: CGRect = .zero, defaults: UserDefaults = .standard,
         order: @escaping () -> [AssistantKind] = { AssistantKind.order() },
-        find: @escaping Finder = { try await AssistantDesk.first(of: $0) }, picture: @escaping @MainActor () async -> UIImage?
+        reply: @escaping Reply = { try await AssistantDesk.answer($0, by: $1) }, picture: @escaping @MainActor () async -> UIImage?
     ) {
         self.piece = piece
         self.topic = topic
         self.loop = loop
         self.defaults = defaults
         self.order = order
-        self.find = find
+        self.reply = reply
         loadPicture = picture
         side = CardMakerModel.lastKind
         kept = defaults.stringArray(forKey: Self.questionsKey) ?? []
@@ -79,7 +82,7 @@ final class AskModel: Identifiable {
     var isWorking: Bool { waiting != nil }
     /// Nothing was asked and nothing is written, so it can go without a word.
     var isUnused: Bool {
-        turns.isEmpty && !isWorking && problem == nil && !needsHelper && pen.isEmpty && words.allSatisfy(\.isWhitespace)
+        turns.isEmpty && !isWorking && problem == nil && handed == nil && !needsHelper && pen.isEmpty && words.allSatisfy(\.isWhitespace)
     }
     var canAsk: Bool { !isWorking && (side == .written ? !pen.isEmpty : !words.allSatisfy(\.isWhitespace)) }
 
@@ -127,6 +130,7 @@ final class AskModel: Identifiable {
         last = (kind, question, ink)
         waiting = question
         problem = nil
+        handed = nil
         work = Task { await answer(kind, question, ink: ink) }
     }
 
@@ -147,33 +151,76 @@ final class AskModel: Identifiable {
     func finish() async { await work?.value }
 
     private func answer(_ kind: Kind, _ question: String, ink: UIImage?) async {
-        var asked: AssistantKind?
         do {
-            if picture == nil { picture = await loadPicture() }
-            guard let picture = picture?.pngData() else { throw AskError.noPicture }
-            var pictures = [picture], words = question
-            if let ink = ink?.pngData() {
-                pictures.append(ink)
-                words = "The last picture is my question in my own handwriting. Answer it. The other picture is what it is about."
-            }
-            let earlier = turns.map { AssistantQuestion.Turn(question: $0.question, answer: $0.words) }
-            let (who, assistant) = try await find(order())
-            asked = who
-            let answer = try await assistant.answer(AssistantQuestion(kind, words: words, pictures: pictures, topic: topic, earlier: earlier))
+            let asked = try await self.question(kind, question, ink: ink)
+            let answer = try await reply(asked, order())
             try Task.checkCancellation()
-            let text = AnswerText(answer)
-            guard !text.isEmpty else { throw AssistantError.badAnswer }
-            turns.append(Turn(question: question, answer: text, words: answer, who: who))
+            try add(answer, to: question)
             waiting = nil
             if kind == .own { clear() }
         } catch {
-            if let asked { AssistantDesk.forget(asked) }
             // Whoever stopped it knows why there is no answer.
             guard !Task.isCancelled else { return }
             waiting = nil
             problem = error.localizedDescription
         }
     }
+
+    private func add(_ answer: AssistantAnswer, to question: String) throws {
+        let text = AnswerText(answer.text)
+        guard !text.isEmpty else { throw AssistantError.badAnswer }
+        turns.append(Turn(question: question, answer: text, words: answer.text, who: answer.who))
+    }
+
+    private func question(_ kind: Kind, _ question: String, ink: UIImage?) async throws -> AssistantQuestion {
+        if picture == nil { picture = await loadPicture() }
+        guard let picture = picture?.pngData() else { throw AskError.noPicture }
+        var pictures = [picture], words = question
+        if let ink = ink?.pngData() {
+            pictures.append(ink)
+            words = "The last picture is my question in my own handwriting. Answer it. The other picture is what it is about."
+        }
+        let earlier = turns.map { AssistantQuestion.Turn(question: $0.question, answer: $0.words) }
+        return AssistantQuestion(kind, words: words, pictures: pictures, topic: topic, earlier: earlier)
+    }
+
+    // MARK: In a chat outside of the app
+
+    /// There is a question that can be asked there.
+    var canHandOver: Bool { left != nil || last != nil }
+
+    /// The question and the piece as one picture. `nil` when it could not be
+    /// made.
+    func handOver(to chat: ChatApp) async -> Data? {
+        guard let open = left ?? last else { return nil }
+        do {
+            var asked = try await question(open.kind, open.question, ink: open.ink)
+            // The chat remembers what was asked before.
+            asked.earlier = []
+            last = open
+            needsHelper = false
+            problem = nil
+            handed = (open.question, chat)
+            return ChatPicture.data(ChatApp.words(of: asked), pictures: asked.pictures.compactMap(UIImage.init))
+        } catch {
+            problem = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// The answer that was copied there.
+    func bring(_ text: String) {
+        guard let handed else { return }
+        do {
+            try add(AssistantAnswer(text: text, who: handed.chat.name), to: handed.question)
+            self.handed = nil
+            if last?.kind == .own { clear() }
+        } catch {
+            problem = L("There was no answer in what you copied. Copy it once more, and come back.")
+        }
+    }
+
+    func stopWaitingForChat() { handed = nil }
 
     /// An answered question is not needed any more.
     private func clear() {

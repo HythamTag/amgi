@@ -5,9 +5,27 @@
 
 import Foundation
 
-/// Claude on my own computer. The helper there gives it the pictures and the
-/// question, and nothing else.
+/// The AI programs on my own computer: Claude, ChatGPT and Gemini. The helper
+/// there gives one of them the pictures and the question, and nothing else.
 struct ComputerAssistant: Assistant {
+    enum Program: String, CaseIterable, Identifiable {
+        case claude, chatGPT = "chatgpt", gemini
+
+        static let key = "assistant.program"
+        /// The one that is asked first. The helper goes on to the others.
+        static var first: Program { UserDefaults.standard.string(forKey: key).flatMap(Program.init) ?? .claude }
+
+        var id: String { rawValue }
+
+        var name: String {
+            switch self {
+            case .claude: "Claude"
+            case .chatGPT: "ChatGPT"
+            case .gemini: "Gemini"
+            }
+        }
+    }
+
     let link: ComputerLink
     var session = URLSession.shared
 
@@ -15,6 +33,7 @@ struct ComputerAssistant: Assistant {
         let id: String
         let time: Double
         let task: String
+        let who = Program.first.rawValue
         var text = ""
         var topic = ""
         var pictures: [Data] = []
@@ -23,13 +42,18 @@ struct ComputerAssistant: Assistant {
 
     private struct Answer: Decodable {
         let answer: String?
+        let who: String?
+        let programs: [String]?
         let formulas: [String]?
         let problem: String?
     }
 
     func check() async throws { _ = try await send("hello", patience: 3) }
 
-    func answer(_ question: AssistantQuestion) async throws -> String {
+    /// Those that the computer has.
+    func programs() async throws -> [Program] { (try await send("hello", patience: 3).programs ?? ["claude"]).compactMap(Program.init) }
+
+    func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer {
         let found = try await send(question.kind.rawValue, patience: 160) {
             $0.text = question.words
             $0.topic = question.topic
@@ -37,7 +61,7 @@ struct ComputerAssistant: Assistant {
             $0.earlier = question.earlier
         }
         guard let answer = found.answer, !answer.isEmpty else { throw AssistantError.badAnswer }
-        return answer
+        return AssistantAnswer(text: answer, who: (found.who.flatMap(Program.init) ?? .claude).name)
     }
 
     func read(_ pictures: [Data]) async throws -> [String] {

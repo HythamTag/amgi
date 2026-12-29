@@ -7,9 +7,11 @@ package import SwiftUI
 import Theme
 import UI
 
-/// Connects Claude on my own computer, or lets go of it.
+/// Connects the AI programs on my own computer, or lets go of them.
 package struct ComputerSetupView: View {
     @State private var link = ComputerLink.saved
+    @State private var programs: [ComputerAssistant.Program] = []
+    @AppStorage(ComputerAssistant.Program.key) private var first = ComputerAssistant.Program.claude.rawValue
     @State private var pasted = ""
     @State private var pastedIsWrong = false
     @State private var confirmsRemoval = false
@@ -41,11 +43,11 @@ package struct ComputerSetupView: View {
 
     private var aboutSection: some View {
         Section {
-            LabeledContent(L("Who Answers"), value: "Claude")
-            LabeledContent(L("Price"), value: L("Your own Claude plan"))
+            LabeledContent(L("Who Answers"), value: L("Claude, ChatGPT or Gemini"))
+            LabeledContent(L("Price"), value: L("The plans you already have there"))
             LabeledContent(L("Needs"), value: L("Your computer, switched on"))
         } footer: {
-            Text(L("Only the piece you mark and your question are sent, locked with a key that only this iPad and your computer have. Claude can't open anything on your computer."))
+            Text(L("Only the piece you mark and your question are sent, locked with a key that only this iPad and your computer have. They get nothing else from your computer."))
         }
         .groupedRows()
     }
@@ -84,6 +86,12 @@ package struct ComputerSetupView: View {
         Section {
             LabeledContent(L("Computer"), value: link.host)
             AssistantCheckRow(kind: .computer)
+            if programs.count > 1 {
+                Picker(L("Ask First"), selection: $first) {
+                    ForEach(programs) { Text($0.name).tag($0.rawValue) }
+                }
+                .accessibilityIdentifier("computer.first")
+            }
             Button(L("Disconnect…"), role: .destructive) { confirmsRemoval = true }
                 .confirmationDialog(L("Disconnect your computer?"), isPresented: $confirmsRemoval, titleVisibility: .visible) {
                     Button(L("Disconnect"), role: .destructive) {
@@ -96,8 +104,11 @@ package struct ComputerSetupView: View {
                 }
         } header: {
             Text(L("Connected"))
+        } footer: {
+            if programs.count > 1 { Text(L("When nothing is left there, the next one answers.")) }
         }
         .groupedRows()
+        .task(id: link) { programs = (try? await ComputerAssistant(link: link).programs()) ?? [] }
     }
 
     private func connect() {

@@ -139,8 +139,8 @@ struct TypeSheet: View {
         if reading.isWaiting { return L("Read on this iPad. A better reader is still looking at it…") }
         if let problem = reading.problem { return problem }
         return switch reading.source {
-        case .online(.computer): L("Read by \(AssistantKind.computer.who).")
-        case .online(.gemini): L("Read by \(AssistantKind.gemini.who).")
+        case .online(.computer): L("Read by the AI on your computer.")
+        case .online(.gemini): L("Read by Gemini.")
         case .online: L("Read by the online reader.")
         case .onDevice: L("Read on this iPad.")
         case .words: nil

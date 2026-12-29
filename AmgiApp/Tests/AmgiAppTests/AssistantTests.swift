@@ -93,11 +93,91 @@ struct AssistantTests {
     @Test func theFirstChoiceIsAskedFirst() throws {
         let defaults = try #require(UserDefaults(suiteName: "assistant-order"))
         defaults.removePersistentDomain(forName: "assistant-order")
-        #expect(AssistantKind.order(defaults) { _ in true } == [.computer, .gemini])
+        #expect(AssistantKind.order(defaults) { _ in true } == [.computer, .gemini, .groq, .openRouter, .own])
         defaults.set("gemini", forKey: AssistantKind.key)
-        #expect(AssistantKind.order(defaults) { _ in true } == [.gemini, .computer])
+        #expect(AssistantKind.order(defaults) { _ in true } == [.gemini, .computer, .groq, .openRouter, .own])
         #expect(AssistantKind.order(defaults) { $0 == .computer } == [.computer])
     }
+
+    /// Somebody who has something left, or not.
+    private struct Someone: Assistant {
+        let name: String
+        let problem: AssistantError?
+
+        func check() async throws { if problem == .notThere { throw AssistantError.notThere } }
+        func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer {
+            if let problem { throw problem }
+            return AssistantAnswer(text: "Yes", who: name)
+        }
+        func read(_ pictures: [Data]) async throws -> [String] { [] }
+    }
+
+    @Test func theNextOneAnswersWhenNothingIsLeft() async throws {
+        defer { AssistantKind.allCases.forEach(AssistantDesk.forget) }
+        let problems = LockIsolated<[AssistantKind: AssistantError]>([.computer: .notThere, .gemini: .usedUp])
+        let asked = LockIsolated<[AssistantKind]>([])
+        let make: AssistantDesk.Maker = { kind in
+            asked.withValue { $0.append(kind) }
+            return Someone(name: kind.rawValue, problem: problems.value[kind])
+        }
+        let question = AssistantQuestion(.explain)
+        #expect(try await AssistantDesk.answer(question, by: [.computer, .gemini, .groq], make: make).who == "groq")
+        #expect(asked.value == [.computer, .gemini, .groq])
+        // The one with nothing left is asked last for a while.
+        asked.setValue([])
+        #expect(try await AssistantDesk.answer(question, by: [.gemini, .groq], make: make).who == "groq")
+        #expect(asked.value == [.groq])
+        // What is wrong with the first one says the most.
+        problems.setValue([.groq: .away, .own: .usedUp])
+        await #expect(throws: AssistantError.away) { try await AssistantDesk.answer(question, by: [.groq, .own], make: make) }
+        await #expect(throws: AssistantError.notSetUp) { try await AssistantDesk.answer(question, by: [], make: make) }
+    }
+
+    // MARK: Services with a key
+
+    private func body(_ kind: AssistantKind) throws -> [String: Any] {
+        var link = ServiceLink(kind, key: "k")
+        if kind == .own { link.model = "mine" }
+        let question = AssistantQuestion(.own, words: "Why?", pictures: [Data([1, 2])], topic: "Robotics")
+        let data = try ServiceAssistant(kind: kind, link: link).body(for: question)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func mostServicesGetAChat() throws {
+        let object = try body(.own)
+        #expect(object["model"] as? String == "mine")
+        let messages = try #require(object["messages"] as? [[String: Any]])
+        #expect(messages.map { $0["role"] as? String } == ["system", "user"])
+        let parts = try #require(messages.last?["content"] as? [[String: Any]])
+        #expect(parts.map { $0["type"] as? String } == ["text", "image_url"])
+        #expect((parts.first?["text"] as? String)?.hasPrefix("Why?") == true)
+        #expect((parts.last?["image_url"] as? [String: String]) == ["url": "data:image/png;base64,AQI="])
+    }
+
+    @Test func openRouterIsToldToAskNobodyWhoKeepsIt() throws {
+        let object = try body(.openRouter)
+        #expect(object["model"] as? String == "openrouter/free")
+        #expect((object["provider"] as? [String: String]) == ["data_collection": "deny"])
+        let parts = try #require((object["input"] as? [[String: Any]])?.first?["content"] as? [[String: String]])
+        #expect(parts.map { $0["type"] } == ["input_text", "input_image"] && parts.last?["image_url"] == "data:image/png;base64,AQI=")
+    }
+
+    @Test func onlyTheAnswerOfAServiceCounts() {
+        func words(_ text: String) -> String? { ServiceAssistant.words(in: Data(text.utf8)) }
+        #expect(words(#"{"choices":[{"message":{"role":"assistant","content":"<think>\nHm.\n</think>\n\nIt is 2."}}]}"#) == "It is 2.")
+        let both = #"{"output":[{"type":"reasoning","summary":[]},{"type":"message","content":[{"type":"output_text","text":"It is 3."}]}]}"#
+        #expect(words(both) == "It is 3.")
+        #expect(words("{}") == nil && words("no") == nil)
+        #expect([200, 401, 402, 429, 404, 502, 400].map(ServiceAssistant.problem) == [nil, .wrongKey, .usedUp, .usedUp, .noModel, .away, .badAnswer])
+    }
+
+    @Test(arguments: [
+        ("https://api.x.org/v1/", "https://api.x.org/v1"), (" api.x.org/v1/chat/completions ", "https://api.x.org/v1"),
+        ("http://192.168.0.7:1234/v1", "http://192.168.0.7:1234/v1"), ("http://mac.local:11434/v1", "http://mac.local:11434/v1"),
+        // The key would go over the internet unlocked.
+        ("http://api.x.org/v1", nil), ("http://192.168.0.7.evil.org/v1", nil), ("https://me@x.org", nil), ("https://x.org/v1?key=1", nil), ("", nil),
+    ])
+    func anAddressIsTidied(_ typed: String, _ address: String?) { #expect(ServiceLink.tidied(typed) == address) }
 
     // MARK: Reading
 
@@ -147,20 +227,13 @@ struct AssistantTests {
 @Suite("Ask about a piece")
 @MainActor
 struct AskModelTests {
-    private struct Someone: Assistant {
-        let answers: @Sendable (AssistantQuestion) throws -> String
-
-        func check() async throws {}
-        func answer(_ question: AssistantQuestion) async throws -> String { try answers(question) }
-        func read(_ pictures: [Data]) async throws -> [String] { [] }
-    }
-
     private func model(
         defaults: UserDefaults? = nil, isSetUp: @escaping () -> Bool = { true }, _ answers: @escaping @Sendable (AssistantQuestion) throws -> String
     ) -> AskModel {
         let model = AskModel(
             piece: Piece(page: 0, rect: CGRect(x: 0, y: 0, width: 100, height: 50)), topic: "Robotics",
-            defaults: defaults ?? .standard, order: { isSetUp() ? [.computer] : [] }, find: { _ in (.computer, Someone(answers: answers)) },
+            defaults: defaults ?? .standard, order: { isSetUp() ? [.computer] : [] },
+            reply: { question, _ in AssistantAnswer(text: try answers(question), who: "Claude") },
             picture: { UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) } }
         )
         model.side = .typed
@@ -222,6 +295,24 @@ struct AskModelTests {
         model.goOn()
         await model.finish()
         #expect(!model.needsHelper && model.turns.map(\.question) == [AskModel.title(of: .solve)])
+    }
+
+    /// Without anybody set up, a chat outside of the app can answer.
+    @Test func aChatAnswersOverTheClipboard() async throws {
+        let model = model(isSetUp: { false }) { _ in "No" }
+        #expect(!model.canHandOver)
+        model.ask(.explain)
+        #expect(model.needsHelper && model.canHandOver)
+        let picture = try #require(await model.handOver(to: .chatGPT).flatMap(UIImage.init))
+        #expect(picture.size.width == 1100 && picture.size.height > 100)
+        #expect(model.handed?.chat == .chatGPT && !model.needsHelper && !model.isUnused)
+        model.bring("  \n")
+        #expect(model.turns.isEmpty && model.problem != nil && model.handed != nil, "it can be copied once more")
+        model.bring("### So\nIt is \\(x\\).")
+        #expect(model.handed == nil && model.turns.map(\.who) == ["ChatGPT"])
+        #expect(model.turns.first?.answer.forCard == "So\nIt is \\(x\\)." && model.turns.first?.question == AskModel.title(of: .explain))
+        model.bring("Once more")
+        #expect(model.turns.count == 1)
     }
 
     @Test func whoeverSetsNobodyUpIsNotAskedLater() {

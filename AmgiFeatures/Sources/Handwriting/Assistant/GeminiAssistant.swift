@@ -38,13 +38,13 @@ struct GeminiAssistant: Assistant {
 
     func check() async throws { _ = try await load("models/" + Self.model, patience: 6) }
 
-    func answer(_ question: AssistantQuestion) async throws -> String {
+    func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer {
         let found = try await ask(Request(
             input: [.text(AssistantWords.text(of: question))] + question.pictures.map(Request.Part.picture), rules: AssistantWords.help,
             thinking: question.kind == .solve ? "high" : "medium"
         ))
         guard !found.isEmpty else { throw AssistantError.badAnswer }
-        return found
+        return AssistantAnswer(text: found, who: AssistantKind.gemini.name)
     }
 
     func read(_ pictures: [Data]) async throws -> [String] {

@@ -9,6 +9,7 @@ import SwiftUI
 import Theme
 import UI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Questions about what was looped with the AI pen, and the answers. Nothing
 /// is asked before a tap, and nothing else is in it.
@@ -28,6 +29,7 @@ struct AskPanel: View {
     @State private var asksAgain = false
     @FocusState private var isTyping: Bool
     @Environment(\.palette) private var palette
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,7 +42,7 @@ struct AskPanel: View {
             }
             VStack(alignment: .leading, spacing: AmgiSpacing.md) {
                 state
-                if !model.isWorking { questions }
+                if !model.isWorking, model.handed == nil { questions }
             }
             .padding(.horizontal, AmgiSpacing.md)
             .padding(.vertical, AmgiSpacing.md)
@@ -74,7 +76,7 @@ struct AskPanel: View {
                 .accessibilityAddTraits(.isHeader)
                 .allowsHitTesting(false)
             Spacer(minLength: AmgiSpacing.xs)
-            if let last = model.turns.last { more(last) }
+            if let last = model.turns.last, !model.isWorking { more(last) }
             PanelCloseButton(L("Close"), action: onClose)
                 .accessibilityIdentifier("ask.close")
         }
@@ -114,12 +116,23 @@ struct AskPanel: View {
 
     private var helpers: some View {
         NavigationStack {
-            AssistantSettingsList(isInSheet: model.needsHelper) { model.goOn() }
+            AssistantSettingsList(isInSheet: model.needsHelper, onReady: model.goOn, onHandOver: model.canHandOver ? { chat in handOver(to: chat) } : nil)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(L("Done"), action: closeHelpers).accessibilityIdentifier("ask.helpers.done")
                     }
                 }
+        }
+    }
+
+    /// Only the picture is copied, and it goes away by itself. The address of
+    /// the chat has nothing of the question in it.
+    private func handOver(to chat: ChatApp) {
+        Task {
+            guard let picture = await model.handOver(to: chat), let page = chat.page else { return closeHelpers() }
+            UIPasteboard.general.setItems([[UTType.png.identifier: picture]], options: [.expirationDate: Date.now.addingTimeInterval(600)])
+            closeHelpers()
+            openURL(page)
         }
     }
 
@@ -141,6 +154,20 @@ struct AskPanel: View {
             }
             .amgiFont(.body)
             .frame(minHeight: 44)
+        } else if let handed = model.handed {
+            VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
+                Text(L("Paste your question in \(handed.chat.name). Then copy the answer there, and come back."))
+                    .amgiFont(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let problem = model.problem { Text(problem).amgiFont(.caption).foregroundStyle(palette.danger) }
+                HStack(spacing: AmgiSpacing.lg) {
+                    PasteButton(payloadType: String.self) { texts in
+                        Task { @MainActor in model.bring(texts.joined(separator: "\n")) }
+                    }
+                    Button(L("Cancel")) { model.stopWaitingForChat() }.accessibilityIdentifier("chat.cancel")
+                }
+                .frame(minHeight: 44)
+            }
         } else if let problem = model.problem {
             VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
                 Text(problem)
@@ -150,13 +177,13 @@ struct AskPanel: View {
                     .accessibilityIdentifier("ask.problem")
                 HStack(spacing: AmgiSpacing.lg) {
                     Button(L("Try Again")) { model.tryAgain() }.accessibilityIdentifier("ask.again")
-                    Button(L("Who Answers")) { showsHelpers = true }
+                    Button(L("Who Answers")) { showsHelpers = true }.accessibilityIdentifier("ask.who")
                 }
                 .amgiFont(.body)
                 .frame(minHeight: 44)
             }
         } else if let last = model.turns.last {
-            Text(L("\(last.who.who) answered. It can be wrong, so check what matters."))
+            Text(L("\(last.who) answered. It can be wrong, so check what matters."))
                 .amgiFont(.caption)
                 .foregroundStyle(palette.textSecondary)
         }
@@ -194,6 +221,7 @@ struct AskPanel: View {
                 ActionTile(L("Turn Into Type"), "textformat") { finish(.typeOf(model.piece), closes: true) }.accessibilityIdentifier("ask.type")
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func result(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {

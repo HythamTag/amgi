@@ -281,20 +281,24 @@ final class ScreenTourUITests: TourCase {
         shot("options-kept")
     }
 
+    /// The open folder gets the deck of the demo collection.
+    private func giveCards(photo: String? = nil) {
+        tap(app.segmentedControls.buttons["Cards"].firstMatch)
+        if let photo { shot(photo) }
+        // An earlier tour may have chosen one.
+        if app.buttons["Choose Deck…"].firstMatch.waitForExistence(timeout: 3) {
+            tap(app.buttons["Choose Deck…"].firstMatch)
+            tap(app.buttons["Machine Learning"].firstMatch)
+        }
+    }
+
     /// Writes on a slide, circles its formula and writes the derivation.
     func testSubjects() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         shot("subjects-1-home", settle: 2)
         open("Reinforcement Learning")
         shot("subjects-2-folder")
-        // The folder gets the deck of the demo collection.
-        tap(app.segmentedControls.buttons["Cards"].firstMatch)
-        shot("subjects-2b-no-cards")
-        // An earlier tour may have chosen one.
-        if app.buttons["Choose Deck…"].firstMatch.waitForExistence(timeout: 3) {
-            tap(app.buttons["Choose Deck…"].firstMatch)
-            tap(app.buttons["Machine Learning"].firstMatch)
-        }
+        giveCards(photo: "subjects-2b-no-cards")
         shot("subjects-2c-cards", settle: 2)
         tap(app.segmentedControls.buttons["Files"].firstMatch)
         openFile("Policy Gradients")
@@ -678,11 +682,15 @@ final class ScreenTourUITests: TourCase {
         tapLast("Done")
         tap(app.buttons["exam.done"].firstMatch)
         shot("exam-8-practice", settle: 3)
-        // The way back can have the name of the page before.
-        let ways = ["Back", "BackButton", "Reinforcement Learning"].map { app.navigationBars.buttons[$0].firstMatch }
-        tap(ways.first { $0.exists && $0.isHittable } ?? ways[0])
+        goBack(to: "Reinforcement Learning")
         XCTAssertTrue(app.buttons["practice.sheets"].firstMatch.waitForExistence(timeout: 10))
         shot("exam-9-so-far", settle: 2)
+    }
+
+    /// The way back can have the name of the page before.
+    private func goBack(to name: String) {
+        let ways = ["Back", "BackButton", name].map { app.navigationBars.buttons[$0].firstMatch }
+        tap(ways.first { $0.exists && $0.isHittable } ?? ways[0])
     }
 
     /// Hints, why a card comes, what was written before, and a card that was
@@ -1073,8 +1081,9 @@ final class ScreenTourUITests: TourCase {
     func testCardExam() {
         launch(.landscapeLeft, .light)
         open("Reinforcement Learning")
+        giveCards()
         tap(app.buttons["Practice"].firstMatch)
-        guard app.buttons["practice.new"].firstMatch.waitForExistence(timeout: 5) else { return shot("cardexam-0-no-cards") }
+        shot("cardexam-0-practice", settle: 2)
         tap(app.buttons["practice.new"].firstMatch)
         shot("cardexam-1-setup", settle: 3)
         tap(app.buttons["exam.start"].firstMatch)
@@ -1718,6 +1727,10 @@ final class ScreenTourUITests: TourCase {
         shot("ask-1-menu", settle: 1)
         tap(app.buttons["ask.explain"].firstMatch)
         shot("ask-2-who", settle: 2)
+        XCTAssertTrue(app.buttons["chat.chatGPT"].firstMatch.exists)
+        tap(app.descendants(matching: .any)["assistant.openRouter"].firstMatch)
+        shot("ask-2b-service", settle: 1)
+        goBack(to: "Who Should Answer?")
         tap(app.descendants(matching: .any)["assistant.computer"].firstMatch)
         shot("ask-3-computer", settle: 2)
         let link = app.textFields["computer.link"].firstMatch

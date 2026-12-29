@@ -7,14 +7,25 @@ package import Foundation
 import Synchronization
 import Theme
 
-/// Somebody who looks at a picture and answers in words: Claude on my own
-/// computer, or Gemini on the internet.
+/// Somebody who looks at a picture and answers in words: a program on my own
+/// computer, or a service on the internet.
 package protocol Assistant: Sendable {
     /// Only whether it is there. Quick, and it costs nothing.
     func check() async throws
-    func answer(_ question: AssistantQuestion) async throws -> String
+    func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer
     /// The LaTeX of each picture. Empty where nothing was found.
     func read(_ pictures: [Data]) async throws -> [String]
+}
+
+package struct AssistantAnswer: Equatable, Sendable {
+    package let text: String
+    /// The name of the one who wrote it, for a sentence.
+    package let who: String
+
+    package init(text: String, who: String) {
+        self.text = text
+        self.who = who
+    }
 }
 
 package struct AssistantQuestion: Equatable, Sendable {
@@ -54,7 +65,7 @@ package struct AssistantQuestion: Equatable, Sendable {
 
 /// Who can answer. The first one is asked first.
 package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
-    case computer, gemini
+    case computer, gemini, groq, openRouter, own
 
     package static let key = "assistant.choice"
 
@@ -62,16 +73,11 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
 
     package var name: String {
         switch self {
-        case .computer: L("Claude on My Computer")
+        case .computer: L("My Computer")
         case .gemini: "Gemini"
-        }
-    }
-
-    /// Only the one who answers, for a sentence.
-    package var who: String {
-        switch self {
-        case .computer: "Claude"
-        case .gemini: "Gemini"
+        case .groq: "Groq"
+        case .openRouter: "OpenRouter"
+        case .own: L("Another Service")
         }
     }
 
@@ -79,6 +85,9 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .computer: "desktopcomputer"
         case .gemini: "sparkles"
+        case .groq: "bolt"
+        case .openRouter: "arrow.triangle.branch"
+        case .own: "server.rack"
         }
     }
 
@@ -86,6 +95,7 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .computer: ComputerLink.saved != nil
         case .gemini: GeminiKey.value != nil
+        case .groq, .openRouter, .own: ServiceLink.saved(self) != nil
         }
     }
 
@@ -97,6 +107,9 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
         case .gemini:
             guard let key = GeminiKey.value else { throw AssistantError.notSetUp }
             return GeminiAssistant(key: key)
+        case .groq, .openRouter, .own:
+            guard let link = ServiceLink.saved(self) else { throw AssistantError.notSetUp }
+            return ServiceAssistant(kind: self, link: link)
         }
     }
 
@@ -108,7 +121,7 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
 }
 
 package enum AssistantError: LocalizedError, Equatable {
-    case notSetUp, notThere, wrongKey, clock, signedOut, usedUp, noProgram, tooSlow, noInternet, badAnswer
+    case notSetUp, notThere, wrongKey, clock, signedOut, usedUp, noProgram, tooSlow, noInternet, away, noModel, badAnswer
 
     /// The words of the helper on the computer.
     init(problem: String) {
@@ -137,11 +150,13 @@ package enum AssistantError: LocalizedError, Equatable {
         case .notThere: L("Your computer does not answer. Is it on, is the helper running, and are both in the same Wi-Fi?")
         case .wrongKey: L("The key is not right any more. Connect it once more in Settings.")
         case .clock: L("The clocks of this iPad and your computer are too far apart.")
-        case .signedOut: L("Claude is signed out on your computer. Open it there and sign in.")
-        case .usedUp: L("Nothing is left for now. Try it again later, or choose someone else in Settings.")
-        case .noProgram: L("The Claude program was not found on your computer.")
+        case .signedOut: L("The AI program on your computer is signed out. Open it there and sign in.")
+        case .usedUp: L("Nothing is left for now. Try it again later, or set up one more in Who Answers.")
+        case .noProgram: L("No AI program was found on your computer.")
         case .tooSlow: L("The answer took too long. Try a smaller piece.")
         case .noInternet: L("There is no internet right now.")
+        case .away: L("The service does not answer right now.")
+        case .noModel: L("The service has no such model right now. Try it later, or change it in Who Answers.")
         case .badAnswer: L("The answer could not be read. Try it once more.")
         }
     }
@@ -149,10 +164,15 @@ package enum AssistantError: LocalizedError, Equatable {
 
 /// Knows for a minute who was there, so that not every question has to look.
 package enum AssistantDesk {
+    package typealias Maker = @Sendable (AssistantKind) throws -> any Assistant
+
     private static let seen = Mutex<[AssistantKind: Date]>([:])
+    /// Those with nothing left are asked last for a while.
+    private static let resting = Mutex<[AssistantKind: Date]>([:])
+    private static let rest: TimeInterval = 600
 
     /// The first one of `kinds` that is there.
-    package static func first(of kinds: [AssistantKind], make: (AssistantKind) throws -> any Assistant = { try $0.assistant() }) async throws -> (kind: AssistantKind, assistant: any Assistant) {
+    package static func first(of kinds: [AssistantKind], make: Maker = { try $0.assistant() }) async throws -> (kind: AssistantKind, assistant: any Assistant) {
         var problem: any Error = AssistantError.notSetUp
         for kind in kinds {
             do {
@@ -173,6 +193,39 @@ package enum AssistantDesk {
         throw problem
     }
 
-    /// It did not answer: look again next time.
-    package static func forget(_ kind: AssistantKind) { seen.withLock { $0[kind] = nil } }
+    /// Asks one after the other until somebody answers.
+    package static func answer(_ question: AssistantQuestion, by kinds: [AssistantKind], make: @escaping Maker = { try $0.assistant() }) async throws -> AssistantAnswer {
+        let tired = resting.withLock { resting in Set(kinds.filter { resting[$0].map { Date.now.timeIntervalSince($0) < rest } == true }) }
+        var left = kinds.filter { !tired.contains($0) } + kinds.filter(tired.contains)
+        var problem: (any Error)?
+        while !left.isEmpty {
+            let found: (kind: AssistantKind, assistant: any Assistant)
+            do {
+                found = try await first(of: left, make: make)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                throw problem ?? error
+            }
+            left = Array(left.drop { $0 != found.kind }.dropFirst())
+            do {
+                return try await found.assistant.answer(question)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                forget(found.kind)
+                if error as? AssistantError == .usedUp { resting.withLock { $0[found.kind] = .now } }
+                problem = problem ?? error
+                // Whoever waited two minutes does not wait two more.
+                if error as? AssistantError == .tooSlow { break }
+            }
+        }
+        throw problem ?? AssistantError.notSetUp
+    }
+
+    /// It did not answer, or its key is another one: look again next time.
+    package static func forget(_ kind: AssistantKind) {
+        seen.withLock { $0[kind] = nil }
+        resting.withLock { $0[kind] = nil }
+    }
 }

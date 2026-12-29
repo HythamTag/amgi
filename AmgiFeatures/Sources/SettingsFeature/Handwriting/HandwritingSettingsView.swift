@@ -102,9 +102,9 @@ struct HandwritingSettingsView: View {
     private var advice: String {
         switch place {
         case .automatic where place.helpers(beside: model).isEmpty:
-            L("This iPad reads them. Set up Claude or Gemini, and fewer signs will be wrong. Without internet, this iPad always helps out.")
-        case .automatic: L("The best one that can be reached reads them: first Claude, then Gemini. Without internet it is this iPad.")
-        case .device: L("Your formulas never leave this iPad. Claude and Gemini make fewer mistakes with them.")
+            L("This iPad reads them. Set up your computer or Gemini, and fewer signs will be wrong. Without internet, this iPad always helps out.")
+        case .automatic: L("The best one that can be reached reads them: first your computer, then Gemini. Without internet it is this iPad.")
+        case .device: L("Your formulas never leave this iPad. Claude on your computer makes fewer mistakes with them.")
         case .online where model.isBetterThanOnline: L("This iPad makes fewer mistakes than the online reader. Automatic is the better choice.")
         case _ where !ready.contains(place): L("Until you set it up, this iPad reads your formulas.")
         default: L("When it can't be reached, this iPad reads your formulas.")
