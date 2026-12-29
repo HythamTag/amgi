@@ -27,8 +27,12 @@ package enum InkWords {
     /// A board can be as wide as a wall. Then it is read in pieces.
     private static let widest: CGFloat = 2600
 
-    @concurrent
     package static func read(_ strokes: [InkStroke], languages: [String]) async throws -> [Line] {
+        try await withTaskExecutorPreference(ReadingThreads.pages) { try await found(strokes, languages) }
+    }
+
+    @concurrent
+    private static func found(_ strokes: [InkStroke], _ languages: [String]) async throws -> [Line] {
         guard !strokes.isEmpty else { return [] }
         let area = strokes.map(\.bounds).reduce(CGRect.null) { $0.union($1) }
         let height = InkLines.letterHeight(of: strokes.map(\.bounds)), room = widest / letter * height

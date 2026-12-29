@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import CoreML
+import Dispatch
 import Foundation
 
 /// TeXlet, a small reader that knows handwriting. It says one sign at a time
@@ -13,6 +14,8 @@ import Foundation
 /// Three pictures of the same writing with thin, usual and thick lines are read
 /// together: that is right more often than any of them alone.
 actor TexletReader: FormulaReader {
+    nonisolated var unownedExecutor: UnownedSerialExecutor { ReadingThreads.formulas.asUnownedSerialExecutor() }
+
     private static let lines: [CGFloat] = [2.5, 4.5, 7.5]
     static let square = InkPicture.Square(side: 384, around: 0, isCentred: true)
 

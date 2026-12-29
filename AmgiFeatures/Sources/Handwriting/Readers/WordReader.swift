@@ -18,8 +18,12 @@ enum WordReader {
     }
 
     /// - Parameter names: words that no dictionary has, such as "Jacobian".
-    @concurrent
     static func read(_ strokes: [InkStroke], languages: [String], names: [String] = []) async throws -> Found {
+        try await withTaskExecutorPreference(ReadingThreads.words) { try await found(strokes, languages, names) }
+    }
+
+    @concurrent
+    private static func found(_ strokes: [InkStroke], _ languages: [String], _ names: [String]) async throws -> Found {
         let picture = InkPicture.strip(strokes)
         guard let image = picture.image else { return Found() }
         let request = VNRecognizeTextRequest()

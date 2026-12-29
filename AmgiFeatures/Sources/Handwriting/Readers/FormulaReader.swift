@@ -4,6 +4,7 @@
 //
 
 import CoreML
+import Dispatch
 import Foundation
 import Theme
 
@@ -81,6 +82,9 @@ package enum FormulaModel: String, CaseIterable, Codable, Identifiable, Sendable
 /// Keeps the reader that was used last for a while.
 actor LoadedReader {
     static let shared = LoadedReader()
+
+    /// Loading takes longer than reading.
+    nonisolated var unownedExecutor: UnownedSerialExecutor { ReadingThreads.formulas.asUnownedSerialExecutor() }
 
     private var loaded: (model: FormulaModel, reader: any FormulaReader)?
     private var leaving: Task<Void, Never>?

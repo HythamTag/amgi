@@ -5,11 +5,14 @@
 
 import CoreGraphics
 import CoreML
+import Dispatch
 import Foundation
 
 /// TexTeller 3, the best reader for handwriting that works without internet. It
 /// writes LaTeX in pieces, which can hold several signs or a part of one.
 actor TexTellerReader: FormulaReader {
+    nonisolated var unownedExecutor: UnownedSerialExecutor { ReadingThreads.formulas.asUnownedSerialExecutor() }
+
     private static let lines: [CGFloat] = [5]
     private static let light = PictureEncoder.Light(mean: 0.9545467, spread: 0.15394445)
     /// It learned from pictures with the mean around the writing.

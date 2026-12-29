@@ -304,6 +304,17 @@ struct PenRestTests {
 
     // MARK: The question of a card, and one for the AI
 
+    /// Not even for a reader that hangs.
+    @Test(.timeLimit(.minutes(1)))
+    func nobodyWaitsForAnAnswerThatNeverComes() async {
+        #expect(await InTime.value(within: .seconds(20)) { 7 } == 7)
+        let never = await InTime.value(within: .milliseconds(200)) { () -> Int in
+            await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in }
+            return 1
+        }
+        #expect(never == nil)
+    }
+
     @Test func aCardWaitsForThePenToo() async throws {
         let defaults = try #require(UserDefaults(suiteName: "PenRestTests.\(UUID().uuidString)")), canvas = PKCanvasView()
         defaults.set(0.6, forKey: ReaderSettings.Keys.wait)

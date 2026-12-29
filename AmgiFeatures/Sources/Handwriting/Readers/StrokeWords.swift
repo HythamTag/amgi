@@ -6,6 +6,7 @@
 import CoreGraphics
 import Foundation
 import PencilKit
+import Synchronization
 
 /// Words read from the lines of the pencil themselves, by the reader that
 /// Apple has in iPadOS 27. It knows how every letter was written, which a
@@ -15,12 +16,20 @@ enum StrokeWords {
     /// was made for that.
     static let letter: CGFloat = 12
 
+    private struct Found { let words: String? }
+    private static let tooSlow = Mutex(0)
+
     /// `nil` where there is no such reader, or when it reads nothing.
     @concurrent
     static func read(_ strokes: [InkStroke], languages: [String]) async -> String? {
         #if compiler(>=6.4)
-        guard #available(iOS 27, macOS 27, *), !strokes.isEmpty else { return nil }
-        return await StrokeReader.shared.read(drawing(of: strokes), languages: languages)
+        guard #available(iOS 27, macOS 27, *), !strokes.isEmpty, tooSlow.withLock({ $0 < 2 }) else { return nil }
+        let drawing = drawing(of: strokes)
+        let found = await InTime.value(within: .seconds(3)) { Found(words: await StrokeReader.shared.read(drawing, languages: languages)) }
+        // The reader for pictures of the writing read it already. This one is
+        // only better, so nobody waits long for it, and not again and again.
+        if found == nil, !Task.isCancelled { tooSlow.withLock { $0 += 1 } }
+        return found?.words
         #else
         return nil
         #endif
