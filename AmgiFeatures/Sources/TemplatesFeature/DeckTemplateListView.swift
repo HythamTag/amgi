@@ -39,7 +39,7 @@ package struct DeckTemplateListView: View {
         }
         .groupedPage()
         .overlay { emptyState }
-        .navigationTitle(L("Card Templates"))
+        .navigationTitle(L("Card Designs"))
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $searchText, prompt: L("Search"))
         .sheet(item: $editorTarget) { target in
@@ -105,7 +105,7 @@ package struct DeckTemplateListView: View {
             )
         } else if model.entries.isEmpty {
             ContentUnavailableView(
-                L("No Card Templates"),
+                L("No Card Designs"),
                 systemImage: "square.stack.3d.up.slash",
                 description: Text("They come with the decks you import.", bundle: .module)
             )

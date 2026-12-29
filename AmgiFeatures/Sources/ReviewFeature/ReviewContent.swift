@@ -521,7 +521,7 @@ private struct CardActionsMenu: View {
                 Button {
                     destination = session.currentTemplateTarget.map(ReviewDestination.editTemplate)
                 } label: {
-                    Label(L("Edit Template"), systemImage: "square.and.pencil")
+                    Label(L("Change How It Looks…"), systemImage: "paintbrush")
                 }
                 .disabled(session.currentTemplateTarget == nil)
 
@@ -543,19 +543,11 @@ private struct CardActionsMenu: View {
                     Button(L("Look Up…"), systemImage: "character.book.closed") { destination = .lookup("") }
                 }
 
-                Button {
-                    if session.isAudioPlaying {
-                        session.bumpStopAudioRequest()
-                    } else {
-                        session.bumpReplayRequest()
-                    }
-                } label: {
-                    Label(
-                        session.isAudioPlaying ? L("Stop Audio") : L("Replay Audio"),
-                        systemImage: session.isAudioPlaying ? "pause.circle" : "play.circle"
-                    )
+                if session.isAudioPlaying {
+                    Button(L("Stop the Sound"), systemImage: "stop.circle") { session.bumpStopAudioRequest() }
+                } else if session.hasSound {
+                    Button(L("Play the Sound Again"), systemImage: "play.circle") { session.bumpReplayRequest() }
                 }
-                .disabled(session.currentNote == nil)
             }
 
             if let cardId = session.currentCardId {

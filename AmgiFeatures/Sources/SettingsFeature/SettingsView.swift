@@ -179,7 +179,7 @@ enum SettingsCategory: Hashable {
         case .language: L("Language Learning")
         case .safety: L("Sync and Backups")
         case .help: L("Help")
-        case .templates: L("Card Templates")
+        case .templates: L("Card Designs")
         case .sync: L("Sync")
         case .backups: L("Backups")
         case .storage: L("Files and Space")

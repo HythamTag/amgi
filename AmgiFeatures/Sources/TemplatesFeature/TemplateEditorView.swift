@@ -40,7 +40,7 @@ package struct TemplateEditorView: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(palette.background)
-                .navigationTitle(model.template?.name ?? L("Card Template"))
+                .navigationTitle(model.template?.name ?? L("Card Design"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbarContent }
                 .task { await model.loadNotetype(notetypeId: notetypeId, preferred: initialTemplateIndex) }
@@ -75,7 +75,7 @@ package struct TemplateEditorView: View {
 
     private var editor: some View {
         VStack(spacing: AmgiSpacing.md) {
-            Picker(L("Template Editor"), selection: $tab) {
+            Picker(L("Part of the Design"), selection: $tab) {
                 ForEach(TemplateEditorTab.allCases, id: \.self) { Text($0.label).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -112,8 +112,8 @@ package struct TemplateEditorView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if mode.allowsTemplateSelection, model.notetype.templates.count > 1 {
-                Menu(L("Card Templates"), systemImage: "rectangle.stack") {
-                    Picker(L("Card Templates"), selection: $model.selectedTemplateIndex) {
+                Menu(L("Card Designs"), systemImage: "rectangle.stack") {
+                    Picker(L("Card Designs"), selection: $model.selectedTemplateIndex) {
                         ForEach(Array(model.notetype.templates.enumerated()), id: \.offset) { index, template in
                             Text(template.name).tag(index)
                         }

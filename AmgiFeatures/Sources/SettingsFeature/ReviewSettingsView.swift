@@ -53,12 +53,12 @@ struct ReviewSettingsView: View {
                 Text("In the middle", bundle: .module).tag(CardWebViewContentAlignment.center.rawValue)
                 Text("At the top", bundle: .module).tag(CardWebViewContentAlignment.top.rawValue)
             }
-            NavigationLink(value: SettingsCategory.templates) { Text("Card Templates", bundle: .module) }
+            NavigationLink(value: SettingsCategory.templates) { Text("Card Designs", bundle: .module) }
                 .accessibilityIdentifier("settings.templates")
         } header: {
             Text(L("Cards"))
         } footer: {
-            Text(L("For cards with words only. Turn this off to see every card exactly as its template describes it."))
+            Text(L("For cards with words only. Turn this off to see every card exactly as it was designed."))
         }
     }
 

@@ -54,6 +54,10 @@ public final class ReviewSession {
     public private(set) var replayRequestID: Int = 0       // plumbed; consumer is PR 1b
     public private(set) var stopAudioRequestID: Int = 0    // plumbed; consumer is PR 1b
     public private(set) var isAudioPlaying: Bool = false
+    /// Whether the card has a recording, or words that the iPad reads out.
+    public var hasSound: Bool {
+        [frontHTML, backHTML].contains { side in ["[sound:", "[anki:tts", "<audio"].contains { side.contains($0) } }
+    }
     public private(set) var currentNote: NoteRecord?
     public private(set) var cardChromeColor: Color = .clear
     public private(set) var cardChromeIsDark: Bool = false
