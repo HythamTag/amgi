@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import XCTest
 
 /// Walks through the main screens and keeps a picture of each, so that a
@@ -1295,6 +1296,43 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["check.close"].firstMatch)
     }
 
+    /// A PDF that another app shares: it asks for the folder and opens. With a
+    /// document open the next one lies on top of it.
+    func testSharedPDF() throws {
+        launch(.landscapeLeft, .light)
+        app.open(try sharedPDF("Lecture 9 - Actor and Critic"))
+        XCTAssertTrue(app.buttons["shared.in.Reinforcement Learning"].firstMatch.waitForExistence(timeout: 10), "Nobody asks for the folder")
+        shot("shared-1-folder", settle: 2)
+        tap(app.buttons["shared.newFolder"].firstMatch)
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText("From the Browser")
+        tap(app.alerts.buttons["Create"].firstMatch)
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15), "The shared lecture does not open")
+        shot("shared-2-open", settle: 2)
+        app.open(try sharedPDF("Lecture 10 - Deep Networks"))
+        tap(app.buttons["shared.in.From the Browser"].firstMatch)
+        shot("shared-3-second", settle: 3)
+        tapFront("Close")
+        shot("shared-4-back", settle: 2)
+        tapFront("Close")
+        shot("shared-5-shelf", settle: 2)
+        XCTAssertTrue(app.buttons["file.Lecture 10 - Deep Networks"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// Where another app would have it.
+    private func sharedPDF(_ name: String) throws -> URL {
+        let url = URL.temporaryDirectory.appending(path: "\(name).pdf")
+        try UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 960, height: 540)).writePDF(to: url) { context in
+            for page in 1...3 {
+                context.beginPage()
+                name.draw(at: CGPoint(x: 80, y: 80), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 44)])
+                "Slide \(page)".draw(at: CGPoint(x: 80, y: 180), withAttributes: [.font: UIFont.systemFont(ofSize: 30)])
+            }
+        }
+        return url
+    }
+
     /// The day before an exam, the question after it, and a folder that is put
     /// away and comes back.
     func testExamDays() {
@@ -1809,7 +1847,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light)
         openSetting("howTo")
         shot("howto-1-all", settle: 3)
-        for topic in ["ask", "loop", "hands", "beside", "watch", "cover", "map", "type", "times", "exam", "search"] {
+        for topic in ["add", "ask", "loop", "hands", "beside", "watch", "cover", "map", "type", "times", "exam", "search"] {
             let tile = app.buttons["howto.\(topic)"].firstMatch
             if !tile.isHittable { app.swipeUp() }
             tap(tile)

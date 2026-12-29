@@ -8,12 +8,13 @@ import Theme
 
 /// Something worth knowing, as a short moving picture with three steps.
 enum HowTo: String, CaseIterable, Identifiable, Hashable {
-    case ask, loop, hands, beside, watch, cover, map, pen, type, times, exam, search
+    case add, ask, loop, hands, beside, watch, cover, map, pen, type, times, exam, search
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .add: L("Add a Lecture")
         case .ask: L("Ask About Anything")
         case .loop: L("Make a Card From a Piece")
         case .hands: L("Move What You Wrote")
@@ -31,6 +32,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
 
     var subtitle: String {
         switch self {
+        case .add: L("from any app")
         case .ask: L("circle it with the AI Pen")
         case .loop: L("in five seconds")
         case .hands: L("with one finger")
@@ -48,6 +50,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
 
     var symbol: String {
         switch self {
+        case .add: "doc.badge.plus"
         case .ask: "sparkles"
         case .loop: "lasso"
         case .hands: "hand.draw"
@@ -65,6 +68,11 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
 
     var steps: [String] {
         switch self {
+        case .add: [
+            L("On Home, tap Add Lecture and choose a PDF. You can also choose a whole folder of them."),
+            L("Or start in the other app, such as the browser: tap Share on the PDF, then Amgi, then the folder. The lecture opens at once."),
+            L("With both apps side by side you can also drag the PDF onto the folder."),
+        ]
         case .ask: [
             L("Tap the AI Pen and circle a formula, a sentence or a picture. Your own pen comes back by itself."),
             L("A small window opens beside it. Tap Explain or Solve, or write your own question."),

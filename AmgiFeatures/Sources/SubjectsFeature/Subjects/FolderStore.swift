@@ -48,7 +48,11 @@ package final class FolderStore {
 
     /// What someone wants to make in a folder that opens now.
     struct Wish: Equatable {
-        enum Kind: Hashable { case documents, notebook(NotebookKind) }
+        enum Kind: Equatable {
+            case documents, notebook(NotebookKind)
+            /// What another app gave is there now.
+            case added(Added)
+        }
 
         let folder: Subject.ID
         let kind: Kind

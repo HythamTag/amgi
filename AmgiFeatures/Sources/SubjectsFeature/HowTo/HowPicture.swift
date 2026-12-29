@@ -40,6 +40,7 @@ private extension HowTo {
     /// The moment that says the most.
     var still: Double {
         switch self {
+        case .add: 0.52
         case .ask: 0.9
         case .loop: 0.5
         case .hands: 0.62
@@ -61,6 +62,7 @@ private struct HowScene {
 
     func draw(_ topic: HowTo, in context: GraphicsContext) {
         switch topic {
+        case .add: add(context)
         case .ask: ask(context)
         case .loop: loop(context)
         case .hands: hands(context)
@@ -137,6 +139,29 @@ private struct HowScene {
         around.addCurve(to: CGPoint(x: 168, y: 84), control1: CGPoint(x: 96, y: 52), control2: CGPoint(x: 170, y: 56))
         around.addCurve(to: CGPoint(x: 44, y: 66), control1: CGPoint(x: 166, y: 112), control2: CGPoint(x: 12, y: 112))
         pen(around, part(0.05, 0.35), context, palette.accent)
+    }
+
+    /// A PDF goes from another app into a folder.
+    private func add(_ context: GraphicsContext) {
+        let window = CGRect(x: 10, y: 12, width: 140, height: 126), book = CGRect(x: 222, y: 24, width: 78, height: 102)
+        box(window, context, radius: 10, fill: palette.surface, line: palette.border)
+        let share = CGPoint(x: window.maxX - 18, y: window.minY + 15)
+        context.draw(Text(Image(systemName: "square.and.arrow.up")).font(Letters.print.label(size: 13)).foregroundStyle(palette.accent), at: share)
+        box(CGRect(x: window.minX + 12, y: window.minY + 12, width: 70, height: 6), context, radius: 3, fill: palette.border)
+        // The finger that taps it.
+        let tap = part(0.06, 0.16) * (1 - part(0.24, 0.32))
+        faded(tap * 0.5, context).fill(Path(ellipseIn: CGRect(x: share.x - 12, y: share.y - 12, width: 24, height: 24)), with: .color(palette.accent))
+        let grown = 1 + 0.06 * part(0.7, 0.78) * (1 - part(0.8, 0.9)), blue = FolderTint.blue.color(in: scheme)
+        let cover = book.insetBy(dx: book.width * (1 - grown) / 2, dy: book.height * (1 - grown) / 2)
+        box(cover, context, radius: 7, fill: blue)
+        box(CGRect(x: cover.minX, y: cover.minY, width: 8, height: cover.height), context, radius: 3, fill: palette.textPrimary.opacity(0.25))
+        // It is on its way, and gets smaller where it goes in.
+        let way = part(0.3, 0.72), size = CGSize(width: 74 - 28 * way, height: 92 - 34 * way)
+        let from = CGPoint(x: window.minX + 24, y: window.minY + 28), to = CGPoint(x: book.midX + 3 - size.width / 2, y: book.midY - size.height / 2)
+        let sheet = CGRect(origin: CGPoint(x: from.x + (to.x - from.x) * way, y: from.y + (to.y - from.y) * way - 22 * sin(way * .pi)), size: size)
+        box(sheet, context, radius: 4, fill: palette.surfaceElevated, line: palette.border)
+        box(CGRect(x: sheet.minX + 8, y: sheet.minY + 9, width: sheet.width * 0.5, height: 6), context, radius: 3, fill: blue)
+        words(CGRect(x: sheet.minX + 8, y: sheet.minY + 25, width: sheet.width - 16, height: 40), lines: way < 0.5 ? 4 : 2, context)
     }
 
     private func ask(_ context: GraphicsContext) {

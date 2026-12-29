@@ -113,6 +113,14 @@ package struct HomeView: View {
         .task(id: LoadKey(generation: model.generation, folders: store.active, settings: store.settings, free: store.plan.days.freeOffsets())) {
             await load()
         }
+        .takesPDFs(L("Add a Lecture")) { dragged in
+            Task {
+                for one in dragged {
+                    await SharedFiles.shared.take(one)
+                    SharedFiles.remove(one)
+                }
+            }
+        }
         .covers(with: $opened, onClose: reload, onStudy: onStudy)
         .sheet(isPresented: $writes, onDismiss: wrote) { QuickNoteSheet(store: store) { made = $0 } }
         .plannedExam($planned, store: store, onStudy: onStudy)

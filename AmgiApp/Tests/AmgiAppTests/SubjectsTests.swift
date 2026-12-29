@@ -107,11 +107,13 @@ struct SubjectsTests {
         #expect(contents.folders == ["Lectures", "Exams"])
         #expect(contents.documents.map(\.name) == ["Exam", "Lecture 9", "Lecture 10"])
 
-        // The same file once more changes nothing, another one of that name is kept too.
+        // The same file once more changes nothing, another one of that name is kept
+        // beside it.
         let other = try place.makePDF("Lecture 10", pages: 2, in: "Other")
         for source in [first, first, other] { try files.add(source, to: subject) }
         contents = files.contents(of: subject)
-        #expect(contents.documents.filter { $0.folder.isEmpty }.map(\.name) == ["Lecture 10", "Lecture 10 2"])
+        #expect(contents.documents.filter { $0.folder == "Lectures" }.map(\.name) == ["Lecture 9", "Lecture 10", "Lecture 10 2"])
+        #expect(contents.documents.allSatisfy { !$0.folder.isEmpty })
         #expect(throws: SubjectFileError.self) {
             try files.add(place.url.appending(path: "RL/Lectures/video.srt"), to: subject)
         }

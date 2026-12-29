@@ -34,6 +34,9 @@ struct ExamSheets: Sendable {
         sheets = documents.filter { shown.contains($0.id) }
     }
 
+    /// Whether there is anything to solve, or something that belongs to it.
+    var hasSheets: Bool { names.values.contains { $0.role != .other } }
+
     /// Whether the answers can be seen on it.
     func showsAnswers(_ file: SubjectFile) -> Bool { names[file.id]?.role == .solution }
 

@@ -75,6 +75,7 @@ struct MainTabView: View {
             if old == nil || selection == .folder(old ?? "") || homeFolder?.id == old { open(folder) }
         }
         .sheet(isPresented: $showsSettings) { settings { showsSettings = false } }
+        .sharedFiles(store: folders, onOpen: open)
         .onAppear {
             folders.load()
             StrayKeyboard.watch()

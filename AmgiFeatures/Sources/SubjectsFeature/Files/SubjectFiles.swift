@@ -50,12 +50,14 @@ struct SubjectContents: Equatable, Sendable {
 
     private static let lectureWords = ["lecture", "slide", "vorlesung", "folien"]
 
+    static func isOfLectures(_ folder: String) -> Bool { lectureWords.contains(where: folder.lowercased().contains) }
+
     /// Lectures are what one comes for. A number in front of a name is an own
     /// order, and that stays.
     private static func rank(_ folder: String) -> Int {
         guard let start = folder.first else { return 0 }
         let top = folder.prefix { $0 != "/" }.lowercased()
-        return !start.isNumber && lectureWords.contains(where: top.contains) ? 1 : 2
+        return !start.isNumber && isOfLectures(top) ? 1 : 2
     }
 }
 
@@ -192,6 +194,16 @@ struct SubjectFiles: Sendable {
         return contents
     }
 
+    /// Where a new PDF belongs: to the one that it is a newer version of, and a
+    /// lecture to the other lectures. Empty is the top of the folder.
+    static func place(for name: String, among there: [SubjectFile]) -> String {
+        let key = plainName(name), alike = there.filter { plainName($0.name) == key }
+        if !key.isEmpty, alike.count == 1 { return alike[0].folder }
+        guard !ExamSheets([SubjectFile(url: URL(filePath: "/\(name).pdf"), folder: "")]).hasSheets else { return "" }
+        let lectures = Set(there.map(\.folder).filter(SubjectContents.isOfLectures))
+        return lectures.count == 1 ? lectures.first ?? "" : ""
+    }
+
     /// Copies a PDF, or all PDFs of a folder with the folders they are in.
     /// The original stays where it is. What is there already is not added
     /// again, so a folder can be chosen once more when it has new files.
@@ -203,7 +215,9 @@ struct SubjectFiles: Sendable {
         defer { if isScoped { source.stopAccessingSecurityScopedResource() } }
 
         guard isFolder(source) else {
-            return try copyDocument(source, to: subject.url).map { [taken(source, by: $0, "", there)].compactMap(\.self) } ?? []
+            let place = Self.place(for: source.deletingPathExtension().lastPathComponent, among: there)
+            let folder = place.isEmpty ? subject.url : subject.url.appending(path: place, directoryHint: .isDirectory)
+            return try copyDocument(source, to: folder).map { [taken(source, by: $0, place, there)].compactMap(\.self) } ?? []
         }
         let documents = files(in: source).filter { $0.url.pathExtension.lowercased() == "pdf" }
         guard !documents.isEmpty else { throw SubjectFileError.noDocuments(source.lastPathComponent) }

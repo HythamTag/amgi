@@ -201,6 +201,11 @@ package struct SubjectView: View {
             isPresented: $isAdding, allowedContentTypes: isAddingMap ? [.opml, .xml] : replaced == nil ? [.pdf, .folder] : [.pdf],
             allowsMultipleSelection: !isAddingMap && replaced == nil, onCompletion: isAddingMap ? addMap : add
         )
+        .takesPDFs(L("Add to “\(subject.name)”")) { dragged in
+            replaced = nil
+            add(.success(dragged))
+            dragged.forEach(SharedFiles.remove)
+        }
         .covers(with: $opened, onClose: load, onStudy: actions.study)
     }
 
@@ -613,6 +618,10 @@ package struct SubjectView: View {
         switch wish.kind {
         case .documents: chooseFiles()
         case .notebook(let kind): newNotebook = kind
+        case .added(let added):
+            load()
+            versions += added.versions
+            if versions.isEmpty { added.only.map { show($0) } } else { askForVersion() }
         }
     }
 
@@ -677,19 +686,24 @@ package struct SubjectView: View {
 
     private func add(_ result: Result<[URL], any Error>) {
         perform {
-            var failure: (any Error)?
+            var failure: (any Error)?, isNew = false
             for url in try result.get() {
                 do {
                     if let replaced {
                         versions.append(try files.addVersion(url, of: replaced, in: subject))
+                        isNew = true
                     } else {
-                        versions += try files.add(url, to: subject)
+                        let added = try files.addAll([url], to: subject)
+                        versions += added.versions
+                        isNew = isNew || !added.files.isEmpty
                     }
                 } catch {
                     failure = error
                 }
             }
             if let failure { throw failure }
+            // Otherwise it would look as if nothing had happened.
+            if !isNew { store.note = .init(text: L("Nothing new. It is here already.")) }
         }
         askForVersion()
     }

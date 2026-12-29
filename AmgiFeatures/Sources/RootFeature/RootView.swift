@@ -106,7 +106,7 @@ public struct RootView: View {
             }
             .onOpenURL { url in
                 if url.isFileURL {
-                    openedFile = url
+                    if SharedFiles.fits(url) { Task { await SharedFiles.shared.take(url) } } else { openedFile = url }
                     return
                 }
                 if let link = ComputerLink(url: url) {

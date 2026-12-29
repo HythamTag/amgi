@@ -141,5 +141,19 @@ private struct OpenedFile: View {
             next = new
         }
         .id(ObjectIdentifier(model))
+        .sharedFiles { open($1, of: $0, over: model) }
+    }
+
+    /// What another app gave lies on top. Closing it leads back.
+    private func open(_ added: Added, of subject: Subject, over model: DocumentModel) {
+        guard let file = added.only,
+              let new = try? model.openSource?(
+                  PageItem.Source(subject: subject.id, file: file.id, name: file.name, page: 0, sheet: nil, rect: .zero, document: nil),
+                  model.openDocuments, nil
+              ),
+              !model.openDocuments.contains(where: { $0 === new })
+        else { return }
+        new.origin = model
+        next = new
     }
 }
