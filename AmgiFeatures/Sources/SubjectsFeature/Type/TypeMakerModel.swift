@@ -75,7 +75,6 @@ final class TypeMakerModel: Identifiable {
 
     var isEmpty: Bool { lines.allSatisfy(\.isEmpty) }
     var unsureCount: Int { lines.filter { $0.kind == .formula }.reduce(0) { $0 + $1.signs.count(where: \.isUnsure) } }
-    var hasFormulas: Bool { lines.contains { $0.kind == .formula } }
 
     // MARK: Reading
 
