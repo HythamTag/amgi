@@ -36,11 +36,9 @@ struct VideoPlaceTests {
         #expect((taller.list - 380).magnitude < 1.1 && taller.width == 380)
     }
 
-    @Test func itGoesToTheEdgeAndBehindIt() {
+    @Test func itGoesToTheEdge() {
         let place = VideoPlace()
         #expect(place.moved(by: CGSize(width: 20, height: 700), in: wide, showsList: false).settled(in: wide, showsList: false).x == 0)
-        #expect(place.hides(after: CGSize(width: -260, height: 0), in: wide, showsList: false) == true)
-        #expect(place.hides(after: CGSize(width: -100, height: 0), in: wide, showsList: false) == nil)
     }
 
     @Test func itComesBackWhereItWas() throws {

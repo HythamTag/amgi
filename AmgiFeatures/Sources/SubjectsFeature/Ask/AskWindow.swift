@@ -75,9 +75,9 @@ struct AskWindow: View {
 
     private func hand(_ hand: WindowHand) {
         switch hand {
-        case .move(let way, isDone: false): pulled = way
+        case .move(let way, _, isDone: false): pulled = way
         case .scale(let factor, isDone: false): stretched = factor
-        case .move(_, isDone: true):
+        case .move(_, _, isDone: true):
             // Behind the edge there is nothing to come back from.
             let now = rect, old = beginning
             pulled = .zero

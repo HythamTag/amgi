@@ -78,12 +78,8 @@ final class ItemTextView: UITextView, UITextViewDelegate {
         draw(new, cursor: new.offset(of: cursor))
     }
 
-    func change(size: Double? = nil, font: Letters? = nil) {
-        var new = value
-        new.size = size ?? value.size
-        new.font = font ?? value.font
-        replace(with: new, cursor: selectedRange.location)
-    }
+    /// Another font, size or side for all of it.
+    func change(_ new: TypedText) { replace(with: new, cursor: selectedRange.location) }
 
     // MARK: Undo
 
@@ -189,7 +185,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
         }
         bold.primaryAction = UIAction(title: L("Bold"), image: UIImage(systemName: "bold")) { [weak self] _ in self?.toggleBold() }
         italic.primaryAction = UIAction(title: L("Italic"), image: UIImage(systemName: "italic")) { [weak self] _ in self?.toggleItalic() }
-        let look = UIBarButtonItem(title: L("Letters"), image: UIImage(systemName: "textformat"), menu: UIMenu(children: [
+        let look = UIBarButtonItem(title: L("Text"), image: UIImage(systemName: "textformat"), menu: UIMenu(children: [
             UIDeferredMenuElement.uncached { [weak self] done in done(self?.lookChoices ?? []) },
         ]))
         let formula = UIBarButtonItem(primaryAction: UIAction(title: L("Formula…"), image: UIImage(systemName: "function")) { [weak self] _ in
@@ -205,7 +201,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
     }
 
     private var lookChoices: [UIMenuElement] {
-        LettersMenu.elements(font: value.font, size: value.size) { [weak self] font, size in self?.change(size: size, font: font) }
+        LettersMenu.elements(for: value) { [weak self] in self?.change($0) }
     }
 
     // MARK: Formulas

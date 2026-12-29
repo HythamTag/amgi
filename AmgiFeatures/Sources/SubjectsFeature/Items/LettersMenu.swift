@@ -7,15 +7,23 @@ import Handwriting
 import Theme
 import UIKit
 
-/// The letters and sizes of typed words, each one shown as it looks.
+/// Everything about how typed words look: their side, their font, shown as it
+/// looks, and their size.
 @MainActor
 enum LettersMenu {
-    static func elements(font: Letters, size: Double, onChoose: @escaping (Letters?, Double?) -> Void) -> [UIMenuElement] {
+    static func elements(for text: TypedText, onChange: @escaping (TypedText) -> Void) -> [UIMenuElement] {
+        func change(_ change: (inout TypedText) -> Void) {
+            var new = text
+            change(&new)
+            onChange(new)
+        }
         let names = [L("Small"), L("Normal"), L("Large"), L("Very Large")]
         let sizes = zip(TypedText.sizes, names).map { one, name in
-            UIAction(title: name, state: size == one ? .on : .off) { _ in onChoose(nil, one) }
+            UIAction(title: name, state: text.size == one ? .on : .off) { _ in change { $0.size = one } }
         }
-        return fonts(font) { onChoose($0, nil) } + [UIMenu(title: L("Size"), options: .displayInline, children: sizes)]
+        return [TextSide.menu(text.side) { side in change { $0.side = side } }]
+            + fonts(text.font) { font in change { $0.font = font } }
+            + [UIMenu(title: L("Size"), options: .displayInline, children: sizes)]
     }
 
     /// - Parameter now: `nil` when it is not one of them.

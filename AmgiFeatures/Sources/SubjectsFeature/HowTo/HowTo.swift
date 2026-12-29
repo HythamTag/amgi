@@ -106,7 +106,8 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .watch: [
             L("In a lecture, tap the video button at the top. The first time, choose the folder with your videos or paste a link. They stay where they are."),
             L("A lecture can have several videos. Tap the name above the video: there you change to another one, add, rename and sort them."),
-            L("Drag the window anywhere, and pull its round corner. The slides turn with the video."),
+            L("Drag the window anywhere, or push it over an edge: it stays there, and the slides make room. Its round corner changes the size."),
+            L("The slides turn with the video. The button with the lines shows what was said, and all pages with their times."),
             L("Tap the flag to mark a moment, or make a card of what is said."),
         ]
         case .cover: [

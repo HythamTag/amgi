@@ -142,8 +142,8 @@ struct MapMenu {
         return UIMenu(title: L("Look"), image: UIImage(systemName: "paintpalette"), children: ([colours, letters] as [UIMenuElement]) + own.compactMap(\.self) + [frame])
     }
 
-    /// Each letter as it looks. Larger and smaller can be tapped again and
-    /// again.
+    /// Size, side and font together. Larger and smaller can be tapped again
+    /// and again.
     private var letters: UIMenu {
         let now = map.letters
         func step(_ title: String, _ symbol: String, isUp: Bool) -> UIAction {
@@ -151,11 +151,15 @@ struct MapMenu {
         }
         let sizes = [step(L("Larger"), "textformat.size.larger", isUp: true), step(L("Smaller"), "textformat.size.smaller", isUp: false)]
         var all = [button(L("Use for This Whole Map"), NotebookKind.map.symbol) { map.useLettersForAll() }]
+        if map.chosen.contains(where: { map.map[$0].map(map.map.letters)?.side != nil }) {
+            all.insert(button(L("Automatic Alignment"), "wand.and.stars") { map.setSide(nil) }, at: 0)
+        }
         if map.chosen.contains(where: { map.map[$0]?.letters != nil }) {
             all.append(button(L("As in the Rest of the Map"), "arrow.up") { map.followLetters() })
         }
-        return UIMenu(title: L("Letters"), image: UIImage(systemName: WritingSign.letters), children: [
-            UIMenu(title: L("Size"), options: .displayInline, children: sizes),
+        return UIMenu(title: L("Text"), image: UIImage(systemName: WritingSign.letters), children: [
+            UIMenu(title: L("Size"), options: .displayInline, preferredElementSize: .medium, children: sizes),
+            TextSide.menu(map.shownSide) { map.setSide($0) },
         ] + LettersMenu.fonts(now.font) { font in
             map.withdrawOffer()
             map.setFont(font)

@@ -198,7 +198,7 @@ struct HandwritingSettingsView: View {
     private var resultSection: some View {
         Section {
             NavigationLink { LettersSettingsView() } label: {
-                LabeledContent(L("Letters")) { Text(letters.label).font(letters.label(size: 17)) }
+                LabeledContent(L("Font")) { Text(letters.label).font(letters.label(size: 17)) }
             }
             Toggle(L("Mark signs that are not clear"), isOn: Binding($marksUnsure))
             NavigationLink { LearnedWritingView() } label: {
@@ -223,7 +223,7 @@ private struct LettersSettingsView: View {
             section(L("Like Handwriting"), Letters.handwritten)
             section(L("Clear"), Letters.clear)
         }
-        .navigationTitle(L("Letters"))
+        .navigationTitle(L("Font"))
         .navigationBarTitleDisplayMode(.inline)
     }
 

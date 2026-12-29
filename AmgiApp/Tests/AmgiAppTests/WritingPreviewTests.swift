@@ -3,7 +3,9 @@
 //  AmgiAppTests
 //
 
+import AnkiClients
 import CoreGraphics
+import Dependencies
 import Foundation
 @testable import Handwriting
 import PencilKit
@@ -73,8 +75,11 @@ struct WritingPreviewTests {
         let pictures = FormulaPage()
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: FormulaWebView(page: pictures))
-        window.makeKeyAndVisible()
+        withDependencies { $0.mediaClient.folderURL = { nil } } operation: {
+            window.rootViewController = UIHostingController(rootView: FormulaWebView(page: pictures))
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+        }
         defer { window.isHidden = true }
         for _ in 0..<300 where !pictures.isReady { try await Task.sleep(for: .milliseconds(100)) }
         let preview = WritingPreview(defaults: defaults, learned: LearnedStore(folder: folder)), tools = WritingTools(defaults: defaults)

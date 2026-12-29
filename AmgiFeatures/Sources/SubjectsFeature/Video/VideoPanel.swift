@@ -11,13 +11,19 @@ import Theme
 import UI
 import UniformTypeIdentifiers
 
-/// The video of a lecture. Below it, for those who want it: what was said, when
+/// The video of a lecture. With it, for those who want it: what was said, when
 /// each page comes, and the moments someone marked.
 struct VideoPanel: View {
-    /// It lies in a small window in front of the slides.
+    /// How it lies in front of the slides or beside them.
     struct Window {
         let width: CGFloat
-        let onHand: (WindowHand) -> Void
+        /// At an edge, and not in front of the slides.
+        let isDocked: Bool
+        /// Its list has room beside the video.
+        let isWide: Bool
+        /// `nil` where nobody can move it.
+        let onHand: ((WindowHand) -> Void)?
+        let onHide: (() -> Void)?
 
         /// Too small for all buttons.
         var isNarrow: Bool { width < 330 }
@@ -36,8 +42,7 @@ struct VideoPanel: View {
     }
 
     @Bindable var model: LectureVideoModel
-    /// `nil` beside the slides. There is room for everything then.
-    var window: Window?
+    let window: Window
     let onCard: (LectureVideoModel.Moment) -> Void
     let onClose: () -> Void
 
@@ -47,18 +52,26 @@ struct VideoPanel: View {
     /// A moment ago the time was marked.
     @State private var hasMarked = false
     @AppStorage(VideoLook.list) private var wantsList = false
-    @AppStorage(VideoLook.beside) private var liesBeside = false
+    @AppStorage(VideoDock.key) private var dock = VideoDock.window
     @AppStorage(VideoLook.letters) private var letters = 0
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         VStack(spacing: 0) {
             header
             if model.video != nil {
-                screen.aspectRatio(16 / 9, contentMode: .fit)
-                if window == nil || wantsList { content.dynamicTypeSize(shownSize) }
+                let layout = window.isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                // Without a list all of the room is for the picture.
+                let isFree = window.isDocked && (window.isWide || !wantsList)
+                layout {
+                    screen.aspectRatio(16 / 9, contentMode: .fit)
+                        .frame(maxWidth: .infinity, maxHeight: isFree ? .infinity : nil)
+                        .background(isFree ? Color.black : .clear)
+                    if wantsList {
+                        content.dynamicTypeSize(shownSize).frame(width: window.isWide ? max(window.width * 0.36, 300) : nil)
+                    }
+                }
             } else if model.isLooking {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -91,7 +104,9 @@ struct VideoPanel: View {
                 .id(ObjectIdentifier(web))
                 .accessibilityIdentifier("video.page")
         } else {
-            VideoPlayerView(player: model.player, isWriting: isWriting, onHand: window?.onHand)
+            // At an edge only its bar takes it away: a finger on the picture
+            // is for the time and the sound.
+            VideoPlayerView(player: model.player, isWriting: isWriting, onHand: window.isDocked ? nil : window.onHand)
                 .accessibilityIdentifier("video.player")
         }
     }
@@ -103,8 +118,8 @@ struct VideoPanel: View {
             title
             Spacer(minLength: AmgiSpacing.xs)
             if model.video != nil {
-                if window?.isNarrow != true { ForEach(Action.allCases, id: \.self) { button($0) } }
-                if window != nil { listButton }
+                if !window.isNarrow { ForEach(Action.allCases, id: \.self) { button($0) } }
+                listButton
             }
             menu
             PanelCloseButton(L("Close Video"), action: onClose)
@@ -116,8 +131,8 @@ struct VideoPanel: View {
         .frame(height: VideoPlace.header)
         .padding(.leading, AmgiSpacing.md)
         .background {
-            if let window {
-                palette.surface.overlay { WindowGrip(isWriting: isWriting, onHand: window.onHand) }
+            if let onHand = window.onHand {
+                palette.surface.overlay { WindowGrip(isWriting: isWriting, onHand: onHand) }
                     .overlay(alignment: .top) {
                         // It says that this can be held.
                         Capsule().fill(palette.textTertiary).frame(width: 36, height: 4).padding(.top, AmgiSpacing.xs).allowsHitTesting(false)
@@ -157,7 +172,7 @@ struct VideoPanel: View {
                 .contentShape(.rect)
             }
             // The window can be held here too.
-            .highPriorityGesture(drag, including: window == nil ? .subviews : .all)
+            .highPriorityGesture(drag, including: window.onHand == nil ? .subviews : .all)
             .accessibilityHint(next == nil ? L("Shows all videos of this lecture") : "")
             .accessibilityIdentifier("video.title")
             .popover(isPresented: $model.showsList, arrowEdge: .top) {
@@ -175,8 +190,8 @@ struct VideoPanel: View {
 
     private var drag: some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
-            .onChanged { window?.onHand(.move($0.translation, isDone: false)) }
-            .onEnded { window?.onHand(.move($0.translation, isDone: true)) }
+            .onChanged { window.onHand?(.move($0.translation, at: $0.location, isDone: false)) }
+            .onEnded { window.onHand?(.move($0.translation, at: $0.location, isDone: true)) }
     }
 
     /// What people do again and again while they watch.
@@ -211,7 +226,7 @@ struct VideoPanel: View {
 
     private var listButton: some View {
         Button { wantsList.toggle() } label: {
-            Label(wantsList ? L("Hide What Was Said") : L("Show What Was Said"), systemImage: "text.alignleft").headerSpot()
+            Label(wantsList ? L("Hide List") : L("Show List"), systemImage: "list.bullet").headerSpot()
                 .background { if wantsList { Circle().fill(palette.accentSoft).frame(width: 32, height: 32) } }
         }
         .accessibilityIdentifier("video.list")
@@ -219,17 +234,20 @@ struct VideoPanel: View {
 
     private var menu: some View {
         Menu {
-            if window?.isNarrow == true, model.video != nil { Section { ForEach(Action.allCases, id: \.self) { button($0) } } }
-            if sizeClass != .compact {
+            if window.isNarrow, model.video != nil { Section { ForEach(Action.allCases, id: \.self) { button($0) } } }
+            if let onHide = window.onHide {
                 Section {
-                    Button(liesBeside ? L("As a Small Window") : L("Beside the Slides"), systemImage: liesBeside ? "pip" : "rectangle.split.2x1") {
-                        liesBeside.toggle()
+                    Picker(selection: $dock) {
+                        ForEach(VideoDock.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
+                    } label: {
+                        Label(L("Place"), systemImage: dock.symbol)
                     }
-                    .accessibilityIdentifier("video.beside")
+                    .pickerStyle(.menu)
+                    Button(L("Hide the Video"), systemImage: "eye.slash", action: onHide)
                 }
             }
-            if model.video != nil, window == nil || wantsList {
-                Section(L("Letters")) {
+            if model.video != nil, wantsList {
+                Section(L("Size of the Words")) {
                     ControlGroup {
                         Button(L("Smaller"), systemImage: "textformat.size.smaller") { letters -= 1 }.disabled(size(letters - 1) == shownSize)
                         Button(L("Larger"), systemImage: "textformat.size.larger") { letters += 1 }.disabled(size(letters + 1) == shownSize)
@@ -269,7 +287,7 @@ struct VideoPanel: View {
 
     /// Nobody can look through a link for the pages. There the button is
     /// always in sight.
-    private var showsStartsNow: Bool { model.video?.isLink == true && (window == nil || wantsList) }
+    private var showsStartsNow: Bool { model.video?.isLink == true && wantsList }
 
     /// Either the way to the page of the video, or the video of this page.
     @ViewBuilder
@@ -461,6 +479,7 @@ private struct VideoWords: View {
 
     @State private var search = ""
     @State private var isReading = false
+    @FocusState private var isTyping: Bool
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -469,6 +488,7 @@ private struct VideoWords: View {
             HStack(spacing: AmgiSpacing.sm) {
                 Image(systemName: "magnifyingglass").foregroundStyle(palette.textSecondary)
                 TextField(L("Search what was said"), text: $search)
+                    .focused($isTyping)
                     .accessibilityIdentifier("video.search")
                 if !search.isEmpty {
                     Button(L("Clear"), systemImage: "xmark.circle.fill") { search = "" }
@@ -482,6 +502,8 @@ private struct VideoWords: View {
             .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.control))
             .padding(.horizontal, AmgiSpacing.lg)
             .padding(.vertical, AmgiSpacing.sm)
+            .onChange(of: isTyping) { model.isSearching = isTyping }
+            .onDisappear { model.isSearching = false }
             let lines = model.captions.found(search)
             if lines.isEmpty {
                 ContentUnavailableView.search(text: search)

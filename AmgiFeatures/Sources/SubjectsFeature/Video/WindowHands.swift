@@ -8,8 +8,8 @@ import UIKit
 
 /// What a hand does with a small window.
 enum WindowHand {
-    /// So far from where it began.
-    case move(CGSize, isDone: Bool)
+    /// So far from where it began. `at` is the finger on the screen.
+    case move(CGSize, at: CGPoint, isDone: Bool)
     case scale(CGFloat, isDone: Bool)
 }
 
@@ -36,10 +36,10 @@ final class WindowHands: NSObject, UIGestureRecognizerDelegate {
 
     @objc private func carry() {
         // The window goes along with the finger, the screen does not.
-        let way = pan.translation(in: pan.view?.window), move = CGSize(width: way.x, height: way.y)
+        let way = pan.translation(in: pan.view?.window), move = CGSize(width: way.x, height: way.y), finger = pan.location(in: pan.view?.window)
         switch pan.state {
-        case .began, .changed: onHand?(.move(move, isDone: false))
-        case .ended, .cancelled: onHand?(.move(move, isDone: true))
+        case .began, .changed: onHand?(.move(move, at: finger, isDone: false))
+        case .ended, .cancelled: onHand?(.move(move, at: finger, isDone: true))
         default: break
         }
     }

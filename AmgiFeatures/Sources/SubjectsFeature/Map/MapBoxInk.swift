@@ -12,6 +12,8 @@ struct MapBoxInk: Equatable {
     struct Sorted: Equatable {
         /// Which of the lines are its name.
         var name: [Int] = []
+        /// They stand in front of the name that is there.
+        var isBefore = false
         /// They go on beside the last line of its content.
         var beside: [Int] = []
         var content: [Int] = []
@@ -23,7 +25,7 @@ struct MapBoxInk: Equatable {
 
         /// For lines that were only some of them.
         func numbered(_ numbers: [Int]) -> Sorted {
-            Sorted(name: name.map { numbers[$0] }, beside: beside.map { numbers[$0] }, content: content.map { numbers[$0] }, divider: divider.map { numbers[$0] })
+            Sorted(name: name.map { numbers[$0] }, isBefore: isBefore, beside: beside.map { numbers[$0] }, content: content.map { numbers[$0] }, divider: divider.map { numbers[$0] })
         }
     }
 
@@ -31,8 +33,8 @@ struct MapBoxInk: Equatable {
     /// How high the bar for its name is. Zero without one.
     var bar: CGFloat
     var hasName: Bool
-    /// Where its name ends, when it has one line.
-    var nameEnd: CGFloat?
+    /// Where its name begins and ends, when it has one line.
+    var nameEnds: ClosedRange<CGFloat>?
     /// Where its content ends.
     var end: CGFloat
     var beside: CGRect?
@@ -53,8 +55,12 @@ struct MapBoxInk: Equatable {
             // In a low box the first line is the name.
             if !hasName, middle.y < bar, !isOnlyName || sorted.name.isEmpty {
                 sorted.name.append(number)
-            } else if hasName, middle.y < bar, let nameEnd, line.minX > nameEnd - 6 {
+            } else if hasName, middle.y < bar, let nameEnds, line.minX > nameEnds.upperBound - 6 {
                 sorted.name.append(number)
+            } else if hasName, middle.y < bar, let nameEnds, line.maxX < nameEnds.lowerBound + 6 {
+                // A name in the middle has room in front of it too.
+                sorted.name.append(number)
+                sorted.isBefore = true
             } else if let beside, middle.y > beside.minY - 8, middle.y < beside.maxY + 8, line.minX > beside.minX - 6 {
                 // Also over the edge of the box, when that line was full.
                 sorted.beside.append(number)

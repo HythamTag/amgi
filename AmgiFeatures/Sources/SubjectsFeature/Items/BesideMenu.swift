@@ -284,10 +284,15 @@ final class BesideList: UIView {
         for (number, group) in Self.groups(of: menu).enumerated() {
             if number > 0 { column.addArrangedSubview(Self.line()) }
             if !group.title.isEmpty { column.addArrangedSubview(Self.heading(group.title)) }
-            for element in group.elements {
-                let row = row(element, onChoose: onChoose, onOpen: onOpen)
-                rows.append(row)
-                column.addArrangedSubview(row)
+            let own = group.elements.map { row($0, isTile: group.isRow, onChoose: onChoose, onOpen: onOpen) }
+            rows += own
+            if group.isRow {
+                let line = UIStackView(arrangedSubviews: own)
+                line.distribution = .fillEqually
+                line.spacing = 2
+                column.addArrangedSubview(line)
+            } else {
+                for row in own { column.addArrangedSubview(row) }
             }
         }
         scroll.addSubview(column)
@@ -317,6 +322,8 @@ final class BesideList: UIView {
 
     struct Group {
         var title = ""
+        /// Beside each other, as Apple's menu shows them too.
+        var isRow = false
         var elements: [UIMenuElement] = []
     }
 
@@ -327,7 +334,10 @@ final class BesideList: UIView {
         for element in menu.children {
             if let inner = element as? UIMenu, inner.options.contains(.displayInline) {
                 var own = Self.groups(of: inner)
-                if !own.isEmpty, own[0].title.isEmpty { own[0].title = inner.title }
+                if !own.isEmpty {
+                    if own[0].title.isEmpty { own[0].title = inner.title }
+                    if inner.preferredElementSize == .medium { own[0].isRow = true }
+                }
                 groups += own
                 groups.append(Group())
             } else {
@@ -357,7 +367,7 @@ final class BesideList: UIView {
     }
 
     private func row(
-        _ element: UIMenuElement, onChoose: @escaping (UIAction) -> Void, onOpen: @escaping (UIMenu) -> Void
+        _ element: UIMenuElement, isTile: Bool, onChoose: @escaping (UIAction) -> Void, onOpen: @escaping (UIMenu) -> Void
     ) -> UIButton {
         let action = element as? UIAction
         let isRed = action?.attributes.contains(.destructive) == true, isOn = action?.state == .on
@@ -370,8 +380,14 @@ final class BesideList: UIView {
         look.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 16)
         look.background.cornerRadius = 14
         if isOn { look.background.backgroundColor = tintColor.withAlphaComponent(0.14) }
+        if isTile {
+            look.attributedTitle = AttributedString(element.title, attributes: .init([.font: UIFont.preferredFont(forTextStyle: .caption1)]))
+            look.imagePlacement = .top
+            look.imagePadding = 4
+            look.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 6, bottom: 8, trailing: 6)
+        }
         let row = UIButton(configuration: look)
-        row.contentHorizontalAlignment = .leading
+        row.contentHorizontalAlignment = isTile ? .center : .leading
         row.isPointerInteractionEnabled = true
         row.accessibilityIdentifier = "beside.\(element.title)"
         if isOn { row.accessibilityTraits.insert(.selected) }

@@ -64,13 +64,23 @@ struct VideoPlace: Equatable {
         return new
     }
 
-    /// Pushed over the edge by half: it hides there. `true` is the left edge.
-    func hides(after way: CGSize, in room: CGSize, showsList: Bool) -> Bool? {
-        let rect = rect(in: room, showsList: showsList).offsetBy(dx: way.width, dy: way.height)
-        return rect.midX < 0 ? true : rect.midX > room.width ? false : nil
+    /// The edge a window lies down at, because someone pushed it over it. Only
+    /// a real push counts: people also throw it into a corner.
+    /// - Parameter finger: who holds its end arrives there before the window.
+    static func dock(of window: CGRect, finger: CGPoint, in room: CGSize) -> VideoDock? {
+        let across = max(min(window.width / 3, 140), 1), near = CGRect(origin: .zero, size: room).insetBy(dx: 24, dy: 0)
+        // At the top the hand has less way: it holds the bar of the window.
+        let pushes: [(dock: VideoDock, push: CGFloat)] = [
+            (.left, max((margin - window.minX) / across, finger.x < near.minX ? 1 : 0)),
+            (.right, max((window.maxX - room.width + margin) / across, finger.x > near.maxX ? 1 : 0)),
+            (.top, (margin - window.minY) / 44),
+            (.bottom, (window.maxY - room.height + margin) / max(min(window.height / 3, 140), 1)),
+        ]
+        return pushes.max { $0.push < $1.push }.flatMap { $0.push >= 1 ? $0.dock : nil }
     }
 
-    private func at(_ origin: CGPoint, in room: CGSize, showsList: Bool) -> Self {
+    /// With its corner there, as far as that is in the room.
+    func at(_ origin: CGPoint, in room: CGSize, showsList: Bool) -> Self {
         var new = self
         let free = Self.free(size(in: room, showsList: showsList), in: room)
         new.x = free.width > 0 ? min(max((origin.x - Self.margin) / free.width, 0), 1) : 0

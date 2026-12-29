@@ -40,6 +40,7 @@ struct DesignConformanceTests {
         "BrowseFeature/OcclusionCanvasUIView.swift": ("Mask and handle fills", [.uiColor: 6]),
         "BrowseFeature/ZoomableOcclusionCanvasView.swift": ("UIKit canvas backing", [.uiColor: 1]),
         "ReviewFeature/CardHTMLBuilder.swift": ("Template CSS parsing", [.uiColor: 1]),
+        "SubjectsFeature/Video/VideoPanel.swift": ("Around a video, as every player", [.color: 1]),
         "UI/Modifiers/AmgiModifiers.swift": ("Shared shadow implementation", [.shadow: 1]),
         "UI/ReaderLibrary/BookCoverPalette.swift": ("Book artwork", [.color: 2]),
         "UI/ReaderLibrary/BookCoverPlaceholder.swift": ("Book cover caption", [.font: 1]),

@@ -174,7 +174,7 @@ struct TypeSheet: View {
             }
         }
         .scrollIndicators(.hidden)
-        .accessibilityLabel(L("Letters"))
+        .accessibilityLabel(L("Font"))
     }
 
     // MARK: Buttons

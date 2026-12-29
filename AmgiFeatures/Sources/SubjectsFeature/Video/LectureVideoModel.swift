@@ -35,6 +35,8 @@ final class LectureVideoModel: Identifiable {
     private(set) var takenOut: (name: String, before: VideoNotes)?
     /// The list of all its videos is open.
     var showsList = false
+    /// Someone types what they look for in the words.
+    var isSearching = false
     private(set) var captions = Captions(lines: [])
     /// What is said now.
     private(set) var line: Int?

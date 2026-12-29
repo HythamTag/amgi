@@ -66,6 +66,18 @@ extension MindMap {
         setBoxes(all)
     }
 
+    /// Only the side: words with a font of their own keep it.
+    /// - Parameter side: `nil` as it fits the box.
+    mutating func setSide(_ side: TextSide?, of ids: Set<UUID>) {
+        var all = boxes
+        for number in all.indices where ids.contains(all[number].id) {
+            var new = letters(of: all[number])
+            new.side = side
+            all[number].letters = new == look.letters ?? MapLetters() ? nil : new
+        }
+        setBoxes(all)
+    }
+
     mutating func setLettersOfAll(_ letters: MapLetters) {
         look.letters = letters == MapLetters() ? nil : letters
         setLetters(nil, of: Set(boxes.map(\.id)))
@@ -78,7 +90,19 @@ extension MapModel {
         let all = chosen.compactMap { map[$0] }.map(map.letters)
         guard var one = all.first else { return MapLetters() }
         if all.contains(where: { $0.font != one.font }) { one.font = nil }
+        if all.contains(where: { $0.side != one.side }) { one.side = nil }
         return one
+    }
+
+    /// Where the words of the chosen boxes are, also when nobody chose it.
+    var shownSide: TextSide? {
+        let all = Set(chosen.compactMap { artist.boxes[$0]?.shownSide })
+        return all.count == 1 ? all.first : nil
+    }
+
+    func setSide(_ side: TextSide?) {
+        let ids = chosen
+        change { $0.setSide(side, of: ids) }
     }
 
     func setFont(_ font: Letters) { changeLetters { $0.font = font } }

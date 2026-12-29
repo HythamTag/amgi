@@ -200,21 +200,26 @@ struct MapPart: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// Which letters the words in a box have, and how large everything typed is.
+/// Which letters the words in a box have, how large everything typed is, and
+/// to which side everything in it goes.
 struct MapLetters: Codable, Hashable, Sendable {
     /// `nil` for the usual ones.
     var font: Letters?
     var scale = 1.0
+    /// `nil` as it fits the box: a name alone goes to the middle.
+    var side: TextSide?
 
-    init(font: Letters? = nil, scale: Double = 1) {
+    init(font: Letters? = nil, scale: Double = 1, side: TextSide? = nil) {
         self.font = font
         self.scale = scale
+        self.side = side
     }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         font = try? values.decode(Letters.self, forKey: .font)
         scale = (try? values.decode(Double.self, forKey: .scale)) ?? 1
+        side = try? values.decode(TextSide.self, forKey: .side)
     }
 }
 

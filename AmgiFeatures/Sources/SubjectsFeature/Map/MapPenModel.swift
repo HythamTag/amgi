@@ -125,6 +125,8 @@ final class MapPenModel {
         var beside: [PKStroke] = []
         /// The name before, when more of it was written beside it.
         var title: String
+        /// That is in front of it.
+        var isBefore = false
         var strokes: [PKStroke] = []
         /// Everything that was in the box when it was read.
         var all: Set<Mark> = []
@@ -931,7 +933,7 @@ final class MapPenModel {
         let lines = InkLines.numbers(ink.flatMap(\.self)).map { row in Set(row.map { owner[$0] }).sorted() }.filter { !$0.isEmpty }
         let around = lines.map { line in line.dropFirst().reduce(bounds[line[0]]) { $0.around(bounds[$1]) }.offsetBy(dx: -rect.minX, dy: -rect.minY) }
         let space = MapBoxInk(
-            size: rect.size, bar: drawing.nameRoom, hasName: !box.title.isEmpty, nameEnd: drawing.nameEnd, end: drawing.end, beside: drawing.beside
+            size: rect.size, bar: drawing.nameRoom, hasName: !box.title.isEmpty, nameEnds: drawing.nameEnds, end: drawing.end, beside: drawing.beside
         )
         func all(_ numbers: [Int]) -> [PKStroke] { numbers.flatMap { lines[$0].map { strokes[$0] } } }
         // What was forgotten in a line is read together with it.
@@ -949,7 +951,7 @@ final class MapPenModel {
         guard !sorted.isEmpty || !late.isEmpty else { return nil }
         return Job(
             name: all(sorted.name), content: all(sorted.beside + sorted.content), isBeside: !sorted.beside.isEmpty, beside: all(sorted.beside),
-            title: box.title, strokes: all(sorted.all),
+            title: box.title, isBefore: sorted.isBefore, strokes: all(sorted.all),
             all: Set(strokes.map(Mark.init)), room: (rect.minX + MapBoxDrawing.side)...(rect.maxX - MapBoxDrawing.side), corner: rect.origin, late: late
         )
     }
@@ -1567,7 +1569,7 @@ final class MapPenModel {
         var used = job.strokes
         do {
             if let name {
-                box.title = job.title.isEmpty ? name : job.title + " " + name
+                box.title = job.title.isEmpty ? name : job.isBefore ? name + " " + job.title : job.title + " " + name
                 box.written = try MapWritten.file(job.name, in: folder)
             } else if !job.name.isEmpty {
                 // No words, such as a drawing: it is content then.

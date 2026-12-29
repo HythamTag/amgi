@@ -33,6 +33,7 @@ extension TypedText {
         let points = CGFloat(isHeading ? size * Self.headingFactor : size) * look.scale
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineHeightMultiple = font.lineHeight
+        if !style.isList { paragraph.alignment = side.alignment }
         if style.isList {
             let indent = CGFloat(size) * 1.5 * look.scale
             paragraph.headIndent = indent
@@ -74,6 +75,7 @@ extension TypedText {
     /// stays of a pasted look.
     init(_ shown: NSAttributedString, like old: TypedText, scale: CGFloat) {
         self.init(font: old.font, size: old.size)
+        side = old.side
         let whole = shown.string as NSString
         var start = 0
         while true {
@@ -111,10 +113,24 @@ extension TypedText {
         return line
     }
 
+    func with(_ side: TextSide) -> TypedText {
+        var new = self
+        new.side = side
+        return new
+    }
+
+    /// As someone chose it for the words before.
+    func looking(like old: TypedText?) -> TypedText {
+        guard let old else { return self }
+        var new = self
+        (new.font, new.size, new.side) = (old.font, old.size, old.side)
+        return new
+    }
+
     /// Of the longest line, without a break.
     var width: CGFloat {
         let widest = CGFloat(4000)
-        return attributed(TypedLook(width: widest)).boundingRect(
+        return with(.left).attributed(TypedLook(width: widest)).boundingRect(
             with: CGSize(width: widest, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil
         ).width.rounded(.up) + 1
     }
@@ -122,7 +138,7 @@ extension TypedText {
     /// How tall the lines are when they are `width` wide.
     func height(width: CGFloat) -> CGFloat {
         // An empty line has no height of its own.
-        var filled = self
+        var filled = with(.left)
         if filled.lines.isEmpty { filled.lines = [Line()] }
         for number in filled.lines.indices where filled.lines[number].length == 0 {
             filled.lines[number].parts = [Stretch(text: " ")]

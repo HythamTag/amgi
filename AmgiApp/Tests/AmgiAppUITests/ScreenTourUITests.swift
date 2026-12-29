@@ -1185,7 +1185,8 @@ final class ScreenTourUITests: TourCase {
         shot("video-2-window", settle: 3)
         let first = window.frame
         let grip = window.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0)).withOffset(CGVector(dx: 0, dy: 20))
-        grip.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.2)))
+        // Not so far that it goes to the edge and stays there.
+        grip.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.2)))
         shot("video-2b-moved", settle: 1)
         XCTAssertGreaterThan(window.frame.midX, first.midX + 200)
         let knob = app.descendants(matching: .any)["video.size"].firstMatch, small = window.frame.width
@@ -1214,6 +1215,70 @@ final class ScreenTourUITests: TourCase {
         shot("video-8-upright", settle: 3)
         tap(app.buttons["video.close"].firstMatch)
         shot("video-9-closed", settle: 2)
+    }
+
+    /// Pushed over an edge the video stays there, and the slides make room. Its
+    /// bar takes it away again.
+    func testVideoAtTheEdges() {
+        launch(.landscapeLeft, .light)
+        open("Reinforcement Learning")
+        openFile("Policy Gradients")
+        tap(app.buttons["subjects.video"].firstMatch)
+        let window = app.descendants(matching: .any)["video.panel"].firstMatch, screen = app.windows.firstMatch.frame
+        XCTAssertTrue(window.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["video.mark"].firstMatch.waitForExistence(timeout: 15))
+        let small = window.frame.width
+        func bar(_ x: CGFloat) -> XCUICoordinate {
+            window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0)).withOffset(CGVector(dx: 0, dy: 20))
+        }
+        func push(from x: CGFloat, to end: CGVector) {
+            bar(x).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: end), withVelocity: .default, thenHoldForDuration: 0.4)
+        }
+        // From the left upper corner over the right edge.
+        push(from: 0.25, to: CGVector(dx: 0.98, dy: 0.4))
+        shot("dock-1-right", settle: 2)
+        XCTAssertEqual(window.frame.maxX, screen.maxX, accuracy: 2)
+        XCTAssertGreaterThan(window.frame.height, screen.height * 0.8)
+        XCTAssertFalse(app.buttons["video.follows"].firstMatch.exists, "Its list waits until someone asks for it")
+        tap(app.buttons["video.list"].firstMatch)
+        shot("dock-2-list", settle: 3)
+        XCTAssertTrue(app.descendants(matching: .any)["video.part"].firstMatch.exists)
+        tap(app.buttons["video.list"].firstMatch)
+        let line = app.descendants(matching: .any)["video.handle"].firstMatch, wide = window.frame.width
+        line.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.69, dy: 0.5)))
+        shot("dock-3-narrower", settle: 2)
+        XCTAssertLessThan(window.frame.width, wide - 40)
+        // The same without dragging.
+        for (number, edge) in ["Left", "Top", "Bottom"].enumerated() {
+            tap(app.buttons["video.menu"].firstMatch)
+            if number == 0 { shot("dock-4-menu", settle: 1) }
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Place'")).firstMatch)
+            if number == 0 { shot("dock-5-places", settle: 1) }
+            tap(app.buttons[edge].firstMatch)
+            shot("dock-\(6 + number)-\(edge.lowercased())", settle: 2)
+        }
+        XCTAssertEqual(window.frame.maxY, screen.maxY, accuracy: 2)
+        XCTAssertEqual(window.frame.width, screen.width, accuracy: 2)
+        tap(app.buttons["video.list"].firstMatch)
+        shot("dock-9-list-beside", settle: 3)
+        tap(app.buttons["video.list"].firstMatch)
+        // Away from its edge it is a small window again, under the finger.
+        push(from: 0.5, to: CGVector(dx: 0.5, dy: 0.35))
+        shot("dock-10-small", settle: 2)
+        XCTAssertLessThan(window.frame.width, small + 60)
+        tap(app.buttons["video.menu"].firstMatch)
+        tap(app.buttons["Hide the Video"].firstMatch)
+        let shown = app.buttons["video.shown"].firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 5))
+        shot("dock-11-hidden", settle: 1)
+        tap(shown)
+        XCTAssertTrue(shown.waitForNonExistence(timeout: 5))
+        push(from: 0.5, to: CGVector(dx: 0.01, dy: 0.4))
+        XCUIDevice.shared.orientation = .portrait
+        shot("dock-12-upright", settle: 3)
+        XCTAssertEqual(window.frame.minX, 0, accuracy: 2)
+        tap(app.buttons["video.close"].firstMatch)
+        shot("dock-13-closed", settle: 2)
     }
 
     /// Several videos of one lecture, from a file and from the internet.
@@ -1678,11 +1743,13 @@ final class ScreenTourUITests: TourCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
         touch(box: "Bias")
         tap(menuItem("Look"))
-        tap(menuItem("Letters"))
+        tap(menuItem("Text"))
         shot("parts-4-letters", settle: 1)
         tap(menuItem("Larger"))
         tap(menuItem("Larger"))
         shot("parts-5-larger", settle: 1)
+        tap(menuItem("Right"))
+        shot("parts-5b-right", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
         tap(app.buttons["pens.type"].firstMatch)

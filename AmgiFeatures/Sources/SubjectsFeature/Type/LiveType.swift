@@ -370,7 +370,10 @@ final class LiveType {
     /// Only as wide as the words in it.
     private static func words(of item: PageItem) -> CGRect {
         var rect = shown(item)
-        if let text = item.text { rect.size.width = min(rect.width, text.width) }
+        if let text = item.text {
+            let width = min(rect.width, text.width)
+            rect = CGRect(x: rect.minX + (rect.width - width) * text.side.share, y: rect.minY, width: width, height: rect.height)
+        }
         return rect
     }
 
@@ -389,12 +392,9 @@ final class LiveType {
             let id: UUID?
             if let open = open.first(where: { $0.item.id == one.row.open }) {
                 self.open.removeAll { $0.item.id == open.item.id }
-                var text = one.text
-                // As large as it was, also when someone had chosen that.
-                if let old = open.item.text { (text.size, text.font) = (old.size, old.font) }
-                id = try model.close(open.item, with: text, writing: one.row.strokes, before: open.area)
+                id = try model.close(open.item, with: one.text.looking(like: open.item.text), writing: one.row.strokes, before: open.area)
             } else if let item = one.row.item {
-                id = try model.addToType(item, one.text, writing: one.writing, taking: one.row.strokes)
+                id = try model.addToType(item, one.text.looking(like: item.text), writing: one.writing, taking: one.row.strokes)
             } else {
                 id = try model.turnIntoType(one.text, strokes: one.row.strokes, colour: one.maker.colour, on: one.page, keeps: false, isChosen: false)
             }

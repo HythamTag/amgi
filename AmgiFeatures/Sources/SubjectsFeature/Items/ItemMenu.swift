@@ -35,12 +35,9 @@ struct ItemMenu {
     private var own: [UIMenuElement] {
         var elements = formulas
         if let text = item.text {
-            elements.append(UIMenu(title: L("Letters"), image: UIImage(systemName: WritingSign.letters), children: LettersMenu.elements(
-                font: text.font, size: text.size
-            ) { font, size in
+            elements.append(UIMenu(title: L("Text"), image: UIImage(systemName: WritingSign.letters), children: LettersMenu.elements(for: text) { changed in
                 var new = item
-                new.text?.font = font ?? text.font
-                new.text?.size = size ?? text.size
+                new.text = changed
                 model.change(new)
             }))
         }

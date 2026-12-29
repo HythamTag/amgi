@@ -48,7 +48,7 @@ struct BesideMenuTests {
                     UIAction(title: "Small", state: .on) { _ in done.append("Small") }, UIAction(title: "Large") { _ in done.append("Large") },
                 ]),
                 UIAction(title: "Share") { _ in done.append("Share") },
-                UIMenu(title: "Letters", children: [UIAction(title: "Bold") { _ in done.append("Bold") }]),
+                UIMenu(title: "Text", children: [UIAction(title: "Bold") { _ in done.append("Bold") }]),
             ]),
             UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in done.append("Delete") },
         ]
@@ -68,7 +68,7 @@ struct BesideMenuTests {
         bar = newBar()
         bar.buttons[1].sendActions(for: .touchUpInside)
         let list = try #require(bar.list)
-        #expect(list.rows.map(\.accessibilityIdentifier) == ["beside.Small", "beside.Large", "beside.Share", "beside.Letters"])
+        #expect(list.rows.map(\.accessibilityIdentifier) == ["beside.Small", "beside.Large", "beside.Share", "beside.Text"])
         #expect(list.rows.map { $0.accessibilityTraits.contains(.selected) } == [true, false, false, false])
         // It hangs outside of the bar, and touches still arrive there.
         window.layoutIfNeeded()
@@ -83,6 +83,19 @@ struct BesideMenuTests {
         #expect(bar.list?.rows.map(\.accessibilityIdentifier) == ["beside.Bold"])
         bar.list?.rows[0].sendActions(for: .touchUpInside)
         #expect(done == ["Delete", "Bold"])
+    }
+
+    /// Three short ones, such as left, middle and right, lie beside each other.
+    @Test func shortOnesLieInARow() {
+        let sides = TextSide.menu(.centre) { _ in }, below = UIAction(title: "Below") { _ in }
+        let list = BesideList(UIMenu(children: [sides, below]), tint: .blue, onChoose: { _ in }, onOpen: { _ in })
+        list.frame = CGRect(origin: .zero, size: list.wholeSize)
+        list.layoutIfNeeded()
+        let places = list.rows.map { $0.convert($0.bounds, to: list) }
+        #expect(places.count == 4)
+        #expect(Set(places[0..<3].map(\.minY)).count == 1 && places[0].maxX <= places[1].minX && places[1].maxX <= places[2].minX)
+        #expect(places[3].minY >= places[0].maxY && places.allSatisfy { list.bounds.contains($0) && $0.width > 44 })
+        #expect(list.rows.map { $0.accessibilityTraits.contains(.selected) } == [false, true, false, false])
     }
 
     /// The list stays on the screen, and it doesn't cover the bar.

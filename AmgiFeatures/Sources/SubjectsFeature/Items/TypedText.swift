@@ -63,6 +63,8 @@ struct TypedText: Hashable, Sendable {
     var lines: [Line] = []
     var font = Letters.print
     var size = 20.0
+    /// Lists stay at the left, where their signs are.
+    var side = TextSide.left
 
     init(lines: [Line] = [], font: Letters = .print, size: Double = 20) {
         self.lines = lines
@@ -96,7 +98,7 @@ struct TypedText: Hashable, Sendable {
 }
 
 extension TypedText: Codable {
-    private enum CodingKeys: String, CodingKey { case lines, font, size }
+    private enum CodingKeys: String, CodingKey { case lines, font, size, side }
 
     /// A style of a newer version that this one does not know is usual text.
     init(from decoder: any Decoder) throws {
@@ -104,6 +106,7 @@ extension TypedText: Codable {
         lines = try values.decode([Line].self, forKey: .lines)
         font = (try? values.decode(Letters.self, forKey: .font)) ?? .print
         size = (try? values.decode(Double.self, forKey: .size)) ?? 20
+        side = (try? values.decode(TextSide.self, forKey: .side)) ?? .left
     }
 }
 

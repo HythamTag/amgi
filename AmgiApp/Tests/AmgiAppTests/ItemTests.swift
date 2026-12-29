@@ -525,9 +525,8 @@ struct ItemTests {
         let model = try notebook()
         model.addWords("one", at: PageSpot(page: 0, point: CGPoint(x: 300, y: 300)))
         model.addNote(at: PageSpot(page: 0, point: CGPoint(x: 300, y: 700)))
-        // First it is paper for the pen. Who taps it again types on it.
-        #expect(model.typing == nil)
-        model.type(in: try #require(model.index.items.last))
+        // The keyboard is there at once.
+        #expect(model.typing?.item == model.index.items.last?.id)
         type("two", in: model)
         let view = screen(of: model)
         let page = try #require(view.pages[0])

@@ -72,7 +72,9 @@ struct DocumentView: View {
     @State private var space = CGSize.zero
     @AppStorage(FileShare.key) private var share = FileShare.half
     @AppStorage(VideoLook.share) private var videoShare = VideoLook.half
-    @AppStorage(VideoLook.beside) private var liesBeside = false
+    @AppStorage(VideoLook.list) private var hasVideoList = false
+    @AppStorage(VideoDock.key) private var videoDock = VideoDock.window
+    @State private var hidesVideo = false
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -135,11 +137,8 @@ struct DocumentView: View {
             ContentUnavailableView(L("This PDF can't be opened"), systemImage: "doc.questionmark")
         } else {
             GeometryReader { space in
-                FileSplit(size: space.size, hasSecond: videoIsBeside, name: L("Room for the Video"), handleID: "video.handle", share: $videoShare) {
-                    files(in: videoRoom(in: space.size).rest(of: space.size))
-                } second: {
-                    if let video { VideoPanel(model: video, onCard: { makeCard(from: $0) }, onClose: closeVideo).videoArea() }
-                }
+                let room = videoRoom(in: space.size)
+                files(in: room.rest(of: space.size)).padding(room)
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { space = $0 }
             .ignoresSafeArea(edges: .bottom)
@@ -170,7 +169,7 @@ struct DocumentView: View {
 
     private func files(in size: CGSize) -> some View {
         FileSplit(size: size, hasSecond: model.second != nil, name: L("Room for the Two Files"), handleID: "second.handle", share: $share) {
-            paper(isRoomy: size.width > size.height && !videoIsBeside && model.second == nil)
+            paper(isRoomy: size.width > size.height && videoRoom(in: space) == EdgeInsets() && model.second == nil)
         } second: {
             if let second = model.second { panel(of: second) }
         }
@@ -188,21 +187,29 @@ struct DocumentView: View {
             .id(ObjectIdentifier(second))
     }
 
-    /// On an iPhone there is no room for three things, and none for a window.
-    private var videoIsBeside: Bool {
-        video != nil && (sizeClass == .compact ? model.openDerivation == nil : liesBeside)
-    }
+    /// On an iPhone there is no room for three things.
+    private var showsVideo: Bool { video != nil && (sizeClass != .compact || model.openDerivation == nil) }
 
-    /// What the video takes away from the pages, on the right or below.
+    /// And none for a small window.
+    private func fixedDock(in size: CGSize) -> VideoDock? { sizeClass == .compact ? size.width > size.height ? .right : .bottom : nil }
+
+    /// What the video takes away from the pages.
     private func videoRoom(in size: CGSize) -> EdgeInsets {
-        videoIsBeside ? FileShare.room(of: videoShare, in: size) : EdgeInsets()
+        guard showsVideo, !hidesVideo else { return EdgeInsets() }
+        return (fixedDock(in: size) ?? videoDock).room(of: videoShare, in: size, isBare: !hasVideoList && video?.video != nil)
     }
 
     @ViewBuilder
     private var videoWindow: some View {
-        if let video, sizeClass != .compact, !liesBeside {
+        if let video, showsVideo {
             GeometryReader { space in
-                VideoWindow(video: video, room: freeRoom(in: space), onCard: { makeCard(from: $0) }, onClose: closeVideo)
+                let below = space.safeAreaInsets.bottom
+                VideoWindow(
+                    video: video, room: freeRoom(in: space), whole: self.space, origin: space.frame(in: .global).origin,
+                    // The bar of the iPad is there too, and no keyboard.
+                    keys: below > 100 ? below : 0, fixed: fixedDock(in: self.space), isHidden: $hidesVideo,
+                    onCard: { makeCard(from: $0) }, onClose: closeVideo
+                )
             }
             .transition(.opacity)
         }
@@ -404,6 +411,7 @@ struct DocumentView: View {
         video?.close()
         if let video { hasVideo = !video.found.videos.isEmpty }
         video = nil
+        hidesVideo = false
     }
 
     /// The slide is the question, and what was said about it the answer.
@@ -841,8 +849,4 @@ struct DocumentView: View {
 
 private extension EdgeInsets {
     func rest(of size: CGSize) -> CGSize { CGSize(width: size.width - leading - trailing, height: size.height - top - bottom) }
-}
-
-private extension View {
-    func videoArea() -> some View { accessibilityElement(children: .contain).accessibilityIdentifier("video.panel") }
 }

@@ -607,7 +607,9 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         }
         let area = onScreen(rect)
         field.font = MapBoxDrawing.font(drawing.look).withSize(MapBoxDrawing.font(drawing.look).pointSize * scale)
-        field.frame = CGRect(x: area.minX, y: area.minY, width: max(area.width, 330 * scale), height: max(drawing.name, 44) * scale)
+        let side = drawing.shownSide, wide = max(area.width, 330 * scale)
+        field.textAlignment = side.alignment
+        field.frame = CGRect(x: area.minX + (area.width - wide) * side.share, y: area.minY, width: wide, height: max(drawing.name, 44) * scale)
         field.layer.cornerRadius = MapBoxDrawing.corner * scale
         field.layer.borderWidth = 2.5
         field.layer.borderColor = tintColor.cgColor

@@ -29,8 +29,8 @@ enum FileShare {
     }
 }
 
-/// Two things with a line between them that can be moved: two files, or the
-/// slides and their video. Without the second, the first has all the room.
+/// Two things with a line between them that can be moved, such as two files.
+/// Without the second, the first has all the room.
 struct FileSplit<First: View, Second: View>: View {
     let size: CGSize
     let hasSecond: Bool
@@ -40,9 +40,6 @@ struct FileSplit<First: View, Second: View>: View {
     @Binding var share: Double
     @ViewBuilder let first: First
     @ViewBuilder let second: Second
-
-    @GestureState private var moved: CGFloat = 0
-    @Environment(\.palette) private var palette
 
     private var isWide: Bool { size.width > size.height }
     private var length: CGFloat { isWide ? size.width : size.height }
@@ -60,34 +57,11 @@ struct FileSplit<First: View, Second: View>: View {
         .overlay(alignment: .topLeading) { if hasSecond { handle } }
     }
 
-    /// The pages stay as they are until it is let go: they are drawn anew for
-    /// every width.
     private var handle: some View {
-        let place = length * FileShare.near(share + (length > 0 ? moved / length : 0))
-        return ZStack {
-            if moved != 0 {
-                Rectangle().fill(palette.accent).frame(width: isWide ? 2 : size.width, height: isWide ? size.height : 2)
-            }
-            Capsule()
-                .fill(moved == 0 ? palette.textTertiary : palette.accent)
-                .frame(width: isWide ? 5 : 44, height: isWide ? 44 : 5)
-                .padding(AmgiSpacing.sm)
-                .contentShape(.rect)
-                .gesture(
-                    DragGesture(minimumDistance: 2, coordinateSpace: .global)
-                        .updating($moved) { value, moved, _ in moved = isWide ? value.translation.width : value.translation.height }
-                        .onEnded { value in
-                            guard length > 0 else { return }
-                            share = FileShare.near(share + (isWide ? value.translation.width : value.translation.height) / length)
-                        }
-                )
-        }
-        .position(x: isWide ? place : size.width / 2, y: isWide ? size.height / 2 : place)
-        .accessibilityElement()
-        .accessibilityLabel(name)
-        .accessibilityValue(Text(FileShare.near(share), format: .percent.precision(.fractionLength(0))))
-        .accessibilityAdjustableAction { direction in share = FileShare.near(share + (direction == .increment ? 0.1 : -0.1)) }
-        .accessibilityIdentifier(handleID)
+        SplitHandle(
+            size: size, isWide: isWide, place: length * FileShare.near(share), share: FileShare.near(share), name: name, id: handleID,
+            settled: { length > 0 ? length * FileShare.near($0 / length) : 0 }, onMove: { if length > 0 { share = FileShare.near($0 / length) } }
+        )
     }
 }
 
