@@ -82,83 +82,89 @@ struct PieceMenu: View {
     }
 
     var body: some View {
-        VStack(spacing: AmgiSpacing.sm) {
-            HStack(spacing: AmgiSpacing.sm) {
+        let isNarrow = sizeClass == .compact
+        let way = isNarrow ? AnyLayout(VStackLayout(spacing: AmgiSpacing.xs)) : AnyLayout(HStackLayout(spacing: 0))
+        way {
+            HStack(spacing: 0) {
                 ForEach(Choice.first.filter(isPossible)) { choice in
-                    ActionTile(choice.title, choice.symbol) { onChoose(choice) }.accessibilityIdentifier(choice.identifier)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, AmgiSpacing.sm)
-            if let tint { tints(tint) }
-            Divider()
-            Menu {
-                ForEach(Choice.more.filter(isPossible)) { choice in
-                    Button(choice.title, systemImage: choice.symbol) { onChoose(choice) }
+                    Button { onChoose(choice) } label: { BarTile(title: choice.title, symbol: choice.symbol) }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier(choice.identifier)
                 }
-            } label: {
-                HStack(spacing: AmgiSpacing.md) {
-                    Text("More", bundle: .module).foregroundStyle(palette.textPrimary)
-                    Spacer(minLength: AmgiSpacing.xl)
-                    Image(systemName: "ellipsis").foregroundStyle(palette.accent).accessibilityHidden(true)
-                }
-                .amgiFont(.body)
-                .padding(.horizontal, AmgiSpacing.lg)
-                .frame(minHeight: 44)
-                .contentShape(.rect)
+                if isNarrow { more }
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("subjects.piece.more")
+            if let tint { tints(tint) }
+            if !isNarrow { more }
         }
-        .padding(.top, AmgiSpacing.md)
-        .padding(.bottom, AmgiSpacing.xs)
-        // Every name in one line, and on an iPhone as wide as there is room.
-        .frame(minWidth: sizeClass == .compact ? 340 : 440)
+        .padding(.horizontal, AmgiSpacing.sm)
+        .padding(.vertical, AmgiSpacing.xs)
         .fixedSize()
         .presentationCompactAdaptation(.popover)
     }
 
-    private func tints(_ now: HighlightTint?) -> some View {
-        VStack(spacing: AmgiSpacing.sm) {
-            HStack(spacing: AmgiSpacing.xs) {
-                Text("Highlight", bundle: .module)
-                    .amgiFont(.body)
-                    .foregroundStyle(palette.textPrimary)
-                Spacer(minLength: AmgiSpacing.lg)
-                ForEach(HighlightTint.allCases, id: \.self) { tint in
-                    Button { onTint(tint) } label: {
-                        Circle()
-                            .fill(Color(uiColor: tint.color))
-                            .frame(width: 26, height: 26)
-                            .padding(5)
-                            .overlay { if tint == now { Circle().strokeBorder(palette.textPrimary, lineWidth: 2) } }
-                            .frame(minWidth: 40, minHeight: 44)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(tint.name)
-                    .accessibilityAddTraits(tint == now ? .isSelected : [])
-                    .accessibilityIdentifier("subjects.tint.\(tint.rawValue)")
-                }
+    private var more: some View {
+        Menu {
+            ForEach(Choice.more.filter(isPossible)) { choice in
+                Button(choice.title, systemImage: choice.symbol) { onChoose(choice) }
+                    .accessibilityIdentifier(choice.identifier)
             }
-            .padding(.leading, AmgiSpacing.lg)
-            .padding(.trailing, AmgiSpacing.sm)
-            if now != nil {
-                Button { onTint(nil) } label: {
-                    HStack {
-                        Text("Remove Highlight", bundle: .module).foregroundStyle(palette.textPrimary)
-                        Spacer(minLength: AmgiSpacing.xl)
-                        Image(systemName: "eraser").foregroundStyle(palette.accent).accessibilityHidden(true)
-                    }
-                    .amgiFont(.body)
-                    .padding(.horizontal, AmgiSpacing.lg)
-                    .frame(minHeight: 48)
-                    .contentShape(.rect)
+        } label: {
+            BarTile(title: L("More"), symbol: "ellipsis")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("subjects.piece.more")
+    }
+
+    /// One tap is enough to mark the words. The next one takes another colour,
+    /// or none.
+    private func tints(_ now: HighlightTint?) -> some View {
+        HStack(spacing: 0) {
+            ForEach(HighlightTint.allCases, id: \.self) { tint in
+                Button { onTint(tint) } label: {
+                    Circle()
+                        .fill(Color(uiColor: tint.color))
+                        .frame(width: 24, height: 24)
+                        .padding(4)
+                        .overlay { if tint == now { Circle().strokeBorder(palette.textPrimary, lineWidth: 2) } }
+                        .frame(minWidth: 40, minHeight: 44)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(L("Highlight: \(tint.name)"))
+                .accessibilityAddTraits(tint == now ? .isSelected : [])
+                .accessibilityIdentifier("subjects.tint.\(tint.rawValue)")
+            }
+            if now != nil {
+                Button { onTint(nil) } label: {
+                    Image(systemName: "eraser")
+                        .amgiFont(.body)
+                        .foregroundStyle(palette.accent)
+                        .frame(minWidth: 40, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("Remove Highlight"))
                 .accessibilityIdentifier("subjects.tint.none")
             }
         }
+        .padding(.horizontal, AmgiSpacing.xs)
+    }
+}
+
+/// A picture over a word, as in the bar beside a chosen thing (`BesideBar`).
+private struct BarTile: View {
+    let title: String
+    let symbol: String
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Image(systemName: symbol).amgiFont(.body).foregroundStyle(palette.accent).frame(height: 22).accessibilityHidden(true)
+            Text(title).amgiFont(.caption).foregroundStyle(palette.textPrimary).lineLimit(1)
+        }
+        .padding(.horizontal, 9)
+        .frame(minWidth: 56, minHeight: 58)
+        .contentShape(.rect)
     }
 }

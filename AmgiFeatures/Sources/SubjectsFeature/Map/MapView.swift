@@ -47,7 +47,7 @@ extension MapModel {
 
 /// The boxes and lines of a map on a page, below the ink. The pencil draws and
 /// writes over them. A finger taps and moves them, without any mode for it.
-final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate, TakesNoLetters {
+final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     private let model: DocumentModel
     private let map: MapModel
     private var shown: MapShown?
@@ -76,7 +76,10 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
     private var sizing: Sizing?
     /// At the corner of the only chosen box: it changes its size.
     private let corner = UIView()
-    private lazy var menu = UIEditMenuInteraction(delegate: self)
+    private lazy var menu = BesideMenu(for: self) { [weak self] in self?.menuArea } elements: { [weak self] in
+        guard let self, !map.chosen.isEmpty else { return [] }
+        return MapMenu(map: map, model: model).elements
+    }
 
     private struct Drag {
         var ids: Set<UUID>
@@ -138,8 +141,7 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
         controls.addSubview(corner)
         map.pen.onTap = { [weak self] in self?.tapped(on: $0, isPen: true) }
         map.pen.onHint = { [weak self] in self?.show(hint: $0) }
-        addInteraction(menu)
-        map.onMenu = { [weak self] in self?.showMenu() }
+        map.onMenu = { [weak self] in self?.menu.show() }
     }
 
     /// The side of a hand is larger than a finger.
@@ -161,8 +163,9 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
         let old = shown
         shown = new
         controls.isUserInteractionEnabled = !new.isFixed
-        if old?.chosen.isEmpty == false, new.chosen.isEmpty || new.naming != nil || new.connecting != nil { menu.dismissMenu() }
+        if old?.chosen.isEmpty == false, new.chosen.isEmpty || new.naming != nil || new.connecting != nil { menu.hide() }
         guard scale > 0 else { return }
+        defer { menu.follow() }
         // A box that someone just changed is there at once. A whole map, or a
         // new size of all boxes, would keep the fingers waiting.
         let isSmall = old.map { old in new.boxes.count { old.boxes[$0.key] != $0.value } < 4 } == true
@@ -521,19 +524,9 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
         return seen.isNull ? nil : CGRect(x: seen.minX, y: seen.minY, width: seen.width, height: seen.height + 44)
     }
 
-    private func showMenu() {
-        guard window != nil, let area = menuArea else { return }
-        menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: area.midX, y: area.minY)))
-    }
-
-    func editMenuInteraction(
-        _ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]
-    ) -> UIMenu? {
-        map.chosen.isEmpty ? nil : UIMenu(children: MapMenu(map: map, model: model).elements)
-    }
-
-    func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
-        menuArea ?? CGRect(origin: configuration.sourcePoint, size: .zero)
+    override func willMove(toWindow new: UIWindow?) {
+        super.willMove(toWindow: new)
+        if new == nil { menu.hide() }
     }
 
     // MARK: Names
@@ -720,7 +713,7 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
         if !map.chosen.contains(id) { map.chosen = map.isChoosing ? map.chosen.union([id]) : [id] }
         let ids = Set(tree.tops(of: map.chosen).map(\.id)).subtracting(tree.isTidy ? [tree.middle.id] : [])
         drag = Drag(ids: ids, all: Set(ids.flatMap { tree.branch(of: $0).map(\.id) }), start: start, now: now)
-        menu.dismissMenu()
+        menu.hide()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         for id in drag?.all ?? [] { if let view = boxes[id] { bringSubviewToFront(view) } }
         bringSubviewToFront(mark)
@@ -791,7 +784,7 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
     func beginSizing(_ id: UUID, isPinch: Bool) {
         guard let shown, let rect = shown.plan.rects[id], let drawing = shown.boxes[id] else { return }
         if !map.chosen.contains(id) { map.chosen = [id] }
-        menu.dismissMenu()
+        menu.hide()
         let isMiddle = drawing.look.isMiddle, isTidy = map.map.isTidy
         // The middle grows to all sides. On a tidy map the branch holds the
         // others, and by hand they follow the fingers.

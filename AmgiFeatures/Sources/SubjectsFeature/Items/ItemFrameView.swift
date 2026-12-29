@@ -9,7 +9,7 @@ import UIKit
 /// each corner, and its menu.
 /// It takes no touches: the pencil writes through it, and the fingers belong to
 /// `PageHands`.
-final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
+final class ItemFrameView: UIView {
     var menu: (() -> [UIMenuElement])?
 
     /// `nil` around several things.
@@ -17,7 +17,11 @@ final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
     private var rect = CGRect.zero
     private let border = UIView()
     private let handles = PageItem.Corner.allCases.map { (corner: $0, view: UIView()) }
-    private lazy var menuInteraction = UIEditMenuInteraction(delegate: self)
+    private lazy var beside = BesideMenu(for: self) { [weak self] in
+        self.map { $0.bounds.insetBy(dx: Self.reach, dy: Self.reach) }
+    } elements: { [weak self] in
+        self?.menu?() ?? []
+    }
 
     static let handle: CGFloat = 14
     private static let reach: CGFloat = 22
@@ -36,7 +40,6 @@ final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
             handle.view.layer.cornerRadius = Self.handle / 2
             addSubview(handle.view)
         }
-        addInteraction(menuInteraction)
         accessibilityIdentifier = item == nil ? "subjects.picked.frame" : "subjects.item.frame"
         tintColorDidChange()
     }
@@ -59,6 +62,7 @@ final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
         self.rect = rect
         frame = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
             .insetBy(dx: -Self.reach, dy: -Self.reach)
+        beside.follow()
     }
 
     /// The page has another size on the screen.
@@ -84,20 +88,12 @@ final class ItemFrameView: UIView, UIEditMenuInteractionDelegate {
 
     // MARK: Menu
 
-    func showMenu() {
-        let top = CGPoint(x: bounds.midX, y: Self.reach)
-        menuInteraction.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: top))
-    }
+    func showMenu() { beside.show() }
 
-    func hideMenu() { menuInteraction.dismissMenu() }
+    func hideMenu() { beside.hide() }
 
-    func editMenuInteraction(
-        _ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]
-    ) -> UIMenu? {
-        UIMenu(children: menu?() ?? [])
-    }
-
-    func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
-        bounds.insetBy(dx: Self.reach, dy: Self.reach)
+    override func willMove(toWindow new: UIWindow?) {
+        super.willMove(toWindow: new)
+        if new == nil { hideMenu() }
     }
 }
