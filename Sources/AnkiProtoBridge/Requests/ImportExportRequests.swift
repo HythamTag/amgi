@@ -106,6 +106,27 @@ extension Request where Response == Void {
     }
 }
 
+// MARK: - createBackup
+
+extension Request where Response == Bool {
+    /// Writes all cards as a .colpkg into `folder`, without their media. Unlike
+    /// an export it does not close the collection.
+    public static func createBackup(folder: String) -> Self {
+        Self(
+            serviceId: ServiceID.collection,
+            methodId: CollectionOpsMethod.createBackup,
+            encode: {
+                var proto = Anki_Collection_CreateBackupRequest()
+                proto.backupFolder = folder
+                proto.force = true
+                proto.waitForCompletion = true
+                return try proto.serializedData()
+            },
+            decode: { try Anki_Generic_Bool(serializedBytes: $0).val }
+        )
+    }
+}
+
 // MARK: - exportCollectionPackage
 
 extension Request where Response == Void {

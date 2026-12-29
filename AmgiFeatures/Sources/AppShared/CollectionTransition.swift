@@ -69,6 +69,15 @@ package struct CollectionTransition {
         try clearCredentials(profileID)
     }
 
+    /// Other cards in the same place. Nobody reads or writes them meanwhile.
+    package func replaceCards(_ replace: @MainActor () async throws -> Void) async throws {
+        guard available(), begin(false) else { throw CancellationError() }
+        defer { finish(false) }
+        try revokeSnapshots()
+        await drain()
+        try await replace()
+    }
+
     package func switchProfile(
         from previous: String,
         to target: String,

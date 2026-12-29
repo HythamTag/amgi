@@ -132,7 +132,7 @@ package struct SettingsView: View {
                 row(.profiles, detail: AccountStore.shared.current.displayName)
             }
         case .sync: SyncSettingsView()
-        case .backups: BackupView(username: AccountStore.shared.current.displayName)
+        case .backups: BackupsView(store: store)
         case .storage:
             StorageView(store: store) { MediaCheckResultView() } emptyCards: { EmptyCardsView() } repair: { MaintenanceView() }
         case .profiles: AccountsSettingsView(onSwitchProfile: onSwitchProfile)

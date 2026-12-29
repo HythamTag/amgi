@@ -151,6 +151,37 @@ import SwiftProtobuf
         }
     }
 
+    @Test func aBackupBringsBackCardsAndProgress_andLeavesTheCollectionOpen() throws {
+        try withScratchCollection("backup") { backend, dir in
+            let first = try addBasicNote(backend, front: "alpha", back: "one")
+            let card = try #require(try backend.invoke(.searchCardIds(query: "alpha")).first)
+            try backend.invoke(.setDueDate(cardIds: [card], days: "5"))
+            let learned = try backend.invoke(.searchCardIds(query: "-is:new"))
+            #expect(learned == [card])
+
+            let folder = dir.appendingPathComponent("backup")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            #expect(try backend.invoke(.createBackup(folder: folder.path)))
+            let name = try #require(try FileManager.default.contentsOfDirectory(atPath: folder.path).first)
+            #expect(name.hasSuffix(".colpkg"))
+
+            // Later: one more card, and the first one starts from zero.
+            try addBasicNote(backend, front: "beta", back: "two")
+            try backend.invoke(.scheduleCardsAsNew(cardIds: [card], log: true))
+            #expect(try backend.invoke(.searchNoteIds(query: "deck:*")).count == 2)
+
+            try backend.replaceCollection(withPackage: folder.appendingPathComponent(name).path)
+            #expect(try backend.invoke(.searchNoteIds(query: "deck:*")) == [first])
+            #expect(try backend.invoke(.searchCardIds(query: "-is:new")) == [card])
+
+            // A file that is no backup changes nothing.
+            let bad = dir.appendingPathComponent("bad.colpkg")
+            try Data("nothing".utf8).write(to: bad)
+            #expect(throws: (any Error).self) { try backend.replaceCollection(withPackage: bad.path) }
+            #expect(try backend.invoke(.searchNoteIds(query: "deck:*")) == [first])
+        }
+    }
+
     @Test func exportCollectionPackage_writesAColpkg_andClosesTheCollection() throws {
         let bareSize = try withScratchCollection("colpkg-bare") { backend, dir in
             try addBasicNote(backend, front: "alpha", back: "one")

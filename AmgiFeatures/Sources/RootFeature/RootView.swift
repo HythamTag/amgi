@@ -85,6 +85,9 @@ public struct RootView: View {
                 wordSpotlight.pendingLink = nil
             }
             .onChange(of: scenePhase) { oldPhase, newPhase in
+                if newPhase == .background, context != .test, AmgiRoot.startupError == nil {
+                    BackupKeeper.shared.goesAway()
+                }
                 if newPhase == .active {
                     Task { await writeWidgetSnapshot() }
                     Task { await wordSpotlight.refreshIfNeeded() }

@@ -15,6 +15,11 @@ import DependenciesMacros
 public struct ImportExportService: Sendable {
     public var importAnkiPackage: @Sendable (_ path: String) throws -> String
     public var exportCollectionPackage: @Sendable (_ outPath: String, _ includeMedia: Bool) throws -> Void
+    /// All cards as one file in a folder, without their media. Takes a moment,
+    /// and the collection stays open.
+    public var backUpCards: @Sendable (_ folder: String) throws -> Void
+    /// All cards as they were in such a file. What is there now goes away.
+    public var goBackToCards: @Sendable (_ path: String) throws -> Void
     public var exportDeckPackage: @Sendable (
         _ deckId: DeckID,
         _ outPath: String,
@@ -48,6 +53,8 @@ extension ImportExportService: DependencyKey {
                 try backend.reopenCollection()
                 try export.get()
             },
+            backUpCards: { folder in _ = try backend.invoke(.createBackup(folder: folder)) },
+            goBackToCards: { path in try backend.replaceCollection(withPackage: path) },
             exportDeckPackage: { deckId, outPath, withScheduling, withDeckConfigs, withMedia, legacy in
                 try backend.invoke(.exportAnkiPackage(
                     deckId: deckId,

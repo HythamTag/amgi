@@ -35,6 +35,7 @@ enum AuxMethod {
 }
 
 enum CollectionOpsMethod {
+    static let createBackup: UInt32 = 2
     static let checkDatabase: UInt32 = 6
     static let getUndoStatus: UInt32 = 7
     static let undo: UInt32 = 8

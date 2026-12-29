@@ -98,6 +98,26 @@ final class ScreenTourUITests: TourCase {
         }
     }
 
+    /// Everything is backed up, and the cards go back to that day.
+    func testBackups() {
+        launch(.landscapeLeft, .light)
+        openSetting("backups")
+        shot("backups-1", settle: 1)
+        tap(app.buttons["backups.now"].firstMatch)
+        let row = app.buttons["backups.row"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "No backup was made")
+        shot("backups-2-made", settle: 1)
+        tap(row)
+        shot("backups-3-ways", settle: 1)
+        tap(app.buttons["Writing and Cards"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Everything is back as it was then."].firstMatch.waitForExistence(timeout: 30))
+        shot("backups-4-back", settle: 1)
+        // The cards are open again.
+        openDeck("Machine Learning")
+        shot("backups-5-cards", settle: 3)
+        XCTAssertTrue(app.descendants(matching: .any)["deck.study"].firstMatch.waitForExistence(timeout: 10))
+    }
+
     /// Many cards open as closed groups: first the group, then the card.
     @discardableResult
     private func openFirstCard() -> Bool {

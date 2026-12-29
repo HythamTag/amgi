@@ -45,10 +45,12 @@ struct DispatchTableTests {
         // AnkiBackend keeps its own copies for the RPCs it makes directly.
         (AnkiBackend.Service.collection, "backend_collection_service"),
         (AnkiBackend.Service.config, "backend_config_service"),
+        (AnkiBackend.Service.importExport, "backend_import_export_service"),
     ]
 
     private static let methods: [Method] = [
         // backend_collection_service (3)
+        Method(ServiceID.collection, CollectionOpsMethod.createBackup, "create_backup"),
         Method(ServiceID.collection, CollectionOpsMethod.checkDatabase, "check_database"),
         Method(ServiceID.collection, CollectionOpsMethod.getUndoStatus, "get_undo_status"),
         Method(ServiceID.collection, CollectionOpsMethod.undo, "undo"),
@@ -161,6 +163,7 @@ struct DispatchTableTests {
         // AnkiBackend's own RPCs, which no bridge factory covers.
         Method(AnkiBackend.Service.collection, AnkiBackend.CollectionMethod.open, "open_collection"),
         Method(AnkiBackend.Service.collection, AnkiBackend.CollectionMethod.close, "close_collection"),
+        Method(AnkiBackend.Service.importExport, AnkiBackend.ImportExportMethod.importCollection, "import_collection_package"),
         Method(AnkiBackend.Service.config, AnkiBackend.ConfigMethod.getConfigJson, "get_config_json"),
         Method(AnkiBackend.Service.config, AnkiBackend.ConfigMethod.setConfigJsonNoUndo, "set_config_json_no_undo"),
         Method(AnkiBackend.Service.config, AnkiBackend.ConfigMethod.removeConfig, "remove_config"),

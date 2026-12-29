@@ -47,12 +47,14 @@ struct StorageUse: Equatable, Sendable {
         each(in: subjects) { path, size in use.bytes[kind(of: path), default: 0] += size }
         each(in: cards) { _, size in use.bytes[.cards, default: 0] += size }
         let folders = (try? FileManager.default.contentsOfDirectory(at: documents, includingPropertiesForKeys: nil)) ?? []
-        for folder in folders where folder.lastPathComponent.hasPrefix("Backups for ") {
+        for folder in folders where folder.lastPathComponent.hasPrefix("Backups") {
             each(in: folder) { _, size in use.bytes[.backups, default: 0] += size }
         }
         use.free = freeSpace()
         return use
     }
+
+    static func text(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
 
     static func freeSpace() -> Int64? {
         let values = try? URL.documentsDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])

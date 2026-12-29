@@ -148,6 +148,28 @@ public final class AnkiBackend: Sendable {
         )
     }
 
+    /// Puts the cards of a .colpkg in the place of all cards. A file that is
+    /// no good changes nothing, and the collection is open again either way.
+    public func replaceCollection(withPackage path: String) throws {
+        guard let paths = openPathsStorage.withLock({ $0 }) else {
+            throw BackendError(
+                kind: .invalidInput,
+                message: "replaceCollection called before any collection was opened"
+            )
+        }
+        var req = Anki_ImportExport_ImportCollectionPackageRequest()
+        req.colPath = paths.collection
+        req.backupPath = path
+        req.mediaFolder = paths.mediaFolder
+        req.mediaDb = paths.mediaDb
+        try closeCollection()
+        let replaced = Result {
+            try callVoid(service: Service.importExport, method: ImportExportMethod.importCollection, request: req)
+        }
+        try reopenCollection()
+        try replaced.get()
+    }
+
     public func closeCollection(downgradeToSchema11: Bool = false) throws {
         var req = Anki_Collection_CloseCollectionRequest()
         req.downgradeToSchema11 = downgradeToSchema11
@@ -359,6 +381,11 @@ extension AnkiBackend {
     enum Service {
         static let collection: UInt32 = 3
         static let config: UInt32 = 9
+        static let importExport: UInt32 = 39
+    }
+
+    enum ImportExportMethod {
+        static let importCollection: UInt32 = 0
     }
 
     enum CollectionMethod {

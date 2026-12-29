@@ -86,7 +86,7 @@ package struct StorageView<PictureCheck: View, EmptyCards: View, Repair: View>: 
                     Text("This iPad Is Almost Full", bundle: .module)
                         .amgiFont(.bodyEmphasis)
                         .foregroundStyle(palette.textPrimary)
-                    Text("Only \(Self.text(use.free ?? 0)) are free. Below you see what can go.", bundle: .module)
+                    Text("Only \(StorageUse.text(use.free ?? 0)) are free. Below you see what can go.", bundle: .module)
                         .amgiFont(.caption)
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -102,7 +102,7 @@ package struct StorageView<PictureCheck: View, EmptyCards: View, Repair: View>: 
                 .padding(.vertical, AmgiSpacing.sm)
             ForEach(StorageUse.Kind.allCases.filter { use.bytes[$0, default: 0] > 0 }) { kind in
                 LabeledContent {
-                    Text(Self.text(use.bytes[kind, default: 0])).monospacedDigit()
+                    Text(StorageUse.text(use.bytes[kind, default: 0])).monospacedDigit()
                 } label: {
                     HStack(spacing: AmgiSpacing.sm) {
                         Circle().fill(kind.colour(palette)).frame(width: 10, height: 10).accessibilityHidden(true)
@@ -112,15 +112,13 @@ package struct StorageView<PictureCheck: View, EmptyCards: View, Repair: View>: 
             }
         } header: {
             if let free = use.free {
-                Text("The app takes \(Self.text(use.total)). \(Self.text(free)) are free on this iPad.", bundle: .module)
+                Text("The app takes \(StorageUse.text(use.total)). \(StorageUse.text(free)) are free on this iPad.", bundle: .module)
             } else {
-                Text("The app takes \(Self.text(use.total)).", bundle: .module)
+                Text("The app takes \(StorageUse.text(use.total)).", bundle: .module)
             }
         }
         .accessibilityIdentifier("storage.overview")
     }
-
-    static func text(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
 
     // MARK: What can go
 
