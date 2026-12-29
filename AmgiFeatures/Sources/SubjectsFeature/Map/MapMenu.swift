@@ -44,6 +44,9 @@ struct MapMenu {
 
     private func about(_ box: MapBox, isMiddle: Bool) -> [UIMenuElement] {
         var elements = [button(box.title.isEmpty ? L("Give It a Name") : L("Rename"), "pencil") { map.rename(box.id) }]
+        if map.map.line(box.id) != nil {
+            elements.append(button(L("Words on Its Line…"), "character.cursor.ibeam") { map.line = box.id })
+        }
         if map.pen.hasWriting(in: box.id) {
             elements.append(button(L("Turn Into Type"), "textformat") { map.pen.turnIntoType(box.id) })
         }

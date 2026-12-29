@@ -182,7 +182,7 @@ extension WritingIndex {
             .init(texts: [SearchText($0.title)], page: $0.page, rect: $0.rect, derivation: $0.id)
         }
         all += (map?.rows(all: true) ?? []).map { box, _ in
-            .init(texts: [SearchText(([box.title] + box.parts.map(\.words)).joined(separator: " "))], page: 0, box: box.id)
+            .init(texts: [SearchText(([box.title] + box.parts.map(\.words) + [box.lineWords].compactMap(\.self)).joined(separator: " "))], page: 0, box: box.id)
         }
         return all.filter { !$0.texts[0].shown.isEmpty }
     }

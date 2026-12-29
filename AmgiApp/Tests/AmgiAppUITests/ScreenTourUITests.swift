@@ -1552,6 +1552,19 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["pens.undo"].firstMatch)
         wait(for: before + 2, "Undo brings it back")
         shot("wish-5-undone", settle: 1)
+        // From the first box down to the other one, and then the same word on
+        // that line.
+        draw([(0.74, 0.33), (0.74, 0.6)], on: paper)
+        shot("wish-6-line", settle: 1)
+        for letter in letters { draw(letter.map { ($0.0 + 0.02, $0.1 - 0.18) }, on: paper, seconds: 0.2) }
+        let words = app.buttons["map.line"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 25), "Words on a line belong to it")
+        XCTAssertEqual(boxes.count, before + 2, "They are no box")
+        shot("wish-7-its-words", settle: 1)
+        // Touches go through it to the map.
+        words.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["map.line.words"].firstMatch.waitForExistence(timeout: 8), "A tap on them changes them")
+        shot("wish-8-other-words", settle: 1)
     }
 
     private func zigzag(from left: Double, to right: Double, top: Double, bottom: Double) -> [(Double, Double)] {

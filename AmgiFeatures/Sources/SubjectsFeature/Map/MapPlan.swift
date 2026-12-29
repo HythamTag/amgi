@@ -10,6 +10,8 @@ import Foundation
 struct MapSize: Equatable, Sendable {
     var size: CGSize
     var head: CGFloat
+    /// Of the words on the line that leads to it.
+    var words = CGSize.zero
 }
 
 /// Where everything on a map lies. No box lies on another one while the map
@@ -36,6 +38,8 @@ struct MapPlan: Equatable, Sendable {
     private(set) var folds: [UUID: CGPoint] = [:]
     /// The lines between any two boxes.
     private(set) var curves: [UUID: MapCurve] = [:]
+    /// Where the words of a branch stand, by the box it leads to.
+    private(set) var words: [UUID: CGRect] = [:]
 
     /// Between a box and the next level, with room for the folding button.
     static let across: CGFloat = 72
@@ -63,6 +67,8 @@ struct MapPlan: Equatable, Sendable {
         // Branches share a part of their way. With the longest at the bottom,
         // each part has the colour of the next box it leads to.
         branches = branches.map { ($0, $0.length) }.sorted { $0.1 > $1.1 }.map(\.0)
+        let named = branches.filter { sizes[$0.child].map { $0.words != .zero } == true }, there = named.isEmpty ? [] : Array(rects.values)
+        for branch in named { words[branch.child] = Self.place(for: sizes[branch.child]?.words ?? .zero, on: branch.points, besides: there) }
         for line in map.lines {
             // A box that is folded away stands behind the one that holds it.
             guard let from = shown(line.from, in: map), let to = shown(line.to, in: map), from != to else { continue }
@@ -74,6 +80,25 @@ struct MapPlan: Equatable, Sendable {
     /// The box itself, or the one that it is folded into.
     func shown(_ id: UUID, in map: MindMap) -> UUID? {
         rects[id] == nil ? map.parents(of: id).first { rects[$0.id] != nil }?.id : id
+    }
+
+    /// In the middle of the last part of a way that has room for it. That part
+    /// belongs to no other branch. Between two boxes that stand close to each
+    /// other it is shorter than it wants to be.
+    fileprivate static func place(for size: CGSize, on points: [CGPoint], besides boxes: [CGRect]) -> CGRect {
+        var best = CGRect.zero
+        let parts = zip(points, points.dropFirst()).reversed()
+        for (share, (from, to)) in [0.5, 0.3, 0.7, 0.15, 0.85].flatMap({ share in parts.map { (share, $0) } }) where best.width < size.width {
+            let middle = CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)
+            let half = boxes.reduce(size.width / 2) { half, box in
+                guard box.minY < middle.y + size.height / 2, box.maxY > middle.y - size.height / 2 else { return half }
+                return min(half, max(box.minX - middle.x, middle.x - box.maxX, 0) - 2)
+            }
+            let width = max(half * 2, size.height)
+            guard width > best.width else { continue }
+            best = CGRect(x: middle.x - width / 2, y: middle.y - size.height / 2, width: width, height: size.height)
+        }
+        return best
     }
 
     /// The highest box at a point: they never lie on each other, but by hand
@@ -193,12 +218,20 @@ private struct Maker {
         }
     }
 
+    /// The last part of the lines to these boxes: it is as long as their words.
+    private func end(_ children: [MapBox], _ least: CGFloat) -> CGFloat {
+        children.reduce(least) { max($0, words(of: $1).width + 20) }
+    }
+
+    private func words(of box: MapBox) -> CGSize { sizes[box.id]?.words ?? .zero }
+
     /// Below each other, on one side of the box.
     private func columns(_ own: inout Block, _ children: [MapBox], _ shape: MapShape, _ side: Side) {
         guard !children.isEmpty else { return }
         var top: CGFloat = 0
         var pieces = children.map { piece(of: $0, shape: shape, side: side) }
-        let edge = side == .right ? own.box.maxX + Plan.across : own.box.minX - Plan.across
+        let across = Plan.trunk + end(children, Plan.across - Plan.trunk)
+        let edge = side == .right ? own.box.maxX + across : own.box.minX - across
         for number in pieces.indices {
             let bounds = pieces[number].bounds
             pieces[number].move(x: side == .right ? edge - bounds.minX : edge - bounds.maxX, y: top - bounds.minY)
@@ -221,17 +254,21 @@ private struct Maker {
 
     /// Beside each other, below the box.
     private func down(_ own: inout Block, _ children: [MapBox], _ side: Side) {
-        let top = own.box.maxY + Plan.across
+        let top = own.box.maxY + Plan.trunk + children.reduce(Plan.across - Plan.trunk) { max($0, words(of: $1).height + 16) }
         var left: CGFloat = 0
         var pieces = children.map { piece(of: $0, shape: .down, side: side) }
-        for number in pieces.indices {
-            let bounds = pieces[number].bounds
-            pieces[number].move(x: left - bounds.minX, y: top - bounds.minY)
-            left += bounds.width + Plan.between
+        for (number, child) in children.enumerated() {
+            // The words stand above the box and can be wider than it.
+            let box = pieces[number].box, bounds = pieces[number].bounds, half = words(of: child).width / 2
+            let before = max(bounds.minX - (box.midX - half), 0), after = max(box.midX + half - bounds.maxX, 0)
+            pieces[number].move(x: left + before - bounds.minX, y: top - bounds.minY)
+            left += before + bounds.width + after + Plan.between
         }
         let middle = (pieces[0].box.midX + pieces[pieces.count - 1].box.midX) / 2, trunk = own.box.maxY + Plan.trunk
         for (var child, box) in zip(pieces, children) {
             child.move(x: own.box.midX - middle, y: 0)
+            let words = words(of: box)
+            if words != .zero { own.bounds = own.bounds.union(CGRect(x: child.box.midX - words.width / 2, y: trunk, width: words.width, height: words.height)) }
             own.branches.append(.init(parent: own.id, child: box.id, points: [
                 CGPoint(x: own.box.midX, y: own.box.maxY), CGPoint(x: own.box.midX, y: trunk), CGPoint(x: child.box.midX, y: trunk),
                 CGPoint(x: child.box.midX, y: child.box.minY),
@@ -242,7 +279,7 @@ private struct Maker {
 
     /// Below each other and a little to the right, as in a list.
     private func list(_ own: inout Block, _ children: [MapBox], _ side: Side) {
-        let trunk = own.box.minX + Plan.edge, left = trunk + 34
+        let trunk = own.box.minX + Plan.edge, left = trunk + end(children, 34)
         var top = own.box.maxY + Plan.trunk
         for box in children {
             var child = piece(of: box, shape: .list, side: side)
@@ -258,16 +295,16 @@ private struct Maker {
     /// Along a line to the right, by turns above and below it.
     private func timeLine(_ own: inout Block, _ children: [MapBox]) {
         let line = own.anchor, start = own.box.maxX
-        var free = [start + Plan.across, start + Plan.across], last = start
+        var free = [start + Plan.across - 18, start + Plan.across - 18], last = start
         for (number, box) in children.enumerated() {
             var child = piece(of: box, shape: .list, side: .right)
             let isAbove = number.isMultiple(of: 2), row = isAbove ? 0 : 1
             // The line goes up or down left of everything that belongs to the
             // box, so it never crosses that.
-            let stem: CGFloat = 18
-            let bounds = child.bounds, left = max(free[row], last + Plan.between + stem)
+            let stem = end([box], 18)
+            let bounds = child.bounds, left = max(free[row], last + Plan.between) + stem
             child.move(x: left - bounds.minX, y: isAbove ? line - Plan.trunk - bounds.maxY : line + Plan.trunk - bounds.minY)
-            free[row] = child.bounds.maxX + Plan.between + stem
+            free[row] = child.bounds.maxX + Plan.between
             last = child.bounds.minX - stem
             own.branches.append(.init(parent: own.id, child: box.id, points: [
                 CGPoint(x: start, y: line), CGPoint(x: last, y: line), CGPoint(x: last, y: child.anchor), CGPoint(x: child.box.minX, y: child.anchor),
@@ -345,6 +382,12 @@ private struct Maker {
             for (number, rect) in rects.enumerated() {
                 let wide = rect.insetBy(dx: -Plan.between, dy: -Plan.between)
                 if rects[(number + 1)...].contains(where: wide.intersects) { return false }
+            }
+            var taken = rects
+            for (piece, box) in zip(pieces, children) where words(of: box) != .zero {
+                let place = MapPlan.place(for: words(of: box), on: MapPlan.straight(from: own.box, to: piece.box), besides: [])
+                if taken.contains(where: place.insetBy(dx: -3, dy: 0).intersects) { return false }
+                taken.append(place)
             }
             return true
         }

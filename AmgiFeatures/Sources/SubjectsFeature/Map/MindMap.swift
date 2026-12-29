@@ -95,6 +95,8 @@ struct MapBox: Codable, Identifiable, Hashable, Sendable {
     var isSized: Bool?
     /// Someone drew it, and no line leads to it yet.
     var isLoose: Bool?
+    /// What the line that leads to it says, such as "causes".
+    var lineWords: String?
     /// Its name as it was written by hand.
     var written: String?
     /// Someone took its writing back, so it does not turn into type by itself.
@@ -262,7 +264,7 @@ extension MindMap: Codable {
 
 extension MapBox {
     private enum CodingKeys: String, CodingKey {
-        case id, parent, title, parts, colourName, isFolded, isClosed, isFramed, shape, place, room, isSized, isLoose, written, staysWritten, slide, cards, inside, tucked
+        case id, parent, title, parts, colourName, isFolded, isClosed, isFramed, shape, place, room, isSized, isLoose, lineWords, written, staysWritten, slide, cards, inside, tucked
     }
 
     init(from decoder: any Decoder) throws {
@@ -280,6 +282,7 @@ extension MapBox {
         room = try? values.decode(CGSize.self, forKey: .room)
         isSized = try? values.decode(Bool.self, forKey: .isSized)
         isLoose = try? values.decode(Bool.self, forKey: .isLoose)
+        lineWords = try? values.decode(String.self, forKey: .lineWords)
         written = try? values.decode(String.self, forKey: .written)
         staysWritten = try? values.decode(Bool.self, forKey: .staysWritten)
         slide = try? values.decode(PageItem.Source.self, forKey: .slide)

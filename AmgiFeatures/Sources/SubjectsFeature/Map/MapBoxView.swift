@@ -100,6 +100,55 @@ final class MapBoxView: UIView {
 
 }
 
+/// The words of a line. Touches go through to the paper, because someone also
+/// writes here and crosses them out. The map knows when a tap is on them.
+final class MapLineWords: UILabel {
+    /// For VoiceOver.
+    var onOpen: (() -> Void)?
+    private var size: CGFloat = 0
+    /// How wide it is with all of its words.
+    private var natural: CGFloat = 0
+
+    override init(frame: CGRect = .zero) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+        accessibilityIdentifier = "map.line"
+        backgroundColor = .white
+        textColor = PaperTint.white.color(of: WordTint.black)
+        textAlignment = .center
+        lineBreakMode = .byTruncatingTail
+        layer.masksToBounds = true
+        layer.borderWidth = 1
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func accessibilityActivate() -> Bool {
+        onOpen?()
+        return onOpen != nil
+    }
+
+    /// - Parameter place: its middle counts, and it is never wider than that.
+    ///   Without a width it is as wide as its words.
+    func show(_ words: String, edge: UIColor, at place: CGRect, scale: CGFloat) {
+        let height = max(26 * scale, 14)
+        if words != text || height != size {
+            (text, size) = (words, height)
+            font = .systemFont(ofSize: height * 0.6, weight: .medium)
+            layer.cornerRadius = height / 2
+            let most = CGSize(width: 1000, height: height)
+            bounds.size = CGSize(width: sizeThatFits(most).width.rounded(.up) + height * 0.7, height: height)
+            natural = bounds.width
+        }
+        layer.borderColor = edge.cgColor
+        bounds.size.width = place.width > 0 ? min(natural, max(place.width, height)) : natural
+        center = CGPoint(x: place.midX, y: place.midY)
+    }
+}
+
 /// A small round button on the map.
 final class MapRoundButton: UIButton {
     /// How large it is to touch. Most of them lie where someone also draws, so

@@ -67,7 +67,7 @@ struct MapChrome: ViewModifier {
                 .sheet(item: Binding(get: { map.map[map.opened] }, set: { if $0 == nil { map.opened = nil } }), onDismiss: { grant(on: map) }) { box in
                     MapBoxSheet(model: model, map: map, box: box, canStudy: onStudy != nil) { wish = $0 }
                 }
-                .sheet(item: Binding(get: { map.map.lines.first { $0.id == map.line } }, set: { if $0 == nil { map.line = nil } })) { line in
+                .sheet(item: Binding(get: { map.map.line(map.line) }, set: { if $0 == nil { map.line = nil } })) { line in
                     MapLineSheet(map: map, line: line)
                 }
                 .fullScreenCover(item: Binding(get: { map.memory }, set: { map.memory = $0 })) { memory in

@@ -68,7 +68,9 @@ struct MapArtist {
             boxes[box.id] = before?.look == look ? before : MapBoxDrawing(look)
         }
         self.boxes = boxes
-        plan = MapPlan(map, sizes: boxes.mapValues(\.size))
+        var sizes = boxes.mapValues(\.size)
+        for box in map.boxes { if let words = box.lineWords { sizes[box.id]?.words = Self.size(of: words) } }
+        plan = MapPlan(map, sizes: sizes)
     }
 
     private static func inside(_ box: MapBox, on map: MindMap, _ found: MapInside?) -> MapBoxLook.Inside? {
@@ -108,6 +110,7 @@ struct MapArtist {
             context.setLineWidth(Self.lineWidth)
             context.strokePath()
         }
+        for (id, place) in plan.words { if let words = map[id]?.lineWords { Self.draw(words, in: place, Self.line(tint(of: id))) } }
         if map.look.showsLines { for line in map.lines { draw(line, in: context) } }
         for (id, rect) in plan.rects where visible?.intersects(rect.insetBy(dx: -8, dy: -8)) != false {
             context.saveGState()
@@ -178,15 +181,39 @@ struct MapArtist {
         context.strokePath()
         context.restoreGState()
         guard !line.words.isEmpty else { return }
-        let words = NSAttributedString(string: line.words, attributes: [
-            .font: UIFont.systemFont(ofSize: 16, weight: .medium), .foregroundColor: PaperTint.white.color(of: WordTint.black),
+        let size = Self.size(of: line.words)
+        Self.draw(line.words, in: CGRect(x: curve.middle.x - size.width / 2, y: curve.middle.y - size.height / 2, width: size.width, height: size.height), nil)
+    }
+
+    // MARK: Words on a line
+
+    private static func text(_ words: String) -> NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        return NSAttributedString(string: words, attributes: [
+            .font: UIFont.systemFont(ofSize: 16, weight: .medium), .foregroundColor: PaperTint.white.color(of: WordTint.black), .paragraphStyle: style,
         ])
-        let size = words.size(), area = CGRect(
-            x: curve.middle.x - size.width / 2 - 8, y: curve.middle.y - size.height / 2 - 3, width: size.width + 16, height: size.height + 6
-        )
+    }
+
+    static func size(of words: String) -> CGSize {
+        let size = text(words).size()
+        return CGSize(width: size.width.rounded(.up) + 20, height: 26)
+    }
+
+    /// - Parameter edge: the colour of a branch. Other lines have none.
+    private static func draw(_ words: String, in place: CGRect, _ edge: UIColor?) {
+        let words = text(words), size = words.size(), shape = UIBezierPath(roundedRect: place, cornerRadius: place.height / 2)
         UIColor.white.setFill()
-        UIBezierPath(roundedRect: area, cornerRadius: area.height / 2).fill()
-        words.draw(at: CGPoint(x: area.minX + 8, y: area.minY + 3))
+        shape.fill()
+        if let edge {
+            edge.setStroke()
+            shape.stroke()
+        }
+        let width = min(size.width.rounded(.up), place.width - 8)
+        words.draw(
+            with: CGRect(x: place.midX - width / 2, y: place.midY - size.height / 2, width: width, height: size.height),
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil
+        )
     }
 
     // MARK: Frames and numbers

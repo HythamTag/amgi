@@ -28,6 +28,7 @@ struct MapCopy: Codable, Hashable, Sendable {
             if highest.contains(box.id) {
                 box.parent = nil
                 box.colourName = map.tint(of: box.id).rawValue
+                box.lineWords = nil
             }
             // Writing that is on the paper now is in its file too.
             for number in box.parts.indices { box.parts[number].open = nil }
@@ -110,7 +111,7 @@ private extension MapBox {
             MapPart(part.content.renamed(names, derivations), size: part.size, written: part.written.map { names[$0] ?? $0 })
         }
         (new.isFolded, new.isClosed, new.isFramed, new.shape) = (isFolded, isClosed, isFramed, shape)
-        (new.room, new.isSized, new.staysWritten) = (room, isSized, staysWritten)
+        (new.room, new.isSized, new.staysWritten, new.lineWords) = (room, isSized, staysWritten, lineWords)
         (new.slide, new.inside, new.written) = (slide, inside, written.map { names[$0] ?? $0 })
         return new
     }

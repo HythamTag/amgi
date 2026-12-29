@@ -14,6 +14,8 @@ struct MapShown: Equatable {
     var plan: MapPlan
     var boxes: [UUID: MapBoxDrawing]
     var lines: [MapLine]
+    /// What the lines say, a branch by the box it leads to.
+    var words: [UUID: String]
     /// How many boxes are out of sight below a folded one.
     var hidden: [UUID: Int]
     var chosen: Set<UUID>
@@ -30,8 +32,12 @@ struct MapShown: Equatable {
 extension MapModel {
     var shown: MapShown {
         let map = map
+        var words: [UUID: String] = [:]
+        for line in map.lines { words[line.id] = line.words }
+        for box in map.boxes { if let name = box.lineWords { words[box.id] = name } }
+        if let test { words = Dictionary(uniqueKeysWithValues: words.map { ($0, test.words(of: $0, $1)) }) }
         return MapShown(
-            plan: plan, boxes: artist.boxes, lines: map.look.showsLines ? map.lines.map { test?.shown($0) ?? $0 } : [],
+            plan: plan, boxes: artist.boxes, lines: map.look.showsLines ? map.lines : [], words: words,
             hidden: Dictionary(uniqueKeysWithValues: map.boxes.filter(\.isFolded).map { ($0.id, map.hidden(below: $0.id)) }),
             chosen: chosen, naming: style == .map ? naming : nil, bright: bright, connecting: connecting, isTest: test != nil,
             isFixed: isFixed || style != .map, reading: pen.reading
@@ -50,7 +56,8 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
     private var boxes: [UUID: MapBoxView] = [:]
     private var branches: [UUID: CAShapeLayer] = [:]
     private var frames: [UUID: CAShapeLayer] = [:]
-    private var curves: [UUID: (line: CAShapeLayer, arrows: CAShapeLayer, words: UIButton)] = [:]
+    private var curves: [UUID: (line: CAShapeLayer, arrows: CAShapeLayer, words: MapLineWords)] = [:]
+    private var words: [UUID: MapLineWords] = [:]
     private var folds: [UUID: MapRoundButton] = [:]
     private var waiting: [UUID: UIActivityIndicatorView] = [:]
     private let rules = CAShapeLayer()
@@ -329,6 +336,48 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
         for rule in new.plan.rules { table.addLines(between: rule.map(onScreen)) }
         rules.path = table
         showCurves(new, scaled: scaled)
+        showWords(new)
+    }
+
+    /// The words of the branches.
+    private func showWords(_ new: MapShown) {
+        for (id, old) in words where new.plan.words[id] == nil {
+            old.removeFromSuperview()
+            words[id] = nil
+        }
+        for (id, place) in new.plan.words {
+            guard let text = new.words[id] else { continue }
+            let label = words[id] ?? newWords(id)
+            words[id] = label
+            label.show(text, edge: MapArtist.line(new.boxes[id]?.look.tint ?? .blue), at: onScreen(place), scale: scale)
+            label.accessibilityLabel = L("Line from \(map.map[id]?.parent.map(name) ?? "") to \(name(id)): \(text)")
+            label.alpha = new.bright?.contains(id) == false ? 0.2 : 1
+            label.isHidden = drag?.ids.contains(id) == true
+        }
+    }
+
+    private func newWords(_ id: UUID) -> MapLineWords {
+        let label = MapLineWords()
+        label.onOpen = { [weak self] in self?.open(line: id) }
+        controls.insertSubview(label, at: 0)
+        return label
+    }
+
+    /// The line whose words are at a point of the paper. They are small, so
+    /// right beside them counts where nothing else is.
+    private func line(at point: CGPoint, isOnBox: Bool) -> UUID? {
+        guard shown?.isFixed == false, !map.isChoosing, shown?.connecting == nil else { return nil }
+        let place = onScreen(point), all = words.merging(curves.mapValues(\.words)) { words, _ in words }.filter { !$0.value.isHidden }
+        func isCloser(_ one: UIView, _ other: UIView) -> Bool { MapPen.distance(one.center, place) < MapPen.distance(other.center, place) }
+        if let hit = all.filter({ $0.value.frame.contains(place) }).min(by: { isCloser($0.value, $1.value) }) { return hit.key }
+        guard !isOnBox else { return nil }
+        return all.filter { MapPen.distance($0.value.frame, place) <= 12 }.min { isCloser($0.value, $1.value) }?.key
+    }
+
+    private func open(line id: UUID) {
+        if shown?.isTest == true { return map.changeTest { $0.open(line: id) } }
+        map.endNaming()
+        map.line = id
     }
 
     private func showCurves(_ new: MapShown, scaled: (CGPath) -> CGPath) {
@@ -353,27 +402,17 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
             one.arrows.path = scaled(MapArtist.arrows(curve, line.arrow))
             one.words.alpha = isPale ? 0.2 : 1
             // A line without words still has a place to touch.
-            let height = max(26 * scale, 14)
-            var look = UIButton.Configuration.filled()
-            look.cornerStyle = .capsule
-            look.baseBackgroundColor = .white
-            look.baseForegroundColor = PaperTint.white.color(of: WordTint.black)
-            look.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: height * 0.35, bottom: 0, trailing: height * 0.35)
-            look.background.strokeColor = MapArtist.grey.withAlphaComponent(0.4)
-            look.background.strokeWidth = 1
-            look.attributedTitle = AttributedString(line.words.isEmpty ? "…" : line.words, attributes: AttributeContainer([
-                .font: UIFont.systemFont(ofSize: height * 0.6, weight: .medium),
-            ]))
-            one.words.configuration = look
-            one.words.accessibilityLabel = L("Line from \(name(line.from)) to \(name(line.to)): \(line.words)")
-            let width = one.words.sizeThatFits(CGSize(width: 1000, height: height)).width
             let middle = onScreen(curve.middle)
-            one.words.frame = CGRect(x: middle.x - width / 2, y: middle.y - height / 2, width: width, height: height)
+            let text = new.words[line.id] ?? ""
+            one.words.show(
+                text.isEmpty ? "…" : text, edge: MapArtist.grey.withAlphaComponent(0.4), at: CGRect(origin: middle, size: .zero), scale: scale
+            )
+            one.words.accessibilityLabel = L("Line from \(name(line.from)) to \(name(line.to)): \(text)")
         }
     }
 
-    private func newCurve(_ id: UUID) -> (line: CAShapeLayer, arrows: CAShapeLayer, words: UIButton) {
-        let one = (line: CAShapeLayer(), arrows: CAShapeLayer(), words: MapRoundButton())
+    private func newCurve(_ id: UUID) -> (line: CAShapeLayer, arrows: CAShapeLayer, words: MapLineWords) {
+        let one = (line: CAShapeLayer(), arrows: CAShapeLayer(), words: newWords(id))
         for layer in [one.line, one.arrows] {
             layer.fillColor = nil
             layer.lineCap = .round
@@ -381,16 +420,6 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
             layer.zPosition = 100_000
             lines.layer.addSublayer(layer)
         }
-        one.words.addAction(UIAction { [weak self] _ in
-            if self?.shown?.isTest == true {
-                self?.map.changeTest { $0.covered.remove(id) }
-                return
-            }
-            self?.map.endNaming()
-            self?.map.line = id
-        }, for: .touchUpInside)
-        one.words.accessibilityIdentifier = "map.line"
-        controls.insertSubview(one.words, at: 0)
         curves[id] = one
         return one
     }
@@ -605,6 +634,10 @@ final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate,
     private func tapped(on point: CGPoint, isPen: Bool = false) {
         guard scale > 0, let shown, !shown.isFixed else { return }
         let id = shown.plan.box(at: point)
+        if let words = line(at: point, isOnBox: id != nil) {
+            map.pen.leave()
+            return open(line: words)
+        }
         if shown.isTest {
             if let id { map.changeTest { $0.open(id) } }
             return

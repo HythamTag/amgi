@@ -74,6 +74,14 @@ extension MindMap {
 
     func lines(of id: UUID) -> [MapLine] { lines.filter { $0.from == id || $0.to == id } }
 
+    /// One between any two boxes, or the one that leads to a box. That one has
+    /// the `id` of its box.
+    func line(_ id: UUID?) -> MapLine? {
+        if let line = lines.first(where: { $0.id == id }) { return line }
+        guard let box = self[id], let parent = box.parent, box.isLoose != true else { return nil }
+        return MapLine(id: box.id, from: parent, to: box.id, words: box.lineWords ?? "", arrow: .none)
+    }
+
     /// Those of them that no other one of them holds.
     func tops(of ids: Set<UUID>) -> [MapBox] {
         boxes.filter { box in ids.contains(box.id) && !parents(of: box.id).contains { ids.contains($0.id) } }
@@ -93,6 +101,15 @@ extension MindMap {
             box.isClosed = nil
             return box
         })
+    }
+
+    /// What a line says, or nothing any more.
+    mutating func name(line id: UUID, _ words: String?) {
+        if let number = lines.firstIndex(where: { $0.id == id }) {
+            lines[number].words = words ?? ""
+        } else {
+            change(id) { $0.lineWords = words?.isEmpty == false ? words : nil }
+        }
     }
 
     mutating func change(_ id: UUID, _ change: (inout MapBox) -> Void) {
@@ -158,6 +175,8 @@ extension MindMap {
             if moved[number].parent != parent {
                 moved[number].colourName = parent == middle.id ? tint(of: moved[number].id).rawValue : nil
                 moved[number].place = nil
+                // The words were about the two boxes.
+                moved[number].lineWords = nil
             }
             moved[number].parent = parent
             moved[number].isLoose = nil
@@ -176,7 +195,7 @@ extension MindMap {
         let isBelow = parents(of: other).contains { $0.id == id }
         for number in all.indices {
             if all[number].id == other {
-                if isBelow, target.parent == id { all[number].parent = box.parent }
+                if isBelow, target.parent == id { (all[number].parent, all[number].lineWords) = (box.parent, box.lineWords) }
                 if box.title != target.title, !box.title.isEmpty {
                     if target.title.isEmpty {
                         all[number].title = box.title

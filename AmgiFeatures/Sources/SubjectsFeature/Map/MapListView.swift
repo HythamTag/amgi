@@ -103,6 +103,7 @@ private struct MapListRow: View {
                 .frame(width: 10, height: 10)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                if let words = box.lineWords { caption(words) }
                 field
                 if !isWhole, !way.isEmpty { caption(way) }
                 // Without a name it stands in the field already.

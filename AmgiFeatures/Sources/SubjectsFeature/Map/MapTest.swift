@@ -10,8 +10,10 @@ import Theme
 struct MapTest: Equatable {
     /// All boxes with something to remember.
     private(set) var asked: Set<UUID>
-    /// The boxes and lines that are still closed.
-    var covered: Set<UUID>
+    /// The boxes that are still closed.
+    private(set) var covered: Set<UUID>
+    /// The lines that don't say yet what they mean.
+    private(set) var silent: Set<UUID>
     private(set) var knew: [UUID: Bool] = [:]
     /// The one that was opened last and waits for an answer.
     private(set) var open: UUID?
@@ -24,8 +26,9 @@ struct MapTest: Equatable {
     init(of map: MindMap?, only boxes: Set<UUID>? = nil) {
         let all = map?.boxes.filter { !$0.parts.isEmpty && boxes?.contains($0.id) != false } ?? []
         asked = Set(all.map(\.id))
-        let lines = map?.lines.filter { !$0.words.isEmpty && boxes == nil } ?? []
-        covered = asked.union(lines.map(\.id))
+        covered = asked
+        let branches = map?.boxes.filter { $0.lineWords != nil }.map(\.id) ?? [], lines = map?.lines.filter { !$0.words.isEmpty }.map(\.id) ?? []
+        silent = boxes == nil ? Set(branches + lines) : []
     }
 
     var opened: Int { asked.count - asked.intersection(covered).count }
@@ -58,12 +61,10 @@ struct MapTest: Equatable {
         })
     }
 
-    func shown(_ line: MapLine) -> MapLine {
-        guard covered.contains(line.id), !isOver else { return line }
-        var new = line
-        new.words = "?"
-        return new
-    }
+    mutating func open(line id: UUID) { silent.remove(id) }
+
+    /// - Parameter line: or the box that it leads to.
+    func words(of line: UUID, _ words: String) -> String { silent.contains(line) && !isOver ? "?" : words }
 }
 
 extension MapBox {

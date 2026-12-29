@@ -388,7 +388,7 @@ struct MapBoxSheet: View {
 
     private var linesSection: some View {
         Section {
-            ForEach(map.map.lines(of: box.id)) { line in
+            ForEach([map.map.line(box.id)].compactMap(\.self) + map.map.lines(of: box.id)) { line in
                 Button { finish(.line(line.id)) } label: {
                     LabeledContent {
                         Image(systemName: "chevron.forward").accessibilityHidden(true)
@@ -398,6 +398,7 @@ struct MapBoxSheet: View {
                             .foregroundStyle(palette.textPrimary)
                     }
                 }
+                .accessibilityIdentifier("map.box.line")
             }
             Button(L("Connect With…"), systemImage: "point.topleft.down.to.point.bottomright.curvepath") { finish(.connect(box.id)) }
         } header: {

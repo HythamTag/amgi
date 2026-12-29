@@ -17,6 +17,9 @@ struct MapLineSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
+    /// One that leads to a box has nothing but its words.
+    private var isBranch: Bool { map.map[line.id] != nil }
+
     init(map: MapModel, line: MapLine) {
         self.map = map
         _line = State(initialValue: line)
@@ -48,25 +51,7 @@ struct MapLineSheet: View {
                     Text(verbatim: "\(name(line.from))  \(sign)  \(name(line.to))")
                 }
                 .groupedRows()
-                Section {
-                    Picker(L("Arrow"), selection: $line.arrow) {
-                        Text("None", bundle: .module).tag(MapLine.Arrow.none)
-                        Text("One Way", bundle: .module).tag(MapLine.Arrow.oneWay)
-                        Text("Both Ways", bundle: .module).tag(MapLine.Arrow.bothWays)
-                    }
-                    if line.arrow == .oneWay {
-                        Button(L("Turn Around"), systemImage: "arrow.left.arrow.right") { (line.from, line.to) = (line.to, line.from) }
-                    }
-                }
-                .groupedRows()
-                Section {
-                    Button(L("Delete Line"), systemImage: "trash", role: .destructive) {
-                        isGone = true
-                        dismiss()
-                    }
-                    .foregroundStyle(palette.danger)
-                }
-                .groupedRows()
+                if !isBranch { rest }
             }
             .groupedPage()
             .navigationTitle(L("Line"))
@@ -78,6 +63,29 @@ struct MapLineSheet: View {
         .presentationDetents([.medium, .large])
         .onAppear { isTyping = line.words.isEmpty }
         .onDisappear(perform: save)
+    }
+
+    @ViewBuilder
+    private var rest: some View {
+        Section {
+            Picker(L("Arrow"), selection: $line.arrow) {
+                Text("None", bundle: .module).tag(MapLine.Arrow.none)
+                Text("One Way", bundle: .module).tag(MapLine.Arrow.oneWay)
+                Text("Both Ways", bundle: .module).tag(MapLine.Arrow.bothWays)
+            }
+            if line.arrow == .oneWay {
+                Button(L("Turn Around"), systemImage: "arrow.left.arrow.right") { (line.from, line.to) = (line.to, line.from) }
+            }
+        }
+        .groupedRows()
+        Section {
+            Button(L("Delete Line"), systemImage: "trash", role: .destructive) {
+                isGone = true
+                dismiss()
+            }
+            .foregroundStyle(palette.danger)
+        }
+        .groupedRows()
     }
 
     private var sign: String {
@@ -94,6 +102,7 @@ struct MapLineSheet: View {
         var new = line
         new.words = new.words.trimmingCharacters(in: .whitespacesAndNewlines)
         map.change { map in
+            guard map[new.id] == nil else { return map.name(line: new.id, new.words) }
             guard let place = map.lines.firstIndex(where: { $0.id == new.id }) else { return }
             if isGone { map.lines.remove(at: place) } else { map.lines[place] = new }
         }

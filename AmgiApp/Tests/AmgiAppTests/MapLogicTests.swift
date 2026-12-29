@@ -240,7 +240,9 @@ struct MapLogicTests {
             }
             map.shape = MapShape.allCases[round % MapShape.allCases.count]
             map.setFolded(true, Set(map.boxes.filter { _ in dice.roll(9) == 0 }.map(\.id)))
-            let plan = MapPlan(map, sizes: sizes(map, &dice))
+            var sizes = sizes(map, &dice)
+            for box in map.boxes where dice.roll(3) == 0 { sizes[box.id]?.words = CGSize(width: CGFloat(50 + dice.roll(260)), height: 26) }
+            let plan = MapPlan(map, sizes: sizes)
             #expect(plan.rects.count == map.rows().count)
             let all = plan.rects.map { (id: $0.key, rect: $0.value) }
             var isFree = true, isClear = true
@@ -255,7 +257,33 @@ struct MapLogicTests {
             }
             #expect(isFree, "Round \(round), \(map.shape)")
             #expect(isClear, "Round \(round), \(map.shape)")
+            // The words of a line stand on no box, and not on each other.
+            let words = Array(plan.words.values)
+            #expect(words.allSatisfy { place in !all.contains { $0.rect.intersects(place) } }, "Round \(round), \(map.shape)")
+            #expect(words.enumerated().allSatisfy { number, place in !words[(number + 1)...].contains(where: place.intersects) }, "Round \(round), \(map.shape)")
         }
+    }
+
+    @Test func theWordsOfALineStayWithTheTwoBoxes() throws {
+        var (map, a, b, a1, a2) = small()
+        map.name(line: a1, "uses")
+        map.name(line: b, "")
+        #expect(map.line(a1)?.words == "uses" && map.line(a1)?.from == a && map.line(b)?.words == "" && map.line(map.middle.id) == nil)
+        let copy = try JSONDecoder().decode(MindMap.self, from: JSONEncoder().encode(map))
+        #expect(copy == map)
+        // Only that branch needs more room.
+        var sizes = same(map)
+        let before = MapPlan(map, sizes: sizes)
+        sizes[a1]?.words = CGSize(width: 150, height: 26)
+        let plan = MapPlan(map, sizes: sizes)
+        #expect(plan.words.count == 1 && plan.rects[b]?.minX == before.rects[b]?.minX)
+        #expect(try #require(plan.rects[a1]).minX > #require(before.rects[a1]).minX && plan.rects[a1]?.minX == plan.rects[a2]?.minX)
+        // Below another box they would say something wrong.
+        map.move([a1], under: b)
+        #expect(map[a1]?.lineWords == nil)
+        map.name(line: a2, "is a")
+        map.cut(above: a2)
+        #expect(map[a2]?.lineWords == nil && map.line(a2) == nil)
     }
 
     @Test func aFrameHoldsItsBranchAndNothingElse() {
@@ -661,7 +689,8 @@ struct MapLogicTests {
         let (map, a, b, a1) = filled()
         let test = MapTest(of: map)
         #expect(test.asked == [a, b, a1])
-        #expect(test.covered == [a, b, a1, map.lines[0].id])
+        #expect(test.covered == [a, b, a1])
+        #expect(test.silent == [map.lines[0].id])
         #expect(test.opened == 0)
         #expect(MapTest(of: MindMap(title: "Empty", center: .zero)).asked.isEmpty)
         #expect(MapTest(of: nil).asked.isEmpty)
@@ -688,7 +717,7 @@ struct MapLogicTests {
         #expect(test.missed(on: map).map(\.id) == [b])
         // Everything is readable again once it is over.
         #expect(test.covers(on: map).isEmpty)
-        #expect(test.shown(map.lines[0]).words == "uses")
+        #expect(test.words(of: map.lines[0].id, "uses") == "uses")
     }
 
     @Test func testWithoutAnAnswerIsNotKnown() {
@@ -702,15 +731,20 @@ struct MapLogicTests {
         #expect(Set(test.missed(on: map).map(\.id)) == [a, a1])
         let again = MapTest(of: map, only: [a, a1])
         #expect(again.asked == [a, a1])
-        #expect(again.covered == [a, a1])
+        #expect(again.covered == [a, a1] && again.silent.isEmpty)
     }
 
     @Test func testHintsAndLines() {
-        let (map, a, b, a1) = filled()
+        var (map, a, b, a1) = filled()
+        map.name(line: a1, "is a")
         var test = MapTest(of: map)
-        #expect(test.shown(map.lines[0]).words == "?")
-        test.covered.remove(map.lines[0].id)
-        #expect(test.shown(map.lines[0]).words == "uses")
+        // The box and the line that leads to it are two questions.
+        for line in [map.lines[0].id, a1] {
+            #expect(test.words(of: line, "uses") == "?")
+            test.open(line: line)
+            #expect(test.words(of: line, "uses") == "uses")
+        }
+        #expect(test.covered.contains(a1))
         #expect(test.asked.count == 3)
         #expect(test.opened == 0)
         test.showsHints = true
