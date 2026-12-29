@@ -71,7 +71,12 @@ final class BesideBar: UIView {
     private static let edge: CGFloat = 8
     private static let corner: CGFloat = 20
 
-    private(set) var buttons: [BesideButton] = []
+    private(set) var buttons: [UIButton] = []
+    /// What the last tapped button holds, such as the colours. It is a part of
+    /// the bar, so it goes where the bar goes.
+    private(set) var list: BesideList?
+    private weak var opener: UIButton?
+    private var isAboveThing = true
 
     init(_ elements: [UIMenuElement], tint: UIColor) {
         super.init(frame: .zero)
@@ -115,6 +120,8 @@ final class BesideBar: UIView {
         scroll.isScrollEnabled = scroll.contentSize.width > size.width
         scroll.delaysContentTouches = scroll.isScrollEnabled
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: Self.corner).cgPath
+        isAboveThing = frame.midY < area.midY
+        placeList()
     }
 
     /// Above the thing, or else below it. Over a thing that fills the paper it
@@ -151,19 +158,68 @@ final class BesideBar: UIView {
     }
 
     private func touched(_ touch: UITouch) {
-        // The touch that closes the list of a button leaves the bar there.
-        guard !buttons.contains(where: \.isOpen), touch.view?.isDescendant(of: self) != true else { return }
+        guard touch.view?.isDescendant(of: self) != true else { return }
         close()
     }
 
     override func accessibilityPerformEscape() -> Bool {
-        close()
+        if list == nil { close() } else { closeList() }
         return true
+    }
+
+    // MARK: The list of a button
+
+    /// The list hangs outside of the bar, and it still belongs to it.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        super.point(inside: point, with: event) || list?.frame.contains(point) == true
+    }
+
+    /// Apple's own menus never open from a bar that lies right in the window,
+    /// so the bar has a list of its own.
+    private func open(_ menu: UIMenu, from button: UIButton) {
+        let isSame = opener === button && list != nil
+        closeList()
+        guard !isSame else { return }
+        let new = BesideList(menu, tint: tintColor) { [weak self] in self?.choose($0) } onOpen: { [weak self, weak button] inner in
+            guard let self, let button else { return }
+            closeList()
+            open(inner, from: button)
+        }
+        addSubview(new)
+        list = new
+        opener = button
+        button.isSelected = true
+        placeList()
+        UIAccessibility.post(notification: .layoutChanged, argument: new.rows.first)
+    }
+
+    private func closeList() {
+        list?.removeFromSuperview()
+        list = nil
+        opener?.isSelected = false
+        opener = nil
+    }
+
+    private func placeList() {
+        guard let list, let opener, let screen = superview.map({ $0.bounds.inset(by: $0.safeAreaInsets) }) else { return }
+        let button = opener.convert(opener.bounds, to: superview)
+        let place = Self.listFrame(of: list.wholeSize, at: button.midX, bar: frame, isUpFirst: isAboveThing, screen: screen)
+        list.frame = place.offsetBy(dx: -frame.minX, dy: -frame.minY)
+    }
+
+    /// Away from the chosen thing, so that it stays in sight. Without the room
+    /// there it opens to the other side, and a long one can be pushed.
+    static func listFrame(of size: CGSize, at x: CGFloat, bar: CGRect, isUpFirst: Bool, screen: CGRect) -> CGRect {
+        let up = bar.minY - 2 * edge - screen.minY, down = screen.maxY - bar.maxY - 2 * edge
+        let isUp = isUpFirst ? up >= size.height || up >= down : down < size.height && up > down
+        let height = min(size.height, max(isUp ? up : down, 0)), width = min(size.width, screen.width - 2 * edge)
+        let left = min(max(x - width / 2, screen.minX + edge), screen.maxX - width - edge)
+        return CGRect(x: left, y: isUp ? bar.minY - edge - height : bar.maxY + edge, width: width, height: height)
     }
 
     // MARK: Buttons
 
-    private func button(_ element: UIMenuElement) -> BesideButton {
+    private func button(_ element: UIMenuElement) -> UIButton {
         let action = element as? UIAction, colour: UIColor = action?.attributes.contains(.destructive) == true ? .systemRed : .label
         var look = UIButton.Configuration.plain()
         look.image = colour == .label ? element.image?.withTintColor(tintColor, renderingMode: .alwaysOriginal) : element.image
@@ -174,16 +230,16 @@ final class BesideBar: UIView {
         look.titleLineBreakMode = .byTruncatingTail
         look.baseForegroundColor = colour
         look.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 9, bottom: 9, trailing: 9)
-        let button = BesideButton(configuration: look)
+        let button = UIButton(configuration: look)
         button.accessibilityIdentifier = "beside.\(element.title)"
         button.isPointerInteractionEnabled = true
         button.widthAnchor.constraint(greaterThanOrEqualToConstant: 56).isActive = true
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 58).isActive = true
         if let menu = element as? UIMenu {
-            button.menu = closing(menu)
-            button.showsMenuAsPrimaryAction = true
-            // In the same order when it opens upwards.
-            button.preferredMenuElementOrder = .fixed
+            button.addAction(UIAction { [weak self, weak button] _ in
+                guard let self, let button else { return }
+                open(menu, from: button)
+            }, for: .touchUpInside)
         } else if let action {
             button.isEnabled = !action.attributes.contains(.disabled)
             button.addAction(UIAction { [weak self] _ in self?.choose(action) }, for: .touchUpInside)
@@ -195,41 +251,148 @@ final class BesideBar: UIView {
         close()
         action.performWithSender(nil, target: nil)
     }
-
-    /// The same list, but the bar goes away with a choice.
-    private func closing(_ menu: UIMenu) -> UIMenu {
-        menu.replacingChildren(menu.children.map { child in
-            if let inner = child as? UIMenu { return closing(inner) }
-            guard let action = child as? UIAction else { return child }
-            return UIAction(
-                title: action.title, subtitle: action.subtitle, image: action.image, attributes: action.attributes, state: action.state
-            ) { [weak self] _ in
-                // Without the bar the choice still counts.
-                self?.close()
-                action.performWithSender(nil, target: nil)
-            }
-        })
-    }
 }
 
-/// It knows whether its list is open.
-final class BesideButton: UIButton {
-    private(set) var isOpen = false
+/// What a button of the bar holds, one below the other.
+final class BesideList: UIView {
+    private(set) var rows: [UIButton] = []
+    private let scroll = UIScrollView()
+    private let column = UIStackView()
 
-    override func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction, willDisplayMenuFor configuration: UIContextMenuConfiguration,
-        animator: (any UIContextMenuInteractionAnimating)?
-    ) {
-        super.contextMenuInteraction(interaction, willDisplayMenuFor: configuration, animator: animator)
-        isOpen = true
+    private static let corner: CGFloat = 20
+    private static let edge: CGFloat = 6
+
+    init(_ menu: UIMenu, tint: UIColor, onChoose: @escaping (UIAction) -> Void, onOpen: @escaping (UIMenu) -> Void) {
+        super.init(frame: .zero)
+        tintColor = tint
+        accessibilityIdentifier = "beside.list"
+        maximumContentSizeCategory = .accessibilityLarge
+        backgroundColor = .secondarySystemGroupedBackground
+        layer.cornerRadius = Self.corner
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 0.5
+        layer.borderColor = UIColor.separator.cgColor
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.18
+        layer.shadowRadius = 14
+        layer.shadowOffset = CGSize(width: 0, height: 4)
+        column.axis = .vertical
+        for (number, group) in Self.groups(of: menu).enumerated() {
+            if number > 0 { column.addArrangedSubview(Self.line()) }
+            if !group.title.isEmpty { column.addArrangedSubview(Self.heading(group.title)) }
+            for element in group.elements {
+                let row = row(element, onChoose: onChoose, onOpen: onOpen)
+                rows.append(row)
+                column.addArrangedSubview(row)
+            }
+        }
+        scroll.addSubview(column)
+        scroll.layer.cornerRadius = Self.corner
+        scroll.layer.cornerCurve = .continuous
+        addSubview(scroll)
     }
 
-    override func contextMenuInteraction(
-        _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
-        animator: (any UIContextMenuInteractionAnimating)?
-    ) {
-        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
-        isOpen = false
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    var wholeSize: CGSize {
+        let size = column.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+        return CGSize(width: max(size.width, 200) + 2 * Self.edge, height: size.height + 2 * Self.edge)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let whole = wholeSize
+        scroll.frame = bounds
+        column.frame = CGRect(x: Self.edge, y: Self.edge, width: bounds.width - 2 * Self.edge, height: whole.height - 2 * Self.edge)
+        scroll.contentSize = CGSize(width: bounds.width, height: whole.height)
+        scroll.isScrollEnabled = whole.height > bounds.height + 1
+        scroll.delaysContentTouches = scroll.isScrollEnabled
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: Self.corner).cgPath
+    }
+
+    struct Group {
+        var title = ""
+        var elements: [UIMenuElement] = []
+    }
+
+    /// Lists that Apple's menu would show in place are groups with a line
+    /// between them.
+    static func groups(of menu: UIMenu) -> [Group] {
+        var groups = [Group()]
+        for element in menu.children {
+            if let inner = element as? UIMenu, inner.options.contains(.displayInline) {
+                var own = Self.groups(of: inner)
+                if !own.isEmpty, own[0].title.isEmpty { own[0].title = inner.title }
+                groups += own
+                groups.append(Group())
+            } else {
+                groups[groups.count - 1].elements.append(element)
+            }
+        }
+        return groups.filter { !$0.elements.isEmpty }
+    }
+
+    private static func heading(_ title: String) -> UIView {
+        var look = UIButton.Configuration.plain()
+        look.attributedTitle = AttributedString(title, attributes: .init([.font: UIFont.preferredFont(forTextStyle: .caption1)]))
+        look.baseForegroundColor = .secondaryLabel
+        look.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 10, bottom: 2, trailing: 16)
+        let heading = UIButton(configuration: look)
+        heading.contentHorizontalAlignment = .leading
+        heading.isUserInteractionEnabled = false
+        heading.accessibilityTraits = .header
+        return heading
+    }
+
+    private static func line() -> UIView {
+        let line = UIView()
+        line.backgroundColor = .separator
+        line.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+        return line
+    }
+
+    private func row(
+        _ element: UIMenuElement, onChoose: @escaping (UIAction) -> Void, onOpen: @escaping (UIMenu) -> Void
+    ) -> UIButton {
+        let action = element as? UIAction
+        let isRed = action?.attributes.contains(.destructive) == true, isOn = action?.state == .on
+        var look = UIButton.Configuration.plain()
+        look.title = element.title
+        look.image = element.image.map { picture($0, isRed: isRed) }
+        look.imagePadding = 10
+        look.titleLineBreakMode = .byTruncatingTail
+        look.baseForegroundColor = isRed ? .systemRed : .label
+        look.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 16)
+        look.background.cornerRadius = 14
+        if isOn { look.background.backgroundColor = tintColor.withAlphaComponent(0.14) }
+        let row = UIButton(configuration: look)
+        row.contentHorizontalAlignment = .leading
+        row.isPointerInteractionEnabled = true
+        row.accessibilityIdentifier = "beside.\(element.title)"
+        if isOn { row.accessibilityTraits.insert(.selected) }
+        row.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        if let inner = element as? UIMenu {
+            row.addAction(UIAction { _ in onOpen(inner) }, for: .touchUpInside)
+        } else if let action {
+            row.isEnabled = !action.attributes.contains(.disabled)
+            row.addAction(UIAction { _ in onChoose(action) }, for: .touchUpInside)
+        }
+        return row
+    }
+
+    /// All in a field of the same width, so that the words begin below each
+    /// other.
+    private func picture(_ image: UIImage, isRed: Bool) -> UIImage {
+        var image = image
+        if image.isSymbolImage, image.renderingMode != .alwaysOriginal {
+            image = image.withConfiguration(UIImage.SymbolConfiguration(textStyle: .body))
+                .withTintColor(isRed ? .systemRed : tintColor, renderingMode: .alwaysOriginal)
+        }
+        let field = CGSize(width: max(28, image.size.width), height: max(24, image.size.height))
+        return UIGraphicsImageRenderer(size: field).image { _ in
+            image.draw(at: CGPoint(x: (field.width - image.size.width) / 2, y: (field.height - image.size.height) / 2))
+        }.withRenderingMode(.alwaysOriginal)
     }
 }
 

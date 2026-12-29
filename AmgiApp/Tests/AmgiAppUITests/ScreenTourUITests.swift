@@ -539,13 +539,13 @@ final class ScreenTourUITests: TourCase {
         shot("map-2-shapes", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
-        // A second one like it, and back again with two fingers.
+        // A second one like it, and back again.
         touch(box: "Baseline")
         tap(menuItem("More"))
         shot("map-2-more", settle: 1)
         tap(menuItem("Duplicate"))
         shot("map-2-duplicate", settle: 2)
-        app.scrollViews["subjects.document"].firstMatch.tap(withNumberOfTaps: 1, numberOfTouches: 2)
+        tap(app.buttons["pens.undo"].firstMatch)
         shot("map-2-undone", settle: 2)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
         tap(app.buttons["pens.more"].firstMatch)
@@ -1006,6 +1006,8 @@ final class ScreenTourUITests: TourCase {
         shot("ownpage-2b-other-page", settle: 1)
         tap(app.buttons["pens.undo"].firstMatch)
         shot("ownpage-2c-undone", settle: 1)
+        // The menu is for the page in sight, and the finger went to the slide.
+        app.scrollViews["subjects.document"].firstMatch.swipeUp()
         tap(app.buttons["document.page"].firstMatch)
         shot("ownpage-3-menu")
         tap(app.buttons["notebook.paper"].firstMatch)
@@ -1639,7 +1641,8 @@ final class ScreenTourUITests: TourCase {
         shot("wish-3-chosen", settle: 1)
         XCTAssertTrue(app.buttons["map.done"].firstMatch.exists, "A loop chooses")
         XCTAssertEqual(boxes.count, before + 2)
-        draw(zigzag(from: 0.63, to: 0.93, top: 0.12, bottom: 0.36), on: paper, seconds: 1.5)
+        // Below the bar of the chosen boxes: a line that begins on it belongs to it.
+        draw(zigzag(from: 0.63, to: 0.93, top: 0.17, bottom: 0.36), on: paper, seconds: 1.5)
         wait(for: before + 1, "A scribble deletes a box")
         shot("wish-4-deleted", settle: 1)
         tap(app.buttons["pens.undo"].firstMatch)
@@ -2096,9 +2099,9 @@ final class ScreenTourUITests: TourCase {
         shot("pens-6-undone", settle: 1)
         tap(app.buttons["pens.redo"].firstMatch)
         // The same with two fingers and with three.
-        paper.tap(withNumberOfTaps: 1, numberOfTouches: 2)
+        app.windows.firstMatch.tap(withNumberOfTaps: 1, numberOfTouches: 2)
         shot("pens-6b-two-fingers", settle: 0.2)
-        paper.tap(withNumberOfTaps: 1, numberOfTouches: 3)
+        app.windows.firstMatch.tap(withNumberOfTaps: 1, numberOfTouches: 3)
         shot("pens-6c-three-fingers", settle: 0.2)
         tap(app.buttons["pens.eraser"].firstMatch)
         tap(app.buttons["pens.eraser"].firstMatch)

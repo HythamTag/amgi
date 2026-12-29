@@ -39,19 +39,68 @@ struct BesideMenuTests {
     }
 
     /// Every button is in sight, and a list opens from its own one.
-    @Test func everythingIsInSight() {
+    @Test func everythingIsInSight() throws {
         var done: [String] = []
-        let bar = BesideBar([
+        let elements: [UIMenuElement] = [
             UIAction(title: "Edit", image: UIImage(systemName: "pencil")) { _ in done.append("Edit") },
-            UIMenu(title: "More", image: UIImage(systemName: "ellipsis"), children: [UIAction(title: "Share") { _ in done.append("Share") }]),
+            UIMenu(title: "More", image: UIImage(systemName: "ellipsis"), children: [
+                UIMenu(title: "Size", options: .displayInline, children: [
+                    UIAction(title: "Small", state: .on) { _ in done.append("Small") }, UIAction(title: "Large") { _ in done.append("Large") },
+                ]),
+                UIAction(title: "Share") { _ in done.append("Share") },
+                UIMenu(title: "Letters", children: [UIAction(title: "Bold") { _ in done.append("Bold") }]),
+            ]),
             UIAction(title: "Delete", image: UIImage(systemName: "trash"), attributes: .destructive) { _ in done.append("Delete") },
-        ], tint: .blue)
+        ]
+        let window = UIView(frame: CGRect(x: 0, y: 0, width: 1024, height: 768))
+        func newBar() -> BesideBar {
+            let bar = BesideBar(elements, tint: .blue)
+            window.addSubview(bar)
+            bar.place(beside: CGRect(x: 400, y: 300, width: 200, height: 60), in: window.bounds)
+            return bar
+        }
+        var bar = newBar()
         #expect(bar.buttons.map(\.accessibilityIdentifier) == ["beside.Edit", "beside.More", "beside.Delete"])
         #expect(bar.buttons.allSatisfy { $0.configuration?.image != nil })
-        #expect(bar.buttons.map { $0.menu != nil } == [false, true, false])
         bar.buttons[2].sendActions(for: .touchUpInside)
         #expect(done == ["Delete"])
-        (bar.buttons[1].menu?.children.first as? UIAction)?.performWithSender(nil, target: nil)
-        #expect(done == ["Delete", "Share"])
+
+        bar = newBar()
+        bar.buttons[1].sendActions(for: .touchUpInside)
+        let list = try #require(bar.list)
+        #expect(list.rows.map(\.accessibilityIdentifier) == ["beside.Small", "beside.Large", "beside.Share", "beside.Letters"])
+        #expect(list.rows.map { $0.accessibilityTraits.contains(.selected) } == [true, false, false, false])
+        // It hangs outside of the bar, and touches still arrive there.
+        window.layoutIfNeeded()
+        let middle = CGPoint(x: list.rows[2].bounds.midX, y: list.rows[2].bounds.midY)
+        #expect(!bar.bounds.contains(list.rows[2].convert(middle, to: bar)))
+        #expect(window.hitTest(list.rows[2].convert(middle, to: window), with: nil) === list.rows[2])
+        // The same button closes it.
+        bar.buttons[1].sendActions(for: .touchUpInside)
+        #expect(bar.list == nil)
+        bar.buttons[1].sendActions(for: .touchUpInside)
+        bar.list?.rows[3].sendActions(for: .touchUpInside)
+        #expect(bar.list?.rows.map(\.accessibilityIdentifier) == ["beside.Bold"])
+        bar.list?.rows[0].sendActions(for: .touchUpInside)
+        #expect(done == ["Delete", "Bold"])
+    }
+
+    /// The list stays on the screen, and it doesn't cover the bar.
+    @Test func theListFindsItsPlace() {
+        let screen = CGRect(x: 0, y: 0, width: 1024, height: 768), bar = CGRect(x: 300, y: 200, width: 400, height: 58)
+        for height in [100.0, 300, 480, 2000] {
+            for x in [10.0, 500, 1020] {
+                for isUpFirst in [true, false] {
+                    let list = BesideBar.listFrame(
+                        of: CGSize(width: 240, height: height), at: x, bar: bar, isUpFirst: isUpFirst, screen: screen
+                    )
+                    #expect(screen.contains(list), "\(list)")
+                    #expect(!list.intersects(bar), "\(list)")
+                }
+            }
+        }
+        let small = CGSize(width: 240, height: 100)
+        #expect(BesideBar.listFrame(of: small, at: 500, bar: bar, isUpFirst: true, screen: screen).maxY < bar.minY)
+        #expect(BesideBar.listFrame(of: small, at: 500, bar: bar, isUpFirst: false, screen: screen).minY > bar.maxY)
     }
 }
