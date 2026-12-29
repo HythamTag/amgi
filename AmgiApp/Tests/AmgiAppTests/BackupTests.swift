@@ -61,6 +61,17 @@ struct BackupTests {
         #expect(backups.all().isEmpty)
     }
 
+    @Test func twoInOneSecondAreTwo() throws {
+        try fill()
+        let first = try backups.make(from: source, now: day(0), keepCards: keep)
+        let second = try backups.make(from: source, now: day(0), keepCards: keep)
+        #expect(first.url != second.url)
+        #expect(backups.all().map(\.date) == [second.date, first.date])
+        // One that goes wrong takes only itself away.
+        #expect(throws: CocoaError.self) { try backups.make(from: source, now: day(0)) { _ in throw CocoaError(.fileWriteOutOfSpace) } }
+        #expect(backups.all().map(\.date) == [second.date, first.date])
+    }
+
     @Test func goingBackKeepsWhatCameLater() throws {
         try fill()
         let backup = try backups.make(from: source, now: day(0), keepCards: keep)
@@ -108,7 +119,7 @@ struct BackupTests {
             outside.thin(days: 2, among: own, now: day(Double(number)))
         }
         #expect(outside.all().map(\.date) == [day(4), day(3), day(0)])
-        #expect(outside.all().last == old)
+        #expect(outside.all().last?.date == old.date)
         #expect(read("Cloud/Amgi Backups/Pictures/a.png") == "picture")
 
         // And from there into a new app.

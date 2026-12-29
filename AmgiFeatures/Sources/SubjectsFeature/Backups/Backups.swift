@@ -78,7 +78,7 @@ struct Backups: Sendable {
     /// - Parameter keepCards: puts all cards as one file into a folder.
     @discardableResult
     func make(from source: Source, now: Date = .now, keepCards: (URL) throws -> Void) throws -> Backup {
-        let backup = Backup(url: root.appending(path: names.string(from: now), directoryHint: .isDirectory), date: now), manager = FileManager.default
+        let backup = place(now), manager = FileManager.default
         do {
             try manager.createDirectory(at: backup.folders, withIntermediateDirectories: true)
             try copyWriting(from: source.subjects, to: backup.folders)
@@ -93,6 +93,12 @@ struct Backups: Sendable {
             throw error
         }
         return backup
+    }
+
+    /// The next second that is free: two in one second would be one folder.
+    private func place(_ date: Date) -> Backup {
+        let url = root.appending(path: names.string(from: date), directoryHint: .isDirectory)
+        return FileManager.default.fileExists(atPath: url.path) ? place(date.addingTimeInterval(1)) : Backup(url: url, date: date)
     }
 
     /// Everything that is not a slide or a video.

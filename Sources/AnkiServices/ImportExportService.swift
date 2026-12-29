@@ -53,7 +53,14 @@ extension ImportExportService: DependencyKey {
                 try backend.reopenCollection()
                 try export.get()
             },
-            backUpCards: { folder in _ = try backend.invoke(.createBackup(folder: folder)) },
+            backUpCards: { folder in
+                if try backend.invoke(.createBackup(folder: folder)) { return }
+                // Nothing changed since the last backup, so the engine sees no
+                // need for one. After a new start it has forgotten that.
+                try backend.closeCollection()
+                try backend.reopenCollection()
+                _ = try backend.invoke(.createBackup(folder: folder))
+            },
             goBackToCards: { path in try backend.replaceCollection(withPackage: path) },
             exportDeckPackage: { deckId, outPath, withScheduling, withDeckConfigs, withMedia, legacy in
                 try backend.invoke(.exportAnkiPackage(
