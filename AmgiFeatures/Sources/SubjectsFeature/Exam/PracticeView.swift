@@ -26,13 +26,15 @@ struct PracticeView: View {
     let onOpen: (ExamRun) -> Void
     let onStudy: ([Int64]) -> Void
     let onTest: (SelfTest) -> Void
+    let onRead: (SubjectFile) -> Void
+    let onStudyDeck: (DeckID) -> Void
 
     private struct Key: Equatable {
         let files: [SubjectFile.ID]
         let changes: Int
     }
 
-    private enum Page: Hashable { case sheets, memory }
+    private enum Page: Hashable { case sheets, topic(ExerciseTopic), memory }
 
     @State private var model = PracticeModel()
     @State private var page: Page?
@@ -55,11 +57,16 @@ struct PracticeView: View {
         .navigationTitle(subject.name)
         .navigationDestination(item: $page) { page in
             switch page {
-            case .sheets: PracticeSheets(model: model, onStart: onStart).sideMenuButton()
+            case .sheets: PracticeSheets(model: model, onStart: onStart, actions: topicActions).sideMenuButton()
+            case .topic(let topic): TopicExercises(model: model, topic: topic, actions: topicActions).sideMenuButton()
             case .memory: PracticeMemory(model: model, onTest: onTest).sideMenuButton()
             }
         }
-        .task(id: Key(files: files.map(\.id), changes: changes)) { await model.load(files, of: subject, in: store.files) }
+        .task(id: Key(files: files.map(\.id), changes: changes)) {
+            await model.load(files, of: subject, in: store.files)
+            // From what is still hard it goes straight to more of it.
+            if model.loaded?.all.contains(where: { $0.sheet != nil && $0.exam.isChecked }) == true { await model.loadTopics() }
+        }
         .alert(
             L("Delete this exam?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting
         ) { kept in
@@ -143,12 +150,20 @@ struct PracticeView: View {
 
     @ViewBuilder
     private func soFar(_ loaded: PracticeModel.Loaded) -> some View {
-        let checked = loaded.all.filter(\.exam.isChecked), exams = loaded.fromCards.map(\.exam)
-        let missed = ExamTry.missedNotes(exams), topics = ExamTry.topics(exams).filter { $0.share < 0.7 }.prefix(4)
+        let checked = loaded.all.filter { $0.exam.isChecked && $0.exam.part == nil }, exams = loaded.fromCards.map(\.exam)
+        let missed = ExamTry.missedNotes(exams), topics = ExamTry.topics(loaded.all.map(\.exam)).filter { $0.share < 0.7 }.prefix(4)
         if checked.count > 1 || !topics.isEmpty || !missed.isEmpty {
             Section {
                 if checked.count > 1 { ResultChart(tries: checked.prefix(12).reversed().map(\.exam)) }
-                ForEach(Array(topics)) { TopicBar(topic: $0).padding(.vertical, AmgiSpacing.xs) }
+                ForEach(Array(topics)) { weak in
+                    if let topic = model.topics?.first(where: { $0.isPart(of: weak.name) }) {
+                        Button { page = .topic(topic) } label: { TopicBar(topic: weak, isLink: true).padding(.vertical, AmgiSpacing.xs) }
+                            .accessibilityHint(L("Shows all exercises about it"))
+                            .accessibilityIdentifier("practice.weak")
+                    } else {
+                        TopicBar(topic: weak).padding(.vertical, AmgiSpacing.xs)
+                    }
+                }
                 if !missed.isEmpty {
                     Button(L("Study the \(L("\(missed.count) missed questions"))"), systemImage: "bolt") { onStudy(missed) }
                         .accessibilityIdentifier("practice.missed")
@@ -179,6 +194,12 @@ struct PracticeView: View {
             }
             .contextMenu { Button(L("Delete"), systemImage: "trash", role: .destructive) { deleting = kept } }
             .accessibilityIdentifier("practice.try")
+    }
+
+    private var topicActions: TopicActions { TopicActions(deck: deck, solve: solve, read: onRead, study: onStudyDeck) }
+
+    private func solve(_ exercise: Exercise) {
+        do { onOpen(ExamRun(try store.files.begin(exercise, in: subject), in: subject)) } catch { store.error = error.localizedDescription }
     }
 
     private func delete(_ kept: KeptTry) {

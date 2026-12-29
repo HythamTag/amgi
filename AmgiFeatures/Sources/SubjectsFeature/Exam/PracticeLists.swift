@@ -12,13 +12,30 @@ import UI
 struct PracticeSheets: View {
     let model: PracticeModel
     let onStart: (SubjectFile) -> Void
+    let actions: TopicActions
 
     @State private var search = ""
+    @State private var showsTopics = false
+    @State private var topic: ExerciseTopic?
     @Environment(\.palette) private var palette
+
+    private var topics: [ExerciseTopic] { model.topics ?? [] }
 
     var body: some View {
         List {
-            if let loaded = model.loaded {
+            if !topics.isEmpty, search.isEmpty {
+                Picker(L("Show"), selection: $showsTopics) {
+                    Text("By Sheet", bundle: .module).tag(false)
+                    Text("By Topic", bundle: .module).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("practice.by")
+            }
+            if showsTopics, search.isEmpty, !topics.isEmpty {
+                PracticeTopics(model: model, topics: topics) { topic = $0 }
+            } else if let loaded = model.loaded {
                 let groups = loaded.groups(search)
                 ForEach(groups, id: \.folder) { group in
                     Section {
@@ -42,12 +59,14 @@ struct PracticeSheets: View {
             if !search.isEmpty, model.loaded?.groups(search).isEmpty == true { ContentUnavailableView.search(text: search) }
         }
         .searchable(text: $search, prompt: L("Find a sheet"))
+        .task(id: model.loaded?.sheets.map(\.id)) { await model.loadTopics() }
+        .navigationDestination(item: $topic) { TopicExercises(model: model, topic: $0, actions: actions).sideMenuButton() }
         .navigationTitle(L("Questions and Old Exams"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
     private func row(_ file: SubjectFile, _ loaded: PracticeModel.Loaded) -> some View {
-        let tries = loaded.bySheet[file.id] ?? []
+        let tries = loaded.tries(of: file)
         return HStack(spacing: AmgiSpacing.md) {
             Image(systemName: tries.isEmpty ? "doc.text" : "doc.text.fill")
                 .foregroundStyle(palette.accent)
@@ -60,11 +79,7 @@ struct PracticeSheets: View {
                     .foregroundStyle(palette.textSecondary)
             }
             Spacer(minLength: 0)
-            if let percent = tries.lazy.compactMap(\.exam.percent).first {
-                Text(verbatim: "\(percent) %")
-                    .amgiFont(.bodyEmphasis, .monospacedDigits)
-                    .foregroundStyle(percent < 50 ? palette.warning : palette.positive)
-            }
+            if let percent = tries.lazy.compactMap(\.exam.percent).first { PercentText(percent: percent) }
         }
         .frame(minHeight: 44)
         .contentShape(.rect)

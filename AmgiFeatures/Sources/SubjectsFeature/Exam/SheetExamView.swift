@@ -122,9 +122,14 @@ private struct SheetExamWriting: View {
     }
 
     private func findPlaces() async {
+        // One exercise alone is seldom on the first page.
+        let only = run.exam.part == nil ? nil : run.question
+        if let only { show(only) }
         guard let answers = model.answers else { return }
         let outline = await ExamPages.outline(of: answers.file.url)
-        if !Task.isCancelled { places = outline.pages(of: run.exam.questions.map(\.title)) }
+        guard !Task.isCancelled else { return }
+        places = outline.pages(of: run.exam.questions.map(\.title))
+        if let only { show(only) }
     }
 
     private func show(_ question: ExamTry.Question) {
@@ -154,7 +159,10 @@ private struct SheetExamWriting: View {
         ToolbarItem(placement: .principal) { ExamClockLabel(run: run) { isPaused = true } }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if !run.exam.questions.isEmpty { menu.disabled(isPaused) }
-            Button(L("Hand In")) { asksToHandIn = true }
+            // One exercise is only practice: straight to its solution.
+            Button(run.exam.part == nil ? L("Hand In") : L("Compare")) {
+                if run.exam.part == nil { asksToHandIn = true } else { handIn() }
+            }
                 .accessibilityIdentifier("exam.handIn")
                 .confirmationDialog(L("Hand in now?"), isPresented: $asksToHandIn, titleVisibility: .visible) {
                     Button(L("Hand In"), action: handIn)

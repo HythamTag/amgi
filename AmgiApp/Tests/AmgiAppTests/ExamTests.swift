@@ -237,6 +237,62 @@ struct ExamTests {
         let tries = [exam(0, [1: 2, 2: 3, 11: 10]), exam(1, [1: 9, 12: 5])]
         #expect(ExamTry.missedNotes(tries) == [12, 2])
         #expect(ExamTry.topics(tries).map(\.name) == ["Bandits", "MDPs"])
-        #expect(ExamTry.topics(tries).map(\.got) == [14, 15])
+        #expect(ExamTry.topics(tries).map(\.got) == [12, 15])
+        // The exercises of old exams have their topic in their name.
+        let old = [
+            ("Exercise 2: Tactile and Visual Sensing", 4.0), ("Task 2: Visual and Tactile Sensing", 2), ("Exercise 3: Tactile and Visual Sensing", 3),
+            ("Exercise 4: SLAM", 8), ("Exercise 5", 1), ("Question 1: Why is the variance smaller?", 1),
+        ].map { ExamTry.Question(title: $0.0, points: 9, got: $0.1) }
+        #expect(ExamTry.topics([ExamTry(minutes: nil, questions: old)]) == [
+            ExamTry.Topic(name: "Tactile and Visual Sensing", got: 9, points: 27), ExamTry.Topic(name: "SLAM", got: 8, points: 9),
+        ])
+    }
+
+    @Test func exercisesOfManySheetsMeetByTopic() throws {
+        func sheet(_ name: String, _ titles: String...) -> (file: SubjectFile, outline: ExamOutline) {
+            let exercises = titles.enumerated().map { ExamOutline.Exercise(title: $0.element, page: $0.offset, points: 9) }
+            return (SubjectFile(url: root.appending(path: name + ".pdf"), folder: "Exams"), ExamOutline(exercises: exercises))
+        }
+        let topics = ExerciseTopic.all(in: [
+            sheet("2023", "Exercise 1: SLAM", "Exercise 2: Active Vision", "Exercise 3: Sensors"),
+            sheet("2024", "Task 1: Active Vision", "Task 2: Localisation and SLAM"),
+            sheet("2025", "Task 1: SLAM", "Task 2: Active Vision and Gaze Stabilization", "Task 3"),
+            sheet("2026", "Exercise 1: Localisation and SLAM"),
+        ])
+        #expect(topics.map(\.name) == ["SLAM", "Active Vision"])
+        #expect(topics.first?.exercises.map(\.title) == ["Exercise 1: SLAM", "Task 2: Localisation and SLAM", "Task 1: SLAM", "Exercise 1: Localisation and SLAM"])
+        #expect(topics.first?.isPart(of: "Localisation and SLAM") == true)
+        #expect(topics.last?.isPart(of: "Localisation and SLAM") == false)
+        // Its lecture's cards are the ones nearest to the top.
+        let inner = DeckTreeNode(id: DeckID(3), name: "SLAM", fullName: "R3::09 SLAM::SLAM")
+        let slam = DeckTreeNode(id: DeckID(2), name: "09 SLAM", fullName: "R3::09 SLAM", children: [inner])
+        let deck = DeckTreeNode(id: DeckID(1), name: "R3", fullName: "R3", children: [slam])
+        let actions = TopicActions(deck: deck, solve: { _ in }, read: { _ in }, study: { _ in })
+        #expect(actions.cards(about: topics[0])?.id == slam.id)
+        #expect(actions.cards(about: topics[1]) == nil)
+    }
+
+    /// One exercise alone: begun once, and the whole sheet has no result of it.
+    @Test func oneExerciseAlone() throws {
+        let files = SubjectFiles(root: root), subject = try subject
+        let folder = subject.url.appending(path: "Exams")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in ["Exam 2024", "Exam 2024 Solution"] { try Data("%PDF".utf8).write(to: folder.appending(path: name + ".pdf")) }
+        let documents = files.contents(of: subject).documents
+        let sheet = try #require(documents.first { $0.name == "Exam 2024" }), solution = try #require(documents.first { $0.name != "Exam 2024" })
+        let exercise = Exercise(file: sheet, title: "Exercise 4: SLAM", page: 3, points: 8)
+        let begun = try files.begin(exercise, in: subject)
+        #expect(begun.exam.questions.map(\.page) == [3])
+        #expect(begun.exam.minutes == nil)
+        #expect(begun.exam.solution == solution.id)
+        #expect(try files.begin(exercise, in: subject).id == begun.id)
+        var done = begun.exam
+        done.handedIn = start
+        done.questions[0].got = 4
+        try begun.place.save(done)
+        #expect(try files.begin(exercise, in: subject).id != begun.id)
+        let loaded = PracticeModel.Loaded(sheets: [sheet], bySheet: [sheet.id: files.tries(of: sheet, in: subject)])
+        #expect(loaded.tries(of: sheet).isEmpty)
+        #expect(loaded.result(of: exercise)?.got == 4)
     }
 }

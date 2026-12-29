@@ -224,7 +224,8 @@ package struct SubjectView: View {
         case .practice:
             PracticeView(
                 store: store, subject: subject, files: contents.documents + contents.notebooks, deck: deck, changes: examsClosed,
-                onNew: { makesExam = true }, onStart: { solved = $0 }, onOpen: { exam = $0 }, onStudy: study, onTest: test
+                onNew: { makesExam = true }, onStart: { solved = $0 }, onOpen: { exam = $0 }, onStudy: study, onTest: test,
+                onRead: { show($0) }, onStudyDeck: actions.study
             )
         case .cards:
             if let deck {

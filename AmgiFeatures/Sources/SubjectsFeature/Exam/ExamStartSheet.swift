@@ -226,11 +226,7 @@ struct TryRow: View {
                     .foregroundStyle(palette.textSecondary)
             }
             Spacer(minLength: 0)
-            if let percent = exam.percent {
-                Text(verbatim: "\(percent) %")
-                    .amgiFont(.bodyEmphasis, .monospacedDigits)
-                    .foregroundStyle(percent < 50 ? palette.warning : palette.positive)
-            }
+            if let percent = exam.percent { PercentText(percent: percent) }
             Image(systemName: "chevron.forward")
                 .imageScale(.small)
                 .foregroundStyle(palette.textTertiary)
@@ -243,6 +239,6 @@ struct TryRow: View {
     private var detail: String {
         let used = L("\(max(Int(exam.seconds / 60), 1)) minutes")
         let day = title == nil ? "" : exam.started.formatted(.dateTime.day().month(.abbreviated)) + ", "
-        return day + ExamText.result(exam) + ", " + (exam.isStopped ? L("stopped after \(used)") : used)
+        return (exam.part.map { $0 + ", " } ?? "") + day + ExamText.result(exam) + ", " + (exam.isStopped ? L("stopped after \(used)") : used)
     }
 }

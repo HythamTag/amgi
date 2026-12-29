@@ -1,0 +1,34 @@
+% Old exams for the simulator, written for this app. They ask about the same
+% things in another order:
+%   pdflatex -jobname "Exam Spring" make_topics.tex
+%   pdflatex -jobname "Exam Spring Solution" "\def\solved{1}\input{make_topics.tex}"
+%   pdflatex -jobname "Exam Summer" "\def\summer{1}\input{make_topics.tex}"
+\documentclass[12pt,a4paper]{article}
+\usepackage[margin=22mm]{geometry}
+\usepackage{amsmath,amssymb}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\newcommand{\answer}[1]{\ifdefined\solved\par\medskip\textbf{Answer.} #1\par\bigskip\else\vspace{80mm}\fi}
+\begin{document}
+{\LARGE\bfseries Reinforcement Learning: \ifdefined\summer Summer\else Spring\fi\ Exam}
+
+\medskip Working time: 45 minutes \hfill Total: 20 points
+
+\ifdefined\summer
+\section*{Exercise 1: Exploration (8 points)}
+A bandit has ten arms. Write the rule of UCB and say what each part does.
+\answer{}
+
+\section*{Exercise 2: Policy Gradients (12 points)}
+Write REINFORCE as an algorithm, with a baseline.
+\answer{}
+\else
+\section*{Exercise 1: Policy Gradients (12 points)}
+Derive the policy gradient for one step, beginning with the expected reward.
+\answer{$\nabla_\theta\,\mathbb{E}[r]=\sum_a\nabla_\theta\pi_\theta(a)\,r(a)=\mathbb{E}\bigl[\nabla_\theta\log\pi_\theta(a)\,r(a)\bigr]$.}
+\ifdefined\solved\else\newpage\fi
+\section*{Exercise 2: Exploration (8 points)}
+Compare $\varepsilon$-greedy with a softmax policy. When is which one better?
+\answer{The softmax policy tries bad actions less often, but it needs a scale for the values.}
+\fi
+\end{document}

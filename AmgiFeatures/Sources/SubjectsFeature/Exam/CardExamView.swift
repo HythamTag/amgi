@@ -418,6 +418,8 @@ private struct ExamScore: View {
 
 struct TopicBar: View {
     let topic: ExamTry.Topic
+    /// There is more behind it.
+    var isLink = false
 
     @Environment(\.palette) private var palette
 
@@ -429,6 +431,12 @@ struct TopicBar: View {
                 Text("\(topic.got.points) of \(topic.points.points)", bundle: .module)
                     .monospacedDigit()
                     .foregroundStyle(palette.textSecondary)
+                if isLink {
+                    Image(systemName: "chevron.forward")
+                        .imageScale(.small)
+                        .foregroundStyle(palette.textTertiary)
+                        .accessibilityHidden(true)
+                }
             }
             ProgressView(value: min(max(topic.share, 0), 1))
                 .tint(topic.share < 0.5 ? palette.warning : palette.positive)

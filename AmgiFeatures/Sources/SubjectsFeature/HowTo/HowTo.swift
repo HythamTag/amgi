@@ -129,7 +129,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("Set after how long a card comes back. You see at once what that means for each day."),
         ]
         case .exam: [
-            L("Open a folder and choose Practice. Take an old exam, or one made of your cards."),
+            L("Open a folder and choose Practice. Take an old exam, one made of your cards, or all exercises about one topic."),
             L("Write your answers with the pencil. If the exam has an answer sheet, it lies beside the questions. The clock runs."),
             L("Hand in, compare with the solution and give yourself points. For a question you missed, tap Make a Card and circle the question and its answer."),
         ]

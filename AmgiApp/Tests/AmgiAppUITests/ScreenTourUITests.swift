@@ -732,6 +732,29 @@ final class ScreenTourUITests: TourCase {
         shot("exam-9-so-far", settle: 2)
     }
 
+    /// The same thing from several old exams, one exercise after the other.
+    func testExercisesByTopic() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["Practice"].firstMatch)
+        tap(app.buttons["practice.sheets"].firstMatch)
+        let ways = app.segmentedControls["practice.by"].firstMatch
+        XCTAssertTrue(ways.waitForExistence(timeout: 15))
+        tap(ways.buttons.element(boundBy: 1))
+        shot("topics-1-all", settle: 2)
+        tap(app.buttons.matching(identifier: "practice.topic").element(boundBy: 1))
+        shot("topics-2-one", settle: 2)
+        tap(app.buttons.matching(identifier: "practice.exercise").element(boundBy: 0))
+        shot("topics-3-writing", settle: 4)
+        write(on: app.scrollViews["subjects.document"].firstMatch, from: 0.2, to: 0.7)
+        tap(app.buttons["exam.handIn"].firstMatch)
+        shot("topics-4-compare", settle: 4)
+        tap(app.buttons["exam.points.none"].firstMatch)
+        tap(app.buttons["exam.done"].firstMatch)
+        shot("topics-5-after", settle: 3)
+        XCTAssertEqual(app.buttons.matching(identifier: "practice.exercise").count, 2)
+    }
+
     /// The way back can have the name of the page before.
     private func goBack(to name: String) {
         let ways = ["Back", "BackButton", name].map { app.navigationBars.buttons[$0].firstMatch }

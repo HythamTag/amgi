@@ -38,6 +38,16 @@ struct ExamTry: Codable, Equatable, Identifiable, Sendable {
 
         /// So few points that it should come again.
         var isMissed: Bool { got.map { $0 < points * 0.6 } ?? false }
+
+        /// What it is about: the deck of a card, or what stands behind
+        /// “Exercise 3:” on a sheet. `nil` when that has only a number, or a
+        /// whole question there.
+        var about: String? {
+            if let topic { return topic }
+            guard note == nil, let colon = title.firstIndex(of: ":") else { return nil }
+            let name = title[title.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            return name.isEmpty || name.hasSuffix("?") || name.split(separator: " ").count > 6 ? nil : name
+        }
     }
 
     let id: UUID
@@ -54,10 +64,13 @@ struct ExamTry: Codable, Equatable, Identifiable, Sendable {
     var solution: String?
     /// The answers are written on a sheet of their own, as `SubjectFile.id`.
     var answers: String?
+    /// Only one exercise of the sheet, by its title. It says nothing about the
+    /// whole sheet.
+    var part: String?
 
     init(
         id: UUID = UUID(), started: Date = .now, minutes: Int?, seconds: Double = 0, handedIn: Date? = nil, isStopped: Bool = false,
-        questions: [Question], solution: String? = nil, answers: String? = nil
+        questions: [Question], solution: String? = nil, answers: String? = nil, part: String? = nil
     ) {
         self.id = id
         self.started = started
@@ -68,6 +81,7 @@ struct ExamTry: Codable, Equatable, Identifiable, Sendable {
         self.questions = questions
         self.solution = solution
         self.answers = answers
+        self.part = part
     }
 
     var points: Double { questions.reduce(0) { $0 + $1.points } }
@@ -99,13 +113,34 @@ struct ExamTry: Codable, Equatable, Identifiable, Sendable {
         var share: Double { points > 0 ? got / points : 0 }
     }
 
-    /// The weakest first. Only what was looked at counts.
+    /// The weakest first. Only what was looked at counts, and of each question
+    /// only the last time: who learned it is not weak any more.
     static func topics(_ tries: [ExamTry]) -> [Topic] {
-        let asked = tries.flatMap(\.questions).filter { $0.got != nil && $0.topic != nil }
-        return Dictionary(grouping: asked) { $0.topic ?? "" }.map { name, all in
-            Topic(name: name, got: all.reduce(0) { $0 + ($1.got ?? 0) }, points: all.reduce(0) { $0 + $1.points })
+        var asked: [Question] = [], known: Set<String> = []
+        for exam in tries.sorted(by: { $0.started > $1.started }) {
+            for question in exam.questions where question.got != nil && question.about != nil {
+                let name = question.note.map { "\($0)" } ?? "\(exam.solution ?? "") \(question.title)"
+                if known.insert(name).inserted { asked.append(question) }
+            }
+        }
+        return Dictionary(grouping: asked) { topicWords($0.about ?? "") }.values.map { all in
+            Topic(name: commonName(all.compactMap(\.about)), got: all.reduce(0) { $0 + ($1.got ?? 0) }, points: all.reduce(0) { $0 + $1.points })
         }
         .sorted { ($0.share, $0.name) < ($1.share, $1.name) }
+    }
+
+    /// The same for “Tactile and Visual Sensing” and “Visual and Tactile
+    /// Sensing”: old exams name their exercises in both ways.
+    static func topicWords(_ name: String) -> Set<String> {
+        let words = Set(name.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        let small: Set = ["and", "of", "the", "in", "for", "und", "der", "die", "das", "von", "für"]
+        return words.isSubset(of: small) ? words : words.subtracting(small)
+    }
+
+    /// The one that most of them have.
+    static func commonName(_ names: [String]) -> String {
+        let counts = Dictionary(names.map { ($0, 1) }, uniquingKeysWith: +)
+        return counts.min { ($1.value, $0.key) < ($0.value, $1.key) }?.key ?? ""
     }
 }
 
