@@ -85,6 +85,11 @@ struct MapWritten {
     static func file(_ strokes: [PKStroke], in folder: WritingFolder) throws -> String {
         try folder.addItemFile(PKDrawing(strokes: strokes).dataRepresentation(), kind: "writing", type: "ink")
     }
+
+    /// The writing from the formula window.
+    static func file(of tex: String, in folder: WritingFolder) -> String? {
+        WrittenFormulas.shared.ink(of: tex).flatMap { try? file($0.strokes, in: folder) }
+    }
 }
 
 extension MapBox {

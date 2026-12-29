@@ -160,6 +160,11 @@ final class TypeMakerModel: Identifiable {
         touched = nil
     }
 
+    /// My own writing of one line.
+    func ink(line: Int) -> PKDrawing? {
+        lines.indices.contains(line) ? PKDrawing(strokes: PKDrawing(strokes: strokes).strokes(in: lines[line].rect.insetBy(dx: -4, dy: -4))) : nil
+    }
+
     /// It was a formula after all, or it was words.
     func read(line: Int, as kind: LineKind) async {
         guard lines.indices.contains(line) else { return }

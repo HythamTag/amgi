@@ -34,8 +34,9 @@ struct CardEditor<Details: View, Tools: View>: View {
                     // The keyboard makes the page smaller, not the panel.
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .top) { WaitingFields(names: page.waiting) }
-                if let formula = page.formula {
-                    FormulaPanel(page: page, formula: formula)
+                if let formula = page.formula, let writing = page.writing {
+                    FormulaPanel(page: page, formula: formula, writing: writing)
+                        .id(ObjectIdentifier(writing))
                         .transition(.move(edge: .bottom))
                 }
             }

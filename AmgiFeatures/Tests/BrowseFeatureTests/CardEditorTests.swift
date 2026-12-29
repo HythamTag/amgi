@@ -73,12 +73,14 @@ struct CardEditorTests {
 
     /// A pen is at hand on an iPad, so its paper comes first.
     @Test func aNewFormulaOpensTheWayItWasUsedLast() {
-        typealias Way = FormulaField.Way
+        typealias Way = FormulaWriting.Way
         #expect(Way.first(for: "", last: nil, isPad: true) == .hand)
         #expect(Way.first(for: "", last: nil, isPad: false) == .keys)
         #expect(Way.first(for: " ", last: "keys", isPad: true) == .keys)
         #expect(Way.first(for: "", last: "hand", isPad: false) == .hand)
-        // There is something to correct.
+        // There is something to correct, and with the writing behind it that is
+        // easiest on the paper.
         #expect(Way.first(for: "x^2", last: "hand", isPad: true) == .keys)
+        #expect(Way.first(for: "x^2", hasInk: true, last: "keys", isPad: true) == .hand)
     }
 }

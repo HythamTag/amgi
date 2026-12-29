@@ -149,6 +149,13 @@ package final class WritingTools {
         box.hold(.pen(box.pen.id))
     }
 
+    /// Like `takePen`, but a highlighter writes nothing that can be read.
+    package func takeWritingPen() {
+        if case .pen(let id) = box.held, box.pen(id)?.kind != .marker { return }
+        let pen = box.pen.kind == .marker ? box.pens.first { $0.kind != .marker } : box.pen
+        if let pen { box.hold(.pen(pen.id)) }
+    }
+
     package func isActive(_ canvas: PKCanvasView) -> Bool { active === canvas }
 
     package func isWriting(on canvas: PKCanvasView) -> Bool { isDown && down === canvas }

@@ -215,7 +215,9 @@ struct MapBoxSheet: View {
             }
         case .formula(let tex, let file):
             Button {
-                formula = FormulaSheet.Request(tex: tex) { tex, picture in perform { try change(id, to: tex, picture) } }
+                formula = FormulaSheet.Request(tex: tex, ink: part.wrappedValue.ink(in: model.folder)) { tex, picture in
+                    perform { try change(id, to: tex, picture) }
+                }
             } label: {
                 let size = fitted(part.wrappedValue.size, height: 160)
                 paper {
@@ -432,6 +434,8 @@ struct MapBoxSheet: View {
             $0.content = .formula(tex: tex, file: file)
             $0.size = size(of: picture)
             $0.scale = nil
+            // A pencil on the formula brings back what was written last.
+            $0.written = MapWritten.file(of: tex, in: model.folder) ?? $0.written
         }
     }
 

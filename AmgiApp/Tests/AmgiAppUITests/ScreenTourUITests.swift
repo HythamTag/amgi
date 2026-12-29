@@ -472,6 +472,52 @@ final class ScreenTourUITests: TourCase {
         shot("items-6-menu", settle: 2)
     }
 
+    /// The window for a formula: the paper takes the pens, Undo and the eraser,
+    /// and the formula is read again after each of them.
+    func testFormulaWindow() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Notebook…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Returns\n")
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        tap(app.buttons["notebook.add"].firstMatch)
+        tap(app.buttons["subjects.add.formula"].firstMatch)
+        tap(app.segmentedControls["formula.way"].buttons["By Hand"].firstMatch)
+        let paper = app.scrollViews["handwriting.paper"].firstMatch, hint = app.staticTexts["Write your formula here"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 10))
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        shot("window-1-empty", settle: 2)
+        func line(_ from: (Double, Double), _ to: (Double, Double)) {
+            let start = paper.coordinate(withNormalizedOffset: CGVector(dx: from.0, dy: from.1))
+            start.press(forDuration: 0, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: to.0, dy: to.1)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        /// The bar of the page is still there, below the window.
+        func pens(_ id: String) -> XCUIElement? { app.buttons.matching(identifier: id).allElementsBoundByIndex.last { $0.isHittable } }
+        // "x + 1"
+        line((0.10, 0.35), (0.16, 0.60))
+        line((0.16, 0.35), (0.10, 0.60))
+        line((0.22, 0.48), (0.28, 0.48))
+        line((0.25, 0.38), (0.25, 0.58))
+        line((0.35, 0.32), (0.35, 0.62))
+        XCTAssertFalse(hint.exists)
+        shot("window-2-written", settle: 8)
+        for _ in 0..<5 { pens("pens.undo")?.tap() }
+        XCTAssertTrue(hint.waitForExistence(timeout: 5), "Undo takes back every line")
+        shot("window-3-undone", settle: 2)
+        pens("pens.redo")?.tap()
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 5))
+        for _ in 0..<4 { pens("pens.redo")?.tap() }
+        shot("window-4-again", settle: 8)
+        guard app.buttons["formula.save"].firstMatch.isEnabled else { return XCTFail("The writing was not read") }
+        tap(app.buttons["formula.save"].firstMatch)
+        XCTAssertTrue(app.otherElements["subjects.item.frame"].firstMatch.waitForExistence(timeout: 10))
+        shot("window-5-page", settle: 2)
+    }
+
     func testBoard() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")

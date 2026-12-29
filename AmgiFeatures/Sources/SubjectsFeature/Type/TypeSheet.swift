@@ -216,7 +216,7 @@ struct TypeSheet: View {
         Task {
             // The popover has to be gone first.
             try? await Task.sleep(for: .milliseconds(400))
-            formula = FormulaSheet.Request(tex: tex) { tex, _ in model.setTeX(tex, line: line) }
+            formula = FormulaSheet.Request(tex: tex, ink: model.ink(line: line)) { tex, _ in model.setTeX(tex, line: line) }
         }
     }
 

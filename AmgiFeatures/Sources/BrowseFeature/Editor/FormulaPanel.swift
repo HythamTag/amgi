@@ -106,53 +106,43 @@ struct FormulaKey: Hashable, Identifiable {
 /// A paper to write the formula on, or LaTeX with a row of keys for what is hard
 /// to type.
 package struct FormulaField: View {
-    enum Way: String {
-        case hand, keys
-
-        /// On an iPad the pen is at hand. The way that was used last wins, and a
-        /// formula that is there already has something to correct.
-        static func first(for tex: String, last: String?, isPad: Bool) -> Way {
-            guard tex.allSatisfy(\.isWhitespace) else { return .keys }
-            return last.flatMap(Way.init) ?? (isPad ? .hand : .keys)
-        }
-    }
-
-    private static let lastKey = "formula.way"
-
     @Binding private var tex: String
-    @State private var way: Way
-    @State private var written: ReadLine?
+    @Bindable private var writing: FormulaWriting
+    private let isTall: Bool
 
     @Environment(\.palette) private var palette
     @State private var selection: TextSelection?
     @FocusState private var isFocused: Bool
 
-    package init(tex: Binding<String>) {
+    /// - Parameter isTall: the paper takes all the room there is.
+    package init(tex: Binding<String>, writing: FormulaWriting, isTall: Bool = false) {
         _tex = tex
-        _way = State(initialValue: Way.first(
-            for: tex.wrappedValue, last: UserDefaults.standard.string(forKey: Self.lastKey), isPad: UIDevice.current.userInterfaceIdiom == .pad
-        ))
+        self.writing = writing
+        self.isTall = isTall
     }
 
     package var body: some View {
-        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            Picker(L("How to write it"), selection: $way) {
-                Text("By Hand", bundle: .module).tag(Way.hand)
-                Text("Keys", bundle: .module).tag(Way.keys)
+        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
+            Picker(L("How to write it"), selection: $writing.way) {
+                Text("By Hand", bundle: .module).tag(FormulaWriting.Way.hand)
+                Text("Keys", bundle: .module).tag(FormulaWriting.Way.keys)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("formula.way")
-            // Beside the pen it is only there to correct what was read.
-            if way == .keys || !tex.isEmpty { field }
-            switch way {
-            case .keys: keys
-            case .hand: FormulaByHand(tex: $tex, written: $written)
+            switch writing.way {
+            case .keys:
+                field.padding(.top, AmgiSpacing.xs)
+                keys
+            case .hand: FormulaByHand(tex: $tex, writing: writing, isTall: isTall)
             }
         }
         // The keyboard would cover the paper.
-        .task(id: way) { isFocused = way == .keys }
-        .onChange(of: way) { UserDefaults.standard.set(way.rawValue, forKey: Self.lastKey) }
-        .onDisappear(perform: learn)
+        .task(id: writing.way) { isFocused = writing.way == .keys }
+        // Here, so that it goes on when someone looks at the keys meanwhile.
+        .task(id: writing.change) {
+            let before = tex
+            if let new = await writing.read(), writing.way == .hand || tex == before { tex = new }
+        }
     }
 
     private var field: some View {
@@ -167,13 +157,6 @@ package struct FormulaField: View {
             .padding(AmgiSpacing.md)
             .background(palette.background, in: .rect(cornerRadius: AmgiRadius.control))
             .accessibilityIdentifier("formula.tex")
-    }
-
-    /// Whatever was changed after the reading is a correction.
-    private func learn() {
-        guard ReaderSettings.learns, var line = written, !tex.isEmpty else { return }
-        line.signs = TeXSigns.split(tex).map { ReadSign($0) }
-        try? LearnedStore.shared.learn(from: line)
     }
 
     private var keys: some View {
@@ -231,6 +214,7 @@ package struct FormulaProblem: View {
 struct FormulaPanel: View {
     let page: CardEditorPage
     let formula: CardEditorPage.Formula
+    let writing: FormulaWriting
 
     @Environment(\.palette) private var palette
 
@@ -244,12 +228,13 @@ struct FormulaPanel: View {
                     .frame(minWidth: 44, minHeight: 44)
                 Button(L("Done")) { page.closeFormula() }
                     .buttonStyle(.amgiProminent)
+                    .disabled(writing.isWaiting)
                     .accessibilityIdentifier("formula.done")
             }
             if let error = page.formulaError { FormulaProblem(error) }
             FormulaField(tex: Binding(
                 get: { formula.tex }, set: { page.change(.init(tex: $0, isBlock: formula.isBlock)) }
-            ))
+            ), writing: writing)
             Toggle(L("On Its Own Line"), isOn: Binding(
                 get: { formula.isBlock }, set: { page.change(.init(tex: formula.tex, isBlock: $0)) }
             ))
@@ -258,5 +243,6 @@ struct FormulaPanel: View {
         .padding(AmgiSpacing.lg)
         .background(palette.surface)
         .overlay(alignment: .top) { Divider() }
+        .onDisappear { writing.keep(as: formula.tex) }
     }
 }

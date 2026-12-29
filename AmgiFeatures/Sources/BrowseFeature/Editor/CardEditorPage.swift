@@ -43,6 +43,8 @@ final class CardEditorPage: NSObject, WKScriptMessageHandler, WKNavigationDelega
     private(set) var activeField: Int?
     /// The formula that is being changed.
     private(set) var formula: Formula?
+    /// The paper for it. Every formula that is opened gets its own.
+    private(set) var writing: FormulaWriting?
     /// What is wrong with it.
     private(set) var formulaError: String?
     /// The names of the fields until the page shows them. It takes a moment
@@ -224,7 +226,9 @@ final class CardEditorPage: NSObject, WKScriptMessageHandler, WKNavigationDelega
             )
         case "formula":
             formulaError = nil
-            formula = Formula(tex: body["tex"] as? String ?? "", isBlock: body["isBlock"] as? Bool ?? false)
+            let opened = Formula(tex: body["tex"] as? String ?? "", isBlock: body["isBlock"] as? Bool ?? false)
+            writing = FormulaWriting(tex: opened.tex)
+            formula = opened
         case "formulaClosed":
             formula = nil
             formulaError = nil

@@ -85,7 +85,7 @@ final class DocumentActions {
             }
         case .formulaInBox(let box):
             formula = FormulaSheet.Request(tex: "") { [self] tex, picture in
-                perform { try model.map?.add([.formula(tex, picture, written: nil, in: model.folder)], to: box) }
+                perform { try model.map?.add([.formula(tex, picture, written: MapWritten.file(of: tex, in: model.folder), in: model.folder)], to: box) }
             }
         case .card(let item):
             if let words = item.text {

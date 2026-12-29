@@ -33,7 +33,7 @@ struct PaperCanvas: UIViewRepresentable {
 }
 
 final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
-    let canvas = PaperCanvasView()
+    let canvas = PaperCanvasView(frame: .zero)
     var onChange: (PKDrawing) -> Void
     var paper: Paper? {
         didSet { if paper != oldValue { showPaper() } }

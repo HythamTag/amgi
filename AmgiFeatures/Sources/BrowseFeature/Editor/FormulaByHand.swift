@@ -9,113 +9,84 @@ import SwiftUI
 import Theme
 import UI
 
-/// Writes a formula with the pen instead of with keys.
+/// Writes a formula with the pens instead of with keys. The paper grows with
+/// the writing, and what is read shows up above it.
 struct FormulaByHand: View {
     @Binding var tex: String
-    /// What was read, to learn from it at the end.
-    @Binding var written: ReadLine?
+    let writing: FormulaWriting
+    /// As high as there is room, or only as high as it has to be.
+    let isTall: Bool
 
     @Environment(\.palette) private var palette
-    @State private var strokes: [PKStroke] = []
-    @State private var isReading = false
-    @State private var problem: String?
-    /// Formulas of the cards that it could be.
-    @State private var guesses: [String] = []
-
-    /// How long the pen rests before the app reads.
-    private static let rest = Duration.seconds(1)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
-            WritingBox(strokes: $strokes, colour: PaperTint.white.color(of: .blue))
-                .frame(height: 220)
-                .background(Color(uiColor: PaperTint.white.color), in: .rect(cornerRadius: AmgiRadius.control))
-                .overlay {
-                    if strokes.isEmpty {
-                        Text("Write your formula here", bundle: .module)
-                            .foregroundStyle(Color(uiColor: PaperTint.white.color(of: .word)))
-                            .allowsHitTesting(false)
-                    }
-                }
-            HStack(spacing: AmgiSpacing.sm) {
-                Button(L("Write Again")) {
-                    strokes = []
-                    written = nil
-                }
-                .disabled(strokes.isEmpty)
-                Spacer(minLength: AmgiSpacing.sm)
-                if isReading {
-                    ProgressView()
-                } else {
-                    if !guesses.isEmpty, let written, tex == written.signs.tex { KnownFormulaButton(guesses, onPick: take) }
-                    unsureSigns
-                }
-            }
-            .frame(minHeight: 44)
-            if let problem { FormulaProblem(problem) }
+        VStack(spacing: AmgiSpacing.sm) {
+            // Always there, or the paper would jump below the pen.
+            news.frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44, alignment: .leading)
+            OpenPaper(ink: writing.ink, tools: writing.tools) { writing.changed(to: $0) }
+                .frame(minHeight: 180, maxHeight: isTall ? .infinity : 260)
+                .clipShape(.rect(cornerRadius: AmgiRadius.control))
+                .overlay { if writing.ink.strokes.isEmpty { hint } }
+            PenBar(tools: writing.tools)
         }
-        .task(id: strokes.count) { await read() }
+    }
+
+    private var hint: some View {
+        VStack(spacing: AmgiSpacing.sm) {
+            Text("Write your formula here", bundle: .module).amgiFont(.body)
+            Text(writing.tools.allowsFinger
+                ? L("Scribble over a part to delete it. Two fingers move the paper.") : L("Scribble over a part to delete it. A finger moves the paper."))
+                .amgiFont(.caption)
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(Color(uiColor: PaperTint.white.color(of: .word)))
+        .padding(AmgiSpacing.lg)
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private var news: some View {
+        if writing.isReading {
+            HStack(spacing: AmgiSpacing.sm) {
+                ProgressView()
+                Text("Reading…", bundle: .module).amgiFont(.caption).foregroundStyle(palette.textSecondary)
+            }
+        } else if let problem = writing.problem {
+            FormulaProblem(problem)
+        } else if let line = writing.line, tex == line.signs.tex {
+            HStack(spacing: AmgiSpacing.sm) {
+                unsureSigns(of: line)
+                Spacer(minLength: 0)
+                if !writing.guesses.isEmpty { KnownFormulaButton(writing.guesses) { tex = writing.take($0) } }
+            }
+        } else {
+            Color.clear
+        }
     }
 
     /// Tapping one shows what else it could be.
     @ViewBuilder
-    private var unsureSigns: some View {
-        if let written, tex == written.signs.tex {
-            let places = written.signs.indices.filter { written.signs[$0].isUnsure }.prefix(4)
-            if !places.isEmpty {
-                Text("Is this right?", bundle: .module)
-                    .amgiFont(.caption)
-                    .foregroundStyle(palette.textSecondary)
-            }
-            ForEach(places, id: \.self) { place in
-                let sign = written.signs[place]
-                Menu {
-                    ForEach(sign.choices.prefix(8), id: \.self) { choice in
-                        Button(TeXSigns.shown(choice)) { choose(choice, at: place) }
-                    }
-                } label: {
-                    Text(TeXSigns.shown(sign.text))
-                        .font(Letters.book.label(size: 22))
-                        .foregroundStyle(palette.textPrimary)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .overlay { RoundedRectangle(cornerRadius: AmgiRadius.small).strokeBorder(palette.warning, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])) }
-                }
-                .accessibilityLabel(L("\(TeXSigns.shown(sign.text)), not sure"))
-            }
+    private func unsureSigns(of line: ReadLine) -> some View {
+        let places = line.signs.indices.filter { line.signs[$0].isUnsure }.prefix(4)
+        if !places.isEmpty {
+            Text("Is this right?", bundle: .module)
+                .amgiFont(.caption)
+                .foregroundStyle(palette.textSecondary)
         }
-    }
-
-    private func take(_ known: String) {
-        guesses = []
-        written = written?.corrected(known)
-        tex = written?.signs.tex ?? known
-    }
-
-    private func choose(_ text: String, at place: Int) {
-        guard var line = written else { return }
-        line.signs[place] = ReadSign(text)
-        written = line
-        tex = line.signs.tex
-    }
-
-    private func read() async {
-        guard !strokes.isEmpty else { return }
-        try? await Task.sleep(for: Self.rest)
-        guard !Task.isCancelled else { return }
-        isReading = true
-        defer { isReading = false }
-        do {
-            let line = try await WritingReader().read(ReadLine(strokes: InkStroke.strokes(of: strokes)), as: .formula)
-            // Someone writes on: the next answer has it all.
-            guard !Task.isCancelled else { return }
-            problem = line.isEmpty ? L("Nothing was found. Write it a little larger.") : nil
-            guard !line.isEmpty else { return }
-            written = line
-            tex = line.signs.tex
-            guesses = line.guesses(among: KnownFormulaStore.shared.formulas)
-        } catch is CancellationError {
-        } catch {
-            problem = error.localizedDescription
+        ForEach(places, id: \.self) { place in
+            let sign = line.signs[place]
+            Menu {
+                ForEach(sign.choices.prefix(8), id: \.self) { choice in
+                    Button(TeXSigns.shown(choice)) { if let new = writing.choose(choice, at: place) { tex = new } }
+                }
+            } label: {
+                Text(TeXSigns.shown(sign.text))
+                    .font(Letters.book.label(size: 22))
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .overlay { RoundedRectangle(cornerRadius: AmgiRadius.small).strokeBorder(palette.warning, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])) }
+            }
+            .accessibilityLabel(L("\(TeXSigns.shown(sign.text)), not sure"))
         }
     }
 }

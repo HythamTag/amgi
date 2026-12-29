@@ -15,7 +15,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     let number: Int
     /// Tells pages of a notebook apart when their numbers change.
     let key: InkKey
-    let canvas = PaperCanvasView()
+    let canvas = PaperCanvasView(frame: .zero)
     var isWriting: Bool { model.tools.isWriting(on: canvas) }
     private(set) var showsInk = false
     /// A line that is cancelled has no end for PencilKit, but it has one here.
