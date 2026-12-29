@@ -480,6 +480,37 @@ struct SubjectsTests {
         #expect(model.printed(in: CGRect(x: 100, y: 100, width: 2, height: 2), on: 0) == nil)
     }
 
+    @Test func aLoopThroughAWordTakesAllOfIt() throws {
+        // "one two" and a row below it.
+        let rows = [("one two", 100.0), ("three", 130.0)]
+        let signs = rows.flatMap { text, y in
+            text.enumerated().map { $1 == " " ? nil : CGRect(x: 100 + Double($0) * 10, y: y, width: 10, height: 20) } + [nil]
+        }
+        let words = WholeWords(signs: signs)
+        // Through the "o" of "two", and only just into the row below.
+        let loop = CGRect(x: 95, y: 95, width: 65, height: 40)
+        #expect(words.area(for: loop, trims: true) == CGRect(x: 95, y: 95, width: 75, height: 35))
+        #expect(words.area(for: loop, trims: false) == CGRect(x: 95, y: 95, width: 75, height: 40), "writing could be there")
+        // Hardly any of "two", and nothing at all.
+        #expect(words.area(for: CGRect(x: 95, y: 95, width: 48, height: 26), trims: true).maxX == 143)
+        let empty = CGRect(x: 400, y: 100, width: 50, height: 50)
+        #expect(words.area(for: empty, trims: true) == empty)
+        // A long formula without a space stays as it was looped.
+        let long = WholeWords(signs: (0..<40).map { CGRect(x: 100 + Double($0) * 10, y: 100, width: 10, height: 20) })
+        #expect(long.area(for: CGRect(x: 90, y: 90, width: 227, height: 40), trims: true).maxX == 320)
+    }
+
+    @Test func theSignsOfASlideAreFound() throws {
+        let (model, _, _) = try open(pages: 1)
+        let paper = try #require(model.document?.printedPage(at: 0)), signs = WholeWords(paper).signs.compactMap(\.self)
+        #expect(signs.count > 5)
+        let text = signs.reduce(CGRect.null) { $0.union($1) }
+        let loop = CGRect(x: text.minX - 5, y: text.minY - 5, width: text.width * 0.7, height: text.height + 10)
+        let piece = try #require(model.printed(in: loop, on: 0))
+        #expect(piece.rect.contains(loop.insetBy(dx: 1, dy: 1)))
+        #expect(signs.allSatisfy { piece.rect.insetBy(dx: -0.01, dy: -0.01).contains($0) || !loop.contains(CGPoint(x: $0.midX, y: $0.midY)) })
+    }
+
     // MARK: Screen
 
     @Test func pagesLoadAsNeededAndACircleMakesADerivation() async throws {

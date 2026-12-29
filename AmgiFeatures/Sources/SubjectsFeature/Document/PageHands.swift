@@ -354,7 +354,7 @@ final class PageHands: NSObject {
     /// On a slide, what is printed there counts too: without writing in it, the
     /// loop itself is the piece.
     private func pick(_ load: ItemLoad, looped area: CGRect, on page: PageView) {
-        let piece = model.printed(in: area, on: page.number)
+        let piece = model.printed(in: area, on: page.number, hasWriting: !load.isEmpty)
         if load.isEmpty, let piece { return page.choose(piece) }
         page.opensMenu = !load.isEmpty
         model.pick(load, on: page.number)

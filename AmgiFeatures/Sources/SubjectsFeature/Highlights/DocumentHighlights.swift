@@ -28,11 +28,16 @@ extension DocumentModel {
 
     /// The part of a slide in a loop. The paper beside and below it has
     /// nothing printed on it, and an own page neither.
-    func printed(in area: CGRect, on page: Int) -> Piece? {
+    func printed(in area: CGRect, on page: Int, hasWriting: Bool = false) -> Piece? {
         guard document != nil, index.sheet(of: page) == nil, layout.slides.indices.contains(page) else { return nil }
-        let rect = area.intersection(CGRect(origin: .zero, size: layout.slides[page]))
+        let slide = CGRect(origin: .zero, size: layout.slides[page]), rect = area.intersection(slide)
         guard !rect.isNull, rect.width >= 8, rect.height >= 8 else { return nil }
-        return Piece(page: page, rect: rect)
+        return Piece(page: page, rect: wholeWords(in: rect, on: page, hasWriting: hasWriting).intersection(slide))
+    }
+
+    func wholeWords(in area: CGRect, on page: Int, hasWriting: Bool) -> CGRect {
+        guard index.sheet(of: page) == nil, let paper = document?.printedPage(at: page) else { return area }
+        return WholeWords(paper).area(for: area, trims: !hasWriting)
     }
 
     private func piece(of selection: PDFSelection, on page: Int) -> Piece? {

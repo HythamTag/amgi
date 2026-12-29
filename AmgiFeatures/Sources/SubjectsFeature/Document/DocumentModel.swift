@@ -545,7 +545,8 @@ final class DocumentModel: Identifiable {
             stopLooping()
             return cover(new)
         }
-        ask(about: new, at: loop)
+        let words = wholeWords(in: new.rect, on: new.page, hasWriting: !writing(in: new).isEmpty)
+        ask(about: new.text.isEmpty ? Piece(page: new.page, rect: words) : new, at: loop)
     }
 
     /// Opens the window with the questions. One is enough, on either of two
