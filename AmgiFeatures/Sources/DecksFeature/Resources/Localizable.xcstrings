@@ -2729,7 +2729,7 @@
         }
       }
     },
-    "Reset %lld Cards" : {
+    "Start %lld Cards From Zero" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2737,13 +2737,35 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Reset %lld Card"
+                  "value" : "Start %lld Card From Zero"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Reset %lld Cards"
+                  "value" : "Start %lld Cards From Zero"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Study %lld Cards" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Study %lld Card"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Study %lld Cards"
                 }
               }
             }

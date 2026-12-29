@@ -25,6 +25,8 @@ struct DeckDetailView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Dependency(\.collectionStore) private var store
     @State private var model: DeckDetailModel
+    /// For starting from zero, which can be undone.
+    @State private var progress: DeckProgressModel
     @State private var destination: DeckDetailDestination?
     @State private var newSubdeckName = ""
     @State private var openedCard: NoteID?
@@ -32,7 +34,7 @@ struct DeckDetailView: View {
     /// The pile and the words fit beside each other.
     @State private var isWide = false
     @State private var checksCards = false
-    /// A session Custom Study made, to open once its sheet is gone.
+    /// A round that was just made, to open once its sheet is gone.
     @State private var newSession: DeckID?
 
     init(deck: DeckInfo, title: String? = nil, timing: TimingNote? = nil) {
@@ -40,6 +42,7 @@ struct DeckDetailView: View {
         self.title = title
         self.timing = timing
         _model = State(initialValue: DeckDetailModel(deck: deck))
+        _progress = State(initialValue: DeckProgressModel(deck: deck))
     }
 
     private var currentAlert: DeckDetailAlert? {
@@ -74,9 +77,15 @@ struct DeckDetailView: View {
                 alertMessage: { AnyView(alertMessage(for: $0)) }
             ))
             .overlay(alignment: .bottom) {
-                FeedbackToast(feedback: model.feedback) { model.feedback = nil }
+                FeedbackToast(
+                    feedback: progress.done ?? model.feedback,
+                    onUndo: progress.done == nil ? nil : { Task { await progress.undo() } }
+                ) {
+                    progress.hideDone()
+                    model.feedback = nil
+                }
             }
-            .animation(AmgiMotion.momentum, value: model.feedback)
+            .animation(AmgiMotion.momentum, value: progress.done ?? model.feedback)
             .task(id: store.generation) {
                 await model.loadCounts()
                 await model.loadChildren()
@@ -159,11 +168,17 @@ struct DeckDetailView: View {
     private var begin: some View {
         if model.isEmpty {
             if !deck.isFiltered { StudyButton(title: L("New Card…")) { destination = .sheet(.addNote) } }
-        } else if model.counts.total > 0 {
-            StudyButton(title: L("Start")) { actions.study(deck.id) }.accessibilityIdentifier("deck.study")
-        } else if !deck.isFiltered {
-            Button(L("Study More…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
-                .frame(minHeight: 44)
+        } else {
+            HStack(spacing: AmgiSpacing.lg) {
+                if model.counts.total > 0 {
+                    StudyButton(title: L("Start")) { actions.study(deck.id) }.accessibilityIdentifier("deck.study")
+                }
+                if !deck.isFiltered {
+                    Button(L("Choose What to Study…")) { destination = .sheet(.choice) }
+                        .frame(minHeight: 48)
+                        .accessibilityIdentifier("deck.choose")
+                }
+            }
         }
         if model.buriedCount > 0 {
             Button(L("Bring Back \(model.buriedCount) Cards for Today"), systemImage: "arrow.uturn.up") { Task { await runUnbury() } }
@@ -267,14 +282,15 @@ struct DeckDetailView: View {
                             destination = .sheet(.createSubdeck)
                         }
                     }
-                    Section {
-                        Button(L("Study More…"), systemImage: "plus.circle") { destination = .sheet(.customStudy) }
-                    }
                 }
                 if !model.isEmpty {
                     Section {
                         Button(L("Check Cards One by One…"), systemImage: "checklist") { checksCards = true }
                             .accessibilityIdentifier("deck.check")
+                        if !deck.isFiltered {
+                            Button(L("Start From Zero…"), systemImage: "arrow.counterclockwise") { destination = .sheet(.reset) }
+                                .accessibilityIdentifier("deck.reset")
+                        }
                     }
                 }
                 Section {
@@ -312,12 +328,14 @@ private extension DeckDetailView {
                 onConfirm: { name in await model.createSubdeck(rawName: name) },
                 text: $newSubdeckName
             )
-        case .customStudy:
-            CustomStudySheet(deckId: deck.id) { session in
+        case .choice:
+            StudyChoiceSheet(deck: deck) { round in
                 store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
-                newSession = session
+                newSession = round
                 destination = nil
             }
+        case .reset:
+            ResetSheet(model: progress)
         }
     }
 

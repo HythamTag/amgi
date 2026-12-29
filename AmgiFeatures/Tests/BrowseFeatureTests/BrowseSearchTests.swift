@@ -218,8 +218,8 @@ struct BrowseSearchTests {
         await withDependencies {
             $0.collectionStore = CollectionStore(profileID: { "test" })
             $0.cardClient.cardIDsOfNotes = { notes in notes.map { CardID($0.rawValue * 10) } }
-            $0.deckClient.startRound = { cards in
-                #expect(cards == [CardID(20)])
+            $0.deckClient.startRound = { round in
+                #expect(round == StudyRound(cards: [CardID(20)]))
                 return DeckID(9)
             }
         } operation: {

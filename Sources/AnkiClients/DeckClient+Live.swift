@@ -65,17 +65,21 @@ extension DeckClient: DependencyKey {
             customStudy: { deckId, study in
                 try await backendOffload { try decks.customStudy(deckId, study) }
             },
-            customStudyDefaults: { deckId in
-                try await backendOffload { try decks.customStudyDefaults(deckId) }
-            },
-            startRound: { cardIDs in
-                try await backendOffload { try decks.studyDeck(cardIDs, roundName) }
+            startRound: { round in
+                try await backendOffload { try decks.studyDeck(round, roundName) }
             },
             endRound: { deckId in
                 try await backendOffload {
                     let round = try decks.fetchAll().first { $0.id == deckId && $0.isFiltered && $0.name == roundName }
                     // The engine gives the cards back before it removes the deck.
                     if let round { _ = try decks.removeDeck(round.id) }
+                }
+            },
+            endLeftRound: {
+                try await backendOffload {
+                    guard let round = try decks.fetchAll().first(where: { $0.isFiltered && $0.name == roundName }) else { return false }
+                    _ = try decks.removeDeck(round.id)
+                    return true
                 }
             },
             unbury: { deckId in

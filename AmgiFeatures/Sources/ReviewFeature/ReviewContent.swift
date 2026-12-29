@@ -652,7 +652,7 @@ private struct ReviewFinishedView: View {
             reasons.append(L("The next card you are still learning comes in \(timeText(seconds: outlook.secondsUntilNextLearning))."))
         }
         if outlook.hasMoreNew || outlook.hasMoreReviews {
-            reasons.append(L("That is enough for today. “Study More” on the page of the deck has more cards."))
+            reasons.append(L("That is enough for today. “Choose What to Study” on the page of the deck has more cards."))
         }
         if outlook.hasBuried {
             reasons.append(L("Sister cards of the ones you studied come tomorrow."))

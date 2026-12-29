@@ -78,7 +78,6 @@ final class ScreenTourUITests: TourCase {
     func testDetails() {
         launch(.landscapeLeft, .light)
         openDeck("Machine Learning")
-        sheet("a-custom-study", menu: "More", item: "Study More…")
         sheet("c-add-note", menu: "New Card…", item: nil)
 
         open("All Cards")
@@ -187,6 +186,30 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["browse.studyThese"].firstMatch)
         shot("table-5-round", settle: 3)
         app.descendants(matching: .any)["browse.table"].firstMatch.tap()
+    }
+
+    /// A round of only some cards, which changes no dates.
+    func testChooseWhatToStudy() {
+        launch(.landscapeLeft, .light)
+        openDeck("Machine Learning")
+        shot("choice-1-deck", settle: 1)
+        tap(app.buttons["deck.choose"].firstMatch)
+        shot("choice-2-sheet", settle: 2)
+        let parts = app.buttons.matching(identifier: "choice.part")
+        if parts.firstMatch.exists { tapBelow(parts.firstMatch) }
+        tapBelow(app.switches["choice.practise"].firstMatch)
+        shot("choice-3-chosen", settle: 1)
+        tap(app.buttons["choice.start"].firstMatch)
+        let show = app.buttons["Show Answer"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 20), "The round did not open")
+        tap(show)
+        shot("choice-4-answer", settle: 2)
+        tap(app.buttons["Close"].firstMatch)
+        tap(app.buttons["More"].firstMatch)
+        shot("choice-5-menu", settle: 1)
+        tap(app.buttons["deck.reset"].firstMatch)
+        shot("choice-6-zero", settle: 2)
+        tap(app.buttons["Cancel"].firstMatch)
     }
 
     /// The three ways to plan a deck, and the changes to all its cards.
@@ -631,6 +654,8 @@ final class ScreenTourUITests: TourCase {
         open("Reinforcement Learning")
         tap(app.buttons["Practice"].firstMatch)
         shot("exam-1-practice", settle: 3)
+        tap(app.buttons["practice.sheets"].firstMatch)
+        shot("exam-1b-sheets", settle: 2)
         let sheet = app.buttons.matching(identifier: "practice.sheet").containing(.staticText, identifier: "Exam Winter").firstMatch
         if !sheet.waitForExistence(timeout: 3) { app.swipeUp() }
         tap(sheet)
@@ -653,6 +678,11 @@ final class ScreenTourUITests: TourCase {
         tapLast("Done")
         tap(app.buttons["exam.done"].firstMatch)
         shot("exam-8-practice", settle: 3)
+        // The way back can have the name of the page before.
+        let ways = ["Back", "BackButton", "Reinforcement Learning"].map { app.navigationBars.buttons[$0].firstMatch }
+        tap(ways.first { $0.exists && $0.isHittable } ?? ways[0])
+        XCTAssertTrue(app.buttons["practice.sheets"].firstMatch.waitForExistence(timeout: 10))
+        shot("exam-9-so-far", settle: 2)
     }
 
     /// Hints, why a card comes, what was written before, and a card that was

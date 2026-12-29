@@ -96,7 +96,7 @@ final class StatsModel {
     }
 
     func round(_ cards: [CardID]) async throws -> DeckID {
-        let deck = try await deckClient.startRound(cards)
+        let deck = try await deckClient.startRound(StudyRound(cards: cards))
         store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
         return deck
     }

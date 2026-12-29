@@ -26,10 +26,9 @@ public struct DecksService: Sendable {
     public var emptyFilteredDeck: @Sendable (_ deckId: DeckID) throws -> Void
     /// Returns the session deck when the study created one.
     public var customStudy: @Sendable (_ deckId: DeckID, _ study: CustomStudy) throws -> DeckID?
-    public var customStudyDefaults: @Sendable (_ deckId: DeckID) throws -> CustomStudyDefaults
     /// Puts exactly these cards in a filtered deck of this name and returns
     /// it. A filtered deck with the name is filled again.
-    public var studyDeck: @Sendable (_ cardIDs: [CardID], _ name: String) throws -> DeckID
+    public var studyDeck: @Sendable (_ round: StudyRound, _ name: String) throws -> DeckID
     /// Brings all buried cards of a deck and its subdecks back.
     public var unbury: @Sendable (_ deckId: DeckID) throws -> Void
     /// Why the current deck has nothing left to study.
@@ -106,12 +105,9 @@ extension DecksService: DependencyKey {
                 // The engine makes a new session the current deck.
                 return study.createsSession ? try backend.invoke(.getCurrentDeck).id : nil
             },
-            customStudyDefaults: { deckId in
-                try backend.invoke(.customStudyDefaults(deckId: deckId))
-            },
-            studyDeck: { cardIDs, name in
+            studyDeck: { round, name in
                 let old = try backend.invoke(.deckTree()).flattened().first { $0.isFiltered && $0.name == name }
-                return try backend.invoke(.studyDeck(cardIDs, name: name, reusing: old?.id))
+                return try backend.invoke(.studyDeck(round, name: name, reusing: old?.id))
             },
             unbury: { deckId in
                 try backend.invoke(.unburyDeck(deckId: deckId))

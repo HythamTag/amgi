@@ -278,7 +278,7 @@ final class BrowseModel {
     func study(_ ids: Set<NoteID>) async -> DeckID? {
         do {
             let cards = try await cardClient.cardIDsOfNotes(Array(ids))
-            let deck = try await deckClient.startRound(cards)
+            let deck = try await deckClient.startRound(StudyRound(cards: cards))
             store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
             return deck
         } catch {

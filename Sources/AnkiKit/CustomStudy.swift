@@ -30,6 +30,24 @@ public enum CustomStudy: Sendable, Hashable {
     }
 }
 
+/// Chosen cards to study in one go, whatever is planned for today.
+public struct StudyRound: Sendable, Equatable {
+    public var cards: [CardID]
+    /// `nil` for all of them.
+    public var limit: Int?
+    /// In any order instead of the one the cards were made in.
+    public var isMixed: Bool
+    /// Off: the answers change nothing, and every card keeps its date.
+    public var counts: Bool
+
+    public init(cards: [CardID], limit: Int? = nil, isMixed: Bool = false, counts: Bool = true) {
+        self.cards = cards
+        self.limit = limit
+        self.isMixed = isMixed
+        self.counts = counts
+    }
+}
+
 /// What a deck still has to offer today beyond its limits.
 public struct CustomStudyDefaults: Sendable, Hashable {
     public var availableNew: Int

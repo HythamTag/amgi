@@ -66,6 +66,12 @@ struct RatingBar: View {
         }
     }
 
+    /// In a round that does not count, a known card is simply done. The engine
+    /// says that in brackets.
+    private func time(_ rating: Rating) -> String? {
+        intervals[rating].map { $0 == "(end)" ? L("done") : $0 }
+    }
+
     private func button(_ choice: Choice) -> some View {
         Button {
             onRate(choice.rating)
@@ -75,7 +81,7 @@ struct RatingBar: View {
                     .amgiFont(.bodyEmphasis)
                     .foregroundStyle(palette.textPrimary)
                 if showIntervals {
-                    Text(intervals[choice.rating] ?? " ")
+                    Text(time(choice.rating) ?? " ")
                         .amgiFont(.caption)
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -95,7 +101,7 @@ struct RatingBar: View {
                 ? KeyboardShortcut(KeyEquivalent(choice.key), modifiers: [])
                 : nil
         )
-        .accessibilityLabel("\(choice.label)\(showIntervals ? L(", next in \(intervals[choice.rating] ?? "")") : "")")
+        .accessibilityLabel("\(choice.label)\(showIntervals ? L(", next in \(time(choice.rating) ?? "")") : "")")
     }
 }
 

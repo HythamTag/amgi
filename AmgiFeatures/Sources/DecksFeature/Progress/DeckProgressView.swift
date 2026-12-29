@@ -103,7 +103,7 @@ struct DeckProgressView: View {
 
     private var changes: some View {
         Section {
-            ChangeRow(title: L("Reset…"), detail: L("All or some cards become new again."), symbol: "arrow.counterclockwise") {
+            ChangeRow(title: L("Start From Zero…"), detail: L("All or some cards become new again."), symbol: "arrow.counterclockwise") {
                 sheet = .reset
             }
             .accessibilityIdentifier("progress.reset")

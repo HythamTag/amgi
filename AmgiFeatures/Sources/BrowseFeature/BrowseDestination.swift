@@ -119,11 +119,11 @@ struct BrowsePresentations: ViewModifier {
                 Text("Your answers to them are deleted too.", bundle: .module)
             }
             .alert(
-                L("Reset these cards?"),
+                L("Start these cards from zero?"),
                 isPresented: Binding($destination.forget),
                 presenting: destination?.forget
             ) { ids in
-                Button(L("Reset"), role: .destructive) { run(.cards(.forget(keepOrder: true, forgetMisses: true)), on: ids) }
+                Button(L("Start From Zero"), role: .destructive) { run(.cards(.forget(keepOrder: true, forgetMisses: true)), on: ids) }
                 Button(L("Cancel"), role: .cancel) {}
             } message: { _ in
                 Text("They become new cards again. Your answers so far stay.", bundle: .module)

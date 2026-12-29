@@ -69,6 +69,11 @@ public struct RootView: View {
                 pendingReviewDeckId = nil
                 wordSheet = nil
             }
+            .task {
+                // The app was closed in the middle of chosen cards.
+                guard AmgiRoot.startupError == nil, (try? await deckClient.endLeftRound()) == true else { return }
+                store.invalidateAll()
+            }
             .task(id: store.generation) {
                 guard AmgiRoot.startupError == nil else { return }
                 await wordSpotlight.refresh()

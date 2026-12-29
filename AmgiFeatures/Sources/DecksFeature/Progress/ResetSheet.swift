@@ -42,7 +42,7 @@ struct ResetSheet: View {
                     } header: {
                         Text("Also", bundle: .module)
                     } footer: {
-                        Text("Questions, answers and your progress so far stay. Only the dates start again.", bundle: .module)
+                        Text("The cards are new again, as if you had never seen them, and today's count starts again too. Questions, answers and your charts stay.", bundle: .module)
                     }
                     Section {
                         Button(role: .destructive) {
@@ -51,7 +51,7 @@ struct ResetSheet: View {
                                 dismiss()
                             }
                         } label: {
-                            Text("Reset \(count) Cards", bundle: .module)
+                            Text("Start \(count) Cards From Zero", bundle: .module)
                                 .amgiFont(.bodyEmphasis)
                                 .frame(maxWidth: .infinity)
                         }
@@ -62,12 +62,13 @@ struct ResetSheet: View {
                 .groupedRows()
             }
             .groupedPage()
-            .navigationTitle(L("Reset"))
+            .navigationTitle(L("Start From Zero"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
             }
             .task {
+                if !model.isLoaded { await model.load() }
                 for scope in scopes { counts[scope] = await model.count(scope) }
             }
         }

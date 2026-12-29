@@ -65,7 +65,7 @@ struct ExamRound {
 
     @MainActor
     func start(_ notes: [Int64]) async throws -> DeckID {
-        let deck = try await deckClient.startRound(try await cardClient.cardIDsOfNotes(notes.map { NoteID($0) }))
+        let deck = try await deckClient.startRound(StudyRound(cards: cardClient.cardIDsOfNotes(notes.map { NoteID($0) })))
         store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
         return deck
     }

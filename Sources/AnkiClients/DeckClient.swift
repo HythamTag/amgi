@@ -21,13 +21,15 @@ public struct DeckClient: Sendable {
     public var emptyFilteredDeck: @Sendable (_ deckId: DeckID) async throws -> Void
     /// Returns the session deck when the study created one.
     public var customStudy: @Sendable (_ deckId: DeckID, _ study: CustomStudy) async throws -> DeckID?
-    public var customStudyDefaults: @Sendable (_ deckId: DeckID) async throws -> CustomStudyDefaults
     /// Puts exactly these cards in a deck for one study round and returns it.
     /// Hand the deck to `endRound` afterwards.
-    public var startRound: @Sendable (_ cardIDs: [CardID]) async throws -> DeckID
+    public var startRound: @Sendable (_ round: StudyRound) async throws -> DeckID
     /// Sends the cards of a study round home and removes its deck. Leaves
     /// every other deck alone.
     public var endRound: @Sendable (_ deckId: DeckID) async throws -> Void
+    /// Ends a round that is still there because the app was closed in the
+    /// middle of it. Returns whether there was one.
+    public var endLeftRound: @Sendable () async throws -> Bool
     /// Brings all buried cards of a deck and its subdecks back.
     public var unbury: @Sendable (_ deckId: DeckID) async throws -> Void
     public var fetchDeckConfigContext: @Sendable (_ deckId: DeckID) async throws -> DeckConfigsForUpdate

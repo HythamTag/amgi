@@ -167,18 +167,46 @@ import AnkiKit
     @Test func studyDeck_borrowsExactlyTheChosenCards() throws {
         try withScratchCollection("sched-chosen") { backend, _ in
             let cards = [try addCard(backend), try addCard(backend), try addCard(backend)]
-            let deck = try backend.invoke(.studyDeck([cards[0], cards[2]], name: "Chosen"))
+            let deck = try backend.invoke(.studyDeck(StudyRound(cards: [cards[0], cards[2]]), name: "Chosen"))
             func decks() throws -> [DeckID] { try cards.map { try backend.invoke(.getCard(id: $0)).did } }
             #expect(try decks() == [deck, DeckID(1), deck])
 
-            #expect(try backend.invoke(.studyDeck([cards[1]], name: "Chosen", reusing: deck)) == deck)
+            #expect(try backend.invoke(.studyDeck(StudyRound(cards: [cards[1]]), name: "Chosen", reusing: deck)) == deck)
             #expect(try decks() == [DeckID(1), deck, DeckID(1)], "the first two are home again")
 
             try backend.invoke(.emptyFilteredDeck(deckId: deck))
             try backend.invoke(.suspendCards(cardIds: [cards[1]]))
             #expect(throws: (any Error).self, "a paused card can't be studied") {
-                try backend.invoke(.studyDeck([cards[1]], name: "Chosen", reusing: deck))
+                try backend.invoke(.studyDeck(StudyRound(cards: [cards[1]]), name: "Chosen", reusing: deck))
             }
+        }
+    }
+
+    @Test func aRoundThatDoesNotCount_leavesEveryCardAsItWas() throws {
+        try withScratchCollection("sched-practise") { backend, _ in
+            let cards = [try addCard(backend), try addCard(backend), try addCard(backend)]
+            try backend.invoke(.setDueDate(cardIds: [cards[1]], days: "4"))
+            func state() throws -> [[Int64]] {
+                try cards.map {
+                    let card = try backend.invoke(.getCard(id: $0))
+                    return [card.did.rawValue, Int64(card.type), Int64(card.due), Int64(card.ivl), Int64(card.reps)]
+                }
+            }
+            let before = try state()
+
+            let deck = try backend.invoke(.studyDeck(StudyRound(cards: cards, limit: 2, counts: false), name: "Chosen"))
+            try backend.invoke(.setCurrentDeck(deckId: deck))
+            var answered: [CardID] = []
+            while let next = try backend.invoke(.getQueuedCards(fetchLimit: 1)).cards.first, answered.count < 9 {
+                try backend.invoke(.answerReviewCard(
+                    cardId: next.card.id, rating: answered.isEmpty ? .again : .good, timeSpentMs: 1000, states: next.states
+                ))
+                answered.append(next.card.id)
+            }
+            // The first one was wrong and came once more.
+            #expect(answered == [cards[0], cards[1], cards[0]])
+            try backend.invoke(.removeDecks(deckIds: [deck]))
+            #expect(try state() == before)
         }
     }
 

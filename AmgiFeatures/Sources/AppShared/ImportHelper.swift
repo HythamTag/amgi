@@ -29,7 +29,12 @@ public enum ImportHelper {
 
         @Dependency(\.importExportService) var importExportService
         let path = tempFile.path(percentEncoded: false)
-        return try await backendOffload { try importExportService.importAnkiPackage(path) }
+        // A whole collection brings its dates and answers with it. Without
+        // them, every card would start from zero.
+        let isCollection = url.pathExtension.lowercased() == "colpkg"
+        return try await backendOffload {
+            isCollection ? try importExportService.importApkgForMerge(path) : try importExportService.importAnkiPackage(path)
+        }
     }
 
     /// Exports a single deck as an `.apkg` file in the temporary directory and

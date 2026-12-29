@@ -24,14 +24,16 @@ enum DeckDetailSheet: Identifiable {
     case addNote
     case exportFile(URL)
     case createSubdeck
-    case customStudy
+    case choice
+    case reset
 
     var id: String {
         switch self {
         case .addNote: "addNote"
         case .exportFile(let url): "exportFile-\(url.absoluteString)"
         case .createSubdeck: "createSubdeck"
-        case .customStudy: "customStudy"
+        case .choice: "choice"
+        case .reset: "reset"
         }
     }
 }

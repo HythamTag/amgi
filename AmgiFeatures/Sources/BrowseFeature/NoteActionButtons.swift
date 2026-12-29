@@ -6,6 +6,7 @@
 import AnkiClients
 import AnkiKit
 import AppCore
+import AppShared
 import SwiftUI
 import Theme
 
@@ -28,14 +29,13 @@ struct NoteActionButtons: View {
                 Button(L("Move to Deck…"), systemImage: "folder") { present(.changeDeck(ids)) }
             }
             Section {
+                AskAgainMenu { run(.cards(.setDueDate(String($0)))) } onOther: { present(.dueDate(ids)) }
+                Button(L("Start From Zero…"), systemImage: "arrow.counterclockwise") { present(.forget(ids)) }
                 if ids.isSubset(of: model.suspended) {
                     Button(L("Bring Back"), systemImage: "play.circle") { run(.cards(.unsuspend)) }
                 } else {
                     Button(L("Pause"), systemImage: "pause.circle") { run(.cards(.suspend)) }
                 }
-                Button(L("Not Today"), systemImage: "moon.zzz") { run(.cards(.bury)) }
-                Button(L("Change Date…"), systemImage: "calendar.badge.clock") { present(.dueDate(ids)) }
-                Button(L("Reset…"), systemImage: "arrow.counterclockwise") { present(.forget(ids)) }
             }
             Section {
                 if model.hasStars {
@@ -114,7 +114,7 @@ struct NoteSelectionBar: View {
         Spacer()
         Button(L("Tags"), systemImage: "tag") { present(.tags(ids)) }
         Spacer()
-        Button(L("Reset"), systemImage: "arrow.counterclockwise") { present(.forget(ids)) }
+        Button(L("From Zero"), systemImage: "arrow.counterclockwise") { present(.forget(ids)) }
         Spacer()
         Menu {
             NoteActionButtons(model: model, ids: ids, includesDelete: false, present: present)

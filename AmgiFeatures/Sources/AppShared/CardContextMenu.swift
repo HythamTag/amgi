@@ -95,17 +95,17 @@ public struct CardActionSections: View {
         }
 
         Section {
-            Button { act { await model.suspend(cardId) } } label: {
-                Label(L("Pause Card"), systemImage: "pause.circle")
-            }
-            Button { act { await model.bury(cardId) } } label: {
-                Label(L("Not Today"), systemImage: "moon.zzz")
+            AskAgainMenu { days in
+                // Tomorrow is only "not today": a new card stays new.
+                act { days == 1 ? await model.bury(cardId) : await model.setDueDate(cardId, String(days)) }
+            } onOther: {
+                model.showSetDueDate = true
             }
             Button { act { await model.resetToNew(cardId) } } label: {
-                Label(L("Reset Card"), systemImage: "arrow.counterclockwise")
+                Label(L("Start From Zero"), systemImage: "arrow.counterclockwise")
             }
-            Button { model.showSetDueDate = true } label: {
-                Label(L("Change Date…"), systemImage: "calendar.badge.clock")
+            Button { act { await model.suspend(cardId) } } label: {
+                Label(L("Pause Card"), systemImage: "pause.circle")
             }
         }
 

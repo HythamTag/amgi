@@ -46,6 +46,7 @@ final class DeckProgressModel {
     @ObservationIgnored private var names: [DeckID: String] = [:]
     @ObservationIgnored private var doneTask: Task<Void, Never>?
     @ObservationIgnored @Dependency(\.cardClient) private var cardClient
+    @ObservationIgnored @Dependency(\.deckClient) private var deckClient
     @ObservationIgnored @Dependency(\.statsClient) private var statsClient
     @ObservationIgnored @Dependency(\.collectionStore) private var store
 
@@ -124,7 +125,22 @@ final class DeckProgressModel {
     // MARK: Changes
 
     func reset(_ scope: Scope, keepOrder: Bool, forgetMisses: Bool) async {
+        // It comes first: Undo takes back the last step.
+        await giveBackToday(scope)
         await change(search(scope), .forget(keepOrder: keepOrder, forgetMisses: forgetMisses)) { L("\($0) cards are new again") }
+    }
+
+    /// Cards that were begun today used up some of the new cards a day. Those
+    /// that start again must not wait until tomorrow for that. Every deck
+    /// counts for itself, so each one above and below gets them back.
+    private func giveBackToday(_ scope: Scope) async {
+        let begun = "\(search(scope)) introduced:1"
+        guard !isWorking, let all = try? await cardClient.search(begun), !all.isEmpty, let decks = try? await store.tree().flattened() else { return }
+        let name = if case .part(let id) = scope { names[id] ?? deck.name } else { deck.name }
+        for other in decks where !other.isFiltered && ("\(other.name)::".hasPrefix("\(name)::") || "\(name)::".hasPrefix("\(other.name)::")) {
+            guard let count = try? await cardClient.search("\(DeckSearch.term(other.name)) \(begun)").count, count > 0 else { continue }
+            _ = try? await deckClient.customStudy(other.id, .moreNew(count))
+        }
     }
 
     func askAllToday() async {

@@ -216,7 +216,7 @@ final class DocumentCards {
     /// A deck with only these cards, for one round.
     func study(_ notes: [NoteID]) async -> DeckID? {
         do {
-            let deck = try await deckClient.startRound(try await cardClient.cardIDsOfNotes(notes))
+            let deck = try await deckClient.startRound(StudyRound(cards: cardClient.cardIDsOfNotes(notes)))
             store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
             return deck
         } catch {
