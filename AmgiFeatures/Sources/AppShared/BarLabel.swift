@@ -12,15 +12,19 @@ import Theme
 package struct BarLabel: View {
     private let title: String
     private let symbol: String
+    private let isAlwaysNamed: Bool
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    package init(_ title: String, systemImage symbol: String) {
+    /// - Parameter isAlwaysNamed: in a bar with room on every screen. A sheet
+    ///   counts as narrow, also on a large iPad.
+    package init(_ title: String, systemImage symbol: String, isAlwaysNamed: Bool = false) {
         self.title = title
         self.symbol = symbol
+        self.isAlwaysNamed = isAlwaysNamed
     }
 
     package var body: some View {
-        if sizeClass == .compact {
+        if sizeClass == .compact, !isAlwaysNamed {
             Label(title, systemImage: symbol)
         } else {
             HStack(spacing: AmgiSpacing.xs) {

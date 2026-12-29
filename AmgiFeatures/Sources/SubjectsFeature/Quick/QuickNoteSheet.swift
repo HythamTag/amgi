@@ -4,6 +4,7 @@
 //
 
 import AnkiKit
+import AppShared
 import Handwriting
 import PencilKit
 import SwiftUI
@@ -39,10 +40,9 @@ struct QuickNoteSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(L("New Card…"), systemImage: "rectangle.stack.badge.plus") {
-                            cardMaker = CardMakerModel(deckID: deck, ink: model.ink)
+                        Button { cardMaker = CardMakerModel(deckID: deck, ink: model.ink) } label: {
+                            BarLabel(L("New Card…"), systemImage: "rectangle.stack.badge.plus", isAlwaysNamed: true)
                         }
-                        .labelStyle(.titleAndIcon)
                         .disabled(model.isEmpty)
                         .accessibilityIdentifier("quick.card")
                     }

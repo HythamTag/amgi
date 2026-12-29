@@ -256,8 +256,7 @@ struct DocumentView: View {
         // Before the name, not after it, where the system puts what cancels.
         ToolbarItem(placement: .topBarLeading) {
             if let title = model.closeTitle {
-                Button(title, systemImage: "chevron.backward", action: close)
-                    .labelStyle(.titleAndIcon)
+                Button(action: close) { BarLabel(title, systemImage: "chevron.backward") }
             } else if let origin = model.origin {
                 Button(action: close) {
                     HStack(spacing: AmgiSpacing.xs) {
