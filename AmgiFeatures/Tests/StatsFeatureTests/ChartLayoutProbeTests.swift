@@ -88,7 +88,7 @@ struct ChartLayoutProbeTests {
             return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
         }.value
         let text = lines.joined(separator: " ")
-        #expect(text.contains("What Comes Next"))
+        #expect(text.contains("Cards That Come Back"))
         #expect(text.contains("Best Hours"))
         #expect(text.contains("Tomorrow"))
         #expect(!text.contains("…") && !text.contains("..."))

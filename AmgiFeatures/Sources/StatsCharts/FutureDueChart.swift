@@ -50,7 +50,7 @@ public struct FutureDueChart: View {
             contentInsets: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
         ) {
             VStack(alignment: .leading, spacing: 8) {
-                ChartHead(title: L("What Comes Next"), about: L("How many of the cards you have started come back on each day."))
+                ChartHead(title: L("Cards That Come Back"), about: L("How many of the cards you have started come back on each day. New ones are not in it."))
 
                 if filteredData.isEmpty {
                     Text("Nothing here yet", bundle: .module).foregroundStyle(palette.textSecondary).frame(height: cappedChartHeight)

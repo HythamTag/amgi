@@ -6,6 +6,7 @@
 //
 
 package import SwiftUI
+import AppShared
 import Theme
 import UI
 import StatsCharts
@@ -32,7 +33,6 @@ package struct StatsDashboardView: View {
             state: model.state,
             period: $period,
             onRetry: { Task { await reloadStats() } },
-            streak: model.streak,
             isRefreshing: model.isRefreshing
         )
         .scrollContentBackground(.hidden)
@@ -43,8 +43,7 @@ package struct StatsDashboardView: View {
                 Button {
                     isChoosingDeck = true
                 } label: {
-                    Label(selectedDeck?.title ?? L("All Decks"), systemImage: "rectangle.stack")
-                        .labelStyle(.titleAndIcon)
+                    BarLabel(selectedDeck?.title ?? L("All Decks"), systemImage: "rectangle.stack")
                 }
                 .accessibilityLabel(L("Deck"))
                 .accessibilityValue(selectedDeck?.name ?? L("All Decks"))
@@ -59,22 +58,13 @@ package struct StatsDashboardView: View {
             if let id = selectedDeck?.id { selectedDeck = decks.first { $0.id == id } }
         }
         .task(id: query) { await reloadStats() }
-        .task(id: streakQuery) { await model.loadStreak(search: search) }
-        .refreshable {
-            await reloadStats()
-            await model.loadStreak(search: search)
-        }
+        .refreshable { await reloadStats() }
     }
 }
 
 private struct StatsQuery: Equatable {
     let refreshID: UUID?
     let periodDays: Int
-    let deckName: String?
-}
-
-private struct StreakQuery: Equatable {
-    let refreshID: UUID?
     let deckName: String?
 }
 
@@ -85,10 +75,6 @@ private extension StatsDashboardView {
             periodDays: period.days,
             deckName: selectedDeck?.name
         )
-    }
-
-    var streakQuery: StreakQuery {
-        StreakQuery(refreshID: refreshID, deckName: selectedDeck?.name)
     }
 
     var search: String {

@@ -8,9 +8,8 @@
 import Testing
 @testable import AnkiKit
 
-/// `DayStreak` is the single streak algorithm shared by the Library hero card
-/// (via `StreakCalculator`) and the Stats heatmap. Before it existed those
-/// were separate implementations that could disagree about the same user.
+/// `DayStreak` is the single streak algorithm of the widget and of the page
+/// about the progress, so that they never show different numbers.
 @Suite("Day streak")
 struct DayStreakTests {
     @Test("counts consecutive days back from today")

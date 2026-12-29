@@ -12,14 +12,12 @@ import Theme
 public struct StatsChartStack: View {
     private let graphs: GraphsSnapshot
     private let period: StatsPeriod
-    private let isCompact: Bool
     private let isWide: Bool
 
     /// - Parameter isWide: puts the charts in two columns.
-    public init(graphs: GraphsSnapshot, period: StatsPeriod, isCompact: Bool = false, isWide: Bool = false) {
+    public init(graphs: GraphsSnapshot, period: StatsPeriod, isWide: Bool = false) {
         self.graphs = graphs
         self.period = period
-        self.isCompact = isCompact
         self.isWide = isWide
     }
 
@@ -29,7 +27,6 @@ public struct StatsChartStack: View {
     public var body: some View {
         if isWide {
             PeriodStatsCard(period: period, today: graphs.today, reviews: graphs.reviews)
-            HeatmapChartOptimized(reviews: graphs.reviews)
             HStack(alignment: .top, spacing: AmgiSpacing.lg) {
                 LazyVStack(spacing: AmgiSpacing.lg) {
                     FutureDueChart(futureDue: graphs.futureDue, period: period)
@@ -55,9 +52,6 @@ public struct StatsChartStack: View {
     private var singleColumn: some View {
         PeriodStatsCard(period: period, today: graphs.today, reviews: graphs.reviews)
         FutureDueChart(futureDue: graphs.futureDue, period: period)
-        if !isCompact {
-            HeatmapChartOptimized(reviews: graphs.reviews)
-        }
         ReviewsChart(reviews: graphs.reviews, period: period)
         CardCountsChart(cardCounts: graphs.cardCounts)
         IntervalsChart(intervals: graphs.intervals)

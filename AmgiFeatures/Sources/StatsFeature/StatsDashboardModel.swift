@@ -18,22 +18,11 @@ final class StatsDashboardModel {
     private(set) var isRefreshing = false
     private(set) var decks: [DeckInfo] = []
 
-    private(set) var streak: StreakSummary?
-
     @ObservationIgnored @Dependency(\.statsClient) private var statsClient
     @ObservationIgnored @Dependency(\.deckClient) private var deckClient
 
     func loadDecks() async {
         decks = (try? await deckClient.fetchAll()) ?? []
-    }
-
-    func loadStreak(search: String) async {
-        guard let graphs = try? await statsClient.fetchGraphs(search, StreakSummary.window) else {
-            streak = nil
-            return
-        }
-        guard !Task.isCancelled else { return }
-        streak = StreakSummary(reviews: graphs.reviews.count)
     }
 
     func loadStats(search: String, days: Int) async {

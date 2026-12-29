@@ -10,6 +10,36 @@ import Theme
 import UI
 public import AnkiKit
 
+/// What was answered in the last days, today included.
+struct PeriodCounts: Equatable {
+    private(set) var new = 0
+    private(set) var learningAgain = 0
+    private(set) var almostKnown = 0
+    private(set) var known = 0
+    /// Without changing when the cards come back.
+    private(set) var practised = 0
+    private(set) var milliseconds = 0
+    private(set) var daysStudied = 0
+
+    var answers: Int { new + learningAgain + almostKnown + known + practised }
+
+    init(_ reviews: ReviewCountsAndTimes, days: Int) {
+        let period = (1 - max(days, 1))...0
+        for (day, count) in reviews.count where period.contains(day) {
+            let before = answers
+            new += count.learn
+            learningAgain += count.relearn
+            almostKnown += count.young
+            known += count.mature
+            practised += count.filtered
+            if answers > before { daysStudied += 1 }
+        }
+        for (day, time) in reviews.time where period.contains(day) {
+            milliseconds += time.learn + time.relearn + time.young + time.mature + time.filtered
+        }
+    }
+}
+
 public struct PeriodStatsCard: View {
     let period: StatsPeriod
     let today: TodayCounts
@@ -32,35 +62,6 @@ public struct PeriodStatsCard: View {
         case .year: return L("Last Year")
         case .all: return L("All Time")
         }
-    }
-
-    private struct Aggregated {
-        var total: Int = 0
-        var timeMillis: UInt64 = 0
-        var learn: Int = 0
-        var relearn: Int = 0
-        var young: Int = 0
-        var mature: Int = 0
-    }
-
-    private var aggregated: Aggregated {
-        var agg = Aggregated()
-        let limit = period.days
-        for (dayOffset, rev) in reviews.count {
-            let day = Int(dayOffset)
-            guard day <= 0, abs(day) < limit else { continue }
-            agg.learn += Int(rev.learn)
-            agg.relearn += Int(rev.relearn)
-            agg.young += Int(rev.young)
-            agg.mature += Int(rev.mature)
-        }
-        for (dayOffset, t) in reviews.time {
-            let day = Int(dayOffset)
-            guard day <= 0, abs(day) < limit else { continue }
-            agg.timeMillis += UInt64(t.learn) + UInt64(t.relearn) + UInt64(t.young) + UInt64(t.mature) + UInt64(t.filtered)
-        }
-        agg.total = agg.learn + agg.relearn + agg.young + agg.mature
-        return agg
     }
 
     private var todayAccuracy: String {
@@ -107,19 +108,19 @@ public struct PeriodStatsCard: View {
                     statBadge(L("Wrong"), count: today.answerCount - today.correctCount, color: palette.danger)
                 }
             } else {
-                let agg = aggregated
+                let sum = PeriodCounts(reviews, days: period.days)
                 HStack(spacing: AmgiSpacing.sm) {
-                    statItem(title: L("Answers"), value: "\(agg.total)", color: palette.textPrimary)
-                    statItem(title: L("Time"), value: formatMillis(agg.timeMillis), color: palette.textPrimary)
-                    statItem(title: L("Almost Known"), value: "\(agg.young)", color: palette.cardStateLearning)
-                    statItem(title: L("Known"), value: "\(agg.mature)", color: palette.cardStateMature)
+                    statItem(title: L("Answers"), value: "\(sum.answers)", color: palette.textPrimary)
+                    statItem(title: L("Time"), value: formatMillis(UInt64(sum.milliseconds)), color: palette.textPrimary)
+                    statItem(title: L("Days Studied"), value: "\(sum.daysStudied)", color: palette.textPrimary)
                 }
                 Divider()
                 HStack(spacing: AmgiSpacing.sm) {
-                    statBadge(L("New"), count: agg.learn, color: palette.cardStateNew)
-                    statBadge(L("Learning Again"), count: agg.relearn, color: palette.cardStateRelearn)
-                    statBadge(L("Almost Known"), count: agg.young, color: palette.cardStateLearning)
-                    statBadge(L("Known"), count: agg.mature, color: palette.cardStateMature)
+                    statBadge(L("New"), count: sum.new, color: palette.cardStateNew)
+                    statBadge(L("Learning Again"), count: sum.learningAgain, color: palette.cardStateRelearn)
+                    statBadge(L("Almost Known"), count: sum.almostKnown, color: palette.cardStateLearning)
+                    statBadge(L("Known"), count: sum.known, color: palette.cardStateMature)
+                    if sum.practised > 0 { statBadge(L("Only Practised"), count: sum.practised, color: palette.textPrimary) }
                 }
             }
         }

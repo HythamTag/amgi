@@ -22,7 +22,6 @@ struct StatsDashboardContent: View {
     let state: State
     @Binding var period: StatsPeriod
     let onRetry: () -> Void
-    let streak: StreakSummary?
     let isRefreshing: Bool
 
     @SwiftUI.State private var isWide = false
@@ -40,10 +39,6 @@ struct StatsDashboardContent: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .frame(maxWidth: 560)
-
-                if let streak {
-                    StreakCard(streak: streak.days, comparison: streak.comparison)
-                }
 
                 switch state {
                 case .loading:
@@ -78,15 +73,13 @@ struct StatsDashboardContent: View {
 #if DEBUG
 #Preview("Loaded") {
     StatsDashboardContent(
-        state: .loaded(.sample), period: .constant(.month), onRetry: {},
-        streak: StreakSummary(days: 36, comparison: 4), isRefreshing: false
+        state: .loaded(.sample), period: .constant(.month), onRetry: {}, isRefreshing: false
     )
 }
 
 #Preview("Failed") {
     StatsDashboardContent(
-        state: .failed("The collection is locked."), period: .constant(.month), onRetry: {},
-        streak: nil, isRefreshing: false
+        state: .failed("The collection is locked."), period: .constant(.month), onRetry: {}, isRefreshing: false
     )
 }
 #endif

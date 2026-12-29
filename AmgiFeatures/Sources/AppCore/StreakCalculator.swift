@@ -17,19 +17,7 @@ public enum StreakCalculator {
     /// Count of consecutive days backward from today (or yesterday, if
     /// today is empty) where at least one review was answered.
     public static func streak(reviews: [Int: ReviewCountsAndTimes.Reviews], window: Int = 28) -> Int {
-        // Delegates to AnkiKit.DayStreak so the Stats heatmap — which lives
-        // in StatsCharts and can't see this module — runs the same algorithm
-        // rather than its own.
         DayStreak.count(totals: reviews.mapValues(dayTotal), window: window)
-    }
-
-    public static func activeDays(
-        reviews: [Int: ReviewCountsAndTimes.Reviews],
-        in offsets: ClosedRange<Int>
-    ) -> Int {
-        offsets.count { offset in
-            (reviews[offset].map(dayTotal) ?? 0) > 0
-        }
     }
 
     /// Per-day totals for the last `days` calendar days, oldest first.

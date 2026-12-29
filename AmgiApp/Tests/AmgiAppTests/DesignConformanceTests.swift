@@ -40,8 +40,6 @@ struct DesignConformanceTests {
         "BrowseFeature/OcclusionCanvasUIView.swift": ("Mask and handle fills", [.uiColor: 6]),
         "BrowseFeature/ZoomableOcclusionCanvasView.swift": ("UIKit canvas backing", [.uiColor: 1]),
         "ReviewFeature/CardHTMLBuilder.swift": ("Template CSS parsing", [.uiColor: 1]),
-        "StatsCharts/HeatmapChartOptimized.swift": ("Grid cells and axis labels", [.radius: 2, .fixedText: 2]),
-        "UI/Heatmap/ActivityHeatmapCard.swift": ("Grid cells, labels and previews", [.color: 5, .radius: 2, .fixedText: 2]),
         "UI/Modifiers/AmgiModifiers.swift": ("Shared shadow implementation", [.shadow: 1]),
         "UI/ReaderLibrary/BookCoverPalette.swift": ("Book artwork", [.color: 2]),
         "UI/ReaderLibrary/BookCoverPlaceholder.swift": ("Book cover caption", [.font: 1]),

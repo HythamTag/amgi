@@ -68,23 +68,4 @@ import AnkiKit
         let totals = StreakCalculator.lastNDaysTotals(reviews: r, days: 3)
         #expect(totals == [1, 0, 5])
     }
-
-    @Test func activeDaysCountsGappedDays() {
-        // A streak would stop at the -2 gap; active days does not.
-        let r = reviews([0: 5, -1: 3, -3: 1, -4: 2])
-        #expect(StreakCalculator.activeDays(reviews: r, in: -29...0) == 4)
-    }
-
-    @Test func activeDaysIgnoresOffsetsOutsideTheWindow() {
-        let r = reviews([0: 5, -30: 9, -45: 9])
-        #expect(StreakCalculator.activeDays(reviews: r, in: -29...0) == 1)
-        #expect(StreakCalculator.activeDays(reviews: r, in: -59...(-30)) == 2)
-    }
-
-    @Test func activeDaysTreatsAZeroDayAsInactive() {
-        // The engine can return a day whose buckets are all zero; it is not
-        // an active day, and counting the key would inflate every comparison.
-        let r = reviews([0: 0, -1: 4])
-        #expect(StreakCalculator.activeDays(reviews: r, in: -29...0) == 1)
-    }
 }
