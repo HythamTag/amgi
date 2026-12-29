@@ -54,7 +54,7 @@ struct Mark: Identifiable, Hashable, Sendable {
         var title: String {
             switch self {
             case .highlight: L("Highlights")
-            case .derivation: L("Derivations")
+            case .derivation: L("Side Pages")
             case .cover: L("Covered")
             }
         }

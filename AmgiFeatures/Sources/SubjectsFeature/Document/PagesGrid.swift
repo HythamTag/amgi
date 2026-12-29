@@ -289,7 +289,7 @@ private struct PageThumbnail: View {
     private var label: String {
         var parts = [L("Page \(model.index.name(of: page))")]
         if isBookmarked { parts.append(L("Bookmark")) }
-        if derivations > 0 { parts.append(L("\(derivations) derivations")) }
+        if derivations > 0 { parts.append(L("\(derivations) side pages")) }
         return parts.joined(separator: ", ")
     }
 

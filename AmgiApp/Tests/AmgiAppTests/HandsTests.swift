@@ -216,8 +216,9 @@ struct HandsTests {
         }
         map.setTidy(false)
         let ids = map.map.boxes.map(\.id), before = map.plan.rects, first = try #require(before[ids[1]]), below = try #require(before[ids[2]])
-        // What is written beside the box below goes with it.
-        let line = Capitals.lines("I", at: CGPoint(x: below.minX + 10, y: below.maxY + 14), height: 20).map { stroke($0) }
+        let last = try #require(before[ids[3]])
+        // What is written beside a box goes with it.
+        let line = Capitals.lines("I", at: CGPoint(x: last.minX + 10, y: last.maxY + 14), height: 20).map { stroke($0) }
         model.record(PKDrawing(strokes: line), for: model.key(of: 0))
         undo.groupsByEvent = false
         model.history = { _ in undo }
@@ -235,7 +236,8 @@ struct HandsTests {
         #expect((middle.midX - map.map.center.x).magnitude < 1)
         #expect(moved.minY > below.minY + 20 && (moved.minX - below.minX).magnitude < 1)
         let ink = try #require(map.ink.first), old = try #require(line.first)
-        #expect((ink.renderBounds.minY - old.renderBounds.minY - (moved.minY - below.minY)).magnitude < 1.5, "\(old.renderBounds) \(ink.renderBounds), before \(ids.map { before[$0] ?? .null }), after \(ids.map { after[$0] ?? .null })")
+        let lastMoved = try #require(after[ids[3]])
+        #expect((ink.renderBounds.minY - old.renderBounds.minY - (lastMoved.minY - last.minY)).magnitude < 1.5, "\(old.renderBounds) \(ink.renderBounds), before \(ids.map { before[$0] ?? .null }), after \(ids.map { after[$0] ?? .null })")
         undo.undo()
         #expect(map.plan.rects[ids[2]] == below)
         model.history = nil

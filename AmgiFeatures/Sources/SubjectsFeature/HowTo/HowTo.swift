@@ -93,14 +93,14 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("Tap with two fingers to undo, and with three to bring it back."),
         ]
         case .study: [
-            L("Tap the three dots, on a lecture in its folder or while it is open, and choose Study This Lecture."),
+            L("Tap the round Study button, on a lecture in its folder or at the top while it is open."),
             L("You see where you stopped reading, its videos and its cards, what you can test from memory, its worksheets, and what old exams ask about it."),
             L("It all comes by the names: the deck “Lecture 4” belongs to the file “04 - Value Based Methods”."),
         ]
         case .beside: [
             L("In a lecture, tap Page at the top. Choose empty paper on the right, on the left or below, or a new page behind the slide. The PDF itself stays as it is."),
             L("Pull the small handle at its edge with a finger, as wide or as long as you like. Your writing is never cut off."),
-            L("For a long derivation, draw around the formula with the lasso and choose Write Beside It behind More. A small line on the slide opens it again."),
+            L("For something long, such as a derivation or an example, draw around the place with the lasso and choose Side Page behind More. A small line on the slide opens it again."),
             L("A whole file fits there too: choose Open a Second File behind the three dots."),
         ]
         case .watch: [
@@ -120,9 +120,11 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("Write anywhere, or draw a box first. A line out of a box makes the next one. A word on a line says what the line means."),
             L("Tap a box with a finger to change it, and hold it to move it. Two fingers make it larger or smaller."),
             L("A loop around several boxes chooses all of them."),
+            L("Each thing in a chosen box has a small handle at the side. Drag it up or down for another order, or out of the box."),
+            L("Choose Read at the top, and nothing moves by accident."),
         ]
         case .pen: [
-            L("Scribble over a word, a line or a box, and it is gone."),
+            L("Scribble over a word or a line, and it is gone. Over the edge of a box, the whole box goes. What will go turns red first."),
             L("Draw a line, a circle or a corner and hold the pen still at the end. It becomes a clean shape."),
             L("Undo takes both back. You can turn them off in the settings, at Writing."),
         ]

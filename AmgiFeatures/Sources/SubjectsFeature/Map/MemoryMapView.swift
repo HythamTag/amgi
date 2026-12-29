@@ -107,7 +107,7 @@ private struct MemoryMapDrawing: View {
                 .foregroundStyle(palette.textPrimary)
         }
         .padding(AmgiSpacing.xl)
-        .amgiMaterial(.regular, in: .capsule)
+        .paperBar(in: .capsule)
     }
 }
 

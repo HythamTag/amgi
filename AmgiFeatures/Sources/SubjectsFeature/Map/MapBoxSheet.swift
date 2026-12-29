@@ -72,6 +72,12 @@ struct MapBoxSheet: View {
         self.map = map
         self.canStudy = canStudy
         self.onWish = onWish
+        var box = box
+        if map.opensForWords {
+            let words = MapPart(.words(TypedText(lines: [.init()])))
+            box.parts.append(words)
+            _typed = State(initialValue: words.id)
+        }
         _box = State(initialValue: box)
     }
 
@@ -173,15 +179,15 @@ struct MapBoxSheet: View {
                 }
                 let ink = part.wrappedValue.handwriting
                 if let ink {
-                    Button(ink.isShown ? L("Turn Into Type…") : L("Read Again…"), systemImage: "textformat") { read(ink.file, in: id) }
+                    Button(ink.isShown ? L("Turn Into Type…") : L("Read Again…"), systemImage: WritingSign.type) { read(ink.file, in: id) }
                         .accessibilityIdentifier("map.box.read")
                     if !ink.isShown {
-                        Button(L("Back to My Writing"), systemImage: "pencil.tip") { perform { try showWriting(ink.file, in: id) } }
+                        Button(L("Back to My Writing"), systemImage: WritingSign.back) { perform { try showWriting(ink.file, in: id) } }
                             .accessibilityIdentifier("map.box.back")
                     }
                 }
                 if case .writing(let file) = part.wrappedValue.content {
-                    Button(L("Make It a Derivation"), systemImage: "scroll") { perform { try fold(file, in: id) } }
+                    Button(L("Make It a Side Page"), systemImage: "scroll") { perform { try fold(file, in: id) } }
                 }
                 Button(L("Delete"), systemImage: "trash", role: .destructive) {
                     withAnimation(AmgiMotion.standard) { box.parts.removeAll { $0.id == id } }
@@ -245,7 +251,7 @@ struct MapBoxSheet: View {
         case .derivation(let derivation, let title, let source):
             Button { finish(.derivation(derivation)) } label: {
                 HStack(spacing: AmgiSpacing.md) {
-                    Label(title.isEmpty ? L("Derivation") : title, systemImage: "scroll")
+                    Label(title.isEmpty ? SidePageKind.of(part.wrappedValue.kind).name : title, systemImage: "scroll")
                     Spacer(minLength: 0)
                     let pages = MapDerivation.pages(of: part.wrappedValue.size)
                     if let source {
@@ -296,9 +302,11 @@ struct MapBoxSheet: View {
                 .accessibilityIdentifier("map.box.formula")
             Button {
                 let new = UUID()
-                box.parts.append(MapPart(.derivation(id: new, title: "", source: nil)))
+                var part = MapPart(.derivation(id: new, title: "", source: nil))
+                part.kind = SidePageKind.next().id
+                box.parts.append(part)
                 finish(.derivation(new))
-            } label: { addLabel(L("Derivation"), "scroll") }
+            } label: { addLabel(L("Side Page"), "scroll") }
                 .accessibilityIdentifier("map.box.derivation")
             Button { writing = Writing(id: UUID(), ink: PKDrawing()) } label: { addLabel(L("Writing"), "pencil.tip") }
                 .accessibilityIdentifier("map.box.writing")
@@ -423,6 +431,7 @@ struct MapBoxSheet: View {
         change(id) {
             $0.content = .formula(tex: tex, file: file)
             $0.size = size(of: picture)
+            $0.scale = nil
         }
     }
 
@@ -484,7 +493,10 @@ struct MapBoxSheet: View {
     private func fold(_ file: String, in id: UUID) throws {
         let data = try Data(contentsOf: folder.appending(path: file)), derivation = UUID()
         try model.folder.save(data, for: .derivation(derivation))
-        change(id) { $0.content = .derivation(id: derivation, title: "", source: nil) }
+        change(id) {
+            $0.content = .derivation(id: derivation, title: "", source: nil)
+            $0.kind = SidePageKind.next().id
+        }
     }
 
     private func save() {

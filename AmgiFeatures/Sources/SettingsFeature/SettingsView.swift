@@ -41,6 +41,7 @@ package struct SettingsView: View {
 
     /// Some pages have pages of their own.
     @State private var path = NavigationPath()
+    @State private var problem: ProblemReport?
     @Environment(\.palette) private var palette
 
     package var body: some View {
@@ -55,6 +56,7 @@ package struct SettingsView: View {
             }
             request = nil
         }
+        .sheet(item: $problem) { ProblemSheet($0) {} }
     }
 
     // MARK: - List
@@ -69,7 +71,6 @@ package struct SettingsView: View {
                 }
                 Section {
                     row(.appearance)
-                    row(.language)
                 }
                 Section {
                     row(.safety)
@@ -123,7 +124,6 @@ package struct SettingsView: View {
         case .review: ReviewSettingsView(store: store)
         case .templates: DeckTemplateListView()
         case .appearance: AppearanceSettingsView(manager: .shared)
-        case .language: LanguageSettingsView()
         case .safety:
             pages(of: category) {
                 row(.sync)
@@ -140,6 +140,8 @@ package struct SettingsView: View {
             pages(of: category) {
                 row(.howTo)
                 row(.about, detail: appVersion)
+                Button(L("Something's Wrong…"), systemImage: "exclamationmark.bubble") { problem = ProblemReport(hasPicture: false) }
+                    .accessibilityIdentifier("settings.problem")
             }
         case .howTo: HowThingsWorkView()
         case .about: AboutView()
@@ -166,7 +168,7 @@ package enum SettingsRequest: Equatable {
 
 enum SettingsCategory: Hashable {
     /// The first page. Each says in a few words what is in it.
-    case handwriting, assistant, review, appearance, language, safety, help
+    case handwriting, assistant, review, appearance, safety, help
     /// One page further.
     case templates, sync, backups, storage, profiles, howTo, about
 
@@ -176,7 +178,6 @@ enum SettingsCategory: Hashable {
         case .assistant: L("AI Help")
         case .review: L("Studying")
         case .appearance: L("Look")
-        case .language: L("Language Learning")
         case .safety: L("Sync and Backups")
         case .help: L("Help")
         case .templates: L("Card Designs")
@@ -195,7 +196,6 @@ enum SettingsCategory: Hashable {
         case .assistant: L("Who explains and solves for you")
         case .review: L("Reminder, breaks, and how cards look")
         case .appearance: L("Colours, slides, icon and font")
-        case .language: L("Books, dictionaries, word of the day")
         case .safety: L("Other devices, copies, space, profiles")
         case .help: L("How things work, and about the app")
         default: nil
@@ -208,7 +208,6 @@ enum SettingsCategory: Hashable {
         case .sync: "arrow.triangle.2.circlepath"
         case .review: "rectangle.on.rectangle"
         case .templates: "doc.text"
-        case .language: "character.book.closed"
         case .handwriting: "pencil.tip"
         case .safety: "arrow.triangle.2.circlepath"
         case .help: "questionmark"
@@ -228,7 +227,6 @@ enum SettingsCategory: Hashable {
         case .appearance, .backups: .mature
         case .review, .howTo, .assistant: .review
         case .templates, .help: .learning
-        case .language: .danger
         }
     }
 }

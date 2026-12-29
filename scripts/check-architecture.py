@@ -40,7 +40,7 @@ def violations(graph):
         return
     targets = {k: v for p in PROJECTS for k, v in projects[p].items()}
     edges = {name: set(dependencies(t)) for name, t in targets.items()}
-    required = {"AmgiWidget", "WidgetFeature", "ReaderDictionary", "ReaderFeature", "RootFeature", "AmgiApp"}
+    required = {"AmgiWidget", "WidgetFeature", "RootFeature", "AmgiApp"}
     if required - targets.keys():
         yield f"Missing targets: {sorted(required - targets.keys())}"
     widget = reachable(edges, "AmgiWidget")

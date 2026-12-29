@@ -59,6 +59,12 @@ struct DocumentPane: View {
             .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.sheets.map(\.id), round: model.round)) {
                 await model.cards?.load(for: model)
             }
+            .task {
+                // Not while the pages still come up.
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
+                await model.repair.run(model.index, in: model.folder.url)
+            }
             .task(id: WordsKey(isOn: linksWords, isOnItsWay: actions.mapPiece != nil || actions.makesMap)) {
                 await model.words.load(for: model, isOn: linksWords)
             }
@@ -188,6 +194,9 @@ struct DocumentPane: View {
                 if let live = model.liveType { FormulaWebView(page: live.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true) }
                 if let pen = model.map?.pen, model.mode == .write || pen.isAwake {
                     FormulaWebView(page: pen.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
+                }
+                if model.repair.isAwake {
+                    FormulaWebView(page: model.repair.page).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
             .onChange(of: turnsIntoType, initial: true) { model.setLiveType(turnsIntoType) }

@@ -13,6 +13,8 @@ final class PaperCanvasView: PKCanvasView, TakesPenWishes {
     private let history = PenHistory()
     var onWindowChange: (() -> Void)?
     var onWish: ((PenWish) -> Bool)?
+    var onScratch: ((Scribble, _ ink: [PKStroke]) -> [Doomed])?
+    var hasBoxes = false
     var onTrail: (([CGPoint]?) -> Void)?
     var onErase: ((_ rubber: Rubber?, _ isEnd: Bool) -> Void)?
 
@@ -25,6 +27,13 @@ final class PaperCanvasView: PKCanvasView, TakesPenWishes {
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         mayShow(action) && super.canPerformAction(action, withSender: sender)
+    }
+
+    private let quiet = QuietMenu()
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        quiet.look(at: self)
+        return super.hitTest(point, with: event)
     }
 
     override init(frame: CGRect) {

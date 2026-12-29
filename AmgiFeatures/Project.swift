@@ -217,27 +217,6 @@ let project = AmgiModule.project(
             ]
         ),
         AmgiModule.target(
-            "ReaderFeature",
-            package: "AmgiFeatures",
-            dependencies: [
-                .target(name: "AppCore"),
-                .target(name: "AppShared"),
-                .target(name: "BrowseFeature"),
-                .project(target: "Reader", path: .relativeToRoot("AmgiReader")),
-                .project(target: "ReaderDictionary", path: .relativeToRoot("AmgiReader")),
-                .project(target: "AnkiKit", path: .relativeToRoot(".")),
-                .project(target: "AnkiClients", path: .relativeToRoot(".")),
-                .project(target: "Theme", path: .relativeToRoot("AmgiUI")),
-                .project(target: "UI", path: .relativeToRoot("AmgiUI")),
-                .external(name: "Dependencies"),
-                .external(name: "Sharing"),
-            ],
-            resources: [
-                .glob(pattern: .relativeToManifest("Sources/ReaderFeature/Resources/Localizable.xcstrings")),
-            ],
-            cxx: true
-        ),
-        AmgiModule.target(
             "Handwriting",
             package: "AmgiFeatures",
             dependencies: [
@@ -359,20 +338,6 @@ let project = AmgiModule.project(
             ]
         ),
         AmgiModule.target(
-            "SettingsFeatureTests",
-            package: "AmgiFeatures",
-            dependencies: [
-                .target(name: "SettingsFeature"),
-                .target(name: "AppCore"),
-                .target(name: "AppShared"),
-                .project(target: "AnkiClients", path: .relativeToRoot(".")),
-                .project(target: "AnkiKit", path: .relativeToRoot(".")),
-                .project(target: "AnkiServices", path: .relativeToRoot(".")),
-                .external(name: "Dependencies"),
-            ],
-            tests: true
-        ),
-        AmgiModule.target(
             "WatchFeature",
             package: "AmgiFeatures",
             dependencies: [
@@ -412,7 +377,6 @@ let project = AmgiModule.project(
                 .target(name: "BrowseFeature"),
                 .target(name: "DecksFeature"),
                 .target(name: "Handwriting"),
-                .target(name: "ReaderFeature"),
                 .target(name: "ReviewFeature"),
                 .target(name: "SettingsFeature"),
                 .target(name: "StatsFeature"),

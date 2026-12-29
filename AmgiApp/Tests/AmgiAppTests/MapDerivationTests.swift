@@ -47,7 +47,7 @@ struct MapDerivationTests {
 
     @Test func thePaperOpensBesideTheMapAndTheBoxStaysSmall() throws {
         let model = document(), map = try #require(model.map)
-        map.addDerivation(to: box.id, on: model)
+        map.addSidePage(to: box.id, on: model)
         let open = try #require(model.openDerivation)
         #expect(model.isInBox(open))
         #expect(model.title(of: open) == "Incremental Sample Mean")
@@ -66,7 +66,7 @@ struct MapDerivationTests {
 
     @Test func itCanGetANameAndGo() throws {
         let model = document(), map = try #require(model.map)
-        map.addDerivation(to: box.id, on: model)
+        map.addSidePage(to: box.id, on: model)
         let open = try #require(model.openDerivation)
         model.rename(open, to: " Proof ")
         #expect(model.openDerivation?.title == "Proof")

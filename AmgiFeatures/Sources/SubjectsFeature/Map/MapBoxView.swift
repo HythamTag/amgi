@@ -19,6 +19,8 @@ final class MapBoxView: UIView {
     private var look: Look?
     private var drawing: Task<Void, Never>?
     private let outline = UIView()
+    private var isChosen = false
+    private var isHovered = false
     /// Room for the shadow.
     nonisolated static let edge: CGFloat = 8
     /// About 16 MB for one box.
@@ -37,6 +39,13 @@ final class MapBoxView: UIView {
         outline.isHidden = true
         outline.isUserInteractionEnabled = false
         addSubview(outline)
+        NotificationCenter.default.addObserver(self, selector: #selector(drawAgain), name: FormulaRepair.done, object: nil)
+    }
+
+    @objc private func drawAgain() {
+        guard let old = look else { return }
+        look = nil
+        show(old.drawing, scale: old.scale, atOnce: false)
     }
 
     @available(*, unavailable)
@@ -91,13 +100,31 @@ final class MapBoxView: UIView {
         }.cgImage
     }
 
+    /// One part of it, to lift it.
+    func picture(of place: CGRect) -> UIImage? {
+        guard let look, let whole = Self.picture(look, folder: folder) else { return nil }
+        let size = look.scale * look.pixels
+        let area = CGRect(x: (place.minX + Self.edge) * size, y: (place.minY + Self.edge) * size, width: place.width * size, height: place.height * size)
+        return whole.cropping(to: area).map { UIImage(cgImage: $0, scale: look.pixels, orientation: .up) }
+    }
+
     func setChosen(_ isChosen: Bool, accent: UIColor) {
-        outline.isHidden = !isChosen
-        outline.layer.borderWidth = 2.5
-        outline.layer.borderColor = accent.cgColor
+        self.isChosen = isChosen
+        showOutline(accent)
         if isChosen { accessibilityTraits.insert(.selected) } else { accessibilityTraits.remove(.selected) }
     }
 
+    func setHovered(_ new: Bool, accent: UIColor) {
+        guard new != isHovered else { return }
+        isHovered = new
+        showOutline(accent)
+    }
+
+    private func showOutline(_ accent: UIColor) {
+        outline.isHidden = !isChosen && !isHovered
+        outline.layer.borderWidth = isChosen ? 2.5 : 2
+        outline.layer.borderColor = accent.withAlphaComponent(isChosen ? 1 : 0.45).cgColor
+    }
 }
 
 /// The words of a line. Touches go through to the paper, because someone also

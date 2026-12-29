@@ -204,6 +204,8 @@ jobs:
           mkdir -p "$LECTURES"
           cp "AmgiApp/Tests/Fixtures/Policy Gradients."* "$LECTURES/"
           mkdir -p "$DATA/Documents/Subjects/Reinforcement Learning/Exams"
+          # From before: new ones are maps.
+          mkdir -p "$DATA/Documents/Subjects/Reinforcement Learning/Ideas for the exam.amgiboard"
           cp AmgiApp/Tests/Fixtures/Exam*.pdf "$DATA/Documents/Subjects/Reinforcement Learning/Exams/"
           # A lecture and its corrected version, as someone would copy them there.
           mkdir -p "$DATA/Documents/Subjects/Statistics"
@@ -225,7 +227,7 @@ jobs:
           RESULT=0
           GROUP=0
           # What is worked on now comes first.
-          export NOW='CardWithThePen|Map|Word|Summary|Subjects|LecturesToCome'
+          export NOW='BoxParts|Map|Board|StudyLecture|Subjects|Hands|Settings'
           TOURS=$(python3 scripts/tours.py "$PART")
           GROUPS_OF_TOURS=$(( ($(echo "$TOURS" | wc -l) + 11) / 12 ))
           while read -r -a names; do

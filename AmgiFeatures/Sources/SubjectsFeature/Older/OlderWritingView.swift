@@ -78,7 +78,7 @@ struct OlderWritingView: View {
                     value: Binding(get: { Double(older.place) }, set: { older.place = Int($0.rounded()) }),
                     in: 0...Double(older.versions.count), step: 1
                 )
-                .accessibilityLabel(L("Older versions"))
+                .accessibilityLabel(L("Older writing"))
                 .accessibilityValue(older.version.map { OlderWriting.text($0.date) } ?? L("As It Is Now"))
                 .accessibilityIdentifier("older.slider")
                 step(1, L("One Step Newer"), "chevron.forward")
@@ -94,7 +94,7 @@ struct OlderWritingView: View {
         }
         .padding(AmgiSpacing.lg)
         .frame(maxWidth: 660)
-        .amgiMaterial(.regular, in: .rect(cornerRadius: AmgiRadius.card))
+        .paperBar(in: .rect(cornerRadius: AmgiRadius.card))
         .padding(AmgiSpacing.lg)
     }
 

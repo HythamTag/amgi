@@ -16,7 +16,7 @@ struct ItemMenu {
 
     var elements: [UIMenuElement] {
         ChosenMenu(
-            piece: Piece(page: item.page, rect: item.shownRect), model: model, change: edit,
+            piece: Piece(page: item.page, rect: item.shownRect), model: model, change: edit, back: back,
             onCard: { model.wish = .card(item) }, onCopy: { model.copy(item) }, colours: colours, own: own,
             onDuplicate: { model.duplicate(item) }, onDelete: { model.delete(item) }
         ).elements
@@ -27,13 +27,15 @@ struct ItemMenu {
         return UIAction(title: L("Edit"), image: UIImage(systemName: "pencil")) { _ in onEdit() }
     }
 
+    private var back: UIAction? {
+        guard item.writing != nil else { return nil }
+        return UIAction(title: L("Back to My Writing"), image: UIImage(systemName: WritingSign.back)) { _ in model.bringBackWriting(of: item) }
+    }
+
     private var own: [UIMenuElement] {
         var elements = formulas
-        if item.writing != nil {
-            elements.append(UIAction(title: L("Back to My Writing"), image: UIImage(systemName: "scribble")) { _ in model.bringBackWriting(of: item) })
-        }
         if let text = item.text {
-            elements.append(UIMenu(title: L("Letters"), image: UIImage(systemName: "textformat"), children: LettersMenu.elements(
+            elements.append(UIMenu(title: L("Letters"), image: UIImage(systemName: WritingSign.letters), children: LettersMenu.elements(
                 font: text.font, size: text.size
             ) { font, size in
                 var new = item

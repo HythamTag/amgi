@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Handwriting
 import SwiftUI
 import Theme
 import UIKit
@@ -35,8 +36,8 @@ struct MapMenu {
         if box.inside != nil { elements.append(button(L("Go In"), NotebookKind.map.symbol) { map.enter(box.id) }) }
         if model.cards != nil { elements.append(button(L("New Card…"), "rectangle.stack.badge.plus") { map.wish = .card(box) }) }
         elements.append(button(L("Connect"), "point.topleft.down.to.point.bottomright.curvepath") { map.connecting = box.id })
-        elements.append(colours)
-        if hasBranch || isMiddle { elements.append(shapes(of: box, isMiddle: isMiddle)) }
+        if let writing { elements.append(writing) }
+        elements.append(look([hasBranch || isMiddle ? shapes(of: box, isMiddle: isMiddle) : nil]))
         elements.append(more([about(box, isMiddle: isMiddle), hasBranch && !isMiddle ? branch(of: box) : [], others]))
         if !isMiddle { elements.append(delete) }
         return elements
@@ -47,16 +48,12 @@ struct MapMenu {
         if map.map.line(box.id) != nil {
             elements.append(button(L("Words on Its Line…"), "character.cursor.ibeam") { map.line = box.id })
         }
-        if map.pen.hasWriting(in: box.id) {
-            elements.append(button(L("Turn Into Type"), "textformat") { map.pen.turnIntoType(box.id) })
-        }
         if !isMiddle, !box.parts.isEmpty || map.map.holdsMap(box) {
             let isClosed = map.map.isClosed(box)
             elements.append(button(
                 isClosed ? L("Show Its Content") : L("Show Only Its Name"), isClosed ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
             ) { map.toggleContent(box.id) })
         }
-        elements.append(button(box.isFramed ? L("No Frame") : L("Frame Around It"), "rectangle.dashed") { map.toggleFrame([box.id]) })
         if box.isSized == true {
             elements.append(button(L("As Large as Its Content"), "arrow.down.right.and.arrow.up.left") { map.fitSize([box.id]) })
         }
@@ -89,12 +86,9 @@ struct MapMenu {
             })
         }
         elements.append(button(L("Join Into One"), "square.on.square") { map.joinChosen() })
-        elements.append(colours)
-        let isFramed = map.chosen.allSatisfy { map.map[$0]?.isFramed == true }
-        elements.append(more([
-            [button(isFramed ? L("No Frame") : L("Frame Around Each"), "rectangle.dashed") { map.toggleFrame(map.chosen) }],
-            study.map { [$0] } ?? [], others,
-        ]))
+        if let writing { elements.append(writing) }
+        elements.append(look([]))
+        elements.append(more([study.map { [$0] } ?? [], others]))
         elements.append(delete)
         return elements
     }
@@ -130,6 +124,44 @@ struct MapMenu {
         })
     }
 
+    /// One button for both ways: into type as long as something is
+    /// handwriting, and then back.
+    private var writing: UIAction? {
+        let ids = map.chosen
+        if map.pen.canBeType(ids) { return button(L("Turn Into Type"), WritingSign.type) { map.pen.turnIntoType(ids) } }
+        guard map.pen.canBeWriting(ids) else { return nil }
+        return button(L("Back to My Writing"), WritingSign.back) { map.pen.bringBackWriting(ids) }
+    }
+
+    // MARK: How they look
+
+    /// Everything about the look is behind one button.
+    private func look(_ own: [UIMenuElement?]) -> UIMenu {
+        let isFramed = map.chosen.allSatisfy { map.map[$0]?.isFramed == true }
+        let frame = button(isFramed ? L("No Frame") : map.one == nil ? L("Frame Around Each") : L("Frame Around It"), "rectangle.dashed") { map.toggleFrame(map.chosen) }
+        return UIMenu(title: L("Look"), image: UIImage(systemName: "paintpalette"), children: ([colours, letters] as [UIMenuElement]) + own.compactMap(\.self) + [frame])
+    }
+
+    /// Each letter as it looks. Larger and smaller can be tapped again and
+    /// again.
+    private var letters: UIMenu {
+        let now = map.letters
+        func step(_ title: String, _ symbol: String, isUp: Bool) -> UIAction {
+            button(title, symbol, now.scaled(isUp: isUp) == nil ? [.keepsMenuPresented, .disabled] : .keepsMenuPresented) { map.scaleLetters(isUp: isUp) }
+        }
+        let sizes = [step(L("Larger"), "textformat.size.larger", isUp: true), step(L("Smaller"), "textformat.size.smaller", isUp: false)]
+        var all = [button(L("Use for This Whole Map"), NotebookKind.map.symbol) { map.useLettersForAll() }]
+        if map.chosen.contains(where: { map.map[$0]?.letters != nil }) {
+            all.append(button(L("As in the Rest of the Map"), "arrow.up") { map.followLetters() })
+        }
+        return UIMenu(title: L("Letters"), image: UIImage(systemName: WritingSign.letters), children: [
+            UIMenu(title: L("Size"), options: .displayInline, children: sizes),
+        ] + LettersMenu.fonts(now.font) { font in
+            map.withdrawOffer()
+            map.setFont(font)
+        } + [UIMenu(options: .displayInline, children: all)])
+    }
+
     /// Everything below a box gets its colour too.
     private var colours: UIMenu {
         let tints = Set(map.chosen.map(map.map.tint)), now = tints.count == 1 ? tints.first : nil
@@ -142,7 +174,7 @@ struct MapMenu {
         if map.canFollow {
             elements.append(UIMenu(options: .displayInline, children: [button(L("Same as the Box Above"), "arrow.up") { map.setColour(nil) }]))
         }
-        return UIMenu(title: L("Colour"), image: UIImage(systemName: "paintpalette"), children: elements)
+        return UIMenu(title: L("Colour"), image: UIImage(systemName: "circle.lefthalf.filled"), children: elements)
     }
 
     /// Of the middle it is the shape of the whole map.

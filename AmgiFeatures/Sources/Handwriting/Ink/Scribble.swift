@@ -14,14 +14,20 @@ package struct Scribble: Sendable {
     /// The outermost points of the line, one after the other.
     private var corners: [CGPoint]
     private let scale: CGFloat
+    /// It crosses out whatever lies below it. Fewer times back and forth only
+    /// count over the edge of a box, where nobody writes a letter as large.
+    package let isStrong: Bool
 
     /// Four times back and forth can still be a letter.
     private static let runs = 5
+    private static let fewest = 3, long: CGFloat = 40
 
     /// `nil` for every other line. Whether something lies below it is for
     /// `covers` to say.
-    /// - Parameter scale: points on the screen for one on the paper.
-    package init?(_ line: InkStroke, scale: CGFloat = 1) {
+    /// - Parameters:
+    ///   - scale: points on the screen for one on the paper.
+    ///   - hasEdges: there are boxes, so a few strokes can mean something too.
+    package init?(_ line: InkStroke, scale: CGFloat = 1, hasEdges: Bool = false) {
         let points = line.points
         guard scale > 0, points.count > 8, max(line.bounds.width, line.bounds.height) * scale >= 24 else { return nil }
         // Most of the way goes along one direction, there and back.
@@ -35,11 +41,14 @@ package struct Scribble: Sendable {
         let angle = atan2(across, along) / 2, ways = points.map { $0.x * cos(angle) + $0.y * sin(angle) }
         guard let low = ways.min(), let high = ways.max(), length > 0 else { return nil }
         let turns = Self.turns(of: ways, atLeast: max(8 / scale, (high - low) * 0.2)), steps = zip(turns, turns.dropFirst()).map { abs($1 - $0) }
-        guard steps.count >= Self.runs, let longest = steps.max(), steps.count(where: { $0 >= longest * 0.35 }) >= Self.runs else { return nil }
+        guard let longest = steps.max() else { return nil }
+        let strong = steps.count { $0 >= longest * 0.35 }
+        guard strong >= Self.runs || (hasEdges && strong >= Self.fewest && longest * scale >= Self.long) else { return nil }
         // Round letters, such as "eee", go around and not back and forth.
         guard steps.reduce(0, +) >= length * 0.76 else { return nil }
         self.line = line
         self.scale = scale
+        isStrong = strong >= Self.runs
         bounds = line.bounds
         corners = Self.around(points)
     }
@@ -82,6 +91,7 @@ package struct Scribble: Sendable {
     /// All of the lines that it crosses out. Nothing without one that lies
     /// well below it.
     package func crossedOut(_ lines: [InkStroke]) -> [Int] {
+        guard isStrong else { return [] }
         let edge = min(bounds.width, bounds.height) * 0.3, room = bounds.insetBy(dx: -edge - 1, dy: -edge - 1)
         let near = lines.indices.filter { lines[$0] != line && lines[$0].bounds.insetBy(dx: -1, dy: -1).intersects(room) }
         guard !near.isEmpty, !isSecondLine(over: near.map { lines[$0] }) else { return [] }
@@ -98,6 +108,23 @@ package struct Scribble: Sendable {
         let near = 3 / scale
         guard a.bounds.insetBy(dx: -near, dy: -near).intersects(b.bounds.insetBy(dx: -near, dy: -near)) else { return false }
         return a.points.contains { point in b.points.contains { hypot($0.x - point.x, $0.y - point.y) <= near } }
+    }
+
+    /// It goes over the edge of a rectangle: a good part of it lies well inside,
+    /// and a good part outside.
+    package func crosses(_ rect: CGRect) -> Bool {
+        guard rect.intersects(bounds), !rect.contains(bounds) else { return false }
+        let deep = min(10 / scale, min(rect.width, rect.height) * 0.2), inner = rect.insetBy(dx: deep, dy: deep)
+        var inside: CGFloat = 0, outside: CGFloat = 0, all: CGFloat = 0
+        for (a, b) in zip(line.points, line.points.dropFirst()) {
+            let length = hypot(b.x - a.x, b.y - a.y), steps = max(Int((length * scale / 4).rounded(.up)), 1)
+            all += length
+            for step in 0..<steps {
+                let share = (CGFloat(step) + 0.5) / CGFloat(steps), point = CGPoint(x: a.x + (b.x - a.x) * share, y: a.y + (b.y - a.y) * share)
+                if inner.contains(point) { inside += length / CGFloat(steps) } else if !rect.contains(point) { outside += length / CGFloat(steps) }
+            }
+        }
+        return inside >= all * 0.15 && outside >= all * 0.2
     }
 
     package func covers(_ point: CGPoint) -> Bool { depth(of: point) >= 0 }

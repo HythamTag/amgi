@@ -29,7 +29,7 @@ struct MapTestBar: View {
                     progress(test)
                 }
             }
-            .amgiMaterial(.regular, in: .rect(cornerRadius: AmgiRadius.card))
+            .paperBar(in: .rect(cornerRadius: AmgiRadius.card))
             .animation(AmgiMotion.quick, value: test.open)
         }
     }

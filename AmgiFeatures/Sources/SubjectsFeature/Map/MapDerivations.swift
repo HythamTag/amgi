@@ -8,15 +8,16 @@ import Foundation
 import PencilKit
 import Theme
 
-/// The steps of a formula on a map. They can be pages long, so the box shows
-/// one line, and a tap on it opens the paper beside the map.
+/// A side page of a box, such as the steps of a formula. It can be pages long,
+/// so the box shows one line, and a tap on it opens the paper beside the map.
 struct MapDerivation: Hashable, Sendable {
     let id: UUID
     var title: String
     /// Beside a slide: it stays there, and a tap goes to it.
     var source: PageItem.Source?
+    var kind: String?
 
-    var shownTitle: String { title.isEmpty ? L("Derivation") : title }
+    var shownTitle: String { title.isEmpty ? SidePageKind.of(kind).name : title }
 
     /// Longer writing would make a box larger than all others.
     static let long: CGFloat = 900
@@ -28,7 +29,7 @@ struct MapDerivation: Hashable, Sendable {
 extension MapPart {
     var derivation: MapDerivation? {
         guard case .derivation(let id, let title, let source) = content else { return nil }
-        return MapDerivation(id: id, title: title, source: source)
+        return MapDerivation(id: id, title: title, source: source, kind: kind)
     }
 
     /// Handwriting of any length.
@@ -40,6 +41,7 @@ extension MapPart {
         let derivation = UUID()
         try folder.save(ink.dataRepresentation(), for: .derivation(derivation))
         self.init(id: id, .derivation(id: derivation, title: "", source: nil), size: ink.bounds.size)
+        kind = SidePageKind.next().id
     }
 }
 
@@ -76,9 +78,11 @@ extension MapModel {
         if let shown = shownDerivation(id) { model.open(shown) }
     }
 
-    func addDerivation(to box: UUID, on model: DocumentModel) {
+    func addSidePage(to box: UUID, on model: DocumentModel) {
         let new = UUID()
-        change { $0.change(box) { $0.parts.append(MapPart(.derivation(id: new, title: "", source: nil))) } }
+        var part = MapPart(.derivation(id: new, title: "", source: nil))
+        part.kind = SidePageKind.next().id
+        add([part], to: box)
         openDerivation(new, on: model)
     }
 
@@ -86,8 +90,10 @@ extension MapModel {
     func shownDerivation(_ id: UUID) -> Derivation? {
         guard let box = map.box(ofDerivation: id), let derivation = map.derivation(id) else { return nil }
         let title = derivation.title.isEmpty ? box.title : derivation.title
-        return Derivation(id: id, title: title, page: 0, rect: plan.rects[box.id] ?? .zero, created: .distantPast)
+        return Derivation(id: id, title: title, page: 0, rect: plan.rects[box.id] ?? .zero, created: .distantPast, kind: derivation.kind)
     }
+
+    func setKind(_ kind: String, ofDerivation id: UUID) { change { $0.changeDerivation(id) { $0.kind = kind } } }
 
     func renameDerivation(_ id: UUID, to title: String) {
         change { map in
@@ -102,6 +108,6 @@ extension MapModel {
     func takeOffDerivation(_ id: UUID) {
         guard let box = map.box(ofDerivation: id) else { return }
         change { $0.change(box.id) { $0.parts.removeAll { $0.derivation?.id == id } } }
-        note = L("Derivation taken out of the box")
+        note = L("Side page taken out of the box")
     }
 }

@@ -246,7 +246,7 @@ package struct SubjectView: View {
         Menu {
             Button(L("PDFs or a Folder…"), systemImage: "doc.badge.plus", action: chooseFiles)
             Section {
-                ForEach(NotebookKind.allCases) { kind in
+                ForEach(NotebookKind.offered) { kind in
                     Button(kind.newItem, systemImage: kind.symbol) { newNotebook = kind }
                 }
             }
@@ -330,7 +330,7 @@ package struct SubjectView: View {
                 Button { showsMarks = true } label: {
                     HStack(spacing: AmgiSpacing.md) {
                         Image(systemName: "highlighter").foregroundStyle(palette.accent).accessibilityHidden(true)
-                        Text("Highlights and Derivations", bundle: .module).foregroundStyle(palette.textPrimary)
+                        Text("Highlights and Side Pages", bundle: .module).foregroundStyle(palette.textPrimary)
                         Spacer(minLength: 0)
                         Text(count, format: .number).foregroundStyle(palette.textSecondary)
                     }
@@ -462,7 +462,7 @@ package struct SubjectView: View {
             if all {
                 Button(action: chooseFiles) { StartTile(title: L("Add Lecture"), picture: .lecture) }
             }
-            ForEach(NotebookKind.allCases) { kind in
+            ForEach(NotebookKind.offered) { kind in
                 Button { newNotebook = kind } label: { StartTile(title: kind.newTitle, picture: kind.picture) }
             }
         }
@@ -505,7 +505,7 @@ package struct SubjectView: View {
         let index = writing.loadIndex()
         return FileTile(
             file: file, folder: writing, page: index.lastPage, detail: detail(of: file, index), cover: file.kind == .pages ? index.notebook?.cover ?? .blue : nil,
-            isRow: isNarrow, height: height, onHeight: onHeight, onOpen: { show(file) }
+            isRow: isNarrow, height: height, onHeight: onHeight, onStudy: file.isLecture ? { studied = file } : nil, onOpen: { show(file) }
         ) {
             items(of: file)
         }
@@ -516,7 +516,7 @@ package struct SubjectView: View {
         case .pages: list([index.notebook.map { L("\($0.pages.count) pages") }, videoCount(of: file)])
         case .board: L("Board")
         case .map: mapDetail(index.map)
-        case nil: list([videoCount(of: file), index.derivations.isEmpty ? nil : L("\(index.derivations.count) derivations")])
+        case nil: list([videoCount(of: file), index.derivations.isEmpty ? nil : L("\(index.derivations.count) side pages")])
         }
     }
 
@@ -553,7 +553,7 @@ package struct SubjectView: View {
 
     private var notebookShelf: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            ShelfTitle(title: L("Notebooks, Boards and Maps"))
+            ShelfTitle(title: L("Notebooks and Maps"))
             if contents.notebooks.isEmpty { things(all: false) } else { tiles(contents.notebooks) }
         }
     }

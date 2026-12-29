@@ -89,6 +89,8 @@ struct FileTile<Items: View>: View {
     let isRow: Bool
     var height = TileSize.height
     var onHeight: (CGFloat) -> Void = { _ in }
+    /// Only for a lecture.
+    var onStudy: (() -> Void)?
     let onOpen: () -> Void
     @ViewBuilder let items: Items
 
@@ -102,7 +104,7 @@ struct FileTile<Items: View>: View {
                     words
                     Spacer(minLength: 0)
                 }
-                .padding(.trailing, 40)
+                .padding(.trailing, onStudy == nil ? 40 : 88)
                 .frame(minHeight: 60)
                 .contentShape(.rect)
             } else {
@@ -118,6 +120,9 @@ struct FileTile<Items: View>: View {
         .accessibilityIdentifier("file.\(file.name)")
         .contextMenu { items }
         .overlay(alignment: isRow ? .trailing : .topTrailing) {
+            if let onStudy { study(onStudy) }
+        }
+        .overlay(alignment: isRow ? .trailing : .topTrailing) {
             Menu { items } label: {
                 Image(systemName: "ellipsis")
                     .foregroundStyle(palette.textTertiary)
@@ -130,6 +135,26 @@ struct FileTile<Items: View>: View {
             .offset(x: isRow ? 0 : AmgiSpacing.md)
             .accessibilityIdentifier("file.more.\(file.name)")
         }
+    }
+
+    /// In the corner of the page: the slides, videos, cards and tests of this
+    /// lecture together.
+    private func study(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "play.fill")
+                .amgiFont(.captionBold)
+                .foregroundStyle(palette.onAccent)
+                .frame(width: 32, height: 32)
+                .background(palette.accentFill, in: .circle)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressScale)
+        .hoverEffect(.highlight)
+        .accessibilityLabel(L("Study “\(file.name)”"))
+        .accessibilityIdentifier("file.study.\(file.name)")
+        .padding(.top, isRow ? 0 : max(height - 48, 0))
+        .padding(.trailing, isRow ? 44 : 4)
     }
 
     @ViewBuilder

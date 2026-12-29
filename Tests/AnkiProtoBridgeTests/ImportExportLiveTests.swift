@@ -139,7 +139,7 @@ import SwiftProtobuf
             }
             try backend.invoke(Request<Void>(
                 serviceId: ServiceID.importExport,
-                methodId: ImportExportMethod.importCollectionPackage,
+                methodId: AnkiBackend.ImportExportMethod.importCollection,
                 encode: { try request.serializedData() },
                 decode: { _ in () }
             ))

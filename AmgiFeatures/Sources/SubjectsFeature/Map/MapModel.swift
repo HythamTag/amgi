@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppCore
 import Foundation
 import Handwriting
 import Observation
@@ -45,6 +46,8 @@ final class MapModel {
     var wish: MapBoxWish?
     /// Only to look at, such as beside a card.
     var isFixed = false
+    /// Someone only reads: a tap opens things, and nothing moves.
+    var isRead = false
     private(set) var style = MapStyle.map
     /// The next loop chooses boxes, and asks nothing about what is in it.
     var picksBoxes = false
@@ -62,6 +65,8 @@ final class MapModel {
     var line: UUID?
     /// The box that is open, with everything in it.
     var opened: UUID?
+    /// It opens with a new line of words, ready to type in.
+    @ObservationIgnored var opensForWords = false
     /// All others are pale.
     private(set) var focus: UUID?
     /// The boxes with the words that someone looks for.
@@ -139,6 +144,7 @@ final class MapModel {
     func change(ink: (([PKStroke]) -> [PKStroke])?, isStep: Bool = true, _ change: (inout MindMap) -> Void) {
         endNaming()
         guard let before = state, apply(ink: ink, change), isStep else { return }
+        LastSteps.note("map changed: \(before.map.boxes.count) → \(map.boxes.count) boxes, \(before.ink.strokes.count) → \(self.ink.count) lines of the pen")
         allowUndo(to: before)
     }
 
@@ -169,6 +175,7 @@ final class MapModel {
         guard let old = state else { return false }
         var new = old
         change(&new.map)
+        new.map.dress()
         if let ink { new.ink = PKDrawing(strokes: ink(old.ink.strokes)) }
         guard isForced || new.map != old.map || ink != nil else { return false }
         var plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan
@@ -363,7 +370,7 @@ final class MapModel {
     /// - Parameter seconds: time to choose another one before it comes.
     func offer(after seconds: Double = 0) {
         // Whoever wants more than one is not done yet.
-        guard !chosen.isEmpty, !isChoosing || chosen.count > 1, test == nil, !isFixed else { return }
+        guard !chosen.isEmpty, !isChoosing || chosen.count > 1, test == nil, !isFixed, !isRead else { return }
         isOffered = true
         offering?.cancel()
         offering = Task { [weak self] in
@@ -383,9 +390,13 @@ final class MapModel {
     /// - Parameter isPen: whoever holds the pencil wants no keyboard, so the
     ///   second tap lets go of the box.
     func tapped(_ id: UUID?, isPen: Bool = false) {
+        LastSteps.note("tapped \(id == nil ? "empty paper" : "a box")\(isPen ? " with the pencil" : "")")
         let wasNaming = naming != nil
         endNaming()
-        guard let id, map[id] != nil else { return stopChoosing() }
+        guard let id, map[id] != nil else {
+            pen.forgetLast()
+            return stopChoosing()
+        }
         if let from = connecting {
             connecting = nil
             guard from != id else { return }
@@ -454,11 +465,38 @@ final class MapModel {
         if let next = near.min(by: { $0.distance < $1.distance }) { chosen = [next.id] }
     }
 
+    // MARK: Into a box
+
+    /// The box that the "+" of the pens is about: the chosen one, or the one
+    /// that someone wrote in last.
+    var target: MapBox? {
+        guard test == nil, !isFixed, !isRead, chosen.count < 2, let box = one ?? map[pen.last], plan.rects[box.id] != nil else { return nil }
+        return box
+    }
+
+    /// Below everything that is in it, also below what was written there.
+    func add(_ new: [MapPart], to id: UUID) {
+        guard let box = map[id], !new.isEmpty else { return }
+        let ink = pen.takeIn(id), isClosed = map.isClosed(box)
+        change(ink: ink?.left) { $0.change(id) {
+            if isClosed { $0.isClosed = false }
+            $0.parts += [ink?.part].compactMap(\.self) + new
+        } }
+        fit([id])
+        show([id])
+    }
+
+    func addPicture(_ data: Data, name: String, to id: UUID) throws {
+        guard let picture = ItemPicture.made(from: data) else { throw SubjectFileError.noPicture(name) }
+        guard let file = try model?.folder.addItemFile(picture.data, kind: "picture", type: "jpg") else { return }
+        add([MapPart(.picture(file: file, source: nil), size: picture.size)], to: id)
+    }
+
     // MARK: New boxes and names
 
     /// - Parameter types: with the keyboard, also for someone with a pencil.
     func addChild(of id: UUID? = nil, types: Bool = false) {
-        let parent = id ?? one?.id ?? map.middle.id
+        let parent = id ?? target?.id ?? map.middle.id
         begin(types: types) { $0.add(MapBox(title: ""), under: parent) }
     }
 
@@ -535,6 +573,7 @@ final class MapModel {
 
     /// - Parameter move: how far, for a map that someone arranges by hand.
     func drop(_ ids: Set<UUID>, _ drop: MapDrop?, by move: CGSize) {
+        LastSteps.note("moved \(ids.count) boxes by \(Int(move.width)), \(Int(move.height))")
         note = nil
         if case .onto(let target)? = drop, put(ids, under: target) || map.isTidy { return }
         if !map.isTidy {
@@ -557,6 +596,7 @@ final class MapModel {
     /// Two fingers, or the corner of a box. In a box that is no larger than its
     /// content the height goes on following that.
     func resize(_ id: UUID, to rect: CGRect, room: CGSize) {
+        LastSteps.note("resized a box to \(Int(rect.width)) × \(Int(rect.height))")
         guard let drawing = artist.boxes[id], !isFixed else { return }
         let content = drawing.sized(to: CGSize(width: room.width, height: 0)).size.size.height, hugs = room.height < content + 8 && map[id]?.isBare == false
         placed = map.isTidy ? nil : id
@@ -580,6 +620,49 @@ final class MapModel {
                     if !$0.isBare { $0.room = nil }
                 }
             }
+        }
+    }
+
+    /// Boxes are as high as what is in them, with their width and their upper
+    /// left corner as they were. One that someone made this large stays so, and
+    /// one with nothing but a name keeps its room to write.
+    /// - Parameters:
+    ///   - drawn: how high they were before the writing in them asked for more.
+    ///   - keepsInk: the writing stays as it is, so a tidy map needs room for it
+    ///     too.
+    func fit(_ ids: Set<UUID>, drawn: [UUID: CGFloat] = [:], keepsInk: Bool = false) {
+        guard !isFixed, test == nil else { return }
+        let rooms = ids.reduce(into: [UUID: CGSize]()) { rooms, id in
+            guard let box = map[id], let rect = plan.rects[id], let drawing = artist.boxes[id], id != map.middle.id else { return }
+            let ink = contentRoom(in: rect)
+            if map.isTidy {
+                if keepsInk || box.keepsWriting == true, ink.height > rect.height || ink.width > rect.width { rooms[id] = CGSize(width: max(ink.width, rect.width), height: max(ink.height, rect.height)) }
+                return
+            }
+            guard let old = box.room, !map.isClosed(box) else { return }
+            let isFull = !box.parts.isEmpty || box.inside != nil, own = isFull && box.isSized != true ? MapPen.least.height : drawn[id] ?? old.height
+            // Below its content only what is ink counts.
+            let height = max(own, ink.height > drawing.end ? ink.height : 0).rounded(.up)
+            if abs(height - old.height) > 0.5 { rooms[id] = CGSize(width: old.width, height: height) }
+        }
+        guard !rooms.isEmpty else { return }
+        let isTidy = map.isTidy
+        change(ink: nil, isStep: false) { map in
+            for (id, room) in rooms {
+                map.change(id) {
+                    $0.room = room
+                    if isTidy { $0.staysWritten = true }
+                }
+            }
+        }
+    }
+
+    /// How much of a box is taken by ink, and by what else lies on it.
+    private func contentRoom(in rect: CGRect) -> CGSize {
+        let ink = inkRoom(in: rect), things = (model?.items(on: 0).map(\.shownRect) ?? []) + (model?.index.covers.map(\.rect) ?? [])
+        let inside = things.filter { rect.contains(CGPoint(x: $0.midX, y: $0.midY)) }
+        return inside.reduce(CGSize(width: ink.width, height: ink.height > 0 ? ink.height + 4 : 0)) {
+            CGSize(width: max($0.width, $1.maxX - rect.minX + 8), height: max($0.height, $1.maxY - rect.minY + 12))
         }
     }
 
@@ -729,6 +812,11 @@ final class MapModel {
         guard map[id] != nil else { return }
         chosen = [id]
         opened = id
+    }
+
+    func addWords(to id: UUID) {
+        opensForWords = true
+        open(id)
     }
 
     /// The cards of these boxes and of everything below them.

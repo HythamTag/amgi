@@ -108,7 +108,6 @@ enum StatsMethod {
 /// the Collection-level indices match the same pattern as the other
 /// services in this file.
 enum ImportExportMethod {
-    static let importCollectionPackage: UInt32 = 0
     static let exportCollectionPackage: UInt32 = 1
     static let importAnkiPackage: UInt32 = 2
     static let exportAnkiPackage: UInt32 = 4

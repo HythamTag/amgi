@@ -110,7 +110,7 @@ final class ScreenTourUITests: TourCase {
         tap(row)
         shot("backups-3-ways", settle: 1)
         tap(app.buttons["Writing and Cards"].firstMatch)
-        XCTAssertTrue(app.staticTexts["Everything is back as it was then."].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["Everything is back as it was then."].firstMatch.waitForExistence(timeout: 30))
         shot("backups-4-back", settle: 1)
         // The cards are open again.
         openDeck("Machine Learning")
@@ -331,7 +331,7 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(paper.waitForExistence(timeout: 10))
         write(on: paper, from: 0.1, to: 0.7)
         shot("subjects-5-derivation", settle: 2)
-        tap(app.buttons["Derivation Options"].firstMatch)
+        tap(app.buttons["Side Page Options"].firstMatch)
         tap(app.buttons["subjects.derivation.typed"].firstMatch)
         shot("subjects-5b-derivation-typed", settle: 8)
         tap(app.buttons["subjects.derivation.ink"].firstMatch)
@@ -476,13 +476,11 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
         tap(app.buttons["subjects.add"].firstMatch)
-        tap(app.buttons["New Board…"].firstMatch)
-        let name = app.textFields["notebook.name"].firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 10))
-        name.tap()
-        name.typeText("Ideas for the exam")
-        shot("board-1-new", settle: 2)
-        name.typeText("\n")
+        XCTAssertTrue(app.buttons["New Map…"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["New Board…"].firstMatch.exists, "A map does the same")
+        shot("board-1-add", settle: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        openFile("Ideas for the exam")
         let board = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(board.waitForExistence(timeout: 15))
         write(on: board, from: 0.1, to: 0.4)
@@ -530,11 +528,14 @@ final class ScreenTourUITests: TourCase {
         touch(box: "Baseline")
         XCTAssertTrue(menuItem("Connect").exists)
         shot("map-2-menu", settle: 1)
+        tap(menuItem("Look"))
+        shot("map-2-look", settle: 1)
         tap(menuItem("Colour"))
         shot("map-2-colours", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
         touch(box: "Policy Gradient")
+        tap(menuItem("Look"))
         tap(menuItem("Shape"))
         shot("map-2-shapes", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
@@ -566,8 +567,14 @@ final class ScreenTourUITests: TourCase {
         }
         tap(app.segmentedControls.buttons["Test"].firstMatch)
         shot("map-5-test", settle: 2)
-        tap(app.segmentedControls["subjects.mode"].firstMatch.buttons.firstMatch)
-        shot("map-6-back", settle: 2)
+        // Someone who only reads moves nothing, and has no bar for a box.
+        tap(app.segmentedControls["subjects.mode"].firstMatch.buttons["Read"].firstMatch)
+        touch(box: "Baseline")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        XCTAssertFalse(app.buttons["beside.Look"].firstMatch.exists, "Nothing changes while someone reads")
+        shot("map-6-read", settle: 1)
+        tap(app.segmentedControls["subjects.mode"].firstMatch.buttons["Write"].firstMatch)
+        shot("map-7-back", settle: 2)
     }
 
     /// Makes a map, draws two of its three boxes again on empty paper, and
@@ -674,6 +681,8 @@ final class ScreenTourUITests: TourCase {
     func testExamSheet() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
+        // New cards need one.
+        chooseDeck()
         tap(app.buttons["Practice"].firstMatch)
         shot("exam-1-practice", settle: 3)
         tap(app.buttons["practice.sheets"].firstMatch)
@@ -763,11 +772,9 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
         chooseDeck()
-        let more = app.buttons["file.more.Policy Gradients"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 15))
-        tap(more)
-        shot("lecture-1-menu", settle: 1)
-        tap(app.buttons["subjects.studyLecture"].firstMatch)
+        XCTAssertTrue(app.buttons["file.study.Policy Gradients"].firstMatch.waitForExistence(timeout: 15))
+        shot("lecture-1-folder", settle: 1)
+        tap(app.buttons["file.study.Policy Gradients"].firstMatch)
         XCTAssertTrue(app.buttons["lecture.read"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["lecture.topic"].firstMatch.waitForExistence(timeout: 20))
         shot("lecture-2-all", settle: 2)
@@ -776,8 +783,7 @@ final class ScreenTourUITests: TourCase {
         goBack(to: "Policy Gradients")
         tap(app.buttons["lecture.read"].firstMatch)
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
-        tap(app.buttons["subjects.document.menu"].firstMatch)
-        shot("lecture-4-open-menu", settle: 1)
+        shot("lecture-4-open", settle: 1)
         tap(app.buttons["subjects.studyLecture"].firstMatch)
         shot("lecture-5-over-it", settle: 3)
         tap(app.buttons["lecture.topic"].firstMatch)
@@ -1151,7 +1157,8 @@ final class ScreenTourUITests: TourCase {
         tap(app.alerts.buttons["Rename"].firstMatch)
         XCTAssertTrue(app.buttons["video.row.First Lecture"].firstMatch.waitForExistence(timeout: 5))
         shot("videos-4-renamed", settle: 2)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.6)).tap()
+        // Above the keyboard.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.3)).tap()
         XCTAssertTrue(link.waitForNonExistence(timeout: 5))
         XCTAssertTrue(title.label.contains("First Lecture"))
         // On a Mac far away YouTube may ask who is watching. A picture tells.
@@ -1409,8 +1416,6 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["shared.in.From the Browser"].firstMatch)
         shot("shared-3-second", settle: 3)
         tapFront("Close")
-        shot("shared-4-back", settle: 2)
-        tapFront("Close")
         shot("shared-5-shelf", settle: 2)
         XCTAssertTrue(app.buttons["file.Lecture 10 - Deep Networks"].firstMatch.waitForExistence(timeout: 5))
     }
@@ -1546,6 +1551,63 @@ final class ScreenTourUITests: TourCase {
         shot("box-8-cards", settle: 2)
         tap(make)
         shot("box-9-made", settle: 2)
+    }
+
+    /// What is new goes into the chosen box, its parts change their order, its
+    /// letters get larger, and a fault can be kept with a picture.
+    func testBoxParts() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-map.pen.knows", "<true/>"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Map…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Value\n")
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        newBox("Bias")
+        for (number, words) in ["More data does not help", "A larger model helps"].enumerated() {
+            touch(box: "Bias")
+            tap(app.buttons["notebook.add"].firstMatch)
+            XCTAssertTrue(app.buttons["map.add.text"].firstMatch.waitForExistence(timeout: 5), "It has a place for the box")
+            if number == 0 { shot("parts-1-add", settle: 1) }
+            tap(app.buttons["map.add.text"].firstMatch)
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.5))
+            app.typeText(words)
+            tap(app.buttons["map.box.done"].firstMatch)
+        }
+        touch(box: "Bias")
+        let grips = app.descendants(matching: .any).matching(identifier: "map.part")
+        XCTAssertTrue(grips.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(grips.count, 2)
+        shot("parts-2-grips", settle: 2)
+        let boxes = app.descendants(matching: .any).matching(identifier: "map.box"), before = boxes.count
+        let grip = grips.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.78)))
+        shot("parts-3-out", settle: 2)
+        XCTAssertEqual(boxes.count, before + 1, "A part that is dragged out is a box of its own")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
+        touch(box: "Bias")
+        tap(menuItem("Look"))
+        tap(menuItem("Letters"))
+        shot("parts-4-letters", settle: 1)
+        tap(menuItem("Larger"))
+        tap(menuItem("Larger"))
+        shot("parts-5-larger", settle: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
+        tap(app.buttons["pens.type"].firstMatch)
+        shot("parts-6-type", settle: 1)
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        shot("parts-7-menu", settle: 1)
+        tap(app.buttons["document.problem"].firstMatch)
+        let words = app.descendants(matching: .any)["problem.words"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 8))
+        app.typeText("The box jumped")
+        shot("parts-8-problem", settle: 2)
+        tap(app.buttons["problem.save"].firstMatch)
+        XCTAssertTrue(words.waitForNonExistence(timeout: 15), "It is not saved")
+        shot("parts-9-saved", settle: 0.5)
     }
 
     /// Boxes with nothing but the pen: four lines are a box, letters are
@@ -2099,9 +2161,9 @@ final class ScreenTourUITests: TourCase {
         shot("pens-6-undone", settle: 1)
         tap(app.buttons["pens.redo"].firstMatch)
         // The same with two fingers and with three.
-        app.windows.firstMatch.tap(withNumberOfTaps: 1, numberOfTouches: 2)
+        paper.tap(withNumberOfTaps: 1, numberOfTouches: 2)
         shot("pens-6b-two-fingers", settle: 0.2)
-        app.windows.firstMatch.tap(withNumberOfTaps: 1, numberOfTouches: 3)
+        paper.tap(withNumberOfTaps: 1, numberOfTouches: 3)
         shot("pens-6c-three-fingers", settle: 0.2)
         tap(app.buttons["pens.eraser"].firstMatch)
         tap(app.buttons["pens.eraser"].firstMatch)

@@ -40,6 +40,7 @@ struct MapArtist {
             // A closed box without a name shows its first words.
             let title = box.title.isEmpty && !shows && hasContent ? box.shownName : box.title
             var look = MapBoxLook(title: title, parts: shows ? box.parts : [], tint: own, isMiddle: box.parent == nil)
+            look.letters = map.letters(of: box)
             if !isTest, box.parent != nil, hasContent { look.isOpen = shows }
             if map.look.colours == .known, box.parent != nil { look.tint = (known[box.id]?.known ?? .new).tint }
             if map.look.showsNumbers {
@@ -82,6 +83,7 @@ struct MapArtist {
     /// A box with everything in it, also when the map shows less of it.
     func whole(_ box: MapBox) -> MapBoxDrawing {
         var look = MapBoxLook(title: box.title, parts: box.parts, tint: map.tint(of: box.id), isMiddle: false)
+        look.letters = map.letters(of: box)
         look.inside = Self.inside(box, on: map, inside[box.id])
         look.numbers = .init(
             page: box.slide.map(\.pageName), cards: known[box.id]?.count ?? box.cards.count, lines: map.lines(of: box.id).count,

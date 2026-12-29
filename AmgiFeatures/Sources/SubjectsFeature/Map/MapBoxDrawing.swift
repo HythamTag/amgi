@@ -44,6 +44,8 @@ struct MapBoxLook: Hashable, Sendable {
     var room: CGSize?
     /// As wide as that, also when its words would like more.
     var isSized = false
+    /// Of its name. What is in it has its letters already.
+    var letters = MapLetters()
 }
 
 /// A box with the place of everything in it, in the coordinates of
@@ -358,7 +360,10 @@ struct MapBoxDrawing: Equatable, Sendable {
 
     // MARK: Words
 
-    static func font(_ look: MapBoxLook) -> UIFont { .systemFont(ofSize: look.isMiddle ? 24 : 20, weight: .semibold) }
+    static func font(_ look: MapBoxLook) -> UIFont {
+        let size = (look.isMiddle ? 24 : 20) * look.letters.scale
+        return look.letters.font.map { $0.font(size: size, isBold: true) } ?? .systemFont(ofSize: size, weight: .semibold)
+    }
 
     private static func title(_ look: MapBoxLook) -> NSAttributedString {
         let words = look.title.isEmpty ? L("Empty Box") : look.title, black = PaperTint.white.color(of: WordTint.black)
@@ -498,10 +503,11 @@ struct MapBoxDrawing: Equatable, Sendable {
     }
 
     private func draw(_ derivation: MapDerivation, pages: Int, in place: CGRect) {
-        UIColor(look.tint.color(in: .light)).withAlphaComponent(0.12).setFill()
+        let tint = UIColor(SidePageKind.of(derivation.kind).tint.color(in: .light))
+        tint.withAlphaComponent(0.12).setFill()
         UIBezierPath(roundedRect: place, cornerRadius: Self.coverCorner).fill()
         let black = PaperTint.white.color(of: WordTint.black), grey = PaperTint.white.color(of: PaperInk.word)
-        let left = place.minX + 10 + draw("scroll", at: CGPoint(x: place.minX + 10, y: place.midY), black) + 8
+        let left = place.minX + 10 + draw("scroll", at: CGPoint(x: place.minX + 10, y: place.midY), tint) + 8
         draw("chevron.right", at: CGPoint(x: place.maxX - 18, y: place.midY), grey)
         let words = NSMutableAttributedString(string: derivation.shownTitle, attributes: [
             .font: UIFont.systemFont(ofSize: 16, weight: .medium), .foregroundColor: black,

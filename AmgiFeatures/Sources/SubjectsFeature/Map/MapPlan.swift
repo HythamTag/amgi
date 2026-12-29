@@ -197,7 +197,7 @@ private struct Maker {
                 columns(&own, Array(right), .right, .right)
                 columns(&own, Array(children.dropFirst(right.count)), .right, .left)
             case .down: down(&own, children, side)
-            case .list: list(&own, children, side)
+            case .list: list(&own, children)
             case .timeLine: timeLine(&own, children)
             case .frame: grid(&own, children)
             case .table: table(&own, children)
@@ -278,11 +278,12 @@ private struct Maker {
     }
 
     /// Below each other and a little to the right, as in a list.
-    private func list(_ own: inout Block, _ children: [MapBox], _ side: Side) {
+    private func list(_ own: inout Block, _ children: [MapBox]) {
         let trunk = own.box.minX + Plan.edge, left = trunk + end(children, 34)
         var top = own.box.maxY + Plan.trunk
         for box in children {
-            var child = piece(of: box, shape: .list, side: side)
+            // Its line comes in from the left, also on the left of the map.
+            var child = piece(of: box, shape: .list, side: .right)
             child.move(x: left - child.bounds.minX, y: top - child.bounds.minY)
             top = child.bounds.maxY + Plan.between
             own.branches.append(.init(parent: own.id, child: box.id, points: [

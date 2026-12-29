@@ -6,7 +6,7 @@
 import CoreGraphics
 import Foundation
 
-/// A paper of its own for one formula of a document.
+/// A side page: paper of its own for one place of a document.
 struct Derivation: Codable, Identifiable, Hashable, Sendable {
     let id: UUID
     var title: String
@@ -15,6 +15,8 @@ struct Derivation: Codable, Identifiable, Hashable, Sendable {
     /// The formula, in the coordinates of `PaperLayout`.
     let rect: CGRect
     let created: Date
+    /// `SidePageKind`.
+    var kind: String?
 }
 
 /// What belongs to a document besides the ink.

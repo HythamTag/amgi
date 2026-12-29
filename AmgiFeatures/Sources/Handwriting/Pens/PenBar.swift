@@ -9,13 +9,14 @@ import Theme
 import UI
 
 /// The pens along the lower edge: undo, the pens, the one that asks for an
-/// answer, eraser and lasso, what can be added, and how the pens write. The
-/// same bar on every paper of the app.
+/// answer, eraser and lasso, what can be added, whether writing becomes type,
+/// and how the pens write. The same bar on every paper of the app.
 package struct PenBar<New: View, More: View>: View {
     private enum Options: Hashable { case pen(Pen.ID), eraser }
 
     private let tools: WritingTools
     private let asks: Binding<Bool>?
+    private let types: Binding<Bool>?
     private let onUndo: () -> Void
     private let onRedo: () -> Void
     private let onHide: (() -> Void)?
@@ -25,8 +26,8 @@ package struct PenBar<New: View, More: View>: View {
     @State private var options: Options?
     /// For a moment, so that nobody wonders what two fingers did.
     @State private var glow: HistoryTap?
+    @AppStorage(PencilTap.key) private var pencilTap = PencilTap.standard
     @Environment(\.palette) private var palette
-    @Environment(\.preferredPencilDoubleTapAction) private var doubleTap
     @Environment(\.preferredPencilSqueezeAction) private var squeeze
 
     private var box: PenBox { tools.box }
@@ -35,14 +36,17 @@ package struct PenBar<New: View, More: View>: View {
     /// - Parameters:
     ///   - asks: whether a loop for an answer is drawn now. `nil` where nobody
     ///     may ask.
+    ///   - types: whether writing becomes type by itself when the pen rests.
+    ///     `nil` where it never does.
     ///   - onUndo: where more than the ink can be undone.
     ///   - onHide: `nil` makes the bar small instead.
     package init(
-        tools: WritingTools, asks: Binding<Bool>? = nil, onUndo: (() -> Void)? = nil, onRedo: (() -> Void)? = nil, onHide: (() -> Void)? = nil,
-        @ViewBuilder new: () -> New, @ViewBuilder more: () -> More
+        tools: WritingTools, asks: Binding<Bool>? = nil, types: Binding<Bool>? = nil, onUndo: (() -> Void)? = nil,
+        onRedo: (() -> Void)? = nil, onHide: (() -> Void)? = nil, @ViewBuilder new: () -> New, @ViewBuilder more: () -> More
     ) {
         self.tools = tools
         self.asks = asks
+        self.types = types
         self.onUndo = onUndo ?? tools.undo
         self.onRedo = onRedo ?? tools.redo
         self.onHide = onHide
@@ -69,7 +73,7 @@ package struct PenBar<New: View, More: View>: View {
         .onChange(of: tools.lastTap) { light(tools.lastTap) }
         .animation(AmgiMotion.standard, value: box.isSmall)
         .sensoryFeedback(.selection, trigger: box.held)
-        .onPencilDoubleTap { _ in answer(doubleTap) }
+        .onPencilDoubleTap { _ in answerDoubleTap() }
         .onPencilSqueeze { if case .ended = $0 { answer(squeeze) } }
     }
 
@@ -91,6 +95,7 @@ package struct PenBar<New: View, More: View>: View {
                     .accessibilityLabel(L("Add"))
                     .accessibilityIdentifier("notebook.add")
             }
+            if let types { typeButton(types) }
             menu
         }
         .padding(.horizontal, AmgiSpacing.sm)
@@ -182,6 +187,15 @@ package struct PenBar<New: View, More: View>: View {
         .popover(isPresented: shows(.eraser), arrowEdge: .bottom) { EraserOptions(box: box) }
     }
 
+    /// Blue: writing becomes type by itself. Without the colour it stays as it
+    /// was written.
+    private func typeButton(_ types: Binding<Bool>) -> some View {
+        tool(L("Turn Into Type While I Write"), WritingSign.type, isHeld: types.wrappedValue) { types.wrappedValue.toggle() }
+            .accessibilityValue(types.wrappedValue ? L("On") : L("Off"))
+            .accessibilityIdentifier("pens.type")
+            .sensoryFeedback(.selection, trigger: types.wrappedValue)
+    }
+
     private var menu: some View {
         Menu {
             more
@@ -247,6 +261,17 @@ package struct PenBar<New: View, More: View>: View {
 
     private func shown(_ pen: Pen) -> Color { Color(uiColor: pen.shown(onDark: tools.isOnDarkPaper)) }
 
+    /// Two taps on the side of the pencil.
+    private func answerDoubleTap() {
+        switch pencilTap {
+        case .undo:
+            guard tools.canUndo else { return }
+            onUndo()
+            light(HistoryTap(id: -tools.undoCount, isRedo: false))
+        case .eraser: hold(box.held == .eraser ? .pen(box.pen.id) : .eraser)
+        }
+    }
+
     /// What someone chose for the pencil in the settings of the iPad.
     private func answer(_ action: PencilPreferredAction) {
         switch action {
@@ -265,10 +290,10 @@ extension PenBar where New == EmptyView, More == EmptyView {
 
 extension PenBar where New == EmptyView {
     package init(
-        tools: WritingTools, asks: Binding<Bool>? = nil, onUndo: (() -> Void)? = nil, onRedo: (() -> Void)? = nil,
+        tools: WritingTools, asks: Binding<Bool>? = nil, types: Binding<Bool>? = nil, onUndo: (() -> Void)? = nil, onRedo: (() -> Void)? = nil,
         onHide: (() -> Void)? = nil, @ViewBuilder more: () -> More
     ) {
-        self.init(tools: tools, asks: asks, onUndo: onUndo, onRedo: onRedo, onHide: onHide, new: {}, more: more)
+        self.init(tools: tools, asks: asks, types: types, onUndo: onUndo, onRedo: onRedo, onHide: onHide, new: {}, more: more)
     }
 }
 

@@ -222,7 +222,7 @@ struct AskPanel: View {
             ActionTile(L("Solve"), "equal.square") { model.ask(.solve) }.accessibilityIdentifier("ask.solve")
             // Only my own handwriting can become type.
             if !document.writing(in: model.piece).isEmpty {
-                ActionTile(L("Turn Into Type"), "textformat") { finish(.typeOf(model.piece), closes: true) }.accessibilityIdentifier("ask.type")
+                ActionTile(L("Turn Into Type"), WritingSign.type) { finish(.typeOf(model.piece), closes: true) }.accessibilityIdentifier("ask.type")
             }
         }
         .fixedSize(horizontal: false, vertical: true)

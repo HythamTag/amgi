@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import Foundation
+import Handwriting
 import Theme
 
 /// A mind map: one box in the middle, all others below another one, and lines
@@ -101,6 +102,10 @@ struct MapBox: Codable, Identifiable, Hashable, Sendable {
     var written: String?
     /// Someone took its writing back, so it does not turn into type by itself.
     var staysWritten: Bool?
+    /// Someone wants all of it as handwriting, also what they write later.
+    var keepsWriting: Bool?
+    /// Its letters. `nil` as in the rest of the map.
+    var letters: MapLetters?
     /// The slide it is about.
     var slide: PageItem.Source?
     /// The notes of its cards in Anki.
@@ -159,6 +164,12 @@ struct MapPart: Codable, Identifiable, Hashable, Sendable {
     /// While that handwriting is on the paper, so that someone can change it:
     /// how much room it takes.
     var open: CGSize?
+    /// How much larger than usual a formula is. That is in `size` already.
+    var scale: Double?
+    /// It is the name of the box as it was written.
+    var isName: Bool?
+    /// `SidePageKind` of a side page.
+    var kind: String?
 
     init(id: UUID = UUID(), _ content: Content, size: CGSize = .zero, written: String? = nil) {
         self.id = id
@@ -184,8 +195,26 @@ struct MapPart: Codable, Identifiable, Hashable, Sendable {
         case .formula(let tex, _): tex
         case .picture(_, let source): source.map(\.name) ?? ""
         case .writing: ""
-        case .derivation(_, let title, _): title.isEmpty ? L("Derivation") : title
+        case .derivation(_, let title, _): title.isEmpty ? SidePageKind.of(kind).name : title
         }
+    }
+}
+
+/// Which letters the words in a box have, and how large everything typed is.
+struct MapLetters: Codable, Hashable, Sendable {
+    /// `nil` for the usual ones.
+    var font: Letters?
+    var scale = 1.0
+
+    init(font: Letters? = nil, scale: Double = 1) {
+        self.font = font
+        self.scale = scale
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        font = try? values.decode(Letters.self, forKey: .font)
+        scale = (try? values.decode(Double.self, forKey: .scale)) ?? 1
     }
 }
 
@@ -227,6 +256,8 @@ struct MapLook: Codable, Hashable, Sendable {
     var showsNumbers = true
     var onlyTitles = false
     var colours = Colours.mine
+    /// Of all boxes that have none of their own.
+    var letters: MapLetters?
 
     init() {}
 
@@ -236,6 +267,7 @@ struct MapLook: Codable, Hashable, Sendable {
         showsNumbers = (try? values.decode(Bool.self, forKey: .showsNumbers)) ?? true
         onlyTitles = (try? values.decode(Bool.self, forKey: .onlyTitles)) ?? false
         colours = (try? values.decode(Colours.self, forKey: .colours)) ?? .mine
+        letters = try? values.decode(MapLetters.self, forKey: .letters)
     }
 }
 
@@ -264,7 +296,8 @@ extension MindMap: Codable {
 
 extension MapBox {
     private enum CodingKeys: String, CodingKey {
-        case id, parent, title, parts, colourName, isFolded, isClosed, isFramed, shape, place, room, isSized, isLoose, lineWords, written, staysWritten, slide, cards, inside, tucked
+        case id, parent, title, parts, colourName, isFolded, isClosed, isFramed, shape, place, room, isSized, isLoose, lineWords, written, staysWritten, keepsWriting, letters, slide, cards,
+             inside, tucked
     }
 
     init(from decoder: any Decoder) throws {
@@ -285,6 +318,8 @@ extension MapBox {
         lineWords = try? values.decode(String.self, forKey: .lineWords)
         written = try? values.decode(String.self, forKey: .written)
         staysWritten = try? values.decode(Bool.self, forKey: .staysWritten)
+        keepsWriting = try? values.decode(Bool.self, forKey: .keepsWriting)
+        letters = try? values.decode(MapLetters.self, forKey: .letters)
         slide = try? values.decode(PageItem.Source.self, forKey: .slide)
         cards = (try? values.decode([Int64].self, forKey: .cards)) ?? []
         inside = try? values.decode(PageItem.Source.self, forKey: .inside)

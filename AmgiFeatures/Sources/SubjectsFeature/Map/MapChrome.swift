@@ -64,7 +64,10 @@ struct MapChrome: ViewModifier {
                         MapInsideSheet(map: map, maps: maps, own: model.file, box: box) { error = $0.localizedDescription }
                     }
                 }
-                .sheet(item: Binding(get: { map.map[map.opened] }, set: { if $0 == nil { map.opened = nil } }), onDismiss: { grant(on: map) }) { box in
+                .sheet(item: Binding(get: { map.map[map.opened] }, set: { if $0 == nil { map.opened = nil } }), onDismiss: {
+                    map.opensForWords = false
+                    grant(on: map)
+                }) { box in
                     MapBoxSheet(model: model, map: map, box: box, canStudy: onStudy != nil) { wish = $0 }
                 }
                 .sheet(item: Binding(get: { map.map.line(map.line) }, set: { if $0 == nil { map.line = nil } })) { line in
@@ -159,7 +162,7 @@ struct MapChrome: ViewModifier {
                 .contentShape(.capsule)
             }
             .buttonStyle(.plain)
-            .amgiMaterial(.regular, in: .capsule)
+            .paperBar(in: .capsule)
             .accessibilityIdentifier("map.missing")
         }
     }
@@ -283,7 +286,7 @@ struct DocumentHint<Action: View>: View {
                 .frame(minHeight: 44)
         }
         .padding(.horizontal, AmgiSpacing.xl)
-        .amgiMaterial(.regular, in: .capsule)
+        .paperBar(in: .capsule)
         .padding(.top, AmgiSpacing.md)
     }
 }

@@ -5,10 +5,10 @@ let app: TargetReference = .project(path: ".", target: "AmgiApp")
 let testGroups: [(project: Path, parallel: Bool, names: [String])] = [
     (".", false, ["AmgiAppUITests"]),
     (".", true, ["AmgiAppTests"]),
-    ("../AmgiReader", true, ["ReaderTests", "ReaderDictionaryTests"]),
+    ("../AmgiReader", true, ["ReaderTests"]),
     ("..", true, ["AnkiKitTests", "AnkiProtoBridgeTests", "AmgiCardWebTests", "AnkiServicesTests", "AnkiClientsTests", "AnkiSyncTests"]),
     ("../AmgiFeatures", true, ["AppCoreTests", "StatsFeatureTests", "BrowseFeatureTests", "DecksFeatureTests", "SyncFeatureTests", "WidgetFeatureTests"]),
-    ("../AmgiFeatures", false, ["AppSharedTests", "SettingsFeatureTests"]),
+    ("../AmgiFeatures", false, ["AppSharedTests"]),
     ("../AmgiUI", true, ["ThemeTests", "UITests"]),
 ]
 

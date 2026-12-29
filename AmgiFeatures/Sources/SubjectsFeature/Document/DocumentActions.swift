@@ -83,6 +83,10 @@ final class DocumentActions {
             formula = FormulaSheet.Request(tex: old?.tex ?? "") { [self] tex, picture in
                 perform { try model.put(tex, picture: picture, in: item, at: place, replaces: old != nil) }
             }
+        case .formulaInBox(let box):
+            formula = FormulaSheet.Request(tex: "") { [self] tex, picture in
+                perform { try model.map?.add([.formula(tex, picture, written: nil, in: model.folder)], to: box) }
+            }
         case .card(let item):
             if let words = item.text {
                 present(CardMakerModel(deckID: model.deckID, words: words), for: item.page, rect: item.rect)

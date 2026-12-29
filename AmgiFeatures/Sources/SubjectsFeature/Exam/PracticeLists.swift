@@ -74,7 +74,7 @@ struct PracticeMemory: View {
         List {
             section(L("Maps"), { if case .map = $0 { true } else { false } }, L("The boxes are closed. Say what is inside, or draw the whole map again."))
             section(L("Covered Places"), { if case .covers = $0 { true } else { false } }, L("Say what is under each cover, then lift it."))
-            section(L("Derivations"), {
+            section(L("Side Pages"), {
                 switch $0 {
                 case .derivation, .boxDerivation: true
                 case .map, .covers: false

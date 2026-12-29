@@ -43,7 +43,7 @@ struct StudyClock: View {
                 .accessibilityIdentifier("clock.pause")
             }
             .foregroundStyle(palette.textPrimary)
-            .amgiMaterial(.regular, in: .capsule)
+            .paperBar(in: .capsule)
             .padding(AmgiSpacing.md)
             .sensoryFeedback(.success, trigger: rings)
             .task(id: clock.end) {

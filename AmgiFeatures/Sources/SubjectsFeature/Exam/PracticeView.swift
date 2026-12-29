@@ -110,7 +110,7 @@ struct PracticeView: View {
                 .accessibilityIdentifier("practice.sheets")
                 PracticeTile(
                     title: L("From Memory"), symbol: "brain",
-                    text: loaded.tests.isEmpty ? L("Maps come here by themselves, and so do places you cover on a slide and derivations you write beside it.")
+                    text: loaded.tests.isEmpty ? L("Maps come here by themselves, and so do places you cover on a slide and side pages you write beside it.")
                         : memoryText(loaded.tests),
                     action: loaded.tests.isEmpty ? nil : { page = .memory }
                 )
@@ -141,7 +141,7 @@ struct PracticeView: View {
         }
         let parts = [
             maps > 0 ? L("\(maps) maps") : nil, covers > 0 ? L("\(covers) files with covers") : nil,
-            derivations > 0 ? L("\(derivations) derivations") : nil,
+            derivations > 0 ? L("\(derivations) side pages") : nil,
         ]
         return parts.compactMap(\.self).joined(separator: ", ") + "."
     }

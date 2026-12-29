@@ -16,6 +16,9 @@ final class FormulaPictures: Sendable {
 
     private init() { pictures.totalCostLimit = 40_000_000 }
 
+    /// The files are new ones.
+    func forget() { pictures.removeAllObjects() }
+
     /// `size` in points, with `pixels` for each of them.
     func picture(at url: URL, size: CGSize, colour: UIColor, pixels: CGFloat) -> UIImage? {
         guard size.width >= 1, size.height >= 1 else { return nil }

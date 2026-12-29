@@ -32,8 +32,7 @@ import Testing
                 removeFiles: { id in
                     self.events.append("remove \(id)")
                     if self.failRemoval { throw Failure.remove }
-                },
-                resetSpotlight: { self.events.append("spotlight \($0)") }
+                }
             )
         }
 
@@ -111,7 +110,7 @@ import Testing
         s.failRemoval = false
         s.events.removeAll()
         try await s.reset()
-        #expect(s.events == ["begin", "drain", "cancel", "unavailable", "remove old", "spotlight old", "credentials old", "finish"])
+        #expect(s.events == ["begin", "drain", "cancel", "unavailable", "remove old", "credentials old", "finish"])
     }
 
     @Test func startupRecoveryPropagatesRemovalAndCredentialErrors() async {

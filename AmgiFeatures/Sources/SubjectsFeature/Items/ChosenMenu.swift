@@ -18,6 +18,8 @@ struct ChosenMenu {
     var hasPrint = false
     /// What makes something else of it, such as typed words of handwriting.
     var change: UIAction?
+    /// The way back from that.
+    var back: UIAction?
     let onCard: () -> Void
     let onCopy: () -> Void
     var colours: [UIAction] = []
@@ -28,7 +30,7 @@ struct ChosenMenu {
 
     var elements: [UIMenuElement] {
         var elements: [UIMenuElement] = []
-        if let change { elements.append(change) }
+        elements += [change, back].compactMap(\.self)
         elements.append(Self.button(.card, action: onCard))
         if model.maps != nil, model.map == nil { elements.append(wish(.map)) }
         elements.append(Self.button(.copy, action: onCopy))

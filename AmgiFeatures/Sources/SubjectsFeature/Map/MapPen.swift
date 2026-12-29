@@ -36,6 +36,8 @@ struct MapPen {
     let scale: CGFloat
     /// Nothing is in them yet, so a box drawn over them takes their place.
     var empty: Set<UUID> = []
+    /// `nil` while no drawing becomes a box.
+    var care: BoxCare? = .normal
 
     /// - Parameter lines: the last ones of the pen, the newest at the end, with
     ///   points close to each other.
@@ -61,49 +63,13 @@ struct MapPen {
 
     // MARK: Boxes
 
-    private func box(_ lines: [[CGPoint]]) -> CGRect? {
-        let points = lines.flatMap(\.self), rect = Self.around(points)
-        guard rect.width * scale >= 70, rect.height * scale >= 34 else { return nil }
-        return isRectangle(points, rect) || (lines.count == 1 && isLoop(points, rect)) ? rect : nil
-    }
+    private func box(_ lines: [[CGPoint]]) -> CGRect? { care.flatMap { DrawnBox.rect(of: lines, scale: scale, care: $0) } }
 
     /// The new line begins or ends where an earlier one does, like the next
     /// side of a rectangle.
     func isNextSide(_ line: [CGPoint], after before: [[CGPoint]]) -> Bool {
         let ends = before.flatMap { [$0.first, $0.last].compactMap(\.self) }
         return [line.first, line.last].compactMap(\.self).contains { end in ends.contains { Self.distance($0, end) * scale <= 40 } }
-    }
-
-    /// All of it is close to the four sides, and no side has a large hole.
-    private func isRectangle(_ points: [CGPoint], _ rect: CGRect) -> Bool {
-        let near = min(max(min(rect.width, rect.height) * 0.18, 7 / scale), 36 / scale), parts = 10
-        var close = 0, sides = Array(repeating: Set<Int>(), count: 4)
-        for point in points {
-            let across = min(Int((point.x - rect.minX) / rect.width * CGFloat(parts)), parts - 1)
-            let down = min(Int((point.y - rect.minY) / rect.height * CGFloat(parts)), parts - 1)
-            var isClose = false
-            for (side, (distance, part)) in [
-                (point.y - rect.minY, across), (rect.maxY - point.y, across), (point.x - rect.minX, down), (rect.maxX - point.x, down),
-            ].enumerated() where distance <= near {
-                sides[side].insert(part)
-                isClose = true
-            }
-            if isClose { close += 1 }
-        }
-        return close * 100 >= points.count * 86 && sides.allSatisfy { $0.count >= 7 } && sides.reduce(0) { $0 + $1.count } >= 34
-    }
-
-    /// One round line that comes back to where it began.
-    private func isLoop(_ points: [CGPoint], _ rect: CGRect) -> Bool {
-        guard let first = points.first, let last = points.last, Self.distance(first, last) <= max(rect.width, rect.height) * 0.3 else { return false }
-        var area: CGFloat = 0, before = last
-        for point in points {
-            area += before.x * point.y - point.x * before.y
-            before = point
-        }
-        area = abs(area) / 2
-        let length = Self.length(points), round = 2 * (rect.width + rect.height)
-        return area >= rect.width * rect.height * 0.62 && length >= round * 0.7 && length <= round * 1.4
     }
 
     /// In a box a rectangle is a part of the writing, such as around a result.
@@ -194,10 +160,17 @@ struct MapPen {
     }
 
     /// The boxes below a scribble. One that stays inside of a box is only about
-    /// something in it.
-    func boxes(below scribble: Scribble) -> Set<UUID> {
+    /// something in it. Over its edge it means the whole box, however large that
+    /// is.
+    /// - Parameter ink: what it crosses out. When that is all it lies on, it is
+    ///   not about the box.
+    func boxes(below scribble: Scribble, _ ink: [CGRect] = []) -> Set<UUID> {
         let near = 6 / scale, over = scribble.bounds.insetBy(dx: -near, dy: -near)
+        let written = ink.isEmpty ? .null : Self.around(ink).insetBy(dx: -12 / scale, dy: -12 / scale)
+        let isOnInk = Self.common(written, scribble.bounds) >= scribble.bounds.width * scribble.bounds.height * 0.8
         return Set(boxes.filter { _, rect in
+            if !isOnInk, scribble.crosses(rect) { return true }
+            guard scribble.isStrong else { return false }
             let isAcross = over.minX <= rect.minX && over.maxX >= rect.maxX, isDown = over.minY <= rect.minY && over.maxY >= rect.maxY
             return (isAcross || isDown) && scribble.share(of: rect) >= 0.5
         }.keys)

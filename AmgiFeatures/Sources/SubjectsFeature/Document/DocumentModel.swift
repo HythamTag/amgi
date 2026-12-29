@@ -4,6 +4,7 @@
 //
 
 import AnkiKit
+import AppCore
 import Foundation
 import Handwriting
 import Observation
@@ -156,6 +157,9 @@ final class DocumentModel: Identifiable {
     var openWriting: [Spot] = [] {
         didSet { if !openWriting.isEmpty { UserDefaults.standard.set(true, forKey: Keys.change) } }
     }
+
+    /// Draws old pictures of formulas again, once.
+    @ObservationIgnored let repair = FormulaRepair()
 
     func setLiveType(_ isOn: Bool) {
         if let liveType { liveType.turnsNew = isOn } else if isOn { liveType = LiveType(model: self) }
@@ -530,6 +534,7 @@ final class DocumentModel: Identifiable {
 
     func setMode(_ new: DocumentMode) {
         guard new != mode else { return }
+        LastSteps.note("mode \(new)")
         if mode == .write {
             map?.pen.finish()
             liveType?.leave()
@@ -541,7 +546,9 @@ final class DocumentModel: Identifiable {
         // Every test starts with everything hidden.
         liftedCovers = []
         if new == .test { found = nil }
-        map?.setTest(new == .test ? MapTest(of: index.map) : nil)
+        // Someone who only reads keeps the list, or the branch they look at.
+        if new == .test || map?.test != nil { map?.setTest(new == .test ? MapTest(of: index.map) : nil) } else { map?.stopChoosing() }
+        map?.isRead = new == .read
         second?.setMode(modeOfSecond)
         updateTools()
     }
@@ -852,7 +859,7 @@ final class DocumentModel: Identifiable {
 
     func addDerivation(page: Int, rect: CGRect) {
         isLooping = false
-        let derivation = Derivation(id: UUID(), title: "", page: page, rect: rect, created: .now)
+        let derivation = Derivation(id: UUID(), title: "", page: page, rect: rect, created: .now, kind: SidePageKind.next().id)
         changeIndex { $0.derivations.append(derivation) }
         open(derivation)
     }
@@ -892,6 +899,16 @@ final class DocumentModel: Identifiable {
         if openDerivation?.id == derivation.id { openDerivation = index.derivations[place] }
     }
 
+    func setKind(_ kind: String, of derivation: Derivation) {
+        SidePageKind.used(kind)
+        if isInBox(derivation) {
+            map?.setKind(kind, ofDerivation: derivation.id)
+        } else if let place = index.derivations.firstIndex(where: { $0.id == derivation.id }) {
+            changeIndex { $0.derivations[place].kind = kind }
+        }
+        if openDerivation?.id == derivation.id { openDerivation = index.derivations.first { $0.id == derivation.id } ?? map?.shownDerivation(derivation.id) }
+    }
+
     func delete(_ derivation: Derivation) {
         if openDerivation?.id == derivation.id {
             openDerivation = nil
@@ -906,6 +923,6 @@ final class DocumentModel: Identifiable {
     }
 
     func title(of derivation: Derivation) -> String {
-        derivation.title.isEmpty ? L("Derivation") : derivation.title
+        derivation.title.isEmpty ? SidePageKind.of(derivation.kind).name : derivation.title
     }
 }

@@ -66,7 +66,7 @@ struct FoundBar: View {
         .fixedSize(horizontal: true, vertical: false)
         .padding(.leading, AmgiSpacing.lg)
         .padding(.trailing, AmgiSpacing.xs)
-        .amgiMaterial(.regular, in: .capsule)
+        .paperBar(in: .capsule)
         .padding(.top, AmgiSpacing.md)
     }
 }

@@ -154,7 +154,11 @@ final class PageView: UIView, PKCanvasViewDelegate {
             guard let self else { return }
             rub(rubber?.moved(by: canvas.toPage), isEnd: isEnd)
         }
-        if let pen = model.map?.pen { canvas.onTrail = { [weak pen] in pen?.trail($0) } }
+        canvas.onScratch = { [weak self] in self?.doomed(by: $0, $1) ?? [] }
+        if let pen = model.map?.pen {
+            canvas.hasBoxes = true
+            canvas.onTrail = { [weak pen] in pen?.trail($0) }
+        }
         canvas.set(shift: model.layout.side.left)
         canvas.load(model.drawing(for: key))
         isLoading = false
@@ -864,6 +868,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         let isNear = gesture.state == .began || gesture.state == .changed
         // The pointer of a mouse has no height above the paper.
         guard isNear ? gesture.zOffset > 0 : true else { return }
+        mapView?.hover(at: isNear ? gesture.location(in: self) : nil)
         if isNear {
             lastPen = .now
             hands?.penIsNear()
@@ -1106,6 +1111,14 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     /// On a map its own pen finds out what a line was meant to do.
+    /// What would be gone if the pen went up now, in the places of the canvas.
+    private func doomed(by scribble: Scribble, _ ink: [PKStroke]) -> [Doomed] {
+        if let pen = model.map?.pen { return pen.doomed(by: scribble, ink) }
+        guard ink.isEmpty else { return ink.map { .area($0.renderBounds) } }
+        let there = canvas.toPage, back = there.inverted()
+        return model.below(scribble.moved(by: there), on: number).map { .area($0.applying(back)) }
+    }
+
     private func fulfil(_ wish: PenWish) -> Bool {
         guard model.map == nil else { return true }
         if case .tap(let dot) = wish { return touched(dot) }
@@ -1214,7 +1227,7 @@ final class MarkButton: UIButton {
             "\(number)", attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 15, weight: .bold)])
         )
         configuration = style
-        accessibilityLabel = L("Derivation \(number)")
+        accessibilityLabel = L("Side page \(number)")
         accessibilityIdentifier = "subjects.mark.\(number)"
     }
 }

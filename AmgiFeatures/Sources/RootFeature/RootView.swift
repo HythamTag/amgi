@@ -14,7 +14,6 @@ import AnkiClients
 import AnkiKit
 import Dependencies
 import Foundation
-import ReaderFeature
 import ReviewFeature
 import Sharing
 import SyncFeature
@@ -47,14 +46,9 @@ public struct RootView: View {
     @State private var showImport = false
     @State private var openedFile: URL?
     @State private var refreshID = UUID()
-    @State private var wordSheet: WordSpotlightSheet?
-    private let wordSpotlight = WordSpotlightController.shared
     @State private var formulas = KnownFormulaLoader()
     private let computerLinks = ComputerLinkInbox.shared
     @State private var lastLoad = Date()
-
-    @Shared(.appStorage(ReaderPreferences.Keys.showTab))
-    private var showReaderTab: Bool = false
 
     public var body: some View {
         routed
@@ -67,7 +61,6 @@ public struct RootView: View {
             .id(CollectionLifecycle.shared.presentationID)
             .onChange(of: accountStore.selectedID) {
                 pendingReviewDeckId = nil
-                wordSheet = nil
             }
             .task {
                 // The app was closed in the middle of chosen cards.
@@ -75,19 +68,10 @@ public struct RootView: View {
                 store.invalidateAll()
             }
             .task(id: store.generation) {
-                guard AmgiRoot.startupError == nil else { return }
-                await wordSpotlight.refresh()
-            }
-            .task(id: store.generation) {
                 // Nobody waits for it, so everything else comes first.
                 try? await Task.sleep(for: .seconds(4))
                 guard !Task.isCancelled, context != .test, AmgiRoot.startupError == nil else { return }
                 await formulas.refresh()
-            }
-            .onChange(of: wordSpotlight.pendingLink, initial: true) { _, link in
-                guard let link else { return }
-                wordSheet = .word(link)
-                wordSpotlight.pendingLink = nil
             }
             .onChange(of: scenePhase) { oldPhase, newPhase in
                 if newPhase == .background, context != .test, AmgiRoot.startupError == nil {
@@ -95,7 +79,6 @@ public struct RootView: View {
                 }
                 if newPhase == .active {
                     Task { await writeWidgetSnapshot() }
-                    Task { await wordSpotlight.refreshIfNeeded() }
                 }
                 // A suspended app can resume past the scheduler's day
                 // rollover; due counts and today's stats would otherwise
@@ -113,14 +96,6 @@ public struct RootView: View {
                     computerLinks.link = link
                     return
                 }
-                if let link = WordSpotlightLink(url: url) {
-                    wordSheet = .word(link)
-                    return
-                }
-                if url.scheme == "amgi", url.host == "word-settings" {
-                    wordSheet = .settings
-                    return
-                }
                 guard url.scheme == "amgi",
                       url.host == "review",
                       let deckIdStr = URLComponents(url: url, resolvingAgainstBaseURL: false)?
@@ -129,27 +104,9 @@ public struct RootView: View {
                 else { return }
                 pendingReviewDeckId = DeckID(deckId)
             }
-            .sheet(item: $wordSheet) { spotlightSheet($0) }
             .sheet(item: Binding(get: { computerLinks.isWatched ? nil : computerLinks.link }, set: { computerLinks.link = $0 })) { ComputerLinkSheet(link: $0) }
             .themedRoot()
             .environment(\.appFont, AppFont(rawValue: appFontRaw) ?? .system)
-    }
-
-    private func spotlightSheet(_ destination: WordSpotlightSheet) -> some View {
-        NavigationStack {
-            Group {
-                switch destination {
-                case .settings: WordSpotlightSettingsView()
-                case .word(let link): WordSpotlightDetailView(link: link)
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Done")) { wordSheet = nil }
-                        .accessibilityIdentifier("wordSpotlight.dismiss")
-                }
-            }
-        }
     }
 
     @ViewBuilder
@@ -183,7 +140,6 @@ public struct RootView: View {
     private var main: some View {
         MainTabView(
             refreshID: refreshID,
-            showReaderTab: showReaderTab,
             onImport: { showImport = true },
             onStudy: { pendingReviewDeckId = $0 }
         )
@@ -213,21 +169,7 @@ public struct RootView: View {
                 }
             }
         }
-        .environment(\.lookupPopup, ReaderLookupPopup())
         .environment(\.cardPreview, ReviewCardPreview())
         .environment(\.cardSlides, SubjectCardSlides())
-        .environment(\.dictionarySettings, ReaderDictionarySettings())
-    }
-}
-
-private enum WordSpotlightSheet: Identifiable {
-    case settings
-    case word(WordSpotlightLink)
-
-    var id: String {
-        switch self {
-        case .settings: "settings"
-        case .word(let link): link.url?.absoluteString ?? "word"
-        }
     }
 }

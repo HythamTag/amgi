@@ -33,7 +33,10 @@ final class PageItemView: UIView {
         isUserInteractionEnabled = false
         isAccessibilityElement = true
         accessibilityIdentifier = "subjects.item"
+        NotificationCenter.default.addObserver(self, selector: #selector(drawAgain), name: FormulaRepair.done, object: nil)
     }
+
+    @objc private func drawAgain() { setNeedsDisplay() }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }

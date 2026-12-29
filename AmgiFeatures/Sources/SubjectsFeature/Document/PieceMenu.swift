@@ -27,7 +27,7 @@ struct PieceMenu: View {
             case .copy: L("Copy")
             case .cover: L("Cover")
             case .ask: L("Ask About It")
-            case .write: L("Write Beside It")
+            case .write: L("Side Page")
             case .summary: L("My Summary…")
             case .copyWords: L("Copy the Words")
             case .copyPicture: L("Copy as a Picture")
@@ -42,7 +42,7 @@ struct PieceMenu: View {
             case .copy: "doc.on.doc"
             case .cover: "eye.slash"
             case .ask: "sparkles"
-            case .write: "square.and.pencil"
+            case .write: "scroll"
             case .summary: "text.badge.checkmark"
             case .copyWords: "text.quote"
             case .copyPicture: "photo.on.rectangle"

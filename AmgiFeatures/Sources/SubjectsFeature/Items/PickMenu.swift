@@ -16,7 +16,7 @@ struct PickMenu {
     var elements: [UIMenuElement] {
         ChosenMenu(
             piece: Piece(page: picked.page, rect: picked.area ?? picked.rect), model: model, hasPrint: picked.area != nil,
-            change: picked.ink.isEmpty ? nil : UIAction(title: L("Turn Into Type"), image: UIImage(systemName: "textformat")) { _ in
+            change: picked.ink.isEmpty ? nil : UIAction(title: L("Turn Into Type"), image: UIImage(systemName: WritingSign.type)) { _ in
                 model.wish = .type(picked)
             },
             onCard: { model.wish = .cardOf(picked) }, onCopy: { model.copy(picked) }, colours: colours,

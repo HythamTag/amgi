@@ -24,6 +24,9 @@ package final class BackupKeeper {
     /// The newest first.
     private(set) var all: [Backup] = []
     private(set) var isWorking = false
+    /// What to say about it. Every page is made again when the cards are other
+    /// ones, and a page would forget it.
+    var done: String?
     /// The last one that was made by itself did not work.
     private(set) var problem: String?
     private(set) var folderName: String?

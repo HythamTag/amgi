@@ -100,7 +100,7 @@ struct FormulaQuestionBar: View {
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
-        .amgiMaterial(.regular, in: .capsule)
+        .paperBar(in: .capsule)
         .accessibilityIdentifier("formula.question.open")
     }
 
@@ -133,7 +133,7 @@ struct FormulaQuestionBar: View {
         }
         .padding(AmgiSpacing.md)
         .frame(maxWidth: 460)
-        .amgiMaterial(.regular, in: .rect(cornerRadius: AmgiRadius.card))
+        .paperBar(in: .rect(cornerRadius: AmgiRadius.card))
         .padding(.horizontal, AmgiSpacing.md)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("formula.question")

@@ -79,7 +79,7 @@ extension MapBox {
             case .formula: return L("A formula")
             case .picture: return L("A picture")
             case .writing: return L("My writing")
-            case .derivation: return L("A derivation")
+            case .derivation: return SidePageKind.of(part.kind).name
             }
         }
         return ""

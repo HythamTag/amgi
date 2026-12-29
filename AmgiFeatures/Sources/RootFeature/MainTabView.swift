@@ -11,7 +11,6 @@ import AnkiKit
 import BrowseFeature
 import DecksFeature
 import Dependencies
-import ReaderFeature
 import SettingsFeature
 import StatsFeature
 import SubjectsFeature
@@ -29,7 +28,6 @@ import SyncFeature
 /// pushed pages. Home and Cards reload from `CollectionStore`.
 struct MainTabView: View {
     let refreshID: UUID
-    let showReaderTab: Bool
     let onImport: () -> Void
     let onStudy: (DeckID) -> Void
 
@@ -40,7 +38,7 @@ struct MainTabView: View {
     @Dependency(\.collectionStore) private var collection
 
     private enum Place: Hashable {
-        case search, home, plan, cards, read, settings
+        case search, home, plan, cards, settings
         case folder(Subject.ID)
         /// Quick notes without a folder.
         case unsorted, putAway, trash
@@ -235,11 +233,6 @@ struct MainTabView: View {
                     }
                 }
             }
-            if showReaderTab {
-                Tab(L("Read"), systemImage: "book", value: Place.read) {
-                    place { NavigationStack { ReaderLibraryView(refreshID: refreshID).sideMenuButton() } }
-                }
-            }
             // On iPhone Settings is a button on Home.
             if hasMenu { menuPlaces }
         }
@@ -307,7 +300,6 @@ struct MainTabView: View {
                     row(L("Home"), "house", .home)
                     row(L("Plan and Progress"), "calendar", .plan, id: "menu.Plan")
                     row(L("Cards"), "rectangle.stack", .cards)
-                    if showReaderTab { row(L("Read"), "book", .read) }
                     folderRows
                 }
                 .padding(.horizontal, AmgiSpacing.md)

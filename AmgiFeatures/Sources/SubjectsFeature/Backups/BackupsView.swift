@@ -17,7 +17,6 @@ package struct BackupsView: View {
     @State private var picks: Pick?
     @State private var isPicking = false
     @State private var sizes: [Backup.ID: Int64] = [:]
-    @State private var feedback: String?
     @State private var error: String?
     @Environment(\.palette) private var palette
 
@@ -41,12 +40,12 @@ package struct BackupsView: View {
         .task(id: keeper.all) { await measure() }
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { picked($0) }
         .overlay(alignment: .bottom) {
-            FeedbackToast(feedback: feedback, onDismiss: { feedback = nil }).padding(.bottom, AmgiSpacing.xl)
+            FeedbackToast(feedback: keeper.done, onDismiss: { keeper.done = nil }).padding(.bottom, AmgiSpacing.xl)
         }
-        .task(id: feedback) {
-            guard feedback != nil else { return }
+        .task(id: keeper.done) {
+            guard keeper.done != nil else { return }
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { feedback = nil }
+            if !Task.isCancelled { keeper.done = nil }
         }
         .subjectError($error)
     }
@@ -187,7 +186,7 @@ package struct BackupsView: View {
         Task {
             do {
                 try await work()
-                feedback = done
+                keeper.done = done
             } catch {
                 self.error = error.localizedDescription
             }

@@ -136,6 +136,8 @@ struct PenWishTests {
 private final class WishPaper: PKCanvasView, TakesPenWishes {
     var gone = 0
     var onWish: ((PenWish) -> Bool)? { { [weak self] in self?.gone = $0.gone.count; return true } }
+    var onScratch: ((Scribble, _ ink: [PKStroke]) -> [Doomed])? { nil }
+    var hasBoxes: Bool { false }
     var onTrail: (([CGPoint]?) -> Void)? { nil }
     var onErase: ((_ rubber: Rubber?, _ isEnd: Bool) -> Void)? { nil }
 }

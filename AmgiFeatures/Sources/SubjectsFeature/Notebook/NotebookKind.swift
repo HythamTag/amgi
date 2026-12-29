@@ -15,6 +15,10 @@ enum NotebookKind: CaseIterable, Identifiable {
     /// A board with boxes that hang together.
     case map
 
+    /// What someone can make. A map without boxes is as free as a board was,
+    /// so boards that are there stay, and no new ones come.
+    static let offered: [NotebookKind] = [.pages, .map]
+
     var id: Self { self }
 
     var symbol: String {
@@ -78,7 +82,7 @@ enum NotebookKind: CaseIterable, Identifiable {
         switch self {
         case .pages: L("You can change the paper of every page later.")
         case .board: L("A board has no pages. It is one large free paper for ideas, drawings and pieces of slides.")
-        case .map: L("A map starts with one box in the middle. Everything else branches off from it.")
+        case .map: L("One large free paper. Write and draw anywhere, or let boxes branch off from the one in the middle.")
         }
     }
 

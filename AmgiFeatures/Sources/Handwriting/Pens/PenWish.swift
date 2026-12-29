@@ -5,6 +5,7 @@
 
 import Foundation
 package import PencilKit
+import Theme
 
 /// What a line of the pen was meant to do, when it was meant to do more than
 /// to be there.
@@ -49,11 +50,28 @@ package enum PenWish {
     }
 }
 
+/// What would be gone if a scribble ended now. The paper shows it in red.
+package enum Doomed: Equatable {
+    case area(CGRect)
+    case way([CGPoint])
+
+    package func moved(by move: CGAffineTransform) -> Doomed {
+        switch self {
+        case .area(let rect): .area(rect.applying(move))
+        case .way(let points): .way(points.map { $0.applying(move) })
+        }
+    }
+}
+
 /// Paper that holds more than ink, such as the boxes of a map.
 @MainActor
 package protocol TakesPenWishes: PKCanvasView {
     /// Returns whether nothing is left to do.
     var onWish: ((PenWish) -> Bool)? { get }
+    /// What a scribble would take away, when that is more than the ink below it.
+    var onScratch: ((Scribble, _ ink: [PKStroke]) -> [Doomed])? { get }
+    /// There are boxes on it, and three strokes over the edge of one count.
+    var hasBoxes: Bool { get }
     /// The line that is being drawn, and `nil` at its end.
     var onTrail: (([CGPoint]?) -> Void)? { get }
     /// The way of the eraser so far, and `nil` when it was none after all.
@@ -91,6 +109,10 @@ final class PenWishes {
     private var candidates: [Candidate] = []
     private var shape: CleanShape?
     private let preview = CAShapeLayer()
+    /// The line under the pen crosses something out: what was there before it.
+    private var scratched: (ink: [(stroke: PKStroke, rect: CGRect)], shown: [Doomed])?
+    private var lastScratch = Date.distantPast
+    private let red = CAShapeLayer()
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
@@ -98,6 +120,12 @@ final class PenWishes {
         preview.lineCap = .round
         preview.lineJoin = .round
         preview.zPosition = 1000
+        red.zPosition = 999
+        red.fillColor = UIColor.systemRed.withAlphaComponent(0.2).cgColor
+        red.strokeColor = UIColor.systemRed.withAlphaComponent(0.75).cgColor
+        red.lineWidth = 2
+        red.lineCap = .round
+        red.lineJoin = .round
         trail.onMove = { [weak self] in self?.moved(on: $0, $1) }
         trail.onEnd = { [weak self] in self?.ended(on: $0, $1) }
         trail.onGoesOn = { [weak self] in self?.goesOn(on: $0, $1) }
@@ -111,7 +139,7 @@ final class PenWishes {
 
     func moved(on canvas: PKCanvasView, _ line: PenTrail.Line) {
         if line.isEraser { return rub(on: canvas, line, isEnd: false) }
-        (canvas as? any TakesPenWishes)?.onTrail?(line.points)
+        if scratches(on: canvas, line) { (canvas as? any TakesPenWishes)?.onTrail?(nil) } else { (canvas as? any TakesPenWishes)?.onTrail?(line.points) }
         guard line.isHeld else {
             if shape != nil { drop() }
             return
@@ -136,6 +164,47 @@ final class PenWishes {
     private func drop() {
         shape = nil
         preview.removeFromSuperlayer()
+        scratched = nil
+        red.removeFromSuperlayer()
+    }
+
+    private func scribble(_ line: PenTrail.Line, on canvas: PKCanvasView) -> Scribble? {
+        guard let tool = canvas.tool as? PKInkingTool, tool.inkType != .marker, isOn(WritingTools.Keys.crossesOut), let ink = InkStroke(points: line.points) else { return nil }
+        return Scribble(ink, scale: canvas.zoomScale, hasEdges: (canvas as? any TakesPenWishes)?.hasBoxes == true)
+    }
+
+    /// Shows in red what goes when the line ends now. Who goes on over more of
+    /// it sees more of it.
+    /// - Returns: whether the line crosses out.
+    private func scratches(on canvas: PKCanvasView, _ line: PenTrail.Line) -> Bool {
+        guard line.points.count > 12, Date.now.timeIntervalSince(lastScratch) > 0.06 else { return scratched != nil }
+        lastScratch = .now
+        guard let scribble = scribble(line, on: canvas) else {
+            if scratched != nil {
+                scratched = nil
+                red.removeFromSuperlayer()
+            }
+            return false
+        }
+        // Asking for all of the ink takes a moment, so only once for each line.
+        let ink = scratched?.ink ?? canvas.drawing.strokes.map { ($0, $0.renderBounds) }
+        let near = ink.filter { $0.rect.insetBy(dx: -40, dy: -40).intersects(scribble.bounds) }.map(\.stroke), gone = scribble.crossedOut(near)
+        let doomed = (canvas as? any TakesPenWishes)?.onScratch.map { $0(scribble, gone) } ?? gone.map { .area($0.renderBounds) }
+        guard scratched?.shown != doomed else { return true }
+        scratched = (ink, doomed)
+        let zoom = CGAffineTransform(scaleX: canvas.zoomScale, y: canvas.zoomScale), path = CGMutablePath()
+        for one in doomed {
+            switch one.moved(by: zoom) {
+            case .area(let rect): path.addPath(UIBezierPath(roundedRect: rect.insetBy(dx: -3, dy: -3), cornerRadius: AmgiRadius.small).cgPath)
+            case .way(let points): path.addPath(CGPath.line(points, width: 8))
+            }
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        red.path = path
+        if red.superlayer !== canvas.layer { canvas.layer.addSublayer(red) }
+        CATransaction.commit()
+        return true
     }
 
     private func rub(on canvas: PKCanvasView, _ line: PenTrail.Line, isEnd: Bool) {
@@ -179,8 +248,8 @@ final class PenWishes {
         var found = Candidate(line: line, shape: line.isHeld ? shape : nil)
         if tool.inkType != .marker, line.isTap {
             found.isTap = true
-        } else if found.shape == nil, tool.inkType != .marker, isOn(WritingTools.Keys.crossesOut), let ink = InkStroke(points: line.points) {
-            found.scribble = Scribble(ink, scale: canvas.zoomScale)
+        } else if found.shape == nil {
+            found.scribble = scribble(line, on: canvas)
         }
         guard found.shape != nil || found.scribble != nil || found.isTap else { return drop() }
         candidates = (candidates + [found]).suffix(8)
@@ -211,6 +280,14 @@ final class PenWishes {
         if found.isTap { return .tap(stroke) }
         guard let scribble = found.scribble else { return nil }
         return .crossOut(stroke, scribble, gone: scribble.crossedOut(ink.filter { $0.path.creationDate < stroke.path.creationDate }))
+    }
+}
+
+private extension CGPath {
+    static func line(_ points: [CGPoint], width: CGFloat) -> CGPath {
+        let path = CGMutablePath()
+        path.addLines(between: points)
+        return path.copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 1)
     }
 }
 

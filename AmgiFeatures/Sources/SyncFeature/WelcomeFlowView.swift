@@ -53,11 +53,11 @@ private extension WelcomeFlowView {
                     """
             ),
             WelcomeStep(
-                eyebrow: "Built-in Reader",
-                title: "Read. Tap. Remember.",
+                eyebrow: "Your lectures",
+                title: "Read. Write. Ask.",
                 subtitle: """
-                    Import a book and look up unfamiliar words as you read, \
-                    without leaving the page.
+                    Write on your slides, draw maps, and make a card \
+                    of anything you circle.
                     """
             ),
             WelcomeStep(

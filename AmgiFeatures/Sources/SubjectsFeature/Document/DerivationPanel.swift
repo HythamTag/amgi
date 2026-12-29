@@ -11,8 +11,8 @@ import Theme
 import UI
 import UIKit
 
-/// The page that belongs to one formula: the formula on top, below it paper
-/// without an end.
+/// A side page: on top the piece that it belongs to, below it paper without an
+/// end.
 struct DerivationPanel: View {
     /// Narrower than a slide, so that the pen is as thick as on the slide
     /// beside it.
@@ -59,12 +59,12 @@ struct DerivationPanel: View {
             if let reading = model.folder.reading(of: derivation.id), reading.isShown { showType(reading) }
             await loadFormula()
         }
-        .alert(L("Rename Derivation"), isPresented: $isRenaming) {
-            TextField(L("Derivation"), text: $newTitle)
+        .alert(L("Rename Side Page"), isPresented: $isRenaming) {
+            TextField(kind.name, text: $newTitle)
             Button(L("Cancel"), role: .cancel) {}
             Button(L("Rename")) { model.rename(derivation, to: newTitle) }
         }
-        .alert(L("Delete this derivation?"), isPresented: $confirmsDelete) {
+        .alert(L("Delete this side page?"), isPresented: $confirmsDelete) {
             Button(L("Delete"), role: .destructive) { model.delete(derivation) }
             Button(L("Cancel"), role: .cancel) {}
         } message: {
@@ -86,7 +86,7 @@ struct DerivationPanel: View {
             .amgiFont(.captionBold)
             .foregroundStyle(palette.onAccent)
             .frame(width: 30, height: 30)
-            .background(palette.accentFill, in: .circle)
+            .background(kind.tint.color(in: .light), in: .circle)
             .accessibilityHidden(true)
             Text(title)
                 .amgiFont(.bodyEmphasis)
@@ -96,7 +96,12 @@ struct DerivationPanel: View {
             Spacer(minLength: AmgiSpacing.sm)
             testButton
             Menu {
-                Button(typed == nil ? L("Show as Type") : L("Back to My Writing"), systemImage: typed == nil ? "textformat" : "pencil.line") {
+                Picker(L("Kind"), selection: Binding(get: { kind.id }, set: { model.setKind($0, of: derivation) })) {
+                    ForEach(kinds) { Text($0.name).tag($0.id) }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("subjects.derivation.kind")
+                Button(typed == nil ? L("Turn Into Type") : L("Back to My Writing"), systemImage: typed == nil ? WritingSign.type : WritingSign.back) {
                     if typed == nil { showType(model.folder.reading(of: derivation.id)) } else { leaveType() }
                 }
                 .disabled(!model.writtenDerivations.contains(derivation.id))
@@ -113,12 +118,12 @@ struct DerivationPanel: View {
                 }
                 Button(L("Delete…"), systemImage: "trash", role: .destructive) { confirmsDelete = true }
             } label: {
-                Label(L("Derivation Options"), systemImage: "ellipsis.circle")
+                Label(L("Side Page Options"), systemImage: "ellipsis.circle")
                     .labelStyle(.iconOnly)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(.rect)
             }
-            PanelCloseButton(L("Close Derivation")) { model.closeDerivation() }
+            PanelCloseButton(L("Close Side Page")) { model.closeDerivation() }
                 .accessibilityIdentifier("subjects.derivation.close")
         }
         .padding(.leading, AmgiSpacing.lg)
@@ -143,7 +148,7 @@ struct DerivationPanel: View {
             .disabled(!model.writtenDerivations.contains(derivation.id))
             .accessibilityIdentifier("subjects.derivation.test")
         case .writing:
-            Button(L("Show Steps")) { test = .comparing }
+            Button(L("Show My Page")) { test = .comparing }
                 .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("subjects.derivation.compare")
         case .comparing:
@@ -188,7 +193,15 @@ struct DerivationPanel: View {
 
     private var isInBox: Bool { model.isInBox(derivation) }
 
-    private var from: String { isInBox ? L("The box on the map") : L("Formula from page \(model.index.name(of: derivation.page))") }
+    private var kind: SidePageKind { SidePageKind.of(derivation.kind) }
+
+    /// Also the one it has, when that is not offered any more.
+    private var kinds: [SidePageKind] {
+        let offered = SidePageKind.offered()
+        return offered.contains { $0.id == kind.id } ? offered : offered + [kind]
+    }
+
+    private var from: String { isInBox ? L("The box on the map") : L("From page \(model.index.name(of: derivation.page))") }
 
     private func loadFormula() async {
         test = .off
@@ -205,7 +218,7 @@ struct DerivationPanel: View {
     private var key: InkKey { .derivation(derivation.id) }
 
     private var inkPaper: some View {
-        PaperCanvas(drawing: model.drawing(for: key), tools: model.tools, width: Self.paperWidth) { [model, key] in
+        PaperCanvas(drawing: model.drawing(for: key), tools: model.tools, width: Self.paperWidth, paper: kind.paper) { [model, key] in
             model.record($0, for: key)
         }
         .id(derivation.id)
@@ -230,7 +243,7 @@ struct DerivationPanel: View {
 
     private func typePaper(_ pen: PenText) -> some View {
         VStack(alignment: .trailing, spacing: 0) {
-            Button(L("Back to My Writing"), systemImage: "pencil.line", action: leaveType)
+            Button(L("Back to My Writing"), systemImage: WritingSign.back, action: leaveType)
                 .amgiFont(.body)
                 .buttonStyle(.bordered)
                 .padding([.top, .horizontal], AmgiSpacing.md)
@@ -258,7 +271,7 @@ struct DerivationPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: AmgiSpacing.xl) {
                     InkPicture(title: L("From memory"), drawing: attempt)
-                    InkPicture(title: L("Your derivation"), drawing: model.drawing(for: key))
+                    InkPicture(title: L("Your page"), drawing: model.drawing(for: key))
                 }
                 .padding(AmgiSpacing.lg)
             }

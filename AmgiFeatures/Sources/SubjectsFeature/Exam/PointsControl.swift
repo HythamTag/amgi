@@ -103,7 +103,7 @@ struct ExamPointsBar: View {
         }
         .padding(.horizontal, AmgiSpacing.lg)
         .padding(.vertical, AmgiSpacing.sm)
-        .amgiMaterial(.regular, in: .rect(cornerRadius: AmgiRadius.card))
+        .paperBar(in: .rect(cornerRadius: AmgiRadius.card))
         .padding(AmgiSpacing.md)
     }
 

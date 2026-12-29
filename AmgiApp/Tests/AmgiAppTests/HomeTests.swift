@@ -287,7 +287,7 @@ struct HomeTests {
         #expect(try close(own, "Policy Gradient", in: folder, store).file.name == "Mine")
         // A second one with the same middle does not take the place of the first.
         for _ in 0..<2 { _ = try close(try store.files.createMap("", in: folder), "Value: V(s)/Q", in: folder, store) }
-        #expect(Set(store.files.contents(of: folder).notebooks.map(\.name)) == ["Mine", "Value- V(s)-Q", "Value- V(s)-Q 2"])
+        #expect(Set(store.files.contents(of: folder).notebooks.map(\.name)) == ["Mine", "Value - V(s)-Q", "Value - V(s)-Q 2"])
         let empty = try close(try store.files.createMap("", in: folder), " ", in: folder, store)
         #expect(empty.file.name == NotebookKind.map.usualName())
     }

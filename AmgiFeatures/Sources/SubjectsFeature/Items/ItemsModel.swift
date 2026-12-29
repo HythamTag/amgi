@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppCore
 import Foundation
 import Handwriting
 import PDFKit
@@ -23,6 +24,8 @@ enum ItemWish: Identifiable, Equatable {
     /// A new formula among the words of an item, or another one instead of the
     /// one right before that place.
     case formulaInWords(PageItem, TypedText.Place, old: TypedText.Formula?)
+    /// A new formula in a box of a map.
+    case formulaInBox(UUID)
     case card(PageItem)
     /// Handwriting and things in one frame.
     case type(Picked), cardOf(Picked)
@@ -49,6 +52,7 @@ enum ItemWish: Identifiable, Equatable {
         switch self {
         case .formula(_, let item): "formula\(item?.id.uuidString ?? "")"
         case .formulaInWords(let item, let place, _): "words\(item.id)\(place)"
+        case .formulaInBox(let box): "box\(box)"
         case .card(let item): "card\(item.id)"
         case .type(let picked): "type\(picked.rect)"
         case .cardOf(let picked): "cardOf\(picked.rect)"
@@ -97,11 +101,11 @@ extension DocumentModel {
         add(.text(TypedText(lines: [.init()])), size: CGSize(width: width, height: 50), at: spot, typing: true)
     }
 
-    /// Ready to write on with the pen. Another tap, and someone types on it.
-    /// Without a pencil the keyboard comes at once.
+    /// With the keyboard at once, as a new note has it everywhere. The pencil
+    /// puts it away and writes on the note.
     func addNote(at spot: PageSpot? = nil) {
         let side = PageItem.noteSide
-        add(.note(TypedText(lines: [.init()])), size: CGSize(width: side, height: side), at: spot ?? middleSpot, typing: tools.allowsFinger)
+        add(.note(TypedText(lines: [.init()])), size: CGSize(width: side, height: side), at: spot ?? middleSpot, typing: true)
     }
 
     func addFormula(_ tex: String, picture: FormulaPicture, at spot: PageSpot) throws {
@@ -399,8 +403,14 @@ extension DocumentModel {
 
     /// While someone types they take back the typing, not the last line of the
     /// pen.
-    func undo() { if typing != nil, let undoTyping { undoTyping(false) } else { tools.undo() } }
-    func redo() { if typing != nil, let undoTyping { undoTyping(true) } else { tools.redo() } }
+    func undo() {
+        LastSteps.note("undo")
+        if typing != nil, let undoTyping { undoTyping(false) } else { tools.undo() }
+    }
+    func redo() {
+        LastSteps.note("redo")
+        if typing != nil, let undoTyping { undoTyping(true) } else { tools.redo() }
+    }
 
     // MARK: Slides of pieces
 

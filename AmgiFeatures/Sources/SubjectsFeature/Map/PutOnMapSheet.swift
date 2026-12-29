@@ -69,7 +69,7 @@ struct PutOnMapSheet: View {
                     }
                 } footer: {
                     if derivation != nil {
-                        Text("The box gets one line for it. A tap there opens the slide with the derivation beside it.", bundle: .module)
+                        Text("The box gets one line for it. A tap there opens the slide with the side page beside it.", bundle: .module)
                     }
                 }
                 .groupedRows()

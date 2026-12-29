@@ -29,7 +29,7 @@ struct LocalizationCatalogTests {
 
     @Test func catalogsAreFound() {
         let features = [
-            "AppCore", "AppShared", "BrowseFeature", "DecksFeature", "ReaderFeature", "ReviewFeature",
+            "AppCore", "AppShared", "BrowseFeature", "DecksFeature", "ReviewFeature",
             "RootFeature", "SettingsFeature", "StatsCharts", "StatsFeature", "SubjectsFeature", "SyncFeature",
             "TemplatesFeature", "WatchFeature", "WidgetFeature",
         ]

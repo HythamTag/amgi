@@ -4,6 +4,7 @@
 //
 
 import AnkiKit
+import AppCore
 import AppShared
 import Handwriting
 import PencilKit
@@ -53,6 +54,8 @@ struct DocumentView: View {
     @State private var pageSource: PageSource?
     /// The next picture comes on a page and does not become one.
     @State private var isForPicture = false
+    /// The box of a map that it is for.
+    @State private var boxForPicture: UUID?
     @AppStorage(LiveType.key) private var turnsIntoType = false
     @AppStorage(WordLinks.key) private var linksWords = true
     @AppStorage(MapPenModel.Keys.draws) private var drawsBoxes = true
@@ -60,6 +63,7 @@ struct DocumentView: View {
     @State private var isExporting = false
     /// How it was written on before.
     @State private var older: OlderWriting?
+    @State private var problem: ProblemReport?
     /// The recording of the lecture, beside the pages.
     @State private var video: LectureVideoModel?
     /// Its lecture has videos. The button for them is in the bar then.
@@ -114,6 +118,7 @@ struct DocumentView: View {
             model.closeSecond(isLeaving: true)
         }
         .task {
+            LastSteps.note("opened \(model.file.name), \(model.pageCount) pages")
             if model.startsVideo != nil, video == nil { video = LectureVideoModel(document: model) }
             if sizeClass != .compact { model.bringSecondBack() }
             if canShowVideo { hasVideo = await model.findVideos() }
@@ -216,7 +221,9 @@ struct DocumentView: View {
         if model.showsPens {
             if model.mode == .write {
                 let front = model.front
-                PenBar(tools: model.tools, asks: $model.isAsking, onUndo: front.undo, onRedo: front.redo) { newItems(front) } more: { writingItems(front) }
+                PenBar(
+                    tools: model.tools, asks: $model.isAsking, types: front.map == nil ? $turnsIntoType : $turnsBoxesIntoType, onUndo: front.undo, onRedo: front.redo
+                ) { newItems(front) } more: { writingItems(front) }
                     .padding(.bottom, AmgiSpacing.sm)
                     .transition(AmgiMotion.slide(from: .bottom))
             } else {
@@ -307,8 +314,8 @@ struct DocumentView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             // Everything to write with is in the bar of the pens.
             if model.mode != .write {
-                // On a map it is always with the pens.
-                if model.map == nil {
+                // On a map someone who tests themselves needs no answers.
+                if model.map == nil || model.mode == .read {
                     Button(L("AI Pen"), systemImage: "lasso.and.sparkles") { model.isAsking.toggle() }
                         .accessibilityIdentifier("subjects.loop")
                 }
@@ -316,6 +323,7 @@ struct DocumentView: View {
                 Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.front.undo() }
                 Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.front.redo() }
             }
+            if model.canBeStudied, sizeClass != .compact { studyButton }
             // A lecture with videos has them one tap away.
             if canShowVideo, sizeClass != .compact, video != nil || hasVideo { videoButton }
             if hasPages, sizeClass != .compact {
@@ -468,13 +476,8 @@ struct DocumentView: View {
 
     private var modePicker: some View {
         Picker(L("Mode"), selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
-            // On a map the pencil always writes, and a finger always moves.
-            if model.map == nil {
-                Text("Read", bundle: .module).tag(DocumentMode.read)
-                Text("Write", bundle: .module).tag(DocumentMode.write)
-            } else {
-                Text("Map", bundle: .module).tag(DocumentMode.write)
-            }
+            Text("Read", bundle: .module).tag(DocumentMode.read)
+            Text("Write", bundle: .module).tag(DocumentMode.write)
             Text("Test", bundle: .module).tag(DocumentMode.test)
         }
         .accessibilityIdentifier("subjects.mode")
@@ -514,10 +517,22 @@ struct DocumentView: View {
                     .accessibilityIdentifier("document.look")
                 saveItems
             }
+            Section {
+                Button(L("Something's Wrong…"), systemImage: "exclamationmark.bubble", action: report)
+                    .accessibilityIdentifier("document.problem")
+            }
         } label: {
             Label(L("More"), systemImage: "ellipsis")
         }
         .accessibilityIdentifier("subjects.document.menu")
+    }
+
+    /// The menu has to be gone first, or it would be on the picture.
+    private func report() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            problem = ProblemReport()
+        }
     }
 
     /// Its slides beside a worksheet, or a notebook beside its lecture.
@@ -560,16 +575,19 @@ struct DocumentView: View {
         }
     }
 
+    private var studyButton: some View {
+        Button(L("Study This Lecture…"), systemImage: "play.circle") {
+            finish()
+            studies = true
+        }
+        .accessibilityIdentifier("subjects.studyLecture")
+    }
+
     /// Always here, whether someone reads, writes or tests themselves.
     @ViewBuilder
     private var helpers: some View {
-        if model.canBeStudied {
-            Button(L("Study This Lecture…"), systemImage: "play.circle") {
-                finish()
-                studies = true
-            }
-            .accessibilityIdentifier("subjects.studyLecture")
-        }
+        // With room for it, it is in the bar.
+        if model.canBeStudied, sizeClass == .compact { studyButton }
         // A lecture that has videos has its button in the bar.
         if canShowVideo, sizeClass == .compact || !(video != nil || hasVideo) { videoButton }
         if let maps = model.maps, model.map == nil, !model.isNotebook {
@@ -643,7 +661,7 @@ struct DocumentView: View {
             .disabled(isExporting)
         }
         if model.folder.keepsOlder {
-            Button(model.map == nil ? L("Older Writing…") : L("Older Versions…"), systemImage: "clock.arrow.circlepath", action: lookBack)
+            Button(L("Older Writing…"), systemImage: "clock.arrow.circlepath", action: lookBack)
                 .accessibilityIdentifier("subjects.older")
         }
     }
@@ -651,15 +669,10 @@ struct DocumentView: View {
     /// Only how the pens write. Everything else is behind the three dots.
     @ViewBuilder
     private func writingItems(_ model: DocumentModel) -> some View {
-        Section {
-            if model.map == nil {
-                Toggle(isOn: $turnsIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
-                    .accessibilityIdentifier("subjects.liveType")
-            } else {
+        if model.map != nil {
+            Section {
                 Toggle(isOn: $drawsBoxes) { Label(L("Draw Boxes and Lines"), systemImage: "rectangle.connected.to.line.below") }
                     .accessibilityIdentifier("map.pen.draws")
-                Toggle(isOn: $turnsBoxesIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
-                    .accessibilityIdentifier("map.pen.types")
             }
         }
     }
@@ -682,24 +695,44 @@ struct DocumentView: View {
     /// - Parameter model: of two files the one that was touched last.
     @ViewBuilder
     private func newItems(_ model: DocumentModel) -> some View {
+        if let map = model.map, let box = map.target { newItems(in: box, of: map, on: model) }
         Section(newTitle(model)) {
             if let map = model.map {
                 Button(L("New Box"), systemImage: "plus.rectangle") { map.addChild() }
                     .accessibilityIdentifier("map.new")
             }
-            Button(L("Text"), systemImage: "character.textbox") { model.addText() }
-                .accessibilityIdentifier("subjects.add.text")
+            // With a box these three are for the box.
+            let isFree = model.map?.target == nil
+            if isFree {
+                Button(L("Text"), systemImage: "character.textbox") { model.addText() }
+                    .accessibilityIdentifier("subjects.add.text")
+            }
             Button(L("Sticky Note"), systemImage: "note.text") { model.addNote() }
                 .accessibilityIdentifier("subjects.add.note")
-            Button(L("Formula…"), systemImage: "function") {
-                model.wish = .formula(model.middleSpot, item: nil)
+            if isFree {
+                Button(L("Formula…"), systemImage: "function") {
+                    model.wish = .formula(model.middleSpot, item: nil)
+                }
+                .accessibilityIdentifier("subjects.add.formula")
+                Menu(L("Picture"), systemImage: "photo") { PageSourceButtons(isPicture: true) { choose($0, isForPicture: true) } }
             }
-            .accessibilityIdentifier("subjects.add.formula")
-            Menu(L("Picture"), systemImage: "photo") { PageSourceButtons(isPicture: true) { choose($0, isForPicture: true) } }
             Button(L("Paste"), systemImage: "doc.on.clipboard") {
                 actions.perform { if try !model.paste() { message.say(L("There is nothing to paste")) } }
             }
             .accessibilityIdentifier("subjects.add.paste")
+        }
+    }
+
+    /// The box that someone chose, or wrote in last.
+    private func newItems(in box: MapBox, of map: MapModel, on model: DocumentModel) -> some View {
+        Section(L("In “\(box.shownName)”")) {
+            Button(L("Text"), systemImage: "character.textbox") { map.addWords(to: box.id) }
+                .accessibilityIdentifier("map.add.text")
+            Button(L("Formula…"), systemImage: "function") { model.wish = .formulaInBox(box.id) }
+                .accessibilityIdentifier("map.add.formula")
+            Menu(L("Picture"), systemImage: "photo") { PageSourceButtons(isPicture: true) { choose($0, isForPicture: true, in: box.id) } }
+            Button(L("Side Page"), systemImage: "scroll") { map.addSidePage(to: box.id, on: model) }
+                .accessibilityIdentifier("map.add.side")
         }
     }
 
@@ -708,8 +741,9 @@ struct DocumentView: View {
         return model.map != nil ? L("On This Map") : model.isBoard ? L("On This Board") : L("On This Page")
     }
 
-    private func choose(_ source: PageSource, isForPicture: Bool) {
+    private func choose(_ source: PageSource, isForPicture: Bool, in box: UUID? = nil) {
         self.isForPicture = isForPicture
+        boxForPicture = box
         pageSource = source
     }
 
@@ -738,6 +772,7 @@ struct DocumentView: View {
                     actions.perform { try model.openSecond(file) }
                 }
             }
+            .sheet(item: $problem) { ProblemSheet($0) { message.say(L("Saved on this iPad")) } }
             .solves(model, isShown: $solves)
             .studies(model, isShown: $studies, onWatch: watch, onStudy: onStudy)
             .pageImporter($pageSource, isPicture: isForPicture) { picked in
@@ -745,7 +780,9 @@ struct DocumentView: View {
                 // someone writes everything is for the one in front.
                 let model = active
                 actions.perform {
-                    if isForPicture {
+                    if let boxForPicture, let map = model.map {
+                        for one in picked { try map.addPicture(one.data, name: one.name, to: boxForPicture) }
+                    } else if isForPicture {
                         for one in picked { try model.addPicture(one.data, name: one.name, at: model.middleSpot) }
                     } else {
                         try model.addPages(from: picked, after: model.currentPage)

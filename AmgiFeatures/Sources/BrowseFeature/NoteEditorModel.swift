@@ -176,7 +176,6 @@ final class NoteEditorModel {
         savedTags = newTags
         tags = newTags
         store.apply(CollectionChanges(note: true))
-        Task { await WordSpotlightController.shared.refresh() }
     }
 
     private func changeCards() async throws {

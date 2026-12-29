@@ -108,10 +108,13 @@ private extension MapBox {
     func copy(_ id: UUID, parent: UUID?, _ names: [String: String], _ derivations: [UUID: UUID]) -> MapBox {
         var new = MapBox(id: id, parent: parent, title: title, colourName: colourName)
         new.parts = parts.map { part in
-            MapPart(part.content.renamed(names, derivations), size: part.size, written: part.written.map { names[$0] ?? $0 })
+            var one = MapPart(part.content.renamed(names, derivations), size: part.size, written: part.written.map { names[$0] ?? $0 })
+            (one.scale, one.isName, one.kind) = (part.scale, part.isName, part.kind)
+            return one
         }
         (new.isFolded, new.isClosed, new.isFramed, new.shape) = (isFolded, isClosed, isFramed, shape)
         (new.room, new.isSized, new.staysWritten, new.lineWords) = (room, isSized, staysWritten, lineWords)
+        (new.keepsWriting, new.letters) = (keepsWriting, letters)
         (new.slide, new.inside, new.written) = (slide, inside, written.map { names[$0] ?? $0 })
         return new
     }

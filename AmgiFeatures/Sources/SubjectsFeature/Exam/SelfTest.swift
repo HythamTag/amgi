@@ -8,7 +8,7 @@ import Foundation
 import Theme
 
 /// Something of a folder that can ask its owner: a map with closed boxes, the
-/// covered places of a file, or a derivation to write again from memory.
+/// covered places of a file, or a side page to write again from memory.
 struct SelfTest: Identifiable, Hashable, Sendable {
     enum Kind: Hashable, Sendable {
         case map(boxes: Int)
@@ -35,8 +35,8 @@ struct SelfTest: Identifiable, Hashable, Sendable {
     var title: String {
         switch kind {
         case .map, .covers: file.name
-        case .derivation(let derivation): derivation.title.isEmpty ? L("Derivation") : derivation.title
-        case .boxDerivation(_, let title): title.isEmpty ? L("Derivation") : title
+        case .derivation(let derivation): derivation.title.isEmpty ? SidePageKind.of(derivation.kind).name : derivation.title
+        case .boxDerivation(_, let title): title.isEmpty ? L("Side Page") : title
         }
     }
 
@@ -44,8 +44,8 @@ struct SelfTest: Identifiable, Hashable, Sendable {
         switch kind {
         case .map(let boxes): L("Map, \(L("\(boxes) boxes"))")
         case .covers(let count, _): L("\(count) covered places")
-        case .derivation(let derivation): L("Derivation, “\(file.name)”, page \(page ?? "\(derivation.page + 1)")")
-        case .boxDerivation: L("Derivation, “\(file.name)”")
+        case .derivation(let derivation): L("Side page, “\(file.name)”, page \(page ?? "\(derivation.page + 1)")")
+        case .boxDerivation: L("Side page, “\(file.name)”")
         }
     }
 
@@ -53,7 +53,7 @@ struct SelfTest: Identifiable, Hashable, Sendable {
         switch kind {
         case .map: NotebookKind.map.symbol
         case .covers: "rectangle.dashed"
-        case .derivation, .boxDerivation: "function"
+        case .derivation, .boxDerivation: "scroll"
         }
     }
 
@@ -68,7 +68,7 @@ struct SelfTest: Identifiable, Hashable, Sendable {
         if index.map == nil, let first = index.covers.map(\.page).min() { kinds.append(.covers(index.covers.count, page: first)) }
         kinds += index.derivations.filter { isWritten($0.id) }.map(Kind.derivation)
         kinds += (index.map?.derivations ?? []).filter { isWritten($0.derivation.id) }.map {
-            .boxDerivation($0.derivation.id, title: $0.derivation.title.isEmpty ? $0.box.title : $0.derivation.title)
+            .boxDerivation($0.derivation.id, title: $0.derivation.title.isEmpty && !$0.box.title.isEmpty ? $0.box.title : $0.derivation.shownTitle)
         }
         return kinds.map { kind in
             var test = SelfTest(file: file, kind: kind)

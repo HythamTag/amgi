@@ -6,6 +6,7 @@
 import AppCore
 import Handwriting
 import Sharing
+import SubjectsFeature
 import SwiftUI
 import Theme
 import UIKit
@@ -17,6 +18,8 @@ struct HandwritingSettingsView: View {
     @AppStorage(WritingTools.Keys.crossesOut) private var crossesOut = true
     @AppStorage(WritingTools.Keys.cleansShapes) private var cleansShapes = true
     @AppStorage(WritingTools.Keys.tapsUndo) private var tapsUndo = true
+    @AppStorage(PencilTap.key) private var pencilTap = PencilTap.standard
+    @AppStorage(BoxCare.key) private var boxCare = BoxCare.normal
     @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
     @Shared(.appStorage(ReaderSettings.Keys.model)) private var model = FormulaModel.standard
     @Shared(.appStorage(ReaderSettings.Keys.languages)) private var languages = ReaderSettings.Languages.english
@@ -34,10 +37,12 @@ struct HandwritingSettingsView: View {
             fingerSection
             penSection
             tapSection
+            boxSection
             whileWritingSection
             resultSection
             readerSection
             wordsSection
+            sidePageSection
         }
         .navigationTitle(L("Writing"))
         .navigationBarTitleDisplayMode(.inline)
@@ -76,8 +81,47 @@ struct HandwritingSettingsView: View {
         Section {
             Toggle(L("Tap with two fingers to undo"), isOn: $tapsUndo)
                 .accessibilityIdentifier("settings.tapsUndo")
+            Picker(L("Double tap on the pencil"), selection: $pencilTap) {
+                Text("Undo", bundle: .module).tag(PencilTap.undo)
+                Text("Eraser", bundle: .module).tag(PencilTap.eraser)
+            }
+            .accessibilityIdentifier("settings.pencilTap")
         } footer: {
             Text("Three fingers bring it back.", bundle: .module)
+        }
+    }
+
+    private var boxSection: some View {
+        Section {
+            Picker(L("Drawing a box"), selection: $boxCare) {
+                Text("Easy", bundle: .module).tag(BoxCare.easy)
+                Text("Normal", bundle: .module).tag(BoxCare.normal)
+                Text("Careful", bundle: .module).tag(BoxCare.careful)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("settings.boxCare")
+            BoxTryField(care: boxCare)
+        } header: {
+            Text("Boxes on a Map", bundle: .module)
+        } footer: {
+            Text(boxAdvice)
+        }
+    }
+
+    private var boxAdvice: String {
+        switch boxCare {
+        case .easy: L("Crooked lines and small gaps are fine. Try it here.")
+        case .normal: L("A box has to look like one. Try it here.")
+        case .careful: L("Only when you hold the pen still at the end. Try it here.")
+        }
+    }
+
+    private var sidePageSection: some View {
+        Section {
+            NavigationLink { SidePageSettingsView() } label: { Text("Side Pages", bundle: .module) }
+                .accessibilityIdentifier("settings.sidePages")
+        } footer: {
+            Text("Notes, derivations, examples: paper of its own beside a slide or in a box.", bundle: .module)
         }
     }
 
@@ -87,8 +131,11 @@ struct HandwritingSettingsView: View {
                 ForEach(ReaderSettings.Place.allCases) { Text($0.label).tag($0) }
             }
             .accessibilityIdentifier("handwriting.place")
-            link(.computer) { ComputerSetupView() }
-            link(.gemini) { GeminiSetupView() }
+            // Set up in one place only.
+            NavigationLink { AssistantSettingsList() } label: {
+                LabeledContent(L("My Computer and Gemini"), value: isHelped ? L("Ready") : L("Not set up"))
+            }
+            .accessibilityIdentifier("handwriting.helpers")
             link(.online) { OnlineReaderView() }
             NavigationLink { DeviceReaderView() } label: { LabeledContent(L("Reader on This iPad"), value: model.name) }
                 .accessibilityIdentifier("handwriting.device")
@@ -98,6 +145,8 @@ struct HandwritingSettingsView: View {
             Text(advice)
         }
     }
+
+    private var isHelped: Bool { ready.contains(.computer) || ready.contains(.gemini) }
 
     private var advice: String {
         switch place {

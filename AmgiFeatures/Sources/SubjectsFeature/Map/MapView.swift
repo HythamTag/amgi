@@ -25,6 +25,7 @@ struct MapShown: Equatable {
     var isTest: Bool
     /// Only to look at, such as beside a card.
     var isFixed: Bool
+    var isRead: Bool
     /// What someone wrote in them is being read.
     var reading: Set<UUID>
 }
@@ -40,7 +41,7 @@ extension MapModel {
             plan: plan, boxes: artist.boxes, lines: map.look.showsLines ? map.lines : [], words: words,
             hidden: Dictionary(uniqueKeysWithValues: map.boxes.filter(\.isFolded).map { ($0.id, map.hidden(below: $0.id)) }),
             chosen: chosen, naming: style == .map ? naming : nil, bright: bright, connecting: connecting, isTest: test != nil,
-            isFixed: isFixed || style != .map, reading: pen.reading
+            isFixed: isFixed || style != .map, isRead: isRead, reading: pen.reading
         )
     }
 }
@@ -70,24 +71,33 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     private let mark = UIView()
     /// What the line under the pen would do.
     private let hint = CAShapeLayer()
+    /// Where the box under the finger lines up with others.
+    private let guides = CAShapeLayer()
+    /// The pencil is close above it.
+    private var hovered: UUID?
     private lazy var field = makeField()
     private var fieldBox: UUID?
     private var drag: Drag?
     private var sizing: Sizing?
     /// At the corner of the only chosen box: it changes its size.
     private let corner = UIView()
+    /// At the parts of the only chosen box.
+    private lazy var parts = MapPartHands(map: map, controls: controls)
     private lazy var menu = BesideMenu(for: self) { [weak self] in self?.menuArea } elements: { [weak self] in
         guard let self, !map.chosen.isEmpty else { return [] }
         return MapMenu(map: map, model: model).elements
     }
 
     private struct Drag {
+        /// Under the finger.
+        var lead: UUID
         var ids: Set<UUID>
         /// With everything below them.
         var all: Set<UUID>
         var start: CGPoint
         var now: CGPoint
         var drop: MapDrop?
+        var guides: MapGuides?
     }
 
     /// A box between two fingers, or at its corner.
@@ -122,6 +132,9 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         addSubview(mark)
         hint.zPosition = -1
         controls.layer.addSublayer(hint)
+        guides.fillColor = nil
+        guides.lineWidth = 1
+        controls.layer.addSublayer(guides)
         for (button, name, key) in [(addChild, L("New Box Below"), "map.addChild"), (addNeighbour, L("New Box Beside"), "map.addNeighbour")] {
             button.accessibilityLabel = name
             button.accessibilityIdentifier = key
@@ -142,6 +155,12 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         map.pen.onTap = { [weak self] in self?.tapped(on: $0, isPen: true) }
         map.pen.onHint = { [weak self] in self?.show(hint: $0) }
         map.onMenu = { [weak self] in self?.menu.show() }
+        parts.picture = { [weak self] in self?.boxes[$0]?.picture(of: $1) }
+        parts.onBegin = { [weak self] in
+            self?.menu.hide()
+            for button in [self?.addChild, self?.addNeighbour, self?.corner] { button?.isHidden = true }
+        }
+        parts.onEnd = { [weak self] in if let self, let shown { showHandles(shown) } }
     }
 
     /// The side of a hand is larger than a finger.
@@ -163,6 +182,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         let old = shown
         shown = new
         controls.isUserInteractionEnabled = !new.isFixed
+        if new.isRead, isFirstResponder { resignFirstResponder() }
         if old?.chosen.isEmpty == false, new.chosen.isEmpty || new.naming != nil || new.connecting != nil { menu.hide() }
         guard scale > 0 else { return }
         defer { menu.follow() }
@@ -188,6 +208,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
                 view = made
             }
             view?.setChosen(new.chosen.contains(id) || new.connecting == id, accent: tintColor)
+            view?.setHovered(hovered == id, accent: tintColor)
             view?.alpha = new.bright?.contains(id) == false ? 0.2 : 1
             if view.map(isFar) != true, sizing?.id != id { view?.show(drawing, scale: scale, atOnce: isSmall) }
         }
@@ -209,6 +230,17 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         showHandles(new)
         showField(new)
         hideFar()
+    }
+
+    /// The box that the pencil is above lights up: what someone writes now is
+    /// for it.
+    func hover(at place: CGPoint?) {
+        let new = place.flatMap { place in
+            shown.flatMap { $0.isFixed || $0.isRead || $0.isTest || scale <= 0 ? nil : $0.plan.box(at: onPaper(place)) }
+        }
+        guard new != hovered else { return }
+        for (id, isOn) in [(hovered, false), (new, true)] { if let id { boxes[id]?.setHovered(isOn, accent: tintColor) } }
+        hovered = new
     }
 
     func place(scale: CGFloat) {
@@ -489,7 +521,12 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             addChild.isHidden = true
             addNeighbour.isHidden = true
             corner.isHidden = true
+            parts.show(nil)
             return
+        }
+        if let drawing = new.boxes[one] {
+            // The corner that changes the size is on the other side.
+            parts.show(MapPartHands.Ground(id: one, rect: rect, drawing: drawing, scale: scale, isOnRight: isLeft(one, new)))
         }
         let side = min(max(28 * scale, 24), 34), isMiddle = new.boxes[one]?.look.isMiddle == true, isLeft = isLeft(one, new)
         let away = side / 2 + 6, area = onScreen(rect)
@@ -627,7 +664,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     private func tapped(on point: CGPoint, isPen: Bool = false) {
         guard scale > 0, let shown, !shown.isFixed else { return }
         let id = shown.plan.box(at: point)
-        if let words = line(at: point, isOnBox: id != nil) {
+        if !shown.isRead, let words = line(at: point, isOnBox: id != nil) {
             map.pen.leave()
             return open(line: words)
         }
@@ -637,13 +674,13 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         }
         // The pencil writes: it brings back the writing of what it touches.
         // Fingers choose and move.
-        let written = isPen && !map.isChoosing && shown.connecting == nil ? map.pen.written(at: point) : nil
+        let written = isPen && !shown.isRead && !map.isChoosing && shown.connecting == nil ? map.pen.written(at: point) : nil
         map.pen.leave()
         if let written, map.pen.reopen(written.part, in: written.box) {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             return
         }
-        becomeFirstResponder()
+        if !shown.isRead { becomeFirstResponder() }
         // On a small map the arrow is too small to touch, so it is only a part
         // of the box there. The same for everything else in a box.
         if let id, let rect = shown.plan.rects[id], let opener = shown.boxes[id]?.openerRect, opener.width * scale > 30, !map.isChoosing,
@@ -666,7 +703,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             map.openDerivation(derivation, on: model)
             return
         }
-        map.tapped(id, isPen: isPen)
+        if !shown.isRead { map.tapped(id, isPen: isPen) }
     }
 
     /// `place` on the screen.
@@ -687,7 +724,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
 
     /// Which box one or two fingers hold. The points are on the screen.
     func hold(at points: [CGPoint], screen: CGSize) -> (id: UUID, hold: Grip.Hold)? {
-        guard scale > 0, let shown, !shown.isFixed, !shown.isTest, shown.naming == nil, shown.connecting == nil else { return nil }
+        guard scale > 0, let shown, !shown.isFixed, !shown.isRead, !shown.isTest, shown.naming == nil, shown.connecting == nil else { return nil }
         func hold(_ id: UUID, isChosen: Bool) -> Grip.Hold? {
             guard let rect = shown.plan.rects[id] else { return nil }
             let corners = sizer(of: id, shown).map { [$0] } ?? []
@@ -712,7 +749,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         let tree = map.map
         if !map.chosen.contains(id) { map.chosen = map.isChoosing ? map.chosen.union([id]) : [id] }
         let ids = Set(tree.tops(of: map.chosen).map(\.id)).subtracting(tree.isTidy ? [tree.middle.id] : [])
-        drag = Drag(ids: ids, all: Set(ids.flatMap { tree.branch(of: $0).map(\.id) }), start: start, now: now)
+        drag = Drag(lead: id, ids: ids, all: Set(ids.flatMap { tree.branch(of: $0).map(\.id) }), start: start, now: now)
         menu.hide()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         for id in drag?.all ?? [] { if let view = boxes[id] { bringSubviewToFront(view) } }
@@ -724,16 +761,39 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     func move(to place: CGPoint) {
         guard var drag, let shown else { return }
         drag.now = place
-        let move = CGAffineTransform(translationX: place.x - drag.start.x, y: place.y - drag.start.y)
+        let drop = MapDrop.at(onPaper(place), on: map.map, shown.plan, dragging: drag.ids)
+        // By hand there is no order, only a place.
+        if map.map.isTidy { drag.drop = drop } else if case .onto? = drop, shown.plan.box(at: onPaper(place)) != nil { drag.drop = drop } else { drag.drop = nil }
+        let old = drag.guides
+        drag.guides = drag.drop == nil ? lineUp(drag, shown) : nil
+        if let new = drag.guides, new.places != old?.places { UISelectionFeedbackGenerator().selectionChanged() }
+        let shift = drag.guides?.shift ?? .zero
+        let move = CGAffineTransform(translationX: place.x - drag.start.x + shift.width * scale, y: place.y - drag.start.y + shift.height * scale)
         for id in drag.all {
             boxes[id]?.transform = move
             boxes[id]?.alpha = 0.8
         }
-        let drop = MapDrop.at(onPaper(place), on: map.map, shown.plan, dragging: drag.ids)
-        // By hand there is no order, only a place.
-        if map.map.isTidy { drag.drop = drop } else if case .onto? = drop, shown.plan.box(at: onPaper(place)) != nil { drag.drop = drop } else { drag.drop = nil }
         self.drag = drag
         showMark(drag.drop, shown)
+        show(guides: drag.guides)
+    }
+
+    /// Only by hand: a tidy map has its own places.
+    private func lineUp(_ drag: Drag, _ shown: MapShown) -> MapGuides? {
+        guard !map.map.isTidy, let rect = shown.plan.rects[drag.lead], scale > 0 else { return nil }
+        let place = rect.offsetBy(dx: (drag.now.x - drag.start.x) / scale, dy: (drag.now.y - drag.start.y) / scale)
+        let new = MapGuides(for: place, among: shown.plan.rects.filter { !drag.all.contains($0.key) }.map(\.value), near: 6 / scale)
+        return new.lines.isEmpty ? nil : new
+    }
+
+    private func show(guides new: MapGuides?) {
+        let path = CGMutablePath()
+        for line in new?.lines ?? [] { path.addLines(between: line.map(onScreen)) }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        guides.path = path
+        guides.strokeColor = tintColor.cgColor
+        CATransaction.commit()
     }
 
     /// Where it would go: a frame around a box, or a line beside one.
@@ -769,13 +829,15 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         guard let drag else { return }
         self.drag = nil
         mark.isHidden = true
+        show(guides: nil)
         let move = CGSize(width: (drag.now.x - drag.start.x) / scale, height: (drag.now.y - drag.start.y) / scale)
         for id in drag.all { boxes[id]?.transform = .identity }
         if let shown { show(shown) }
         guard isDropped else { return }
         // Held without a move: someone wants to do something with it.
         guard hypot(move.width, move.height) * scale > 8 else { return map.offer() }
-        map.drop(drag.ids, drag.drop, by: move)
+        let shift = drag.guides?.shift ?? .zero
+        map.drop(drag.ids, drag.drop, by: CGSize(width: move.width + shift.width, height: move.height + shift.height))
     }
 
     // MARK: Changing the size
@@ -827,7 +889,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
 
     // MARK: Keyboard
 
-    override var canBecomeFirstResponder: Bool { shown?.isTest == false && shown?.isFixed == false }
+    override var canBecomeFirstResponder: Bool { shown?.isTest == false && shown?.isFixed == false && shown?.isRead == false }
 
     // It takes keys as shortcuts. That is no reason for a keyboard, but without
     // this one comes up with every menu.

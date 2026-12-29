@@ -30,7 +30,6 @@ public enum AmgiRoot {
     @MainActor
     private static func bootstrapBody() {
         PageTitles.setUp()
-        WordSpotlightController.shared.installNotificationDelegate()
         // Multi-profile bootstrap: migrate legacy single-collection layout
         // into the default profile, then open the selected profile's
         // collection.

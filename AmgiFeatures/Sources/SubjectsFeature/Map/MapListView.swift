@@ -223,7 +223,7 @@ struct MapListBar: View {
                 .scrollIndicators(.hidden)
                 .clipShape(.capsule)
         }
-        .amgiMaterial(.regular, in: .capsule)
+        .paperBar(in: .capsule)
         .padding(.horizontal, AmgiSpacing.md)
     }
 

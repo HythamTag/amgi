@@ -29,6 +29,13 @@ final class InkCanvasView: PKCanvasView {
         mayShow(action) && super.canPerformAction(action, withSender: sender)
     }
 
+    private let quiet = QuietMenu()
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        quiet.look(at: self)
+        return super.hitTest(point, with: event)
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         onWindowChange?()

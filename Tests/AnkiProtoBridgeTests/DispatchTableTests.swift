@@ -104,7 +104,6 @@ struct DispatchTableTests {
         Method(ServiceID.stats, StatsMethod.cardStats, "card_stats"),
         Method(ServiceID.stats, StatsMethod.graphs, "graphs"),
         // backend_import_export_service (39)
-        Method(ServiceID.importExport, ImportExportMethod.importCollectionPackage, "import_collection_package"),
         Method(ServiceID.importExport, ImportExportMethod.exportCollectionPackage, "export_collection_package"),
         Method(ServiceID.importExport, ImportExportMethod.importAnkiPackage, "import_anki_package"),
         Method(ServiceID.importExport, ImportExportMethod.exportAnkiPackage, "export_anki_package"),

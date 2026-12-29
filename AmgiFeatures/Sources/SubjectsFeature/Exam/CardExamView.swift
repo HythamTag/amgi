@@ -162,7 +162,7 @@ private struct CardExamWriting: View {
         }
         .buttonBorderShape(.capsule)
         .padding(AmgiSpacing.sm)
-        .amgiMaterial(.regular, in: .capsule)
+        .paperBar(in: .capsule)
         .padding(AmgiSpacing.md)
         // Above the pens.
         .padding(.bottom, WritingTools.barHeight)

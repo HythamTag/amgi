@@ -164,6 +164,28 @@ extension MapBox {
 }
 
 extension MapBox {
+    /// The name of a map stays: files and lists show it.
+    var nameIsWritten: Bool { parent != nil && written != nil && !title.isEmpty }
+
+    /// With the handwriting of everything that was made from it, in its place.
+    /// `nil` when nothing was.
+    func asWritten(in folder: WritingFolder) -> MapBox? {
+        var new = self
+        new.parts = parts.map { part in
+            guard part.open == nil, let hand = part.handwriting, !hand.isShown, let ink = part.handwriting(in: folder), !ink.strokes.isEmpty else { return part }
+            return MapPart(id: part.id, .writing(file: hand.file), size: ink.bounds.size)
+        }
+        if nameIsWritten, let file = written, let ink = try? PKDrawing(data: Data(contentsOf: folder.url.appending(path: file))), !ink.strokes.isEmpty {
+            var name = MapPart(.writing(file: file), size: ink.bounds.size)
+            name.isName = true
+            new.parts.insert(name, at: 0)
+            (new.title, new.written) = ("", nil)
+        }
+        guard new != self else { return nil }
+        new.keepsWriting = true
+        return new
+    }
+
     /// The file of a part that is still handwriting.
     func writing(_ part: UUID) -> String? {
         guard case .writing(let file)? = parts.first(where: { $0.id == part })?.content else { return nil }

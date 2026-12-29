@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppCore
 import Theme
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
@@ -248,6 +249,9 @@ final class BesideBar: UIView {
     }
 
     private func choose(_ action: UIAction) {
+        LastSteps.note("chose “\(action.title)”")
+        // Such as larger letters: someone taps it until it looks right.
+        guard !action.attributes.contains(.keepsMenuPresented) else { return action.performWithSender(nil, target: nil) }
         close()
         action.performWithSender(nil, target: nil)
     }

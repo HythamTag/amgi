@@ -94,7 +94,7 @@ struct QuickNoteSheet: View {
     @ViewBuilder private var kinds: some View {
         if model.isEmpty {
             HStack(spacing: AmgiSpacing.xs) {
-                ForEach(NotebookKind.allCases) { kind in
+                ForEach(NotebookKind.offered) { kind in
                     Button {
                         guard kind != .pages, let new = model.open(kind) else { return }
                         onOpen(new)

@@ -53,7 +53,7 @@ package struct AssistantSettingsList: View {
             } footer: {
                 Text(isInSheet
                     ? L("Set up one of them once. After that, the AI Pen works on every page.")
-                    : L("Take the AI Pen and circle anything on a page. Set up more than one: when nothing is left at the first, the next one answers by itself."))
+                    : L("Take the AI Pen and circle anything on a page. Set up more than one: when nothing is left at the first, the next one answers by itself. Your computer and Gemini also read your formulas."))
             }
             .groupedRows()
             if ready.count > 1 {

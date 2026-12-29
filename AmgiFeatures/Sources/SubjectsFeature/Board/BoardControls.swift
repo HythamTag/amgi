@@ -40,7 +40,7 @@ struct BoardZoomBar: View {
                 .frame(width: 44, height: 44)
                 .disabled(zoom >= BoardView.largest / 1.02)
         }
-        .amgiMaterial(.regular, in: .capsule)
+        .paperBar(in: .capsule)
         .padding(AmgiSpacing.md)
     }
 }

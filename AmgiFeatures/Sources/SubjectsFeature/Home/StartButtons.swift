@@ -20,7 +20,7 @@ struct StartButtons: View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
             ShelfTitle(title: L("New"))
             LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: AmgiSpacing.xs, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 5),
+                columns: Array(repeating: GridItem(.flexible(), spacing: AmgiSpacing.xs, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 4),
                 spacing: AmgiSpacing.lg
             ) {
                 Button(action: onNote) { StartTile(title: L("Quick Note"), picture: .note) }
@@ -30,8 +30,6 @@ struct StartButtons: View {
                     .accessibilityLabel(NotebookKind.pages.newTitle)
                 tile(L("Map"), .map, NotebookKind.map.symbol, .notebook(.map))
                     .accessibilityLabel(NotebookKind.map.newTitle)
-                tile(L("Board"), .board, NotebookKind.board.symbol, .notebook(.board))
-                    .accessibilityLabel(NotebookKind.board.newTitle)
             }
             .buttonStyle(.pressScale)
         }

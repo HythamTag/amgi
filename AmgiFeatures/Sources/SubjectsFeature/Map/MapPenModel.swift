@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppCore
 import Foundation
 import Handwriting
 import Observation
@@ -182,6 +183,8 @@ final class MapPenModel {
     private(set) var isAwake = false
     /// The boxes whose writing is being read.
     private(set) var reading: Set<UUID> = []
+    /// The box that someone wrote in or drew last: what comes next is for it.
+    private(set) var last: UUID?
     /// Points on the screen for one on the paper.
     @ObservationIgnored var scale: CGFloat = 1
     /// The pencil only touched the map, at a point of the paper.
@@ -260,6 +263,12 @@ final class MapPenModel {
     var isResting: Bool { model?.tools.isWriting != true && Date.now.timeIntervalSince(lastTouch) > Self.still }
 
     var draws: Bool { defaults.object(forKey: Keys.draws) as? Bool ?? true }
+    /// How much a drawing has to look like a box. Whoever takes care holds the
+    /// pen still for one, as for any clean shape.
+    private var care: BoxCare {
+        let care = defaults.string(forKey: BoxCare.key).flatMap(BoxCare.init(rawValue:)) ?? .normal
+        return care == .careful && defaults.object(forKey: WritingTools.Keys.cleansShapes) as? Bool == false ? .normal : care
+    }
     private var types: Bool { defaults.object(forKey: Keys.types) as? Bool ?? true }
 
     /// The pen comes down, or goes up.
@@ -299,6 +308,7 @@ final class MapPenModel {
         if hinting == nil {
             var pen = MapPen(boxes: map.plan.rects, scale: scale)
             pen.empty = empty(on: map, paper(of: map))
+            pen.care = care == .careful ? nil : care
             hinting = (pen, .now, nil)
         }
         hinting?.last = .now
@@ -352,7 +362,7 @@ final class MapPenModel {
                 paper = Paper(map, adopted)
             } else if line.isOnItem {
                 continue
-            } else if line.stroke.ink.inkType != .marker, draws, take(line, on: paper) {
+            } else if line.stroke.ink.inkType != .marker, draws, take(line, isHeld: wish.isHeld, on: paper) {
                 paper = Paper(map, adopted)
             } else if case .clean(_, _, let isStraight)? = wish, let wish {
                 map.change(ink: { wish.applied(to: $0) }) { _ in }
@@ -403,45 +413,95 @@ final class MapPenModel {
         }
     }
 
-    /// The smallest thing below the line that can be meant: a whole box only
-    /// when the line goes beyond it. Returns whether something is gone now.
+    /// What a scribble takes away.
+    private enum Loss {
+        case boxes(Set<UUID>)
+        case ink
+        /// Something in a box, which looks like this without it.
+        case part(MapBox)
+        /// Something that was put on the map beside its boxes.
+        case things([CGRect])
+        case words(Set<UUID>)
+        case lines(above: Set<UUID>, between: Set<UUID>)
+    }
+
+    /// The smallest thing below the scribble that can be meant: a whole box only
+    /// when it goes over the edge of that.
+    private func loss(by scribble: Scribble, _ ink: [CGRect], on map: MapModel) -> Loss? {
+        let plan = map.plan, pen = MapPen(boxes: plan.rects, scale: scale)
+        let boxes = pen.boxes(below: scribble, ink).subtracting([map.map.middle.id])
+        if !boxes.isEmpty { return .boxes(boxes) }
+        // Fewer strokes only count over an edge.
+        guard scribble.isStrong else { return nil }
+        if !ink.isEmpty { return .ink }
+        let part = plan.rects.lazy.filter { $0.value.intersects(scribble.bounds) }.compactMap { id, rect in
+            map.map[id].flatMap { map.artist.boxes[id]?.left(of: $0, scribble, corner: rect.origin) }
+        }.first
+        if let part { return .part(part) }
+        if let things = model?.below(scribble, on: 0), !things.isEmpty { return .things(things) }
+        let words = pen.words(below: scribble, on: plan, map.map)
+        if !words.isEmpty { return .words(words) }
+        let (above, between) = pen.lines(below: scribble, on: plan)
+        return above.isEmpty && between.isEmpty ? nil : .lines(above: above, between: between)
+    }
+
+    /// What someone sees in red while they cross out.
+    func doomed(by scribble: Scribble, _ ink: [PKStroke]) -> [Doomed] {
+        let ink = ink.map(\.renderBounds)
+        guard scribble.isStrong || !isNext(scribble.bounds, at: .now) else { return [] }
+        guard let map, !map.isFixed, let loss = loss(by: scribble, ink, on: map) else { return [] }
+        let plan = map.plan
+        switch loss {
+        case .boxes(let ids): return ids.compactMap { plan.rects[$0] }.sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }.map { .area($0) }
+        case .ink: return ink.map { .area($0) }
+        case .part(let new):
+            guard let rect = plan.rects[new.id], let old = map.map[new.id], let drawing = map.artist.boxes[new.id] else { return [] }
+            let left = Set(new.parts.map(\.id)), gone = old.parts.filter { !left.contains($0.id) }.compactMap { drawing.place(of: $0.id)?.offsetBy(dx: rect.minX, dy: rect.minY) }
+            // Of words only some can go.
+            return (gone.isEmpty ? [rect.intersection(scribble.bounds)] : gone).map { .area($0) }
+        case .things(let rects): return rects.map { .area($0) }
+        case .words(let ids):
+            let words = map.map.words(on: plan)
+            return ids.compactMap { words[$0] }.sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }.map { .area($0) }
+        case .lines(let above, let between):
+            let branches = plan.branches.filter { above.contains($0.child) }.map(\.points)
+            let curves = between.sorted { $0.uuidString < $1.uuidString }.compactMap { plan.curves[$0] }.map { curve in (0...24).map { curve.point(at: CGFloat($0) / 24) } }
+            return (branches + curves).map { .way($0) }
+        }
+    }
+
+    /// Returns whether something is gone now.
     private func crossOut(_ line: Paper.Line, _ scribble: Scribble, _ gone: [PKStroke], on paper: Paper) -> Bool {
         guard let map else { return false }
-        let all = gone + [line.stroke], left = Self.without(Set(all.map(Mark.init))), pen = MapPen(boxes: map.plan.rects, scale: scale), plan = map.plan
-        let boxes = pen.boxes(below: scribble).subtracting([map.map.middle.id])
-        if !boxes.isEmpty {
-            map.takeOff(boxes, ink: left)
-        } else if !gone.isEmpty {
-            map.turn(all, left: left) { _ in }
-        } else if let new = plan.rects.lazy.compactMap({ id, rect in
-            map.map[id].flatMap { map.artist.boxes[id]?.left(of: $0, scribble, corner: rect.origin) }
-        }).first {
+        // A large letter in the middle of a word is no scribble.
+        if !scribble.isStrong, isNext(line.rect, at: line.mark.time) { return false }
+        let all = gone + [line.stroke], left = Self.without(Set(all.map(Mark.init))), plan = map.plan
+        switch loss(by: scribble, gone.map(\.renderBounds), on: map) {
+        case .boxes(let ids): map.takeOff(ids, ink: left)
+        case .ink: map.turn(all, left: left) { _ in }
+        case .part(let new):
             map.turn(all, left: left) { $0.change(new.id) { $0 = new } }
-        } else if let model, model.crossOut(line.stroke, scribble, [], on: model.key(of: 0)) {
-            // Something that was put on the map beside its boxes.
-        } else {
-            let words = pen.words(below: scribble, on: plan, map.map)
-            guard words.isEmpty else {
-                map.turn(all, left: left) { for id in words { $0.name(line: id, nil) } }
-                recent = []
-                tick.impactOccurred()
-                return true
-            }
-            let (above, between) = pen.lines(below: scribble, on: plan)
-            guard !above.isEmpty || !between.isEmpty else { return false }
+            map.fit([new.id])
+        case .things:
+            guard let model, model.crossOut(line.stroke, scribble, [], on: model.key(of: 0)) else { return false }
+        case .words(let ids): map.turn(all, left: left) { for id in ids { $0.name(line: id, nil) } }
+        case .lines(let above, let between):
             map.turn(all, left: left) {
                 if !above.isEmpty, $0.isTidy { $0.keepPlaces(plan) }
                 for id in above { $0.cut(above: id) }
                 $0.lines.removeAll { between.contains($0.id) }
             }
+        case nil: return false
         }
+        LastSteps.note("crossed something out")
         recent = []
         tick.impactOccurred()
         return true
     }
 
-    /// Returns whether the line was more than writing.
-    private func take(_ line: Paper.Line, on paper: Paper) -> Bool {
+    /// - Parameter isHeld: the pen stood still at its end.
+    /// - Returns: whether the line was more than writing.
+    private func take(_ line: Paper.Line, isHeld: Bool, on paper: Paper) -> Bool {
         guard let map else { return false }
         let stroke = line.stroke, mark = line.mark, time = mark.time
         let points = InkStroke.strokes(of: stroke).flatMap(\.points)
@@ -459,6 +519,7 @@ final class MapPenModel {
             return true
         }
         pen.empty = empty(on: map, paper)
+        pen.care = care == .careful ? (isHeld ? .easy : nil) : care
         switch pen.meaning(of: recent.map(\.points)) {
         case .writing: return false
         case .box(let rect, let lines):
@@ -469,6 +530,7 @@ final class MapPenModel {
                 if let old { if old != $0.middle.id { $0.put(old, in: rect) } } else { new = $0.draw(rect) }
             }
             go(to: old ?? new)
+            LastSteps.note("drew a box")
         case .choice(let ids, let lines):
             let marks = Set(recent.suffix(lines).map(\.mark))
             map.turn(map.ink.filter { marks.contains(Mark($0)) }, isStep: false, left: Self.without(marks)) { _ in }
@@ -521,14 +583,14 @@ final class MapPenModel {
     // MARK: Which box
 
     private func settle(_ written: [Paper.Line], on paper: Paper) {
-        guard let map, types, !written.isEmpty else { return }
+        guard let map, !written.isEmpty else { return }
         // Some became the side of a box after all.
         let there = Set(paper.lines.map(\.mark))
         for line in written where there.contains(line.mark) {
             let rect = line.rect
             // A box can have become larger by the line before.
             var owner = Boxes(map).owner(of: rect)
-            if isAtLine ? isNext(rect, at: line.mark.time, isInBox: owner != nil) : owner == nil && isForLine(rect, at: line.mark.time, on: map) {
+            if types, isAtLine ? isNext(rect, at: line.mark.time, isInBox: owner != nil) : owner == nil && isForLine(rect, at: line.mark.time, on: map) {
                 isAtLine = true
                 owner = nil
                 adopted[line.mark] = .some(nil)
@@ -540,6 +602,10 @@ final class MapPenModel {
                 }
             }
             go(to: owner)
+            // Beside all boxes nothing is meant for the one before.
+            if owner == nil, !isAtLine, last != nil { last = nil }
+            // Written as handwriting, and it stays so when that changes later.
+            if !types { turned.insert(line.mark) }
             lastWritten = (rect, line.mark.time)
             if let owner { makeRoom(for: rect, in: owner, on: map) }
         }
@@ -571,7 +637,13 @@ final class MapPenModel {
 
     /// The writing in the box before is finished. It still waits until the pen
     /// rests: a map that changes in the middle of a word is in the way.
-    private func go(to id: UUID?) { active = id }
+    private func go(to id: UUID?) {
+        active = id
+        if let id, last != id { last = id }
+    }
+
+    /// Someone tapped the empty paper.
+    func forgetLast() { if last != nil { last = nil } }
 
     private func isNear(_ rect: CGRect, _ id: UUID, on map: MapModel) -> Bool {
         guard let box = map.plan.rects[id] else { return false }
@@ -593,13 +665,14 @@ final class MapPenModel {
     // MARK: When
 
     private func rest() {
-        guard types || !open.isEmpty || map?.isCrowded == true else { return }
+        guard types || !open.isEmpty || map?.isCrowded == true || !drawn.isEmpty else { return }
         pause?.cancel()
         pause = Task { [weak self] in
             guard let tools = self?.model?.tools, await tools.rests() else { return }
             self?.model?.questions.penRests()
             self?.turnAll(but: self?.active)
-            guard self?.active != nil || self?.hasLoose == true || self?.open.isEmpty == false || self?.map?.isCrowded == true else { return }
+            guard self?.active != nil || self?.hasLoose == true || self?.open.isEmpty == false || self?.map?.isCrowded == true || self?.drawn.isEmpty == false
+            else { return }
             // Someone may only think, and the box would move under the pen.
             guard await tools.rests(share: Self.think) else { return }
             self?.turnOpen()
@@ -607,8 +680,8 @@ final class MapPenModel {
             self?.turnLoose()
             // Mostly the reading did it already.
             await self?.queue?.value
-            guard !Task.isCancelled, self?.map?.isCrowded == true, await tools.rests() else { return }
-            self?.map?.makeWay()
+            guard !Task.isCancelled, self?.map?.isCrowded == true || self?.drawn.isEmpty == false, await tools.rests() else { return }
+            self?.fit()
         }
     }
 
@@ -616,18 +689,27 @@ final class MapPenModel {
     func finish() {
         active = nil
         turnOpen(all: true)
-        guard types else {
-            map?.makeWay()
-            return
-        }
+        fit()
+        guard types else { return }
         turnAll()
         turnLoose()
+    }
+
+    /// The boxes that became larger under the pen are as high as what is in
+    /// them, and the others make way.
+    private func fit() {
+        guard let map else { return }
+        let heights = drawn.mapValues(\.height)
+        drawn = drawn.filter { id, _ in map.map[id] != nil && hasWriting(in: id) }
+        map.fit(Set(heights.keys), drawn: heights, keepsInk: !types)
+        map.makeWay()
     }
 
     /// What was left as it was written when the map was closed.
     func opened() {
         guard let map, !map.isFixed else { return }
         findOpen(on: map)
+        map.fit(Set(map.map.boxes.map(\.id)))
         guard types else { return }
         let paper = Paper(map, adopted)
         guard map.map.boxes.contains(where: { !written(in: $0.id, on: map, paper).isEmpty }) else { return }
@@ -648,6 +730,67 @@ final class MapPenModel {
     }
 
     func hasWriting(in id: UUID) -> Bool { map.map { !Paper($0, adopted).ink(in: id).isEmpty } ?? false }
+
+    /// Whether something in them is not type yet.
+    func canBeType(_ ids: Set<UUID>) -> Bool {
+        guard let map else { return false }
+        let paper = Paper(map, adopted)
+        return ids.contains { id in
+            !paper.ink(in: id).isEmpty || map.map[id]?.parts.contains { $0.open == nil && $0.handwriting?.isShown == true } == true
+        }
+    }
+
+    /// Whether something in them was made from handwriting.
+    func canBeWriting(_ ids: Set<UUID>) -> Bool {
+        ids.contains { id in
+            guard let box = map?.map[id] else { return false }
+            return box.nameIsWritten || box.parts.contains { $0.open == nil && $0.handwriting?.isShown == false }
+        }
+    }
+
+    /// Everything in these boxes becomes type, also what someone wanted to keep
+    /// as it was written.
+    func turnIntoType(_ ids: Set<UUID>) {
+        guard let map else { return }
+        isAwake = true
+        let paper = Paper(map, adopted)
+        for id in map.map.rows(all: true).map(\.box.id) where ids.contains(id) {
+            queue = Task(priority: .utility) { [weak self, before = queue] in
+                await before?.value
+                await self?.readParts(in: id)
+            }
+            if !paper.ink(in: id).isEmpty { turnIntoType(id) }
+        }
+    }
+
+    /// All of it as someone wrote it. It stays like this until they ask for
+    /// type again.
+    func bringBackWriting(_ ids: Set<UUID>) {
+        guard let map, let folder = model?.folder else { return }
+        for one in open where ids.contains(one.box) && Shape.all(ink(of: one, on: map)) == one.shapes { close(one, on: map) }
+        let new = ids.compactMap { map.map[$0]?.asWritten(in: folder) }
+        guard !new.isEmpty else { return }
+        map.change { map in for box in new { map.change(box.id) { $0 = box } } }
+        map.fit(ids)
+    }
+
+    /// Writing that lies on a box as a part of it, so that something else can
+    /// come below it.
+    func takeIn(_ id: UUID) -> (part: MapPart, left: ([PKStroke]) -> [PKStroke])? {
+        guard let map, let folder = model?.folder else { return nil }
+        let taken = Set(open.filter { $0.box == id }.flatMap { ink(of: $0, on: map) }.map(Mark.init))
+        let strokes = Paper(map, adopted).ink(in: id).filter { !taken.contains($0.mark) }.map(\.stroke), marks = Set(strokes.map(Mark.init))
+        guard !strokes.isEmpty, let part = try? MapPart(folding: PKDrawing(strokes: strokes), in: folder) else { return nil }
+        turned.formUnion(marks)
+        // Later, when the box has it.
+        if types, map.map[id]?.keepsWriting != true {
+            queue = Task(priority: .utility) { [weak self, before = queue] in
+                await before?.value
+                await self?.readParts(in: id)
+            }
+        }
+        return (part, Self.without(marks))
+    }
 
     /// Also a box whose writing someone wanted to keep.
     func turnIntoType(_ id: UUID) {
@@ -687,6 +830,7 @@ final class MapPenModel {
         let all = paper.ink(in: id).filter { !taken.contains($0.mark) }
         guard !all.isEmpty, let box = map.map[id] else { return [] }
         if asked.contains(id) { return all.map(\.stroke) }
+        guard box.keepsWriting != true else { return [] }
         let new = all.filter { $0.mark.time > start && !turned.contains($0.mark) }
         // With something new in it the box is read again as a whole.
         let isDrawn = box.room != nil || box.isTopic
@@ -1105,6 +1249,7 @@ final class MapPenModel {
     /// read the next time.
     func putAway() {
         guard let map else { return }
+        if !map.isFixed { noteWhatCameBack(Paper(map, adopted)) }
         for one in open where !one.isBack && Shape.all(ink(of: one, on: map)) == one.shapes { close(one, on: map) }
     }
 
@@ -1130,32 +1275,22 @@ final class MapPenModel {
         }
         reading.insert(one.box)
         defer { reading.remove(one.box) }
-        let folder = model.folder, reader = WritingReader(), isWord = KnownWords.check()
-        let found = await Self.lines(in: strokes, reader), lines = WrittenText.lines(of: found.lines, isWord: isWord)
-        var made: [MapWritten] = []
-        for line in lines {
-            made.append(await MapWritten(line, strokes: line.lines.flatMap { found.strokes[$0] }, pictures: pictures, folder: folder))
-            if line.isUnsure { made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? [] }
-        }
+        let folder = model.folder, box = map.map[one.box]
+        // Handwriting that someone wants to keep only has other lines now.
+        let keeps = box?.writing(one.part) != nil && (!types || box?.keepsWriting == true)
+        let found = keeps ? Found() : await understand(strokes, folder)
         await model.tools.rests()
         guard let now = self.map, self.model != nil, open.contains(where: { $0.part == one.part }) else { return }
         // Someone wrote on. Then this comes again when the pen rests.
         guard Shape.all(ink(of: one, on: now)) == shapes else { return rest() }
         // "V(s) =" is not done. It waits until the pen goes elsewhere.
-        if !isEnd, found.lines.contains(where: \.isUnfinished) { return }
-        var new = MapBox(title: "")
-        do {
-            if made.isEmpty { new.parts = [try MapPart(PKDrawing(strokes: strokes), in: folder)] } else {
-                try new.add(made, isBeside: false, goesOn: false, isWord: isWord, in: folder)
-            }
-        } catch {
-            // The disk is full, for example. The writing stays then.
-            return
-        }
-        // It is the same part as before, unless it is still a question.
-        if var first = new.parts.first, new.writing(first.id) == nil {
-            first = MapPart(id: one.part, first.content, size: first.size, written: first.written)
-            new.parts[0] = first
+        if !isEnd, found.isUnfinished { return }
+        // The disk can be full, for example. The writing stays then.
+        guard var parts = try? found.parts(as: one.part, in: folder) else { return }
+        if parts.isEmpty {
+            guard var same = try? MapPart(PKDrawing(strokes: strokes), id: keeps ? one.part : UUID(), in: folder) else { return }
+            same.isName = keeps ? box?.parts.first { $0.id == one.part }?.isName : nil
+            parts = [same]
         }
         open.removeAll { $0.part == one.part }
         closed[one.part] = (marks, shapes)
@@ -1163,12 +1298,78 @@ final class MapPenModel {
         let room = drawn.removeValue(forKey: one.box)
         now.turn(strokes, left: Self.without(marks)) { $0.change(one.box) { box in
             guard let place = box.parts.firstIndex(where: { $0.id == one.part }) else { return }
-            box.parts.replaceSubrange(place...place, with: new.parts)
+            box.parts.replaceSubrange(place...place, with: parts)
             if let room { box.room = room == .zero ? nil : room }
         } }
-        for (written, line) in zip(made, lines) where !written.guesses.isEmpty {
-            ask(about: written, line.lines.map { found.lines[$0] }, in: one.box, of: now)
+        now.fit([one.box])
+        for row in found.rows where !row.made.guesses.isEmpty { ask(about: row.made, row.lines, in: one.box, of: now) }
+    }
+
+    // MARK: What handwriting says
+
+    /// The rows of some handwriting, read.
+    private struct Found {
+        var rows: [(made: MapWritten, lines: [ReadLine])] = []
+        var isUnfinished: Bool { rows.contains { $0.lines.contains(where: \.isUnfinished) } }
+
+        /// The first one is the same part as before, unless it is still a
+        /// question.
+        @MainActor
+        func parts(as id: UUID, in folder: WritingFolder) throws -> [MapPart] {
+            guard !rows.isEmpty else { return [] }
+            var box = MapBox(title: "")
+            try box.add(rows.map(\.made), isBeside: false, goesOn: false, isWord: KnownWords.check(), in: folder)
+            if let first = box.parts.first, box.writing(first.id) == nil {
+                box.parts[0] = MapPart(id: id, first.content, size: first.size, written: first.written)
+            }
+            return box.parts
         }
+    }
+
+    private func understand(_ strokes: [PKStroke], _ folder: WritingFolder) async -> Found {
+        let reader = WritingReader(), read = await Self.lines(in: strokes, reader)
+        var found = Found()
+        for line in WrittenText.lines(of: read.lines, isWord: KnownWords.check()) {
+            var made = await MapWritten(line, strokes: line.lines.flatMap { read.strokes[$0] }, pictures: pictures, folder: folder)
+            let row = line.lines.map { read.lines[$0] }
+            if line.isUnsure { made.guesses = Self.asked(in: row)?.guesses(among: reader.formulas) ?? [] }
+            found.rows.append((made, row))
+        }
+        return found
+    }
+
+    /// Handwriting that is a part of the box already. That is one step back for
+    /// all of it.
+    private func readParts(in id: UUID) async {
+        guard let model, let old = map?.map[id] else { return }
+        let folder = model.folder, all = old.parts.filter { $0.open == nil && $0.handwriting?.isShown == true }
+        guard !all.isEmpty else { return }
+        reading.insert(id)
+        defer { reading.remove(id) }
+        var new: [UUID: [MapPart]] = [:], name: (words: String, part: UUID, file: String?)?, asks: [(MapWritten, [ReadLine])] = []
+        for part in all {
+            guard let ink = part.handwriting(in: folder), !ink.strokes.isEmpty else { continue }
+            if part.isName == true, let words = await Self.name(in: ink.strokes, WritingReader()) {
+                name = (words, part.id, part.handwriting?.file)
+                continue
+            }
+            let found = await understand(ink.strokes, folder)
+            guard let parts = try? found.parts(as: part.id, in: folder), parts.contains(where: { $0.handwriting?.isShown != true }) else { continue }
+            new[part.id] = parts
+            asks += found.rows.filter { !$0.made.guesses.isEmpty }.map { ($0.made, $0.lines) }
+        }
+        await penIsUp()
+        guard let map, map.map[id] != nil, name != nil || !new.isEmpty else { return }
+        map.change { $0.change(id) { box in
+            if let name, box.title.isEmpty, box.parts.contains(where: { $0.id == name.part }) {
+                (box.title, box.written) = (name.words, name.file)
+                box.parts.removeAll { $0.id == name.part }
+            }
+            box.parts = box.parts.flatMap { new[$0.id] ?? [$0] }
+            box.keepsWriting = nil
+        } }
+        map.fit([id])
+        for (made, row) in asks { ask(about: made, row, in: id, of: map) }
     }
 
     // MARK: The eraser
@@ -1291,9 +1492,11 @@ final class MapPenModel {
         guard !used.isEmpty else { return }
         if let room = drawn.removeValue(forKey: id) { box.room = room == .zero ? nil : room }
         box.staysWritten = nil
+        box.keepsWriting = nil
         let marks = Set(used.map(Mark.init))
         turned.formUnion(marks)
         map.turn(used, left: Self.without(marks)) { $0.change(id) { $0 = box } }
+        map.fit([id], drawn: drawn.mapValues(\.height))
         tails[id] = box.parts.last.flatMap { part in made.last.map { Tail(part: part.id, isFull: $0.isFull(in: job.room)) } }
     }
 
@@ -1336,4 +1539,8 @@ private extension CGRect {
         let left = Swift.min(minX, other.minX), top = Swift.min(minY, other.minY)
         return CGRect(x: left, y: top, width: Swift.max(maxX, other.maxX) - left, height: Swift.max(maxY, other.maxY) - top)
     }
+}
+
+private extension PenWish? {
+    var isHeld: Bool { if case .clean? = self { true } else { false } }
 }
