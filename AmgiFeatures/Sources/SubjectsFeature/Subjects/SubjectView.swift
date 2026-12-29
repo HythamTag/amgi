@@ -72,6 +72,8 @@ package struct SubjectView: View {
     /// What was marked in its documents.
     @State private var marks: [(file: SubjectFile, marks: [Mark])] = []
     @State private var showsMarks = false
+    /// What there is to watch, by document.
+    @State private var videos: [SubjectFile.ID: [LectureVideo]] = [:]
     @State private var numbers = PlanNumbers()
     @State private var error: String?
 
@@ -502,11 +504,18 @@ package struct SubjectView: View {
 
     private func detail(of file: SubjectFile, _ index: WritingIndex) -> String? {
         switch file.kind {
-        case .pages: index.notebook.map { L("\($0.pages.count) pages") }
+        case .pages: list([index.notebook.map { L("\($0.pages.count) pages") }, videoCount(of: file)])
         case .board: L("Board")
         case .map: mapDetail(index.map)
-        case nil: index.derivations.isEmpty ? nil : L("\(index.derivations.count) derivations")
+        case nil: list([videoCount(of: file), index.derivations.isEmpty ? nil : L("\(index.derivations.count) derivations")])
         }
+    }
+
+    private func videoCount(of file: SubjectFile) -> String? { videos[file.id].map { L("\($0.count) videos") } }
+
+    private func list(_ parts: [String?]) -> String? {
+        let parts = parts.compactMap(\.self)
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -542,6 +551,7 @@ package struct SubjectView: View {
 
     @ViewBuilder
     private func items(of file: SubjectFile) -> some View {
+        if file.kind != .board, file.kind != .map, file.folder != SubjectFiles.oldVersionsFolder { videoItems(of: file) }
         if !file.isNotebook {
             Button(L("Solve on Clean Pages…"), systemImage: "doc.badge.plus") { solved = file }
                 .accessibilityIdentifier("subjects.solve")
@@ -571,6 +581,25 @@ package struct SubjectView: View {
         Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: subject) }
     }
 
+    /// One tap to each part of the lecture.
+    @ViewBuilder
+    private func videoItems(of file: SubjectFile) -> some View {
+        if let own = videos[file.id] {
+            Menu(L("Watch the Lecture"), systemImage: "play.rectangle") {
+                ForEach(own) { video in
+                    Button(video.title, systemImage: video.isLink ? "link" : "play.rectangle") { show(file, video: VideoStart(name: video.name)) }
+                }
+                Divider()
+                Button(L("Add a Video…"), systemImage: "plus") { show(file, video: VideoStart(isAdding: true)) }
+                    .accessibilityIdentifier("subjects.addVideo")
+            }
+            .accessibilityIdentifier("subjects.watch")
+        } else {
+            Button(L("Add a Video…"), systemImage: "play.rectangle") { show(file, video: VideoStart(isAdding: true)) }
+                .accessibilityIdentifier("subjects.addVideo")
+        }
+    }
+
     // MARK: Actions
 
     /// Home and the menu can ask for something new in this folder.
@@ -590,8 +619,9 @@ package struct SubjectView: View {
     private func load() {
         store.load()
         contents = files.contents(of: subject)
-        let documents = contents.documents
+        let documents = contents.documents, all = documents + contents.notebooks
         Task { marks = await files.allMarks(in: documents, of: subject) }
+        Task { videos = await files.videos(of: all, in: subject) }
     }
 
     /// Runs a change on disk, then shows what is there now.
@@ -604,8 +634,12 @@ package struct SubjectView: View {
         load()
     }
 
-    private func show(_ file: SubjectFile) {
-        perform { opened = try store.open(file, of: subject) }
+    private func show(_ file: SubjectFile, video: VideoStart? = nil) {
+        perform {
+            let model = try store.open(file, of: subject)
+            model.startsVideo = video
+            opened = model
+        }
     }
 
     private func test(_ test: SelfTest) {

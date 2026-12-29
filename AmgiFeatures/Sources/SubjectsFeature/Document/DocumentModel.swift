@@ -108,8 +108,6 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored var openSource: ((PageItem.Source, _ open: [DocumentModel], WritingTools?) throws -> DocumentModel)?
     /// The folder of its subject. The videos of its lecture can be there.
     @ObservationIgnored var subjectFolder: URL?
-    /// Someone watched its lecture here before.
-    @ObservationIgnored lazy var hasVideo = folder.loadVideo().last != nil
     /// Beside this one, with the same pens.
     private(set) var second: DocumentModel?
     /// The second one was touched last.

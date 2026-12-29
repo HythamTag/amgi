@@ -8,7 +8,7 @@ import Theme
 
 /// Something worth knowing, as a short moving picture with three steps.
 enum HowTo: String, CaseIterable, Identifiable, Hashable {
-    case ask, loop, hands, beside, cover, map, pen, type, times, exam, search
+    case ask, loop, hands, beside, watch, cover, map, pen, type, times, exam, search
 
     var id: Self { self }
 
@@ -18,6 +18,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .loop: L("Make a Card From a Piece")
         case .hands: L("Move What You Wrote")
         case .beside: L("Space for Your Notes")
+        case .watch: L("Watch the Lecture")
         case .cover: L("Test Yourself on the Slide")
         case .map: L("Draw a Map")
         case .pen: L("Scribble and Hold")
@@ -34,6 +35,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .loop: L("in five seconds")
         case .hands: L("with one finger")
         case .beside: L("beside a slide or below it")
+        case .watch: L("beside your slides")
         case .cover: L("cover, guess, look")
         case .map: L("with the pencil alone")
         case .pen: L("delete, and draw clean shapes")
@@ -50,6 +52,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .loop: "lasso"
         case .hands: "hand.draw"
         case .beside: "square.and.pencil"
+        case .watch: "play.rectangle"
         case .cover: "eye.slash"
         case .map: NotebookKind.map.symbol
         case .pen: "scribble"
@@ -83,6 +86,12 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("Pull the small handle at its edge with a finger, as wide or as long as you like. Your writing is never cut off."),
             L("For a long derivation, draw around the formula with the lasso and choose Write Beside It behind More. A small line on the slide opens it again."),
             L("A whole file fits there too: choose Open a Second File behind the three dots."),
+        ]
+        case .watch: [
+            L("In a lecture, tap the video button at the top. The first time, choose the folder with your videos or paste a link. They stay where they are."),
+            L("A lecture can have several videos. Tap the name above the video: there you change to another one, add, rename and sort them."),
+            L("Drag the window anywhere, and pull its round corner. The slides turn with the video."),
+            L("Tap the flag to mark a moment, or make a card of what is said."),
         ]
         case .cover: [
             L("Take the lasso, draw around a piece and tap Cover."),

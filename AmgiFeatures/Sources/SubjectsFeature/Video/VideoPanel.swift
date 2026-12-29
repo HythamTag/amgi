@@ -57,9 +57,7 @@ struct VideoPanel: View {
         VStack(spacing: 0) {
             header
             if model.video != nil {
-                VideoPlayerView(player: model.player, isWriting: isWriting, onHand: window?.onHand)
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .accessibilityIdentifier("video.player")
+                screen.aspectRatio(16 / 9, contentMode: .fit)
                 if window == nil || wantsList { content.dynamicTypeSize(shownSize) }
             } else if model.isLooking {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -76,23 +74,33 @@ struct VideoPanel: View {
             }
         }
         .sheet(isPresented: $choosesVideo) {
-            VideoChoice(videos: model.found.others) { video in Task { await model.choose(video) } }
+            VideoChoice(videos: model.found.others) { videos in Task { await model.choose(videos) } }
         }
         .subjectError($model.error)
     }
 
     private func isWriting() -> Bool { model.document.tools.isWriting }
 
+    /// What plays, or why it doesn't.
+    @ViewBuilder
+    private var screen: some View {
+        if let problem = model.problem {
+            VideoProblem(problem: problem, address: model.video?.url) { Task { await model.tryAgain() } }
+        } else if let web = model.web {
+            WebVideoView(video: web)
+                .id(ObjectIdentifier(web))
+                .accessibilityIdentifier("video.page")
+        } else {
+            VideoPlayerView(player: model.player, isWriting: isWriting, onHand: window?.onHand)
+                .accessibilityIdentifier("video.player")
+        }
+    }
+
     // MARK: Header
 
     private var header: some View {
         HStack(spacing: 0) {
-            Text(model.video?.title ?? L("Lecture Video"))
-                .amgiFont(.bodyEmphasis)
-                .foregroundStyle(palette.textPrimary)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-                .allowsHitTesting(false)
+            title
             Spacer(minLength: AmgiSpacing.xs)
             if model.video != nil {
                 if window?.isNarrow != true { ForEach(Action.allCases, id: \.self) { button($0) } }
@@ -121,6 +129,56 @@ struct VideoPanel: View {
         }
     }
 
+    /// Its name leads to all videos of the lecture. After one of them has
+    /// ended, the next one is here.
+    @ViewBuilder
+    private var title: some View {
+        if let video = model.video {
+            let next = model.hasEnded ? model.next : nil, count = model.found.videos.count
+            Button {
+                if let next { Task { await model.open(next) } } else { model.showsList = true }
+            } label: {
+                HStack(spacing: AmgiSpacing.xs) {
+                    if next != nil { Image(systemName: "play.fill") }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(next.map { L("Next: \($0.title)") } ?? video.title)
+                            .amgiFont(.bodyEmphasis)
+                            .foregroundStyle(next == nil ? palette.textPrimary : palette.accent)
+                        if count > 1, next == nil, let place = model.place {
+                            Text("\(place + 1) of \(count)", bundle: .module)
+                                .amgiFont(.micro, .monospacedDigits)
+                                .foregroundStyle(palette.textSecondary)
+                        }
+                    }
+                    .lineLimit(1)
+                    if next == nil { Image(systemName: "chevron.down").amgiFont(.captionBold) }
+                }
+                .frame(height: VideoPlace.header)
+                .contentShape(.rect)
+            }
+            // The window can be held here too.
+            .highPriorityGesture(drag, including: window == nil ? .subviews : .all)
+            .accessibilityHint(next == nil ? L("Shows all videos of this lecture") : "")
+            .accessibilityIdentifier("video.title")
+            .popover(isPresented: $model.showsList, arrowEdge: .top) {
+                VideoList(model: model, onFiles: { addsVideos = true }, onFolders: { choosesVideo = true }, onClose: { model.showsList = false })
+            }
+        } else {
+            Text("Lecture Video", bundle: .module)
+                .amgiFont(.bodyEmphasis)
+                .foregroundStyle(palette.textPrimary)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { window?.onHand(.move($0.translation, isDone: false)) }
+            .onEnded { window?.onHand(.move($0.translation, isDone: true)) }
+    }
+
     /// What people do again and again while they watch.
     private enum Action: CaseIterable {
         case card, mark
@@ -139,7 +197,7 @@ struct VideoPanel: View {
     private func perform(_ action: Action) {
         switch action {
         case .card:
-            model.player.pause()
+            model.pause()
             onCard(model.moment(at: model.time))
         case .mark:
             model.mark(model.time)
@@ -178,23 +236,14 @@ struct VideoPanel: View {
                     }
                 }
             }
-            if model.video != nil, !model.document.isNotebook {
+            if let video = model.video, !model.document.isNotebook {
                 Section(L("Pages")) {
-                    Button(L("Page \(model.document.currentSlide + 1) Starts Now"), systemImage: "arrow.right.to.line") { model.setPageHere() }
-                    Button(L("Find the Pages Again"), systemImage: "arrow.clockwise") { model.findSlides() }
-                        .disabled(model.progress != nil)
-                }
-            }
-            Section(L("Videos")) {
-                ForEach(model.found.videos) { video in
-                    Button { Task { await model.open(video) } } label: {
-                        Label(video.title, systemImage: video == model.video ? "checkmark" : "play.rectangle")
+                    if !showsStartsNow { startsNow }
+                    if !video.isLink {
+                        Button(L("Find the Pages Again"), systemImage: "arrow.clockwise") { model.findSlides() }
+                            .disabled(model.progress != nil)
                     }
                 }
-                if !model.found.others.isEmpty {
-                    Button(L("Another Video…"), systemImage: "list.and.film") { choosesVideo = true }
-                }
-                Button(L("Choose a Folder or Video…"), systemImage: "folder") { addsVideos = true }
             }
         } label: {
             Label(L("More"), systemImage: "ellipsis").headerSpot()
@@ -213,6 +262,15 @@ struct VideoPanel: View {
 
     // MARK: Pages
 
+    private var startsNow: some View {
+        Button(L("Page \(model.document.currentSlide + 1) Starts Now"), systemImage: "arrow.right.to.line") { model.setPageHere() }
+            .accessibilityIdentifier("video.startsNow")
+    }
+
+    /// Nobody can look through a link for the pages. There the button is
+    /// always in sight.
+    private var showsStartsNow: Bool { model.video?.isLink == true && (window == nil || wantsList) }
+
     /// Either the way to the page of the video, or the video of this page.
     @ViewBuilder
     private var pageRow: some View {
@@ -223,7 +281,7 @@ struct VideoPanel: View {
                 }
                 .foregroundStyle(palette.textSecondary)
             } else if !model.slides.contains(where: { $0.page != nil }) {
-                Text("Your pages are not in this video", bundle: .module)
+                Text(showsStartsNow ? L("Tap this at every new page, and your slides follow the video.") : L("Your pages are not in this video"))
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -237,6 +295,7 @@ struct VideoPanel: View {
                 Spacer(minLength: 0)
                 placeButton
             }
+            if showsStartsNow, model.progress == nil { startsNow.buttonStyle(.bordered).buttonBorderShape(.capsule).labelStyle(.titleOnly) }
         }
         .amgiFont(.captionBold)
         .padding(.horizontal, AmgiSpacing.lg)
@@ -376,7 +435,7 @@ struct VideoPanel: View {
             if let missing = model.missing {
                 Text("“\(missing)” was moved or renamed. Your slides, writing and cards are safe in the app.", bundle: .module)
             } else {
-                Text("Choose the folder with your lecture videos once. They stay where they are, and every lecture finds its own.", bundle: .module)
+                Text("Choose the folder with your lecture videos once: every lecture finds its own, and they stay where they are. Or paste a link.", bundle: .module)
             }
         } actions: {
             Button(L("Choose a Folder or Video…")) { addsVideos = true }
@@ -385,6 +444,11 @@ struct VideoPanel: View {
             if !model.found.others.isEmpty {
                 Button(L("Look at the \(model.found.others.count) Videos That Are There")) { choosesVideo = true }
             }
+            LinkField(model: model)
+                .padding(.horizontal, AmgiSpacing.md)
+                .padding(.vertical, AmgiSpacing.xs)
+                .background(palette.surfaceElevated, in: .rect(cornerRadius: AmgiRadius.control))
+                .frame(maxWidth: 360)
         }
         .frame(maxHeight: .infinity)
     }
@@ -489,37 +553,34 @@ private struct VideoWords: View {
     }
 }
 
-/// All videos that are there, when the names did not tell.
-private struct VideoChoice: View {
-    let videos: [LectureVideo]
-    let onChoose: (LectureVideo) -> Void
+/// In the place of the video. Someone can always watch it on its own page.
+private struct VideoProblem: View {
+    let problem: WebVideo.Problem
+    let address: URL?
+    let onTryAgain: () -> Void
 
-    @State private var search = ""
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @Environment(\.palette) private var palette
 
     var body: some View {
-        NavigationStack {
-            List(videos.filter { search.isEmpty || $0.name.localizedStandardContains(search) }) { video in
-                Button {
-                    dismiss()
-                    onChoose(video)
-                } label: {
-                    VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                        Text(verbatim: video.name).foregroundStyle(palette.textPrimary)
-                        Text(verbatim: video.url.deletingLastPathComponent().lastPathComponent)
-                            .amgiFont(.caption)
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                }
-                .groupedRows()
+        VStack(spacing: AmgiSpacing.md) {
+            Text(problem.text)
+                .amgiFont(.body)
+                .foregroundStyle(palette.textPrimary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: AmgiSpacing.sm) {
+                Button(L("Try Again"), action: onTryAgain)
+                if let address { Button(L("Open in the Browser")) { openURL(address) } }
             }
-            .groupedPage()
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))
-            .navigationTitle(L("Which Video Is It?"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } } }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .amgiFont(.captionBold)
         }
+        .padding(AmgiSpacing.md)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(palette.surfaceElevated)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("video.problem")
     }
 }
 

@@ -62,6 +62,21 @@ struct ExamTests {
         #expect(sheets.solution(for: lecture) == nil)
     }
 
+    /// The same names in every folder: only the folder says what it is.
+    @Test func aSolutionIsFoundByItsFolder() {
+        let name = "05 - Policy Gradient", lecture = file(name, in: "Lectures")
+        let question = file(name, in: "Questions"), worksheet = file(name, in: "Worksheets"), solution = file(name, in: "Solutions")
+        let sheets = ExamSheets([lecture, question, solution, worksheet, file("06 - Actor Critic", in: "Solutions")])
+        #expect(sheets.sheets.map(\.folder) == ["Questions", "Worksheets"])
+        #expect(sheets.solution(for: question)?.id == solution.id)
+        #expect(sheets.solution(for: worksheet)?.id == solution.id)
+        #expect(sheets.showsAnswers(solution))
+        #expect([lecture, question, worksheet, solution].map(sheets.isPractice) == [false, true, true, true])
+        let mixed = ExamSheets([file("SS 2017", in: "Exams with Solutions"), file("Sheet 3", in: "Exercises/Solutions"), file("Sheet 3", in: "Exercises")])
+        #expect(mixed.sheets.map(\.folder) == ["Exams with Solutions", "Exercises"])
+        #expect(mixed.solution(for: file("Sheet 3", in: "Exercises"))?.folder == "Exercises/Solutions")
+    }
+
     // MARK: Time
 
     @Test func theClockStandsStillInABreak() {

@@ -65,6 +65,7 @@ private struct HowScene {
         case .loop: loop(context)
         case .hands: hands(context)
         case .beside: beside(context)
+        case .watch: watch(context)
         case .cover: cover(context)
         case .map: map(context)
         case .pen: pen(context)
@@ -260,6 +261,27 @@ private struct HowScene {
         handwriting("V = V + (G − V) / n", at: CGPoint(x: 52, y: 96), size: 22, part(0.2, 0.5), ink, old)
         text("the mean is", at: CGPoint(x: 52, y: 56), size: 18, palette.textPrimary, new, anchor: .leading)
         text("V = V + (G − V) / n", at: CGPoint(x: 52, y: 96), size: 20, palette.textPrimary, new, letters: .book, anchor: .leading)
+    }
+
+    /// The slide turns when the video gets there, and the next part follows.
+    private func watch(_ context: GraphicsContext) {
+        let turn = part(0.4, 0.52), slide = CGRect(x: 24, y: 12, width: 168, height: 126)
+        box(slide, context, fill: palette.surfaceElevated, line: palette.border)
+        for page in 0..<2 {
+            let on = faded(page == 0 ? 1 - turn : turn, context), color = (page == 0 ? FolderTint.blue : .green).color(in: scheme)
+            box(CGRect(x: slide.minX + 14, y: slide.minY + 14, width: page == 0 ? 84 : 60, height: 9), on, radius: 4, fill: color)
+            words(CGRect(x: slide.minX + 14, y: slide.minY + 38, width: 120, height: 60), lines: page == 0 ? 4 : 3, on)
+        }
+        let window = CGRect(x: 172, y: 40, width: 134, height: 94), screen = CGRect(x: window.minX, y: window.minY + 20, width: window.width, height: 74)
+        box(window, context, radius: 10, fill: palette.surfaceElevated, line: palette.accent)
+        let isSecond = time > 0.8
+        text(isSecond ? L("Part 2") : L("Part 1"), at: CGPoint(x: window.minX + 10, y: window.minY + 10), size: 11, palette.textPrimary, context, anchor: .leading)
+        text(isSecond ? L("2 of 2") : L("1 of 2"), at: CGPoint(x: window.maxX - 10, y: window.minY + 10), size: 10, palette.textSecondary, context, anchor: .trailing)
+        box(screen, context, radius: 6, fill: palette.textPrimary.opacity(0.85))
+        context.draw(Text(Image(systemName: "play.fill")).font(Letters.print.label(size: 20)).foregroundStyle(palette.surfaceElevated), at: CGPoint(x: screen.midX, y: screen.midY - 4))
+        let bar = CGRect(x: screen.minX + 10, y: screen.maxY - 12, width: screen.width - 20, height: 4)
+        box(bar, context, radius: 2, fill: palette.textTertiary)
+        box(CGRect(x: bar.minX, y: bar.minY, width: max(bar.width * (isSecond ? part(0.8, 1) * 0.3 : part(0, 0.78)), 4), height: 4), context, radius: 2, fill: palette.accent)
     }
 
     private func times(_ context: GraphicsContext) {

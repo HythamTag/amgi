@@ -873,9 +873,12 @@ final class ScreenTourUITests: TourCase {
     func testLectureVideo() {
         launch(.landscapeLeft, .light)
         open("Reinforcement Learning")
+        // The folder says already that there is something to watch.
+        let file = app.buttons["file.Policy Gradients"].firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 10))
+        wait("The folder counts one video") { file.label.contains("1 video") }
+        shot("video-1-folder")
         openFile("Policy Gradients")
-        tap(app.buttons["subjects.document.menu"].firstMatch)
-        shot("video-1-menu")
         tap(app.buttons["subjects.video"].firstMatch)
         // A small window, and nothing else until someone asks for it.
         let window = app.descendants(matching: .any)["video.panel"].firstMatch
@@ -913,6 +916,73 @@ final class ScreenTourUITests: TourCase {
         shot("video-8-upright", settle: 3)
         tap(app.buttons["video.close"].firstMatch)
         shot("video-9-closed", settle: 2)
+    }
+
+    /// Several videos of one lecture, from a file and from the internet.
+    func testVideosOfALecture() {
+        launch(.landscapeLeft, .light)
+        open("Reinforcement Learning")
+        openFile("Policy Gradients")
+        tap(app.buttons["subjects.video"].firstMatch)
+        let title = app.buttons["video.title"].firstMatch, link = app.textFields["video.link"].firstMatch
+        tap(title)
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        shot("videos-1-list", settle: 2)
+        tap(link)
+        link.typeText("youtube.com/playlist?list=PL1")
+        tap(app.buttons["video.link.add"].firstMatch)
+        XCTAssertTrue(app.staticTexts["video.link.wrong"].firstMatch.waitForExistence(timeout: 5))
+        shot("videos-2-no-video")
+        link.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
+        link.typeText("https://youtu.be/2pWv7GOvuf0?t=100")
+        tap(app.buttons["video.link.add"].firstMatch)
+        let more = app.buttons.matching(identifier: "video.row.more")
+        wait("Two videos in the list") { more.count == 2 }
+        shot("videos-3-added", settle: 5)
+        tap(more.element(boundBy: 1))
+        tap(app.buttons["Rename…"].firstMatch)
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 90))
+        name.typeText("First Lecture")
+        tap(app.alerts.buttons["Rename"].firstMatch)
+        XCTAssertTrue(app.buttons["video.row.First Lecture"].firstMatch.waitForExistence(timeout: 5))
+        shot("videos-4-renamed", settle: 2)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.6)).tap()
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(title.label.contains("First Lecture"))
+        // On a Mac far away YouTube may ask who is watching. A picture tells.
+        let page = app.descendants(matching: .any)["video.page"].firstMatch
+        if page.waitForExistence(timeout: 5) { page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        shot("videos-5-link", settle: 8)
+        tap(app.buttons["video.list"].firstMatch)
+        tap(app.buttons["video.startsNow"].firstMatch)
+        shot("videos-6-pages", settle: 1)
+        tap(title)
+        tap(app.buttons["video.row.Policy Gradients"].firstMatch)
+        XCTAssertTrue(link.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(title.label.contains("Policy Gradients"))
+        shot("videos-7-file", settle: 2)
+        tap(title)
+        tap(more.element(boundBy: 1))
+        tap(app.buttons["Take Out of This Lecture"].firstMatch)
+        XCTAssertTrue(app.buttons["video.putBack"].firstMatch.waitForExistence(timeout: 5))
+        shot("videos-8-taken-out")
+        tap(app.buttons["video.putBack"].firstMatch)
+        XCTAssertTrue(app.buttons["video.row.First Lecture"].firstMatch.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.6)).tap()
+        tap(app.buttons["video.close"].firstMatch)
+        tap(app.buttons["Close"].firstMatch)
+        let file = app.buttons["file.Policy Gradients"].firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 10))
+        wait("The folder counts both") { file.label.contains("2 videos") }
+        tap(app.buttons["file.more.Policy Gradients"].firstMatch)
+        tap(app.buttons["Watch the Lecture"].firstMatch)
+        shot("videos-9-from-the-folder")
+        tap(app.buttons["First Lecture"].firstMatch)
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertTrue(title.label.contains("First Lecture"))
+        shot("videos-10-at-once", settle: 3)
     }
 
     /// An exam with questions from the cards.
@@ -1616,7 +1686,7 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light)
         openSetting("howTo")
         shot("howto-1-all", settle: 3)
-        for topic in ["ask", "loop", "hands", "beside", "cover", "map", "type", "times", "exam", "search"] {
+        for topic in ["ask", "loop", "hands", "beside", "watch", "cover", "map", "type", "times", "exam", "search"] {
             let tile = app.buttons["howto.\(topic)"].firstMatch
             if !tile.isHittable { app.swipeUp() }
             tap(tile)
@@ -1755,6 +1825,11 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["pens.undo"].firstMatch)
         shot("pens-6-undone", settle: 1)
         tap(app.buttons["pens.redo"].firstMatch)
+        // The same with two fingers and with three.
+        paper.tap(withNumberOfTaps: 1, numberOfTouches: 2)
+        shot("pens-6b-two-fingers", settle: 0.2)
+        paper.tap(withNumberOfTaps: 1, numberOfTouches: 3)
+        shot("pens-6c-three-fingers", settle: 0.2)
         tap(app.buttons["pens.eraser"].firstMatch)
         tap(app.buttons["pens.eraser"].firstMatch)
         shot("pens-7-eraser", settle: 1)

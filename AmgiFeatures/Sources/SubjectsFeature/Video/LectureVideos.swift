@@ -10,19 +10,20 @@ import Theme
 struct LectureVideo: Identifiable, Equatable, Sendable {
     let url: URL
     let captions: URL?
-    /// "Part 2", or its whole name.
+    /// "Part 2", its whole name, or what someone called it.
     var title: String
+    /// On the internet, and not on the iPad.
+    var isLink = false
 
-    var id: String { url.path }
-    var name: String { url.deletingPathExtension().lastPathComponent }
+    var id: String { isLink ? url.absoluteString : url.path }
+    /// What is remembered about it lies below this name.
+    var name: String { isLink ? url.absoluteString : url.deletingPathExtension().lastPathComponent }
+    var site: VideoSite { isLink ? VideoSite(url) : .film }
 }
 
-/// Finds the videos of a document by their names. They stay where they are:
-/// a term of lectures is many gigabytes.
-struct LectureVideos: Sendable {
-    static let types: Set<String> = ["mp4", "m4v", "mov"]
-    private static let captionTypes = ["srt", "vtt"]
-
+/// All videos in some folders. They stay where they are: a term of lectures is
+/// many gigabytes. One look at the folders is enough for all documents.
+struct VideoPile: Sendable {
     /// A folder to look in, or one video.
     struct Place: Equatable, Sendable {
         let url: URL
@@ -31,23 +32,36 @@ struct LectureVideos: Sendable {
         var isSubject = false
     }
 
-    private struct Found {
+    fileprivate struct Found {
         let video: LectureVideo
         let isOfSubject: Bool
         let number: LectureNumber?
         let words: [String]
     }
 
+    fileprivate let all: [Found]
+
+    init(of subject: String = "", in places: [Place] = []) { all = LectureVideos.found(in: places, subject: subject) }
+
+    var isEmpty: Bool { all.isEmpty }
+}
+
+/// The videos of one document. They are found by their names, and by what
+/// someone chose, added or took out.
+struct LectureVideos: Sendable {
+    typealias Place = VideoPile.Place
+    fileprivate typealias Found = VideoPile.Found
+
+    static let types: Set<String> = ["mp4", "m4v", "mov"]
+    private static let captionTypes = ["srt", "vtt"]
+
     /// Of this document, in order.
     private(set) var videos: [LectureVideo] = []
     /// What else is there. Those of the same subject come first.
     private(set) var others: [LectureVideo] = []
 
-    var isEmpty: Bool { videos.isEmpty && others.isEmpty }
-
-    /// - Parameter picked: the names of videos that someone chose by hand.
-    init(for document: String, of subject: String, in places: [Place], picked: [String] = []) {
-        let all = Self.found(in: places, subject: subject)
+    init(for document: String = "", in pile: VideoPile = VideoPile(), notes: VideoNotes = VideoNotes()) {
+        let all = pile.all
         let number = LectureNumber(name: document), words = Self.words(document)
         let topic = Set(Self.topic(words))
         func has(_ one: Found, name: Bool = false, number isNumber: Bool = false, topic isTopic: Bool = false) -> Bool {
@@ -57,14 +71,25 @@ struct LectureVideos: Sendable {
         }
         let mine = all.filter(\.isOfSubject)
         let ways = [
-            all.filter { picked.contains($0.video.name) }, mine.filter { has($0, name: true) }, mine.filter { has($0, number: true, topic: true) },
+            all.filter { notes.picked.contains($0.video.name) }, mine.filter { has($0, name: true) }, mine.filter { has($0, number: true, topic: true) },
             mine.filter { has($0, number: true) }, all.filter { has($0, name: true, topic: true) }, all.filter { has($0, number: true, topic: true) },
         ]
-        let chosen = Set((ways.first { !$0.isEmpty } ?? []).map(\.video.id))
+        let chosen = Set((ways.first { !$0.isEmpty } ?? []).filter { !notes.removed.contains($0.video.name) }.map(\.video.id))
         var names: Set<String> = []
-        videos = Self.sorted(all.map(\.video).filter { chosen.contains($0.id) && names.insert($0.name).inserted })
+        let files = Self.sorted(all.map(\.video).filter { chosen.contains($0.id) && names.insert($0.name).inserted })
+        let links = notes.links.map { LectureVideo(url: $0.address, captions: nil, title: $0.shortName, isLink: true) }
+        videos = Self.arranged(files + links, by: notes.order).map { video in
+            var video = video
+            if let name = notes.names[video.name] { video.title = name }
+            return video
+        }
         let rest = all.filter { !chosen.contains($0.video.id) }
         others = Self.sorted(rest.filter(\.isOfSubject).map(\.video)) + Self.sorted(rest.filter { !$0.isOfSubject }.map(\.video))
+    }
+
+    /// What nobody has moved yet comes after the rest.
+    private static func arranged(_ videos: [LectureVideo], by order: [String]) -> [LectureVideo] {
+        order.compactMap { name in videos.first { $0.name == name } } + videos.filter { !order.contains($0.name) }
     }
 
     private static func sorted(_ videos: [LectureVideo]) -> [LectureVideo] {
@@ -73,7 +98,7 @@ struct LectureVideos: Sendable {
 
     // MARK: Files
 
-    private static func found(in places: [Place], subject: String) -> [Found] {
+    fileprivate static func found(in places: [Place], subject: String) -> [Found] {
         var captions: [String: URL] = [:], all: [Found] = [], seen: Set<String> = []
         for place in places {
             let depth = place.url.pathComponents.count - 1
@@ -161,11 +186,18 @@ struct VideoNotes: Codable, Equatable, Sendable {
         var pageCount = 0
         /// Moments to come back to.
         var marks: [Double] = []
+        /// In seconds. `nil` until it was played.
+        var length: Double?
+        /// It was watched to its end once.
+        var isDone: Bool?
+
+        /// Where it goes on. After the end that is the start.
+        var start: Double { length.map { position > $0 - 10 } == true ? 0 : position }
     }
 
     static let file = "video.json"
 
-    /// By the name of the file.
+    /// By the name of the file, or the address of a link.
     var videos: [String: Video] = [:]
     /// The one that was on screen last.
     var last: String?
@@ -173,6 +205,14 @@ struct VideoNotes: Codable, Equatable, Sendable {
     var picked: [String] = []
     /// The slides turn with the video.
     var follows = true
+    /// On the internet.
+    var links: [VideoLink] = []
+    /// What someone called them.
+    var names: [String: String] = [:]
+    /// As someone sorted them.
+    var order: [String] = []
+    /// Not of this lecture, whatever their names say.
+    var removed: [String] = []
 
     /// Where a page comes for the first time, first in the video on screen.
     func start(of page: Int, in names: [String]) -> (video: String, time: Double)? {
@@ -180,6 +220,22 @@ struct VideoNotes: Codable, Equatable, Sendable {
             if let time = videos[name]?.slides?.start(of: page) { return (name, time) }
         }
         return nil
+    }
+}
+
+extension VideoNotes {
+    /// Older notes know less.
+    init(from decoder: any Decoder) throws {
+        self.init()
+        let box = try decoder.container(keyedBy: CodingKeys.self)
+        videos = try box.decodeIfPresent([String: Video].self, forKey: .videos) ?? [:]
+        last = try box.decodeIfPresent(String.self, forKey: .last)
+        picked = try box.decodeIfPresent([String].self, forKey: .picked) ?? []
+        follows = try box.decodeIfPresent(Bool.self, forKey: .follows) ?? true
+        links = try box.decodeIfPresent([VideoLink].self, forKey: .links) ?? []
+        names = try box.decodeIfPresent([String: String].self, forKey: .names) ?? [:]
+        order = try box.decodeIfPresent([String].self, forKey: .order) ?? []
+        removed = try box.decodeIfPresent([String].self, forKey: .removed) ?? []
     }
 }
 

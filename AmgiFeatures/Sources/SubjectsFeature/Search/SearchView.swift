@@ -356,9 +356,3 @@ extension DocumentModel {
         setFound(FoundWords(words: words, hits: hits, place: first), goes: false)
     }
 }
-
-/// Where a video begins when the document opens.
-struct VideoStart: Equatable {
-    let name: String
-    let time: Double
-}

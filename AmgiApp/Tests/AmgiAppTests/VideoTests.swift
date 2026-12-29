@@ -16,7 +16,9 @@ struct VideoTests {
     }
 
     private func names(_ document: String, _ subject: String, isSubject: Bool = false, picked: [String] = []) -> [String] {
-        LectureVideos(for: document, of: subject, in: [.init(url: root, isSubject: isSubject)], picked: picked).videos.map(\.name)
+        var notes = VideoNotes()
+        notes.picked = picked
+        return LectureVideos(for: document, in: VideoPile(of: subject, in: [.init(url: root, isSubject: isSubject)]), notes: notes).videos.map(\.name)
     }
 
     // MARK: Finding the video
@@ -31,7 +33,7 @@ struct VideoTests {
         #expect(names("05 - Policy Gradient", "RL").count == 2)
         #expect(names("Robotics-III-Chapter-05-Tactile-Sensors", "Robotics III") == ["Lecture_05 - Tactile Sensors"])
         #expect(names("Lecture 6", "Robotics III").isEmpty)
-        let found = LectureVideos(for: "05 - Policy Gradient", of: "RL", in: [.init(url: root)])
+        let found = LectureVideos(for: "05 - Policy Gradient", in: VideoPile(of: "RL", in: [.init(url: root)]))
         #expect(found.videos.map { $0.captions != nil } == [true, false])
         #expect(found.others.map(\.name) == ["06 - Actor Critic", "Lecture_05 - Tactile Sensors"])
     }
@@ -42,6 +44,75 @@ struct VideoTests {
         #expect(names("Week 3 Slides", "RL", isSubject: true) == ["recording"])
         #expect(names("05 Policy Gradient", "RL").isEmpty)
         #expect(names("My Thoughts", "RL", picked: ["recording"]) == ["recording"])
+    }
+
+    // MARK: The list of a lecture
+
+    private static let talk = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+    @Test func everyWayToWriteALinkIsTheSameVideo() throws {
+        func all(_ text: String) -> [String] { VideoLink.found(in: text).map(\.link.address.absoluteString) }
+        let ways = [
+            "https://youtu.be/dQw4w9WgXcQ?si=abc", "youtube.com/watch?v=dQw4w9WgXcQ&list=PL1", "http://m.youtube.com/live/dQw4w9WgXcQ",
+            #"<iframe width="560" src="https://www.youtube.com/embed/dQw4w9WgXcQ" title="YouTube video player"></iframe>"#,
+        ]
+        for way in ways { #expect(all(way) == [Self.talk]) }
+        #expect(all(ways.joined(separator: "\n")) == [Self.talk])
+        #expect(VideoLink.found(in: "https://youtu.be/dQw4w9WgXcQ?t=1h2m3s").first?.start == 3723)
+        #expect(all("https://www.youtube.com/playlist?list=PL1 slides.pdf and/or javascript:alert(1)").isEmpty)
+        #expect(try VideoSite(#require(URL(string: "https://a.example/week5/master.m3u8"))) == .film)
+        #expect(try VideoSite(#require(URL(string: Self.talk))) == .youTube("dQw4w9WgXcQ"))
+    }
+
+    @Test func aLectureHasAListOfItsOwn() throws {
+        try put("05 - Policy Gradient - Part 1.mp4", "05 - Policy Gradient - Part 2.mp4", "extra.mov")
+        let pile = VideoPile(of: "RL", in: [.init(url: root, isSubject: true)]), first = "05 - Policy Gradient - Part 1"
+        var notes = VideoNotes()
+        notes.links = [VideoLink(address: try #require(URL(string: Self.talk)), name: "A Talk")]
+        #expect(LectureVideos(for: "05 - Policy Gradient", in: pile, notes: notes).videos.map(\.title) == ["Part 1", "Part 2", "A Talk"])
+        notes.order = [Self.talk]
+        notes.removed = [first]
+        notes.names = ["05 - Policy Gradient - Part 2": "After the break"]
+        let found = LectureVideos(for: "05 - Policy Gradient", in: pile, notes: notes)
+        #expect(found.videos.map(\.title) == ["A Talk", "After the break"])
+        #expect(found.others.map(\.name) == [first, "extra"])
+        #expect(try JSONDecoder().decode(VideoNotes.self, from: JSONEncoder().encode(notes)) == notes)
+    }
+
+    /// They were kept before there were links.
+    @Test func olderNotesAreStillRead() throws {
+        let old = Data(#"{"videos":{"A":{"position":12,"pageCount":3,"marks":[2]}},"last":"A","picked":["A"],"follows":false}"#.utf8)
+        let notes = try JSONDecoder().decode(VideoNotes.self, from: old)
+        #expect(notes.last == "A" && notes.picked == ["A"] && !notes.follows && notes.links.isEmpty)
+        #expect(notes.videos["A"]?.start == 12 && notes.videos["A"]?.marks == [2])
+    }
+
+    @Test func aVideoComesAndGoes() async throws {
+        let folder = root.appending(path: "RL")
+        for part in ["Part 1", "Part 2"] { try put("RL/Policy Gradients - \(part).mp4") }
+        try FileManager.default.copyItem(at: #require(TestFiles.url("Policy Gradients", "pdf")), to: folder.appending(path: "Policy Gradients.pdf"))
+        let files = SubjectFiles(root: root), subject = Subject(url: folder), file = files.contents(of: subject).documents[0]
+        #expect(await files.videos(of: [file], in: subject)[file.id]?.map(\.title) == ["Part 1", "Part 2"])
+        let document = DocumentModel(file: file, folder: files.writing(on: file, of: subject), subject: subject.id)
+        document.subjectFolder = subject.url
+        #expect(await document.findVideos())
+        let model = LectureVideoModel(document: document)
+        await model.load()
+        #expect(model.video?.title == "Part 1" && model.next?.title == "Part 2")
+        await model.takeOut(model.found.videos[0])
+        #expect(model.video?.title == "Part 2" && model.found.videos.count == 1 && model.next == nil)
+        await model.putBack()
+        #expect(model.found.videos.map(\.title) == ["Part 1", "Part 2"])
+        model.move(from: [0], to: 2)
+        model.rename(model.found.videos[0], to: "  The proof ")
+        #expect(model.found.videos.map(\.title) == ["The proof", "Part 1"])
+        #expect(model.video?.title == "The proof")
+        model.close()
+        // All of it is there the next time.
+        let again = LectureVideoModel(document: document)
+        await again.load()
+        #expect(again.found.videos.map(\.title) == ["The proof", "Part 1"] && again.video?.title == "The proof")
+        again.close()
     }
 
     // MARK: What was said

@@ -147,6 +147,13 @@ class TourCase: XCTestCase {
         return element.isHittable
     }
 
+    /// Something that takes a moment and has no sign of its own.
+    func wait(_ what: String, seconds: TimeInterval = 10, until isThere: () -> Bool) {
+        let end = Date(timeIntervalSinceNow: seconds)
+        while !isThere(), Date.now < end { RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3)) }
+        XCTAssertTrue(isThere(), what)
+    }
+
     /// The one that can be reached, when the page below has the same button.
     func tapFront(_ label: String) {
         let all = app.buttons.matching(NSPredicate(format: "label == %@", label))

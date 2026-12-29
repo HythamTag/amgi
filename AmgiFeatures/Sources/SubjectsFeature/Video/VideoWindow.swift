@@ -33,8 +33,8 @@ extension VideoPlace {
 }
 
 /// The video in front of the slides. A finger moves it anywhere, its round
-/// corner or two fingers change its size, and over the edge it hides while the
-/// sound goes on.
+/// corner or two fingers change its size, and over the edge it hides. The sound
+/// of a file goes on then.
 struct VideoWindow: View {
     let video: LectureVideoModel
     /// Between the bar at the top and the pens.
@@ -111,6 +111,8 @@ struct VideoWindow: View {
             stretched = 1
             hidden = edge
         }
+        // The sites want their videos to be seen, and not only heard.
+        if edge != nil, video.web != nil { video.pause() }
         place.save()
         knows = true
     }
@@ -124,7 +126,8 @@ struct VideoWindow: View {
 
     /// At the corner that lies away from the edge.
     private var knob: some View {
-        let corner = place.corner, away: CGFloat = 26
+        // Nothing may lie in front of the page of a link, not even its corner.
+        let corner = place.corner, away: CGFloat = video.web == nil ? 26 : 40
         return Image(systemName: "arrow.up.left.and.arrow.down.right")
             .rotationEffect(.degrees(corner.isLeft == corner.isTop ? 0 : 90))
             .amgiFont(.captionBold)

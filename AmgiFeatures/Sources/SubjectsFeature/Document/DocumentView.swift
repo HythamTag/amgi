@@ -61,6 +61,8 @@ struct DocumentView: View {
     @State private var older: OlderWriting?
     /// The recording of the lecture, beside the pages.
     @State private var video: LectureVideoModel?
+    /// Its lecture has videos. The button for them is in the bar then.
+    @State private var hasVideo = false
     /// Of the pages and what is beside them together.
     @State private var space = CGSize.zero
     @AppStorage(FileShare.key) private var share = FileShare.half
@@ -113,6 +115,7 @@ struct DocumentView: View {
         .task {
             if model.startsVideo != nil, video == nil { video = LectureVideoModel(document: model) }
             if sizeClass != .compact { model.bringSecondBack() }
+            if canShowVideo { hasVideo = await model.findVideos() }
         }
     }
 
@@ -340,8 +343,8 @@ struct DocumentView: View {
                 Button(L("Undo"), systemImage: "arrow.uturn.backward") { model.front.undo() }
                 Button(L("Redo"), systemImage: "arrow.uturn.forward") { model.front.redo() }
             }
-            // A lecture that was watched here before is one tap away.
-            if canShowVideo, sizeClass != .compact, video != nil || model.hasVideo { videoButton }
+            // A lecture with videos has them one tap away.
+            if canShowVideo, sizeClass != .compact, video != nil || hasVideo { videoButton }
             if hasPages, sizeClass != .compact {
                 Menu { pageMenu } label: { BarLabel(L("Page"), systemImage: "doc") }
                     .accessibilityIdentifier("document.page")
@@ -400,7 +403,7 @@ struct DocumentView: View {
     private var canShowVideo: Bool { model.subjectFolder != nil && !model.isBoard && model.map == nil }
 
     private var videoButton: some View {
-        Button(video == nil ? L("Lecture Video") : L("Close Video"), systemImage: video == nil ? "play.rectangle" : "play.slash") {
+        Button(video != nil ? L("Close Video") : hasVideo ? L("Lecture Video") : L("Add a Video…"), systemImage: video == nil ? "play.rectangle" : "play.slash") {
             guard video == nil else { return closeVideo() }
             video = LectureVideoModel(document: model)
         }
@@ -409,7 +412,7 @@ struct DocumentView: View {
 
     private func closeVideo() {
         video?.close()
-        if video?.video != nil { model.hasVideo = true }
+        if let video { hasVideo = !video.found.videos.isEmpty }
         video = nil
     }
 
@@ -578,8 +581,8 @@ struct DocumentView: View {
     /// Always here, whether someone reads, writes or tests themselves.
     @ViewBuilder
     private var helpers: some View {
-        // A lecture that was watched here before has its button in the bar.
-        if canShowVideo, sizeClass == .compact || !(video != nil || model.hasVideo) { videoButton }
+        // A lecture that has videos has its button in the bar.
+        if canShowVideo, sizeClass == .compact || !(video != nil || hasVideo) { videoButton }
         if let maps = model.maps, model.map == nil, !model.isNotebook {
             Button(L("Map of This Lecture"), systemImage: NotebookKind.map.symbol) {
                 if let file = maps.map(about: model.identity) {

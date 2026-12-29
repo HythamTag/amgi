@@ -37,6 +37,9 @@ struct ExamSheets: Sendable {
     /// Whether the answers can be seen on it.
     func showsAnswers(_ file: SubjectFile) -> Bool { names[file.id]?.role == .solution }
 
+    /// Something to solve, or what belongs to it. All others are to read.
+    func isPractice(_ file: SubjectFile) -> Bool { names[file.id].map { $0.role != .other } ?? false }
+
     func solution(for file: SubjectFile) -> SubjectFile? { partner(of: file, in: solutions) }
 
     /// The empty sheet for the answers, where an exam has one of its own.
@@ -67,20 +70,29 @@ private struct Name: Sendable {
     let plain: [String]
 
     init(_ file: SubjectFile) {
-        let words = Self.words(file.name), all = Set(words)
-        isExam = all.isDisjoint(with: Self.aboutExams)
-            && !(all.isDisjoint(with: Self.sheetWords) && Set(Self.words(file.folder)).isDisjoint(with: Self.sheetWords))
+        let words = Self.words(file.name), all = Set(words), folder = Set(Self.words(file.folder))
+        let isOfSheets = !folder.isDisjoint(with: Self.sheetWords.union(Self.questionWords))
+        isExam = all.isDisjoint(with: Self.aboutExams) && (!all.isDisjoint(with: Self.sheetWords) || isOfSheets)
         // "Answer Sheet" is paper, "Answers" are a solution.
         let isPaper = zip(words, words.dropFirst()).contains { ["answer", "antwort", "lösungs"].contains($0) && ["sheet", "sheets", "blatt"].contains($1) }
         if isPaper || all.contains("antwortblatt") || all.contains("antwortbogen") {
             role = .paper
         } else if !all.isDisjoint(with: Self.solutionWords) {
             role = .solution
+        } else if Self.isOfSolutions(file.folder) {
+            role = .solution
         } else {
             role = isExam ? .sheet : .other
         }
         whole = words.filter { !Self.solutionWords.contains($0) && !Self.fillWords.contains($0) }
         plain = whole.filter { !Self.neutralWords.contains($0) }
+    }
+
+    /// Questions and solutions in folders of their own have the same names.
+    /// "Exams with Solutions" says nothing about one of them.
+    private static func isOfSolutions(_ folder: String) -> Bool {
+        let words = Set(words(folder.split(separator: "/").last.map(String.init) ?? ""))
+        return !words.isDisjoint(with: solutionWords) && words.isDisjoint(with: questionWords.union(["with", "and", "mit", "und"]))
     }
 
     private static let sheetWords: Set<String> = [
@@ -93,6 +105,8 @@ private struct Name: Sendable {
         "solution", "solutions", "sol", "sols", "soln", "solns", "solved", "answer", "answers", "ans", "lösung", "lösungen", "loesung",
         "loesungen", "musterlösung", "musterloesung", "corrected", "withanswer", "withanswers",
     ]
+    /// Only for a folder. In a name they can mean anything.
+    private static let questionWords: Set<String> = ["question", "questions", "fragen"]
     /// Say nothing about which exam it is.
     private static let fillWords: Set<String> = [
         "with", "and", "the", "mit", "und", "blank", "question", "questions", "public", "only", "empty", "leer",

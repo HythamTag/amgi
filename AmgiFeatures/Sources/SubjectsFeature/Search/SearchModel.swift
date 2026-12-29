@@ -232,13 +232,13 @@ private extension [SearchDocument] {
     func spoken(in folders: [URL]) async -> [SearchDocument.ID: [SearchDocument.Spoken]] {
         var all: [SearchDocument.ID: [SearchDocument.Spoken]] = [:]
         for (subject, documents) in Dictionary(grouping: filter { !$0.file.isNotebook }, by: \.subject) {
-            let places = [LectureVideos.Place(url: subject.url, isSubject: true)] + folders.map { LectureVideos.Place(url: $0) }
-            guard !LectureVideos(for: "", of: subject.id, in: places).isEmpty else { continue }
+            let pile = VideoPile(of: subject.id, in: [.init(url: subject.url, isSubject: true)] + folders.map { .init(url: $0) })
+            guard !pile.isEmpty else { continue }
             var used: Set<LectureVideo.ID> = []
             // A lecture comes before an exercise with the same number.
             for one in documents.filter({ !$0.isExam }) + documents.filter(\.isExam) {
                 guard !Task.isCancelled else { return all }
-                let own = LectureVideos(for: one.file.name, of: subject.id, in: places, picked: one.writing.loadVideo().picked).videos
+                let own = LectureVideos(for: one.file.name, in: pile, notes: one.writing.loadVideo()).videos
                 let new = own.filter { used.insert($0.id).inserted }.compactMap { video -> SearchDocument.Spoken? in
                     guard let file = video.captions, let data = try? Data(contentsOf: file) else { return nil }
                     let lines = Captions(String(decoding: data, as: UTF8.self)).lines
