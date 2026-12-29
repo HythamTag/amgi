@@ -36,6 +36,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     var onWord: ((WordLink) -> Void)?
     /// Moves the paper under the finger, and returns how far it went.
     var onScroll: ((CGPoint) -> CGPoint)?
+    /// Another page below the finger.
+    var onOther: ((CGPoint) -> PageView?)?
 
     private let model: DocumentModel
     private let slideView = UIImageView()
@@ -658,22 +660,40 @@ final class PageView: UIView, PKCanvasViewDelegate {
             .concatenating(CGAffineTransform(translationX: new.x * scale - old.x, y: new.y * scale - old.y))
     }
 
+    /// What a finger holds can also lie over the next page.
+    func reaches(beyond: Bool) {
+        guard clipsToBounds == beyond else { return }
+        clipsToBounds = !beyond
+        layer.zPosition = beyond ? 1 : 0
+    }
+
+    /// These are on another page now.
+    func handOver(_ ids: Set<UUID>) {
+        for id in ids { items[id]?.isHidden = true }
+        frameItem(nil, accent: tintColor)
+        frame(nil as Picked?)
+    }
+
     /// Everything is where the model has it now.
     func putDown(isDone: Bool = false) {
-        guard let carried else { return }
+        guard let carried else { return reaches(beyond: false) }
         self.carried = nil
         for view in carried.items { view.transform = .identity }
         layoutItems()
         outline.transform = .identity
         layoutOutline()
-        guard let ink = carried.ink else { return }
+        guard let ink = carried.ink else { return reaches(beyond: false) }
         let drawing = model.drawing(for: key)
         if canvas.ink != drawing { show(ink: drawing) }
-        guard isDone, window != nil else { return ink.removeFromSuperview() }
+        guard isDone, window != nil else {
+            reaches(beyond: false)
+            return ink.removeFromSuperview()
+        }
         // The paper needs a moment to draw it there.
         Task {
             try? await Task.sleep(for: .milliseconds(120))
             ink.removeFromSuperview()
+            if self.carried == nil { reaches(beyond: false) }
         }
     }
 

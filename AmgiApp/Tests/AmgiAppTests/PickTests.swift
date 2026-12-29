@@ -227,7 +227,86 @@ struct PickTests {
         #expect(!tools.isHeld)
     }
 
+    // MARK: To another page
+
+    /// As on the screen, where every page has its own steps.
+    private func secondPage() -> (steps: [InkKey: UndoManager], next: InkKey) {
+        model.addPage(after: 0)
+        let next = model.key(of: 1), steps = [key: UndoManager(), next: UndoManager()]
+        for one in steps.values { one.groupsByEvent = false }
+        model.history = { steps[$0] }
+        model.steps = { steps[$0] }
+        return (steps, next)
+    }
+
+    private func inOneStep(_ steps: [InkKey: UndoManager], _ change: () -> Void) {
+        for one in steps.values { one.beginUndoGrouping() }
+        change()
+        for one in steps.values { one.endUndoGrouping() }
+    }
+
+    @Test func whatGoesToTheNextPageComesBackInOneStep() throws {
+        let words = write(), count = rects.count, (steps, next) = secondPage()
+        #expect(model.pageCount == 2 && next != key)
+        let note = PageItem(page: 0, rect: CGRect(x: 90, y: 190, width: 500, height: 60), content: .note(TypedText(plain: "here")))
+        model.set(model.drawing(for: key), items: [note], on: key, isStep: false)
+        let id = try #require(model.items(on: 0).first?.id), place = rects[0]
+        model.pick(load(words.hello, [id]), on: 0)
+        let picked = try #require(model.picked)
+        inOneStep(steps) { model.hand(picked, to: 1, by: CGAffineTransform(translationX: 30, y: 400)) }
+        // The words on the note come along, and have no frame of their own.
+        #expect(model.drawing(for: next).strokes.count == words.hello.count + words.team.count)
+        #expect(model.drawing(for: key).strokes.count == count - words.hello.count - words.team.count)
+        #expect(model.items(on: 0).isEmpty && model.items(on: 1).map(\.id) == [id])
+        #expect(model.items(on: 1).first.map { abs($0.rect.minX - 120) < 1 && abs($0.rect.minY - 590) < 1 } == true)
+        let there = try #require(model.drawing(for: next).strokes.first?.renderBounds)
+        #expect(abs(there.minX - place.minX - 30) < 1.5 && abs(there.minY - place.minY - 400) < 1.5)
+        #expect(model.picked?.page == 1 && model.picked?.ink.count == words.hello.count && model.picked?.items == [id])
+        // Something new on that page stays there.
+        model.record(PKDrawing(strokes: model.drawing(for: next).strokes + [stroke([CGPoint(x: 10, y: 10), CGPoint(x: 60, y: 12)], number: 99)]), for: next)
+        steps[next]?.undo()
+        #expect(model.drawing(for: next).strokes.count == 1)
+        #expect(rects.count == count && model.items(on: 0).map(\.id) == [id] && model.items(on: 1).isEmpty)
+        #expect(rects.contains { abs($0.minX - place.minX) < 1.5 && abs($0.minY - place.minY) < 1.5 })
+        // It is gone from the other page's steps too, or it would go twice.
+        #expect(steps[key]?.canUndo == false)
+        steps[next]?.redo()
+        #expect(model.drawing(for: next).strokes.count == 1 + words.hello.count + words.team.count)
+        #expect(model.items(on: 1).map(\.id) == [id] && rects.count == words.name.count)
+    }
+
+    @Test func thePageItCameFromBringsItBackToo() throws {
+        let words = write(), count = rects.count, (steps, next) = secondPage()
+        model.pick(load(words.name), on: 0)
+        let picked = try #require(model.picked)
+        inOneStep(steps) { model.hand(picked, to: 1, by: .identity) }
+        #expect(model.drawing(for: next).strokes.count == words.name.count)
+        steps[key]?.undo()
+        #expect(model.drawing(for: next).strokes.isEmpty && rects.count == count)
+        #expect(steps[next]?.canUndo == false)
+    }
+
     // MARK: On the screen
+
+    @Test func aFingerFindsTheNextPage() throws {
+        _ = secondPage()
+        let view = DocumentPagesView(model: model, content: DocumentPages.Content(
+            layout: model.layout, index: model.index, openDerivation: nil, isLooping: false, mode: .write, liftedCovers: [], target: nil,
+            allowsFinger: false, accent: .blue
+        ))
+        view.frame = CGRect(x: 0, y: 0, width: 1032, height: 1400)
+        view.layoutIfNeeded()
+        let page = try #require(view.pages[0]), next = try #require(view.pages[1])
+        #expect(page.onOther?(CGPoint(x: 300, y: 300)) == nil)
+        #expect(page.onOther?(CGPoint(x: 300, y: page.bounds.maxY + 200)) === next)
+        #expect(next.onOther?(CGPoint(x: 300, y: -200)) === page)
+        // Between two pages it still belongs to its own one.
+        #expect(page.onOther?(CGPoint(x: 300, y: page.bounds.maxY + 1)) == nil)
+        page.reaches(beyond: true)
+        #expect(!page.clipsToBounds)
+        page.putDown()
+        #expect(page.clipsToBounds)
+    }
 
     @Test func thePageShowsOneFrame() throws {
         let words = write()

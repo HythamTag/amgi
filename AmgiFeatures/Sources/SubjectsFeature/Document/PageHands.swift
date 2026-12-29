@@ -44,6 +44,8 @@ final class PageHands: NSObject {
     private var found: Thing?
     private var held: Thing?
     private var item: Item?
+    /// Another page below the finger. What it holds goes there.
+    private var target: PageView?
     private var area: Area?
     /// The writing below the finger, as places in the ink.
     private var under: Set<Int> = []
@@ -264,6 +266,8 @@ final class PageHands: NSObject {
             self.area?.hasBoxes = !boxes.isEmpty
         case .item, .picked:
             guard var item else { return }
+            target = grip.part == .whole && grip.hasMoved ? page.onOther?(grip.place) : nil
+            page.reaches(beyond: target != nil)
             let move = CGSize(width: grip.move.width / page.scale, height: grip.move.height / page.scale), paper = page.paper
             switch grip.part {
             case .corner(let corner):
@@ -272,7 +276,7 @@ final class PageHands: NSObject {
                 // edge stays where it is.
                 if corner.isTop, item.now.text != nil { item.now.rect.origin.y = max(item.start.rect.maxY - item.now.rect.height, paper.minY) }
             case .both: item.now = item.start.scaled(by: grip.factor, moved: move, on: paper)
-            case .whole, nil: item.now = item.start.moved(by: move, on: paper)
+            case .whole, nil: item.now = item.start.moved(by: move, on: target == nil ? paper : .infinite)
             }
             guard item.now != self.item?.now else { return }
             if !item.isUp {
@@ -295,6 +299,8 @@ final class PageHands: NSObject {
         link = nil
         guard let held, let page else { return }
         self.held = nil
+        let target = isDone ? target : nil
+        self.target = nil
         switch held {
         case .box:
             // Then nobody has to be told how it works.
@@ -315,6 +321,10 @@ final class PageHands: NSObject {
             guard let item else { break }
             self.item = nil
             let isMoved = isDone && item.now != item.old
+            if let target, let picked = model.picked {
+                hand(picked, item, from: page, to: target)
+                break
+            }
             // Its ink can have become type meanwhile.
             if isMoved, let picked = model.picked {
                 model.move(picked, by: item.now.way(from: item.old))
@@ -331,6 +341,10 @@ final class PageHands: NSObject {
             guard let item else { break }
             self.item = nil
             let isMoved = isDone && item.now != item.old
+            if let target, let one = model.item(id) {
+                hand(Picked(page: page.number, items: [id], rect: one.rect), item, from: page, to: target)
+                break
+            }
             // Writing can have become type meanwhile, so what lies on it is
             // looked up again.
             if isMoved, model.item(id) != nil { model.change(item.now, with: model.load(on: item.old)) }
@@ -342,6 +356,18 @@ final class PageHands: NSObject {
             }
         }
         page.putDown(isDone: isDone)
+    }
+
+    /// It stays where the finger let it go, as far as it fits on that page.
+    private func hand(_ picked: Picked, _ item: Item, from page: PageView, to target: PageView) {
+        let rect = item.now.rect, corner = target.onPaper(target.convert(page.onScreen(rect).origin, from: page))
+        let place = PageItem.inside(CGRect(origin: corner, size: rect.size), of: target.paper)
+        let way = item.now.way(from: item.old).concatenating(CGAffineTransform(translationX: place.minX - rect.minX, y: place.minY - rect.minY))
+        model.hand(picked, to: target.number, by: way)
+        page.handOver(item.load.items.union(picked.items))
+        model.liveType?.wrote(on: target.number)
+        UserDefaults.standard.set(true, forKey: DocumentModel.Keys.hands)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     /// Boxes of a map first: what is beside them comes along with them.
@@ -394,9 +420,13 @@ final class PageHands: NSObject {
         guard let grip = grip.grip, let seen = page.seen, grip.part == .whole, grip.hasMoved else { return }
         let place = grip.place
         var by = Self.speed(at: place, in: seen)
-        // Behind the edge of its page there is nothing for it.
+        // Behind the edge of its page is the next one, or nothing. Its own page
+        // stays on the screen.
+        let order = model.layout.order, own = order.firstIndex(of: page.number)
+        let hasNext = item != nil && own.map { order.indices.contains($0 + (by.y < 0 ? -1 : 1)) } == true
+        let beside = hasNext ? max(seen.height * 0.5, Self.beside) : Self.beside
         if by.x < 0 ? seen.minX < page.bounds.minX - Self.beside : seen.maxX > page.bounds.maxX + Self.beside { by.x = 0 }
-        if by.y < 0 ? seen.minY < -Self.beside : seen.maxY > page.bounds.maxY + Self.beside { by.y = 0 }
+        if by.y < 0 ? seen.minY < -beside : seen.maxY > page.bounds.maxY + beside { by.y = 0 }
         // The paper moves below the finger, so the thing goes on with it.
         if by != .zero, page.onScroll?(by) != .zero { self.grip.update() }
     }

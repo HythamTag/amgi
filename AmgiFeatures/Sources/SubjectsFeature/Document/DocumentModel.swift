@@ -133,6 +133,8 @@ final class DocumentModel: Identifiable {
     /// Where a piece is on the screen.
     @ObservationIgnored var place: ((Piece) -> CGRect)?
     @ObservationIgnored var history: ((InkKey) -> UndoManager?)?
+    /// The same, and the undo button stays with the page it is on.
+    @ObservationIgnored var steps: ((InkKey) -> UndoManager?)?
     /// Writing that can be one of the formulas on the cards.
     @ObservationIgnored let questions = FormulaQuestions()
     /// While lines turn into type by themselves, and while someone changes

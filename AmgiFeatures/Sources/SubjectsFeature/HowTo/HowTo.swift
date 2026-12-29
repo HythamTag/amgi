@@ -84,7 +84,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("Tap New Card. The piece is the question, you write the answer. Other things to do with it are behind More."),
         ]
         case .hands: [
-            L("Hold a word or a formula with a finger. It lifts: move it, or make it larger at a corner or with two fingers."),
+            L("Hold a word or a formula with a finger. It lifts: move it, also to the next page, or make it larger at a corner or with two fingers."),
             L("Hold an empty spot and drag. The box chooses everything it touches, and a tap adds one more thing."),
             L("With the lasso you draw around it yourself. A tap on the frame shows what you can do with it."),
             L("Tap with two fingers to undo, and with three to bring it back."),

@@ -187,7 +187,7 @@ extension DocumentModel {
     /// Between the writing and its frame.
     private static let room: CGFloat = 6
 
-    private func content(of picked: Picked) -> ItemLoad {
+    func content(of picked: Picked) -> ItemLoad {
         var load = ItemLoad()
         if !picked.ink.isEmpty {
             let strokes = drawing(for: key(of: picked.page)).strokes

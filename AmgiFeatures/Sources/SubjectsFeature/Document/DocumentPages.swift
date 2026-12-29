@@ -128,6 +128,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         model.middle = { [weak self] in self?.middle }
         model.place = { [weak self] in self?.place(of: $0) ?? .zero }
         model.history = { [weak self] in self?.history(of: $0) }
+        model.steps = { [weak self] key in self?.pages.values.first { $0.key == key }?.canvas.undoManager }
         model.showInk = { [weak self] key, ink in self?.pages.values.first { $0.key == key }?.show(ink: ink) }
         model.melt = { [weak self] key, ink in self?.pages.values.first { $0.key == key }?.melt(ink) }
         model.zoomBoard = { [weak self] in self?.zoomBoard($0) }
@@ -558,6 +559,10 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             onWord?(word, convert(page.onScreen(word.rect), from: page).intersection(bounds))
         }
         page.onScroll = { [weak self] in self?.scrollMap($0) ?? .zero }
+        page.onOther = { [weak self, weak page] place in
+            guard let self, let page, !layout.isBoard, !page.bounds.contains(place) else { return nil }
+            return pages.values.first { $0 !== page && $0.bounds.contains($0.convert(place, from: page)) }
+        }
         pages[number] = page
         return page
     }
