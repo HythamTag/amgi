@@ -136,7 +136,7 @@ package struct FormulaField: View {
 
     package var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-            Picker(L("How to write it"), selection: Binding(get: { way }, set: change)) {
+            Picker(L("How to write it"), selection: $way) {
                 Text("By Hand", bundle: .module).tag(Way.hand)
                 Text("Keys", bundle: .module).tag(Way.keys)
             }
@@ -151,6 +151,7 @@ package struct FormulaField: View {
         }
         // The keyboard would cover the paper.
         .task(id: way) { isFocused = way == .keys }
+        .onChange(of: way) { UserDefaults.standard.set(way.rawValue, forKey: Self.lastKey) }
         .onDisappear(perform: learn)
     }
 
@@ -166,11 +167,6 @@ package struct FormulaField: View {
             .padding(AmgiSpacing.md)
             .background(palette.background, in: .rect(cornerRadius: AmgiRadius.control))
             .accessibilityIdentifier("formula.tex")
-    }
-
-    private func change(_ new: Way) {
-        way = new
-        UserDefaults.standard.set(new.rawValue, forKey: Self.lastKey)
     }
 
     /// Whatever was changed after the reading is a correction.
