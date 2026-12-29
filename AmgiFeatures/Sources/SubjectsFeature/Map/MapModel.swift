@@ -668,6 +668,10 @@ final class MapModel {
     func setTidy(_ isTidy: Bool) {
         let plan = plan
         change { if isTidy { $0.tidyUp() } else { $0.keepPlaces(plan) } }
+        guard isTidy else { return }
+        // The boxes went to other places, so all of them come into sight. The
+        // paper has to know their places first.
+        Task { [weak model] in model?.zoomBoard?(.all) }
     }
 
     /// All of them get one, or none.

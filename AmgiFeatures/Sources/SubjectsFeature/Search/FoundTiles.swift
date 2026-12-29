@@ -173,7 +173,7 @@ enum FoundPictures {
     static func own(_ place: FoundPlace, in folder: WritingFolder) async -> UIImage? {
         guard case .own(let page, let rect?, _, _, let key) = place.spot else { return nil }
         let around = rect.insetBy(dx: -14, dy: -10)
-        if case .derivation(let id)? = key { return await ink(.derivation(id), around, in: folder) }
+        if case .derivation(let id)? = key { return try? await DrawingThreads.run { ink(.derivation(id), around, in: folder) } }
         let index = folder.loadIndex()
         let size = CGSize(width: max(PaperLayout.pageWidth, around.maxX), height: max(around.maxY, 1))
         let side = index.side ?? SidePaper(), paper = CGRect(x: -side.left, y: 0, width: size.width + side.left + side.right, height: size.height)
@@ -184,8 +184,7 @@ enum FoundPictures {
     }
 
     /// The paper of a derivation is white.
-    @concurrent
-    private static func ink(_ key: InkKey, _ area: CGRect, in folder: WritingFolder) async -> UIImage? {
+    private static func ink(_ key: InkKey, _ area: CGRect, in folder: WritingFolder) -> UIImage? {
         guard let data = folder.ink(key), let drawing = try? PKDrawing(data: data), area.width >= 1, area.height >= 1 else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

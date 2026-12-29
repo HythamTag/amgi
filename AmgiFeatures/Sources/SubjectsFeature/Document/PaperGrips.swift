@@ -39,10 +39,13 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
 
     private weak var screen: UIView?
     private var grips: [PaperEdge: GripView] = [:]
-    private let pull = UIPanGestureRecognizer()
+    private let pull = EdgePull()
     private let line = UIView(), paper = UIView()
     private let tick = UISelectionFeedbackGenerator()
     private var held: PaperEdge?
+    /// Where the finger came down. When a pull begins, the finger can be far
+    /// from the handle already.
+    private var below: (edge: PaperEdge, start: CGPoint)?
     /// From the finger to the middle of the handle.
     private var away = CGSize.zero
     private var last: Ghost?
@@ -101,8 +104,7 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
         let finger = pull.location(in: screen)
         switch pull.state {
         case .began:
-            let way = pull.translation(in: screen), start = CGPoint(x: finger.x - way.x, y: finger.y - way.y)
-            guard let edge = edge(at: start), let grip = grips[edge] else { return }
+            guard let (edge, start) = below, let grip = grips[edge] else { return }
             held = edge
             away = CGSize(width: grip.center.x - start.x, height: grip.center.y - start.y)
             grip.colour(line.backgroundColor ?? .tintColor, isHeld: true)
@@ -150,12 +152,19 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ hand: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let screen, !grips.isEmpty, !isWriting(), !MapView.isPalm(touch) else { return false }
-        return edge(at: touch.location(in: screen)) != nil
+        let start = touch.location(in: screen)
+        guard let edge = edge(at: start) else { return false }
+        // Another finger changes nothing about the first one.
+        if held == nil { below = (edge, start) }
+        return true
     }
 
     /// Whoever takes a handle does not want to scroll, write or choose.
     func gestureRecognizer(_ hand: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool { true }
 }
+
+/// Goes before everything that lies below a handle.
+final class EdgePull: UIPanGestureRecognizer {}
 
 /// Only a picture: the finger is found by `PaperGrips`.
 private final class GripView: UIView {

@@ -192,7 +192,7 @@ private struct NotePicture: View {
         .background(Color(uiColor: .white))
         .accessibilityHidden(true)
         .task(id: Key(file: file.id, version: version)) {
-            let renderer = PageRenderer()
+            let renderer = PageRenderer(isForTile: true)
             picture = file.isNotebook
                 ? await renderer.content(of: file, in: folder, pixels: 700) : await renderer.firstPage(of: file.url, pixels: 700)
         }

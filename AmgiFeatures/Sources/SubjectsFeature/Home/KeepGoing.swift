@@ -52,7 +52,7 @@ struct KeepGoing: View {
         .amgiChromeShadow(Self.shape, radius: 18, y: 10, opacity: 0.16)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home.continue")
-        .task(id: item.id) { pages = await PageRenderer().pageCount(of: item.file, in: item.folder) }
+        .task(id: item.id) { pages = await PageRenderer(isForTile: true).pageCount(of: item.file, in: item.folder) }
     }
 
     private var ground: some View {
@@ -176,7 +176,7 @@ struct FilePicture: View {
         }
         .accessibilityHidden(true)
         .task(id: Key(file: file.id, page: page, written: written)) {
-            picture = await PageRenderer().lastPage(of: file, in: folder, pixels: pixels)
+            picture = await PageRenderer(isForTile: true).lastPage(of: file, in: folder, pixels: pixels)
         }
     }
 }

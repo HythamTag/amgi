@@ -191,6 +191,22 @@ struct BoardTests {
         #expect(picture.size.width == 300 && picture.size.height > 100 && picture.size.height < 400)
     }
 
+    /// Ink waits for a thread that all tasks share, so none of those may be
+    /// drawing: a folder full of handwriting would stop the whole app.
+    @Test(.timeLimit(.minutes(1))) func aFolderFullOfHandwritingIsDrawnAtOnce() async throws {
+        let model = try board()
+        model.record(ink(at: CGPoint(x: 9000, y: 2000)), for: model.key(of: 0))
+        model.save()
+        let file = model.file, folder = model.folder
+        let drawn = await withTaskGroup(of: Bool.self) { group in
+            for _ in 0..<40 {
+                group.addTask { await PageRenderer(isForTile: true).lastPage(of: file, in: folder, pixels: 300) != nil }
+            }
+            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+        }
+        #expect(drawn == 40)
+    }
+
     @Test func linesAreMadeOnlyWhereTheyAreSeen() {
         let size = CGSize(width: 12_000, height: 12_000), part = CGRect(x: 5000, y: 5000, width: 400, height: 300)
         let few = PaperPrint(.board, size: size, part: part)

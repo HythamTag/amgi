@@ -429,7 +429,7 @@ extension PageHands: UIGestureRecognizerDelegate {
     func gestureRecognizer(_: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
         if other === page?.canvas.drawingGestureRecognizer { return model.tools.allowsFinger }
         // On paper the first one to know wins, or scrolling would be late.
-        if found == .paper { return false }
+        if found == .paper || other is EdgePull { return false }
         return other is UIPanGestureRecognizer || other is UIPinchGestureRecognizer
     }
 }

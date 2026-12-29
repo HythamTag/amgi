@@ -197,7 +197,7 @@ private struct OwnTemplatePicture: View {
             }
             .clipped()
             .task(id: template) {
-                picture = await PageRenderer().firstPage(of: template, pixels: 300)
+                picture = await PageRenderer(isForTile: true).firstPage(of: template, pixels: 300)
             }
     }
 }

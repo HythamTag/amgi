@@ -88,6 +88,7 @@ struct PieceMenu: View {
                     ActionTile(choice.title, choice.symbol) { onChoose(choice) }.accessibilityIdentifier(choice.identifier)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, AmgiSpacing.sm)
             if let tint { tints(tint) }
             Divider()

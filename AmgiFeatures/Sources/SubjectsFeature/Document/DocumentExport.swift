@@ -44,7 +44,7 @@ struct DocumentExport: Sendable {
     private static let margin: CGFloat = 60
 
     func file() async throws -> URL {
-        try await Task.detached(priority: .userInitiated) { try write() }.value
+        try await DrawingThreads.run { try write() }
     }
 
     func write(to folder: URL = .temporaryDirectory) throws -> URL {

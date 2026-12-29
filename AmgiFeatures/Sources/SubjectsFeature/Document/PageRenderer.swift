@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import Dispatch
 import PDFKit
 import PencilKit
 import Theme
@@ -192,9 +193,16 @@ private extension PageArtist {
     }
 }
 
-/// Makes pictures of pages away from the main thread.
+/// Makes pictures of pages, on a thread that only draws.
 actor PageRenderer {
     private let artist = PageArtist()
+    private let thread: DispatchSerialQueue
+
+    nonisolated var unownedExecutor: UnownedSerialExecutor { thread.asUnownedSerialExecutor() }
+
+    /// - Parameter isForTile: a folder makes many of these at once, for one
+    ///   picture each, so they share a few threads.
+    init(isForTile: Bool = false) { thread = isForTile ? DrawingThreads.next() : DrawingThreads.new("pages") }
 
     /// A part of a page, `pixels` wide, with `ink` on it.
     func image(of look: PageLook, region: CGRect, pixels: CGFloat, ink: Data? = nil) -> UIImage? {
