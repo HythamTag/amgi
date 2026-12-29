@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 package import SwiftUI
 import Theme
 import UI
@@ -75,6 +76,7 @@ package struct PutAwayView<Page: View>: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("putAway.back")
+            MoreMenu(for: subject.name) { FolderMenuItems(store: store, subject: subject) }
         }
         .contextMenu { FolderMenuItems(store: store, subject: subject) }
     }

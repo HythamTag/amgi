@@ -5,6 +5,7 @@
 //  Created by Vladimir Gusev on 05.05.2026.
 //
 
+import AppShared
 import SwiftUI
 import Theme
 import UI
@@ -180,8 +181,16 @@ struct AccountsSettingsView: View {
 }
 
 private extension AccountsSettingsView {
-    @ViewBuilder
     func profileRow(_ account: AmgiAccount) -> some View {
+        HStack(spacing: 0) {
+            profileButton(account)
+                .buttonStyle(.plain)
+            if canDelete(account) { MoreMenu(for: account.displayName) { deleteButton(account) } }
+        }
+        .swipeActions(edge: .trailing) { if canDelete(account) { deleteButton(account) } }
+    }
+
+    private func profileButton(_ account: AmgiAccount) -> some View {
         Button {
             guard account.id != store.selectedID else { return }
             Task { await onSwitchProfile(account) }
@@ -204,14 +213,13 @@ private extension AccountsSettingsView {
                 }
             }
         }
-        .swipeActions(edge: .trailing) {
-            Button(role: .destructive) {
-                destination = .confirmDelete(account)
-            } label: {
-                Label(L("Delete"), systemImage: "trash")
-            }
-            .disabled(account.id == store.selectedID || store.accounts.count <= 1)
-        }
+    }
+
+    /// Not the one that is open now.
+    func canDelete(_ account: AmgiAccount) -> Bool { account.id != store.selectedID && store.accounts.count > 1 }
+
+    func deleteButton(_ account: AmgiAccount) -> some View {
+        Button(L("Delete"), systemImage: "trash", role: .destructive) { destination = .confirmDelete(account) }
     }
 
     func attemptAdd() {

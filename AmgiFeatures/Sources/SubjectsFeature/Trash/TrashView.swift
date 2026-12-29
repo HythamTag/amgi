@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 package import SwiftUI
 import Theme
 import UI
@@ -82,6 +83,7 @@ package struct TrashView: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .accessibilityIdentifier("trash.back")
+            MoreMenu(for: item.name) { Button(L("Delete for Good…"), systemImage: "trash", role: .destructive) { deleted = item } }
         }
         .frame(minHeight: 44)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {

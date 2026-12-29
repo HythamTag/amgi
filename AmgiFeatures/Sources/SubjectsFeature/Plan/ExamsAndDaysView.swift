@@ -4,6 +4,7 @@
 //
 
 import AppCore
+import AppShared
 import DecksFeature
 import SwiftUI
 import Theme
@@ -124,18 +125,23 @@ struct ExamsAndDaysView: View {
         }
     }
 
+    private func removeButton(_ holiday: ClosedRange<StudyDay>) -> some View {
+        Button(L("Remove"), systemImage: "minus.circle", role: .destructive) {
+            plan.change { plan in plan.days.free = plan.days.free.filter { !holiday.contains($0) } }
+        }
+    }
+
     private var freeDays: some View {
         Section {
             MonthGrid(month: $month, spacing: AmgiSpacing.xs) { cell($0) }
             ForEach(holidays, id: \.lowerBound) { holiday in
-                LabeledContent(name(holiday)) {
-                    Text("\(holiday.lowerBound.days(to: holiday.upperBound) + 1) days", bundle: .module)
-                }
-                .swipeActions {
-                    Button(L("Remove"), role: .destructive) {
-                        plan.change { plan in plan.days.free = plan.days.free.filter { !holiday.contains($0) } }
+                HStack {
+                    LabeledContent(name(holiday)) {
+                        Text("\(holiday.lowerBound.days(to: holiday.upperBound) + 1) days", bundle: .module)
                     }
+                    MoreMenu(for: name(holiday)) { removeButton(holiday) }
                 }
+                .swipeActions { removeButton(holiday) }
             }
         } header: {
             Text("Free Days", bundle: .module)

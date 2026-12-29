@@ -20,8 +20,15 @@ struct PickMenu {
                 model.wish = .type(picked)
             },
             onCard: { model.wish = .cardOf(picked) }, onCopy: { model.copy(picked) }, colours: colours,
-            onDuplicate: { model.duplicate(picked) }, onDelete: { model.delete(picked) }
+            own: [clean].compactMap(\.self), onMove: { model.hand(picked, to: $0) }, onDuplicate: { model.duplicate(picked) }, onDelete: { model.delete(picked) }
         ).elements
+    }
+
+    /// What the pen does when it is held still at the end of a line, for lines
+    /// that are there already.
+    private var clean: UIAction? {
+        guard model.canClean(picked) else { return nil }
+        return UIAction(title: L("Clean Shape"), image: UIImage(systemName: "square.on.circle")) { _ in model.clean(picked) }
     }
 
     /// Typed words have four of them, so writing gets the nearest four too when

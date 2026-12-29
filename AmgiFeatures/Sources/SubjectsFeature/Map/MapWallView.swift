@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import SwiftUI
 import Theme
 import UI
@@ -31,19 +32,19 @@ struct MapWallView: View {
         } else {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: AmgiSpacing.md) {
-                    ForEach(columns) { column($0) }
+                    ForEach(columns) { column($0, among: columns) }
                 }
                 .padding(.horizontal, AmgiSpacing.lg)
             }
         }
     }
 
-    private func column(_ column: MapWall.Column) -> some View {
+    private func column(_ column: MapWall.Column, among columns: [MapWall.Column]) -> some View {
         VStack(spacing: AmgiSpacing.sm) {
             head(column)
             ScrollView {
                 LazyVStack(spacing: AmgiSpacing.md) {
-                    ForEach(column.boxes) { card($0) }
+                    ForEach(column.boxes) { card($0, among: columns) }
                 }
                 // Room for the shadows.
                 .padding(.horizontal, AmgiSpacing.sm)
@@ -92,12 +93,24 @@ struct MapWallView: View {
         .padding(.top, AmgiSpacing.xs)
     }
 
-    private func card(_ box: MapBox) -> some View {
+    private func card(_ box: MapBox, among columns: [MapWall.Column]) -> some View {
         Button { map.open(box.id) } label: {
             MapBoxPicture(id: box.id, drawing: map.artist.whole(box), folder: folder, width: Self.width - 2 * AmgiSpacing.sm)
         }
         .buttonStyle(.plain)
         .draggable(box.id.uuidString)
+        .overlay(alignment: .topTrailing) {
+            let others = columns.map(\.id).filter { map.map.canPut(box.id, in: $0) }
+            if !others.isEmpty {
+                MoreMenu(for: box.shownName) {
+                    Section(L("Move To")) {
+                        ForEach(others, id: \.self) { other in
+                            Button(title(other)) { map.change { $0.put(box.id, in: other) } }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: Names

@@ -71,6 +71,8 @@ struct DocumentView: View {
     /// Of the pages and what is beside them together.
     @State private var space = CGSize.zero
     @AppStorage(FileShare.key) private var share = FileShare.half
+    @AppStorage(FileSide.wideKey) private var wideSide = FileSide.right
+    @AppStorage(FileSide.tallKey) private var tallSide = FileSide.bottom
     @AppStorage(VideoLook.share) private var videoShare = VideoLook.half
     @AppStorage(VideoLook.list) private var hasVideoList = false
     @AppStorage(VideoDock.key) private var videoDock = VideoDock.window
@@ -147,7 +149,8 @@ struct DocumentView: View {
             .overlay {
                 if let map = styled {
                     MapStyleView(model: model, map: map, onStudy: onStudy.map { start in { model.study(map.cards(in: $0), start) } })
-                        .padding(model.second == nil ? EdgeInsets() : FileShare.room(of: share, in: space))
+                        .padding(secondRoom(in: videoRoom(in: space).rest(of: space)))
+                        .padding(videoRoom(in: space))
                 }
             }
             // Outside too: the keyboard pushes it up when someone searches.
@@ -168,15 +171,29 @@ struct DocumentView: View {
     }
 
     private func files(in size: CGSize) -> some View {
-        FileSplit(size: size, hasSecond: model.second != nil, name: L("Room for the Two Files"), handleID: "second.handle", share: $share) {
+        FileSplit(
+            size: size, hasSecond: model.second != nil, name: L("Room for the Two Files"), handleID: "second.handle", share: $share,
+            side: secondSide(in: size), onSide: { put(second: $0, in: size) }
+        ) {
             paper(isRoomy: size.width > size.height && videoRoom(in: space) == EdgeInsets() && model.second == nil)
-        } second: {
-            if let second = model.second { panel(of: second) }
+        } second: { place in
+            if let second = model.second { panel(of: second, at: place) }
         }
     }
 
-    private func panel(of second: DocumentModel) -> some View {
-        SecondFilePanel(model: second, message: message, onStudy: onStudy, onOpen: { new in
+    private func secondSide(in size: CGSize) -> FileSide { size.width > size.height ? wideSide : tallSide }
+
+    private func put(second side: FileSide, in size: CGSize) {
+        if size.width > size.height { wideSide = side } else { tallSide = side }
+    }
+
+    /// What the second file takes away from the first.
+    private func secondRoom(in size: CGSize) -> EdgeInsets {
+        model.second == nil ? EdgeInsets() : secondSide(in: size).room(of: share, in: size)
+    }
+
+    private func panel(of second: DocumentModel, at place: FilePlace) -> some View {
+        SecondFilePanel(model: second, place: place, message: message, onStudy: onStudy, onOpen: { new in
             // The first file and those that wait below it stay where they are.
             if model.waiting.contains(where: { $0 === new }) {
                 if new !== model { onOpen(new) }

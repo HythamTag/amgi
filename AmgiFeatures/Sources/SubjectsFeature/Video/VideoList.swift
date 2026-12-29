@@ -34,6 +34,10 @@ struct VideoList: View {
                             newName = video.title
                             renamed = video
                         }
+                        if let place = videos.firstIndex(where: { $0.id == video.id }) {
+                            if place > 0 { Button(L("Move Up"), systemImage: "arrow.up") { model.move(from: [place], to: place - 1) } }
+                            if place < videos.count - 1 { Button(L("Move Down"), systemImage: "arrow.down") { model.move(from: [place], to: place + 2) } }
+                        }
                         Button(L("Take Out of This Lecture"), systemImage: "minus.circle") { Task { await model.takeOut(video) } }
                     }
                 }
@@ -42,7 +46,7 @@ struct VideoList: View {
             } header: {
                 Text("Videos of This Lecture", bundle: .module)
             } footer: {
-                if videos.count > 1 { Text("Hold one and drag it to change the order.", bundle: .module) }
+                if videos.count > 1 { Text("Hold one and drag it for another order, or use the three dots.", bundle: .module) }
             }
             .groupedRows()
             Section {

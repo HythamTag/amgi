@@ -168,9 +168,11 @@ final class OcclusionCanvasUIView: UIView {
             ctx.move(to: polygonPoints[0])
             for pt in polygonPoints.dropFirst() { ctx.addLine(to: pt) }
             ctx.drawPath(using: .fillStroke)
-            for pt in polygonPoints {
+            for (number, pt) in polygonPoints.enumerated() {
+                // The first one is a button now: a tap on it closes the shape.
+                let size: CGFloat = number == 0 && polygonPoints.count >= 3 ? 11 : 4
                 ctx.setFillColor(UIColor.systemRed.cgColor)
-                ctx.fillEllipse(in: CGRect(x: pt.x - 4, y: pt.y - 4, width: 8, height: 8))
+                ctx.fillEllipse(in: CGRect(x: pt.x - size, y: pt.y - size, width: 2 * size, height: 2 * size))
             }
         }
     }
@@ -234,6 +236,8 @@ final class OcclusionCanvasUIView: UIView {
         let location = g.location(in: self)
         let imgRect = imageRect(in: bounds)
         if shapeType == .polygon {
+            // Back at the first corner, the shape is done.
+            if polygonPoints.count >= 3, let first = polygonPoints.first, hypot(first.x - location.x, first.y - location.y) < 24 { return closePolygon() }
             polygonPoints.append(location)
             setNeedsDisplay()
             return
@@ -270,6 +274,10 @@ final class OcclusionCanvasUIView: UIView {
         }
 
         guard shapeType == .polygon else { return }
+        closePolygon()
+    }
+
+    private func closePolygon() {
         if polygonPoints.count >= 3 {
             let imgRect = imageRect(in: bounds)
             let pts = polygonPoints.map { pt -> CGPoint in

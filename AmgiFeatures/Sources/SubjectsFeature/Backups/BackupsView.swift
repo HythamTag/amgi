@@ -88,11 +88,15 @@ package struct BackupsView: View {
     private var folderSection: some View {
         Section {
             if keeper.hasFolder {
-                VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                    Label(keeper.folderName ?? L("Not there now"), systemImage: "folder").foregroundStyle(palette.textPrimary)
-                    if let problem = keeper.folderProblem {
-                        Text(problem).amgiFont(.caption).foregroundStyle(palette.danger)
+                HStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                        Label(keeper.folderName ?? L("Not there now"), systemImage: "folder").foregroundStyle(palette.textPrimary)
+                        if let problem = keeper.folderProblem {
+                            Text(problem).amgiFont(.caption).foregroundStyle(palette.danger)
+                        }
                     }
+                    Spacer(minLength: AmgiSpacing.md)
+                    MoreMenu(for: keeper.folderName ?? L("Folder")) { stopButton }
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) { stopButton }
                 .contextMenu { stopButton }
@@ -118,16 +122,19 @@ package struct BackupsView: View {
     private var backSection: some View {
         Section {
             ForEach(keeper.all) { backup in
-                Button { chosen = backup } label: {
-                    LabeledContent {
-                        if let size = sizes[backup.id] { Text(StorageUse.text(size)).monospacedDigit() }
-                    } label: {
-                        Text(Self.text(backup.date)).foregroundStyle(palette.textPrimary)
+                HStack(spacing: 0) {
+                    Button { chosen = backup } label: {
+                        LabeledContent {
+                            if let size = sizes[backup.id] { Text(StorageUse.text(size)).monospacedDigit() }
+                        } label: {
+                            Text(Self.text(backup.date)).foregroundStyle(palette.textPrimary)
+                        }
+                        .contentShape(.rect)
                     }
-                    .contentShape(.rect)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("backups.row")
+                    MoreMenu(for: Self.text(backup.date)) { deleteButton(backup) }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("backups.row")
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) { deleteButton(backup) }
                 .contextMenu { deleteButton(backup) }
                 .confirmationDialog(

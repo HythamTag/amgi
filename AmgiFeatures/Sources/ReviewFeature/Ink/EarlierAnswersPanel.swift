@@ -40,13 +40,10 @@ struct EarlierAnswersPanel: View {
                 ScrollView {
                     LazyVStack(spacing: AmgiSpacing.md) {
                         ForEach(answers) { answer in
-                            EarlierAnswerRow(answer: answer)
-                                .contextMenu {
-                                    Button(L("Delete"), systemImage: "trash", role: .destructive) {
-                                        book.remove(answer)
-                                        answers.removeAll { $0.id == answer.id }
-                                    }
-                                }
+                            EarlierAnswerRow(answer: answer) {
+                                book.remove(answer)
+                                answers.removeAll { $0.id == answer.id }
+                            }
                         }
                     }
                     .padding(AmgiSpacing.lg)
@@ -62,6 +59,7 @@ struct EarlierAnswersPanel: View {
 
 private struct EarlierAnswerRow: View {
     let answer: EarlierAnswer
+    let onDelete: () -> Void
 
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var colorScheme
@@ -84,6 +82,9 @@ private struct EarlierAnswerRow: View {
                     .foregroundStyle(palette.textSecondary)
                 Spacer()
                 Text(look.title).amgiFont(.captionBold).foregroundStyle(look.color)
+                MoreMenu(for: answer.date.formatted(.dateTime.day().month(.wide).year())) {
+                    Button(L("Delete"), systemImage: "trash", role: .destructive, action: onDelete)
+                }
             }
             if let picture {
                 Image(uiImage: picture)

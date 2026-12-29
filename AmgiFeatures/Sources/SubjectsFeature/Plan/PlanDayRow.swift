@@ -5,6 +5,7 @@
 
 import AnkiKit
 import AppCore
+import AppShared
 import DecksFeature
 import SwiftUI
 import Theme
@@ -280,6 +281,8 @@ struct PlanTaskRow: View {
             }
             .accessibilityHint(task.source == nil ? L("Changes it") : L("Opens it"))
             .accessibilityIdentifier("plan.task")
+            MoreMenu(for: task.title) { menu }
+                .accessibilityIdentifier("plan.task.more")
         }
         .buttonStyle(.plain)
         .draggable(task.id.uuidString)

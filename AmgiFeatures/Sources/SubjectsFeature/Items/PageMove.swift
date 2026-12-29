@@ -41,6 +41,21 @@ extension DocumentModel {
         pick(there, as: own, of: load)
     }
 
+    /// The page before or after another one, as they are shown.
+    func page(beside page: Int, by step: Int) -> Int? {
+        let order = layout.order
+        guard let place = order.firstIndex(of: page), order.indices.contains(place + step) else { return nil }
+        return order[place + step]
+    }
+
+    /// Without a finger: there it lies as high as it was here.
+    func hand(_ picked: Picked, to page: Int) {
+        let place = PageItem.inside(picked.rect, of: layout.paper(of: page))
+        hand(picked, to: page, by: CGAffineTransform(translationX: place.minX - picked.rect.minX, y: place.minY - picked.rect.minY))
+        liveType?.wrote(on: page)
+        show(page: page, rect: place)
+    }
+
     private func allowReturn(of move: PageMove, in history: UndoManager?) {
         // The history does not keep its target, but what it runs does.
         history?.registerUndo(withTarget: move) { [weak self] _ in

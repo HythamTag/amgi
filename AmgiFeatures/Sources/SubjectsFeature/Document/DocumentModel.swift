@@ -90,6 +90,8 @@ final class DocumentModel: Identifiable {
 
     /// Someone used the pen since it was opened.
     var hasWritten = false
+    /// The next frame comes with its menu.
+    @ObservationIgnored var opensPickMenu = false
     /// Another thing that someone taps comes into the same frame.
     var addsMore = false
     /// Several things in one frame, or handwriting.

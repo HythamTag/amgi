@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import Handwriting
 import PencilKit
 import SwiftUI
@@ -257,7 +258,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         let moved = pages.filter { !content.layout.pages.indices.contains($0) || model.key(of: $0) != $1.key }
         for (number, page) in moved {
             page.stopLoading()
-            page.removeFromSuperview()
+            page.leaveQuietly()
             pages[number] = nil
         }
         for page in pages.values { page.show(model.look(of: page.number)) }
@@ -449,7 +450,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         let near = layout.pages(from: top - height * 0.7, to: top + height * 1.7)
         for (number, page) in pages where !near.contains(number) && !model.tools.isActive(page.canvas) {
             page.stopLoading()
-            page.removeFromSuperview()
+            page.leaveQuietly()
             pages[number] = nil
         }
         for number in near where pages[number] == nil {

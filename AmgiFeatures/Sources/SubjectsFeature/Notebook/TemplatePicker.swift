@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import SwiftUI
 import Theme
 import UIKit
@@ -51,8 +52,9 @@ struct TemplatePicker: View {
                         tile(template.deletingPathExtension().lastPathComponent, .own(template)) {
                             OwnTemplatePicture(template: template)
                         }
-                        .contextMenu {
-                            Button(L("Delete…"), systemImage: "trash", role: .destructive) { deleted = template }
+                        .contextMenu { deleteButton(template) }
+                        .overlay(alignment: .topTrailing) {
+                            MoreMenu(for: template.deletingPathExtension().lastPathComponent) { deleteButton(template) }
                         }
                     }
                     addTile
@@ -89,6 +91,10 @@ struct TemplatePicker: View {
     }
 
     // MARK: Tiles
+
+    private func deleteButton(_ template: URL) -> some View {
+        Button(L("Delete…"), systemImage: "trash", role: .destructive) { deleted = template }
+    }
 
     private func tile(_ title: String, _ value: Choice, @ViewBuilder picture: () -> some View) -> some View {
         PaperTile(title: title, isChosen: choice == value, height: 140, action: { choice = value }, picture: picture)

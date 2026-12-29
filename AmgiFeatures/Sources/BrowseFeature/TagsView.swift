@@ -4,6 +4,7 @@
 //
 
 import AnkiClients
+import AppShared
 import Dependencies
 import Foundation
 import SwiftUI
@@ -48,13 +49,18 @@ struct TagsView: View {
     }
 
     private func row(_ tag: String) -> some View {
-        Button {
-            onShow(tag)
-            dismiss()
-        } label: {
-            Text(tag.replacing("::", with: " › "))
-                .foregroundStyle(palette.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 0) {
+            Button {
+                onShow(tag)
+                dismiss()
+            } label: {
+                Text(tag.replacing("::", with: " › "))
+                    .foregroundStyle(palette.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            MoreMenu(for: tag) { actions(tag) }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) { actions(tag) }
         .contextMenu { actions(tag) }

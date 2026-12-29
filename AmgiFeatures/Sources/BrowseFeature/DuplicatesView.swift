@@ -5,6 +5,7 @@
 //  Created by Vladimir Gusev on 13.09.2026.
 //
 
+import AppShared
 package import SwiftUI
 import Theme
 import AnkiKit
@@ -76,19 +77,22 @@ package struct DuplicatesView: View {
         .refreshable { await model.load() }
     }
 
+    private func deleteButton(_ note: NoteRecord, from group: DuplicateGroup) -> some View {
+        Button(L("Delete"), systemImage: "trash", role: .destructive) { Task { await model.delete(note, from: group) } }
+    }
+
     @ViewBuilder
     private func groupRow(_ group: DuplicateGroup) -> some View {
         DisclosureGroup(isExpanded: expansionBinding(group)) {
             ForEach(model.notesByGroup[group.id] ?? []) { note in
-                Button { edited = note } label: {
-                    DuplicateNoteRow(note: note)
-                }
-                .buttonStyle(.plain)
-                .swipeActions {
-                    Button(L("Delete"), role: .destructive) {
-                        Task { await model.delete(note, from: group) }
+                HStack(spacing: 0) {
+                    Button { edited = note } label: {
+                        DuplicateNoteRow(note: note)
                     }
+                    .buttonStyle(.plain)
+                    MoreMenu(for: group.value) { deleteButton(note, from: group) }
                 }
+                .swipeActions { deleteButton(note, from: group) }
             }
         } label: {
             VStack(alignment: .leading, spacing: 2) {

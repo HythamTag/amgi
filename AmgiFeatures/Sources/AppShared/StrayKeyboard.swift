@@ -74,6 +74,21 @@ extension UIWindow {
     }
 }
 
+extension UIView {
+    /// Takes it off the screen. Whoever types in it loses the keyboard a moment
+    /// later: in the middle of an update of the screen the whole app would stop.
+    package func leaveQuietly() {
+        guard holdsKeyboard else { return removeFromSuperview() }
+        isHidden = true
+        Task {
+            endEditing(true)
+            removeFromSuperview()
+        }
+    }
+
+    private var holdsKeyboard: Bool { isFirstResponder || subviews.contains(where: \.holdsKeyboard) }
+}
+
 extension UIApplication {
     fileprivate var openWindow: UIWindow? {
         connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first

@@ -4,6 +4,7 @@
 //
 
 import AnkiKit
+import AppShared
 import BrowseFeature
 import SwiftUI
 import Theme
@@ -91,6 +92,10 @@ struct PageCardsView: View {
         .accessibilityIdentifier("slide.cards.study")
     }
 
+    private func refuseButton(_ card: NoteID) -> some View {
+        Button(L("Belongs to No Slide"), systemImage: "minus.circle") { Task { await cards.link(card, to: nil, in: model) } }
+    }
+
     private var guessSection: some View {
         Section {
             ForEach(guesses) { card in
@@ -103,12 +108,9 @@ struct PageCardsView: View {
                     Button(L("Link")) { Task { await cards.link(card.id, to: page, in: model) } }
                         .buttonStyle(.bordered)
                         .accessibilityLabel(L("Link \(card.shownQuestion)"))
+                    MoreMenu(for: card.shownQuestion) { refuseButton(card.id) }
                 }
-                .contextMenu {
-                    Button(L("Belongs to No Slide"), systemImage: "minus.circle") {
-                        Task { await cards.link(card.id, to: nil, in: model) }
-                    }
-                }
+                .contextMenu { refuseButton(card.id) }
             }
         } header: {
             Text("Maybe Also", bundle: .module)

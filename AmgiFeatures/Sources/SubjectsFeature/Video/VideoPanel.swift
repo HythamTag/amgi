@@ -134,8 +134,11 @@ struct VideoPanel: View {
             if let onHand = window.onHand {
                 palette.surface.overlay { WindowGrip(isWriting: isWriting, onHand: onHand) }
                     .overlay(alignment: .top) {
-                        // It says that this can be held.
-                        Capsule().fill(palette.textTertiary).frame(width: 36, height: 4).padding(.top, AmgiSpacing.xs).allowsHitTesting(false)
+                        // It says that this can be held. Below the slides the
+                        // grip of the line is there already.
+                        if !window.isDocked || dock != .bottom {
+                            Capsule().fill(palette.textTertiary).frame(width: 36, height: 4).padding(.top, AmgiSpacing.xs).allowsHitTesting(false)
+                        }
                     }
                     .accessibilityIdentifier("video.grip")
             } else {
@@ -417,26 +420,36 @@ struct VideoPanel: View {
     private var marks: some View {
         List {
             ForEach(model.marks, id: \.self) { time in
-                Button { model.jump(to: time) } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: AmgiSpacing.md) {
-                        Text(ExamClock.text(time))
-                            .monospacedDigit()
-                            .foregroundStyle(palette.accent)
-                        Text(verbatim: label(of: time))
-                            .foregroundStyle(palette.textPrimary)
-                            .lineLimit(3)
+                HStack(spacing: 0) {
+                    Button { model.jump(to: time) } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: AmgiSpacing.md) {
+                            Text(ExamClock.text(time))
+                                .monospacedDigit()
+                                .foregroundStyle(palette.accent)
+                            Text(verbatim: label(of: time))
+                                .foregroundStyle(palette.textPrimary)
+                                .lineLimit(3)
+                        }
+                        .amgiFont(.body)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
                     }
-                    .amgiFont(.body)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
+                    .buttonStyle(.plain)
+                    MoreMenu(for: ExamClock.text(time)) {
+                        cardButton(at: time)
+                        Button(L("Remove"), systemImage: "minus.circle", role: .destructive) { model.unmark(time) }
+                    }
                 }
-                .buttonStyle(.plain)
-                .contextMenu { Button(L("New Card…"), systemImage: "rectangle.stack.badge.plus") { onCard(model.moment(at: time)) } }
+                .contextMenu { cardButton(at: time) }
                 .listRowBackground(palette.surface)
             }
             .onDelete { rows in rows.map { model.marks[$0] }.forEach(model.unmark) }
         }
         .listStyle(.plain)
+    }
+
+    private func cardButton(at time: Double) -> some View {
+        Button(L("New Card…"), systemImage: "rectangle.stack.badge.plus") { onCard(model.moment(at: time)) }
     }
 
     private func label(of time: Double) -> String {

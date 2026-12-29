@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import SwiftUI
 import Theme
 import UI
@@ -99,22 +100,27 @@ struct DocumentMarks: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 ForEach(all.filter { kind == nil || $0.kind == kind }) { mark in
-                    Button { onOpen(mark) } label: {
-                        MarkRow(mark: mark) { [model] in await model.picture(page: mark.page, rect: mark.rect) }
-                    }
-                    .buttonStyle(.plain)
-                    .swipeActions(edge: .trailing) {
+                    HStack(spacing: 0) {
+                        Button { onOpen(mark) } label: {
+                            MarkRow(mark: mark) { [model] in await model.picture(page: mark.page, rect: mark.rect) }
+                        }
+                        .buttonStyle(.plain)
                         // A derivation has writing, so it is deleted where that
                         // can be seen.
                         if mark.kind != .derivation {
-                            Button(mark.kind == .cover ? L("Uncover") : L("Remove"), role: .destructive) { remove(mark) }
+                            MoreMenu(for: mark.title.isEmpty ? mark.kind.title : mark.title) { removeButton(mark) }
                         }
                     }
+                    .swipeActions(edge: .trailing) { if mark.kind != .derivation { removeButton(mark) } }
                 }
                 .groupedRows()
             }
             .groupedPage()
         }
+    }
+
+    private func removeButton(_ mark: Mark) -> some View {
+        Button(mark.kind == .cover ? L("Uncover") : L("Remove"), systemImage: "minus.circle", role: .destructive) { remove(mark) }
     }
 
     private func remove(_ mark: Mark) {

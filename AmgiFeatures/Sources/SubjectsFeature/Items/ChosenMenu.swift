@@ -25,6 +25,8 @@ struct ChosenMenu {
     var colours: [UIAction] = []
     /// What only this kind of thing can do.
     var own: [UIMenuElement] = []
+    /// To the page before or after this one. A finger can drag it there too.
+    var onMove: ((Int) -> Void)?
     let onDuplicate: () -> Void
     let onDelete: () -> Void
 
@@ -46,8 +48,18 @@ struct ChosenMenu {
 
     private var more: [UIMenuElement] {
         let copy = UIAction(title: L("Duplicate"), image: UIImage(systemName: "plus.square.on.square")) { _ in onDuplicate() }
-        let all = [wish(.ask), copy, wish(.cover)] + (model.isBoard ? [] : [wish(.write)]) + (hasPrint ? [wish(.summary)] : []) + [wish(.share)]
+        let rest = [wish(.ask), copy, wish(.cover)] + (model.isBoard ? [] : [wish(.write)]) + (hasPrint ? [wish(.summary)] : []) + [wish(.share)]
+        let all: [UIMenuElement] = moves.map { rest + [$0] } ?? rest
         return own.isEmpty ? all : [UIMenu(options: .displayInline, children: own), UIMenu(options: .displayInline, children: all)]
+    }
+
+    private var moves: UIMenu? {
+        guard let onMove, model.map == nil, !model.isBoard else { return nil }
+        let ways = [(-1, L("The Page Before"), "arrow.up.doc"), (1, L("The Next Page"), "arrow.down.doc")].compactMap { step, title, symbol in
+            model.page(beside: piece.page, by: step).map { page in UIAction(title: title, image: UIImage(systemName: symbol)) { _ in onMove(page) } }
+        }
+        guard !ways.isEmpty else { return nil }
+        return UIMenu(title: L("Move to Another Page"), image: UIImage(systemName: "arrow.up.arrow.down.square"), children: ways)
     }
 
     private func wish(_ choice: PieceMenu.Choice) -> UIAction {

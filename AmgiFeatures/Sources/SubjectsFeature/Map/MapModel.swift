@@ -57,7 +57,9 @@ final class MapModel {
     /// Every tap adds a box to the chosen ones, or takes it away.
     var isChoosing = false
     /// The next tap on a box draws a line to it from here.
-    var connecting: UUID?
+    var connecting: UUID? { didSet { if connecting == nil { goesUnder = false } } }
+    /// Or puts the box and its branch under the one that is tapped.
+    private(set) var goesUnder = false
     private(set) var naming: Naming?
     /// What was just done, with the way back.
     var note: String?
@@ -407,6 +409,13 @@ final class MapModel {
             return stopChoosing()
         }
         if let from = connecting {
+            if goesUnder {
+                // Its own branch can't hold it. Then the hint stays.
+                guard from == id || map.canMove([from], under: id) else { return }
+                connecting = nil
+                if from != id { _ = put([from], under: id) }
+                return
+            }
             connecting = nil
             guard from != id else { return }
             connect(from, id)
@@ -579,6 +588,14 @@ final class MapModel {
     }
 
     // MARK: Moving
+
+    /// The next tap on a box takes this one under it. Dropping it there does
+    /// the same.
+    func putsUnder(_ id: UUID) {
+        stopChoosing()
+        connecting = id
+        goesUnder = true
+    }
 
     /// - Parameter move: how far, for a map that someone arranges by hand.
     func drop(_ ids: Set<UUID>, _ drop: MapDrop?, by move: CGSize) {

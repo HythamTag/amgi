@@ -241,6 +241,8 @@ struct MapListBar: View {
                 arrange(L("Right"), "increase.indent", id, map.map.canIndent(id)) { $0.indent(id) }
                 arrange(L("Up"), "arrow.up", id, map.map.canStep(id, -1)) { $0.step(id, -1) }
                 arrange(L("Down"), "arrow.down", id, map.map.canStep(id, 1)) { $0.step(id, 1) }
+                MapBarButton(title: L("Delete"), symbol: "trash") { map.takeOff([id]) }
+                    .accessibilityIdentifier("map.list.delete")
             }
             if map.naming != nil {
                 MapBarButton(title: L("Done"), symbol: "checkmark") { map.endNaming() }

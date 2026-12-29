@@ -50,7 +50,7 @@ struct PagesGrid: View {
         ContentUnavailableView {
             Label(L("No Bookmarks"), systemImage: "bookmark")
         } description: {
-            Text("Hold a page and choose “Bookmark”, or use the menu of the open page.", bundle: .module)
+            Text("Tap the three dots at a page and choose “Bookmark”, or use the menu of the open page.", bundle: .module)
         }
     }
 
@@ -85,6 +85,14 @@ struct PagesGrid: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("pages.page.\(page + 1)")
         .contextMenu { if !isSelecting { menu(for: page) } }
+        .overlay(alignment: .bottomTrailing) {
+            if !isSelecting {
+                // Beside the number of the page.
+                MoreMenu(for: L("Page \(model.index.name(of: page))")) { menu(for: page) }
+                    .accessibilityIdentifier("pages.more.\(page + 1)")
+                    .offset(y: AmgiSpacing.md)
+            }
+        }
 
         if model.isNotebook, !onlyBookmarks {
             button
@@ -157,7 +165,7 @@ struct PagesGrid: View {
     private var footer: some View {
         VStack(spacing: AmgiSpacing.sm) {
             if model.isNotebook, model.pageCount > 1 {
-                Text("Pull a page to another place, or hold it for more.", bundle: .module)
+                Text("Pull a page to another place, or tap its three dots.", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }

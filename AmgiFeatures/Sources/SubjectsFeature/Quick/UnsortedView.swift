@@ -119,6 +119,7 @@ package struct UnsortedView: View {
                         Label(L("New Card…"), systemImage: "rectangle.stack.badge.plus").frame(maxWidth: .infinity)
                     }
                 }
+                MoreMenu(for: file.name) { others(file) }
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
@@ -127,13 +128,16 @@ package struct UnsortedView: View {
         }
         .background(palette.surfaceElevated)
         .clipShape(.rect(cornerRadius: AmgiRadius.inset))
-        .contextMenu {
-            Button(L("Rename…"), systemImage: "pencil") {
-                newName = file.name
-                renamed = file
-            }
-            Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: place) }
+        .contextMenu { others(file) }
+    }
+
+    @ViewBuilder
+    private func others(_ file: SubjectFile) -> some View {
+        Button(L("Rename…"), systemImage: "pencil") {
+            newName = file.name
+            renamed = file
         }
+        Button(L("Delete"), systemImage: "trash", role: .destructive) { store.delete(file, of: place) }
     }
 
     /// The writing is the answer; the question is typed.

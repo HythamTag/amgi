@@ -38,17 +38,19 @@ struct FolderTile: View {
     let inside: FolderInside?
     var goal: GoalOutlook?
     var isRow = false
+    /// Three dots lie at its end.
+    var hasMenu = false
 
     @Environment(\.palette) private var palette
 
     var body: some View {
         Group {
             if isRow {
-                HomeRow(title: subject.name, detail: [exam, inside?.text, goal.flatMap(OutlookText.short)].compactMap(\.self).joined(separator: ", ")) {
+                HomeRow(hasMenu: hasMenu, title: subject.name, detail: [exam, inside?.text, goal.flatMap(OutlookText.short)].compactMap(\.self).joined(separator: ", ")) {
                     FolderMark(tint: settings.tint, height: 36)
                 }
             } else {
-                OnShelf(title: exam ?? inside?.text ?? " ", detail: exam == nil ? nil : inside?.text) {
+                OnShelf(hasMenu: hasMenu, title: exam ?? inside?.text ?? " ", detail: exam == nil ? nil : inside?.text) {
                     BookCover(name: subject.name, tint: settings.tint)
                 } more: {
                     if let goal, let text = OutlookText.short(goal) {
@@ -119,6 +121,7 @@ struct LastOpenedTile: View {
 
 /// A thing, and below it what it is.
 private struct OnShelf<Thing: View, More: View>: View {
+    var hasMenu = false
     let title: String
     let detail: String?
     @ViewBuilder let thing: Thing
@@ -134,6 +137,7 @@ private struct OnShelf<Thing: View, More: View>: View {
             Text(title)
                 .amgiFont(.bodyEmphasis)
                 .foregroundStyle(palette.textPrimary)
+                .padding(.trailing, hasMenu ? AmgiSpacing.xl : 0)
             if let detail {
                 Text(detail)
                     .amgiFont(.caption)

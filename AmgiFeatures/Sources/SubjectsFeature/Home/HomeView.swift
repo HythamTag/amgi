@@ -265,11 +265,18 @@ package struct HomeView: View {
         Button { onOpenFolder(subject) } label: {
             FolderTile(
                 subject: subject, settings: store.settings(of: subject), inside: inside[subject.id],
-                goal: model.goals[subject.id], isRow: isNarrow
+                goal: model.goals[subject.id], isRow: isNarrow, hasMenu: true
             )
         }
         .buttonStyle(.pressScale)
         .contextMenu { FolderMenuItems(store: store, subject: subject) }
+        .overlay(alignment: isNarrow ? .trailing : .topTrailing) {
+            MoreMenu(for: subject.name) { FolderMenuItems(store: store, subject: subject) }
+                .accessibilityIdentifier("home.more.\(subject.name)")
+                // Beside the first line below the cover.
+                .padding(.top, isNarrow ? 0 : BookCover.height + AmgiSpacing.xxs)
+                .offset(x: isNarrow ? 0 : AmgiSpacing.md)
+        }
     }
 
     // MARK: Last opened

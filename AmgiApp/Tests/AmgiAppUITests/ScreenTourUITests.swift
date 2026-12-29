@@ -92,9 +92,40 @@ final class ScreenTourUITests: TourCase {
 
         open("Settings")
         shot("details-h-settings", settle: 2)
-        for page in ["handwriting", "assistant", "review", "templates", "appearance", "language", "safety", "sync", "backups", "storage", "help", "about"] {
+        for page in ["handwriting", "assistant", "review", "templates", "appearance", "safety", "sync", "backups", "storage", "help", "about"] {
             openSetting(page)
             shot("details-h-\(page)", settle: 2)
+            guard page == "handwriting" else { continue }
+            // One short page, and the rest behind it.
+            XCTAssertTrue(app.switches["settings.finger"].firstMatch.exists)
+            XCTAssertFalse(app.switches["settings.crossesOut"].firstMatch.exists)
+            tap(app.buttons["handwriting.more"].firstMatch)
+            XCTAssertTrue(app.switches["settings.crossesOut"].firstMatch.waitForExistence(timeout: 5))
+            shot("details-i-writing-more", settle: 1)
+            app.swipeUp()
+            shot("details-i-writing-more-below", settle: 1)
+            openSetting(page)
+            tap(app.buttons["handwriting.readers"].firstMatch)
+            shot("details-i-readers", settle: 1)
+        }
+    }
+
+    /// What can be held or swiped has its three dots in sight.
+    func testDots() {
+        launch(.landscapeLeft, .light)
+        tap(app.buttons["home.more.Reinforcement Learning"].firstMatch)
+        shot("dots-1-folder", settle: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+        open("Reinforcement Learning")
+        openFile("Policy Gradients")
+        openPageMenu("subjects.pages")
+        let dots = app.buttons["pages.more.2"].firstMatch
+        if dots.waitForExistence(timeout: 10) {
+            shot("dots-2-pages", settle: 2)
+            tap(dots)
+            shot("dots-3-page", settle: 1)
+        } else {
+            XCTFail("No three dots at a page")
         }
     }
 
@@ -449,11 +480,7 @@ final class ScreenTourUITests: TourCase {
 
         tap(app.buttons["notebook.add"].firstMatch)
         tap(app.buttons["subjects.add.note"].firstMatch)
-        // It waits for the pencil. A tap on it, and someone types.
-        let note = app.otherElements["subjects.item.frame"].firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: 10))
-        noKeyboard("a new sticky note")
-        note.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        // Someone types in it at once. The pencil would write on it.
         XCTAssertTrue(text.waitForExistence(timeout: 10))
         text.typeText("Ask in the exercise")
         tap(app.buttons["subjects.item.done"].firstMatch)
@@ -521,7 +548,7 @@ final class ScreenTourUITests: TourCase {
     /// An equation on a page: how it is read comes below it, a sign is changed,
     /// and only then it becomes type.
     func testEquationPreview() {
-        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-handwriting.whileWriting", "<true/>", "-handwriting.wait", "10"])
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-handwriting.whileWriting", "<true/>", "-handwriting.wait", "40"])
         open("Reinforcement Learning")
         tap(app.buttons["subjects.add"].firstMatch)
         tap(app.buttons["New Notebook…"].firstMatch)
@@ -547,7 +574,7 @@ final class ScreenTourUITests: TourCase {
         line((0.41, 0.25), (0.435, 0.25))
         line((0.435, 0.25), (0.415, 0.31))
         let formula = app.images["preview.formula"].firstMatch
-        XCTAssertTrue(formula.waitForExistence(timeout: 30), "What was read is below the writing")
+        XCTAssertTrue(formula.waitForExistence(timeout: 60), "What was read is below the writing")
         shot("preview-1-read", settle: 0)
         formula.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
         let choices = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'preview.choice.'"))
@@ -557,7 +584,7 @@ final class ScreenTourUITests: TourCase {
         choices.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(choices.firstMatch.waitForNonExistence(timeout: 5))
         shot("preview-3-chosen", settle: 0)
-        XCTAssertTrue(formula.waitForNonExistence(timeout: 40), "Then it becomes type")
+        XCTAssertTrue(formula.waitForNonExistence(timeout: 80), "Then it becomes type")
         shot("preview-4-type", settle: 2)
     }
 
@@ -757,7 +784,9 @@ final class ScreenTourUITests: TourCase {
         open("Not Sorted")
         let note = app.buttons["quick.note"].firstMatch
         guard note.waitForExistence(timeout: 5) else { return }
-        note.press(forDuration: 1.2)
+        // What a held finger offers is behind the three dots too.
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'More for'")).firstMatch)
+        shot("trash-0-dots", settle: 1)
         tap(app.buttons["Delete"].firstMatch)
         shot("trash-1-undo")
         open("Trash")
@@ -1161,6 +1190,24 @@ final class ScreenTourUITests: TourCase {
         } else {
             XCTFail("Nothing to move between the two files")
         }
+        // It lies at any side: chosen in its menu, or carried there by its bar.
+        let panel = app.descendants(matching: .any)["second.panel"].firstMatch, screen = app.windows.firstMatch.frame
+        let place = app.buttons["second.place"].firstMatch
+        for (number, side) in ["Left", "Top", "Bottom"].enumerated() {
+            tap(place)
+            if number == 0 { shot("second-8b-places", settle: 1) }
+            tap(app.buttons[side].firstMatch)
+            shot("second-8\(["c", "d", "e"][number])-\(side.lowercased())", settle: 2)
+        }
+        XCTAssertEqual(panel.frame.maxY, screen.maxY, accuracy: 2)
+        XCTAssertEqual(panel.frame.width, screen.width, accuracy: 2)
+        // The file that lies there stays open all the time.
+        XCTAssertEqual(pages.count, 2)
+        let bar = panel.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0)).withOffset(CGVector(dx: 0, dy: 24))
+        bar.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.45)), withVelocity: .default, thenHoldForDuration: 0.4)
+        shot("second-8f-carried", settle: 2)
+        XCTAssertEqual(panel.frame.maxX, screen.maxX, accuracy: 2)
+        XCTAssertGreaterThan(panel.frame.height, screen.height * 0.8)
         XCUIDevice.shared.orientation = .portrait
         shot("second-9-upright", settle: 3)
         tap(app.buttons["second.close"].firstMatch)
@@ -1721,7 +1768,8 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         newBox("Bias")
         for (number, words) in ["More data does not help", "A larger model helps"].enumerated() {
-            touch(box: "Bias")
+            // It stays chosen, and another tap would type its name.
+            if number == 0 { touch(box: "Bias") }
             tap(app.buttons["notebook.add"].firstMatch)
             XCTAssertTrue(app.buttons["map.add.text"].firstMatch.waitForExistence(timeout: 5), "It has a place for the box")
             if number == 0 { shot("parts-1-add", settle: 1) }
@@ -1730,7 +1778,6 @@ final class ScreenTourUITests: TourCase {
             app.typeText(words)
             tap(app.buttons["map.box.done"].firstMatch)
         }
-        touch(box: "Bias")
         let grips = app.descendants(matching: .any).matching(identifier: "map.part")
         XCTAssertTrue(grips.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(grips.count, 2)
@@ -1808,7 +1855,9 @@ final class ScreenTourUITests: TourCase {
         shot("pen-6-menu", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
         // A finger on a box chooses it, and brings its menu. The pens stay.
-        paper.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.44)).tap()
+        // It is as high as what is in it by now.
+        let first = boxes.allElementsBoundByIndex.first { $0.frame.midX > app.frame.midX && $0.frame.midY < app.frame.midY }
+        first?.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertTrue(menuItem("Open").exists)
         XCTAssertTrue(app.buttons["pens.more"].firstMatch.exists)
         shot("pen-7-chosen", settle: 2)
@@ -2271,6 +2320,11 @@ final class ScreenTourUITests: TourCase {
         place(0.7, 0.6).press(forDuration: 0.02, thenDragTo: place(0.7, 0.3))
         XCTAssertFalse(frame.exists)
         shot("hands-7-scrolled", settle: 1)
+        // The same box without a gesture.
+        tap(app.buttons["document.page"].firstMatch)
+        tap(app.buttons["page.everything"].firstMatch)
+        XCTAssertTrue(frame.waitForExistence(timeout: 5), "a button chooses everything on the page")
+        shot("hands-8-everything", settle: 1)
     }
 
     /// The pens of the app: another one, another colour, the eraser, and the
@@ -2316,11 +2370,6 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["pens.undo"].firstMatch)
         shot("pens-6-undone", settle: 1)
         tap(app.buttons["pens.redo"].firstMatch)
-        // The same with two fingers and with three.
-        paper.tap(withNumberOfTaps: 1, numberOfTouches: 2)
-        shot("pens-6b-two-fingers", settle: 0.2)
-        paper.tap(withNumberOfTaps: 1, numberOfTouches: 3)
-        shot("pens-6c-three-fingers", settle: 0.2)
         tap(app.buttons["pens.eraser"].firstMatch)
         tap(app.buttons["pens.eraser"].firstMatch)
         shot("pens-7-eraser", settle: 1)

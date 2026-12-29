@@ -4,6 +4,7 @@
 //
 
 import AnkiBackend
+import AppShared
 import Foundation
 import PDFKit
 import SwiftUI
@@ -106,16 +107,20 @@ struct ExamStartSheet: View {
         .groupedRows()
     }
 
+    private func deleteButton(_ kept: KeptTry) -> some View {
+        Button(L("Delete"), systemImage: "trash", role: .destructive) { deleting = kept }
+    }
+
     private var earlier: some View {
         Section {
             ForEach(tries) { kept in
-                Button { open(kept) } label: { TryRow(exam: kept.exam) }
-                    .swipeActions(allowsFullSwipe: false) {
-                        Button(L("Delete"), systemImage: "trash", role: .destructive) { deleting = kept }
-                    }
-                    .contextMenu {
-                        Button(L("Delete"), systemImage: "trash", role: .destructive) { deleting = kept }
-                    }
+                HStack(spacing: 0) {
+                    Button { open(kept) } label: { TryRow(exam: kept.exam) }
+                        .buttonStyle(.plain)
+                    MoreMenu(for: TryRow.name(of: kept.exam)) { deleteButton(kept) }
+                }
+                .swipeActions(allowsFullSwipe: false) { deleteButton(kept) }
+                .contextMenu { deleteButton(kept) }
             }
         } header: {
             Text("Earlier Tries", bundle: .module)
@@ -225,10 +230,12 @@ struct TryRow: View {
 
     @Environment(\.palette) private var palette
 
+    static func name(of exam: ExamTry) -> String { exam.started.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+
     var body: some View {
         HStack(spacing: AmgiSpacing.md) {
             VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                Text(title ?? exam.started.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                Text(title ?? Self.name(of: exam))
                     .amgiFont(.body)
                     .foregroundStyle(palette.textPrimary)
                 Text(detail)

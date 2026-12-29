@@ -182,7 +182,11 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         let old = shown
         shown = new
         controls.isUserInteractionEnabled = !new.isFixed
-        if new.isRead, isFirstResponder { resignFirstResponder() }
+        if new.isRead, isFirstResponder {
+            // The keyboard moves after the update. In the middle of it the
+            // whole app can stop.
+            Task { [weak self] in if let self, shown?.isRead == true { resignFirstResponder() } }
+        }
         if old?.chosen.isEmpty == false, new.chosen.isEmpty || new.naming != nil || new.connecting != nil { menu.hide() }
         guard scale > 0 else { return }
         defer { menu.follow() }

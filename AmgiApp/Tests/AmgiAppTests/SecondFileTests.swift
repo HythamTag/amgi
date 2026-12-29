@@ -218,7 +218,8 @@ final class SecondFileTests {
         #expect(FileShare.near(0.05) == 0.3)
         #expect(FileShare.near(0.95) == 0.7)
         #expect(FileShare.near(0.6) == 0.6)
-        let wide = FileShare.room(of: 0.6, in: CGSize(width: 1000, height: 700)), tall = FileShare.room(of: 0.5, in: CGSize(width: 700, height: 1000))
+        let across = CGSize(width: 1000, height: 700), upright = CGSize(width: 700, height: 1000)
+        let wide = FileSide.usual(in: across).room(of: 0.6, in: across), tall = FileSide.usual(in: upright).room(of: 0.5, in: upright)
         #expect((wide.trailing - 400).magnitude < 0.01 && wide.bottom == 0)
         #expect(tall.bottom == 500 && tall.trailing == 0)
     }

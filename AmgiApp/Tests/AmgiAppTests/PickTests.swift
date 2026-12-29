@@ -286,6 +286,48 @@ struct PickTests {
         #expect(steps[next]?.canUndo == false)
     }
 
+    /// The same with a button instead of a finger.
+    @Test func aButtonTakesItToTheNextPage() throws {
+        let words = write(), count = rects.count, place = rects[0], (steps, next) = secondPage()
+        #expect(model.page(beside: 0, by: 1) == 1 && model.page(beside: 0, by: -1) == nil && model.page(beside: 1, by: 1) == nil)
+        model.pick(load(words.hello), on: 0)
+        let picked = try #require(model.picked)
+        inOneStep(steps) { model.hand(picked, to: 1) }
+        #expect(model.drawing(for: next).strokes.count == words.hello.count && rects.count == count - words.hello.count)
+        // As high as it was, and the page comes into sight.
+        let there = try #require(model.drawing(for: next).strokes.first?.renderBounds)
+        #expect(abs(there.minX - place.minX) < 1.5 && abs(there.minY - place.minY) < 1.5)
+        #expect(model.picked?.page == 1 && model.target?.page == 1)
+        steps[next]?.undo()
+        #expect(model.drawing(for: next).strokes.isEmpty && rects.count == count)
+    }
+
+    // MARK: Clean shapes
+
+    /// A line that shakes a little, and letters beside it that stay letters.
+    @Test func aLineThatIsThereAlreadyBecomesClean() throws {
+        let words = write()
+        let rough = (0...30).map { CGPoint(x: 100 + Double($0) * 10, y: 800 + ($0.isMultiple(of: 2) ? 2 : -2)) }
+        model.record(PKDrawing(strokes: model.drawing(for: key).strokes + [stroke(rough, number: 200)]), for: key)
+        let number = model.drawing(for: key).strokes.count - 1
+        model.pick(load(words.name), on: 0)
+        let letters = try #require(model.picked)
+        #expect(!model.canClean(letters), "Letters are no shapes")
+        model.pick(load(words.name.union([number])), on: 0)
+        let picked = try #require(model.picked), before = rects
+        #expect(model.canClean(picked))
+        inOneStep { model.clean(picked) }
+        let clean = try #require(model.drawing(for: key).strokes.last)
+        #expect(clean.path.allSatisfy { abs($0.location.y - 802) < 0.5 } && clean.renderBounds.width > 280)
+        #expect(rough.contains { abs($0.y - 802) > 3 })
+        #expect(Array(rects.dropLast()) == Array(before.dropLast()))
+        // It stays in the frame, and there is nothing left to clean.
+        let now = try #require(model.picked)
+        #expect(now.ink.count == picked.ink.count && !model.canClean(now))
+        undo.undo()
+        #expect(abs((rects.last?.height ?? 0) - (before.last?.height ?? 0)) < 0.5)
+    }
+
     // MARK: On the screen
 
     @Test func aFingerFindsTheNextPage() throws {

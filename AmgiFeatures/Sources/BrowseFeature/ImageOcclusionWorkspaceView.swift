@@ -102,8 +102,7 @@ struct ImageOcclusionWorkspaceView: View {
             zoomCommandID: zoomCommandID,
             onRequestText: { destination = .textEditor(model.textDraft(insertingAt: $0)) },
             onRequestTextEdit: { index in
-                guard let draft = model.textDraft(editing: index) else { return }
-                destination = .textEditor(draft)
+                edit(index)
             },
             onAppend: { model.appendMask($0) },
             onSelectionChange: { model.handleCanvasSelectionChange($0) },
@@ -129,16 +128,29 @@ struct ImageOcclusionWorkspaceView: View {
         }
     }
 
+    /// The words on the picture that are chosen, and nothing else with them.
+    private var chosenWords: Int? {
+        guard let one = model.activeSelectionIndices.first, model.activeSelectionIndices.count == 1, case .text = model.masks[one] else { return nil }
+        return one
+    }
+
+    private func edit(_ words: Int) {
+        guard let draft = model.textDraft(editing: words) else { return }
+        destination = .textEditor(draft)
+    }
+
     private var bottomToolbars: some View {
         VStack(spacing: 8) {
             IOEditingToolbar(
                 selectionCount: model.activeSelectionIndices.count,
+                chosenWords: chosenWords,
                 hasMasks: !model.masks.isEmpty,
                 allMasksSelected: model.allMasksSelected,
                 showsTranslucentMasks: showsTranslucentMasks,
                 undoManager: undoManager,
                 canUndo: undoManager?.canUndo ?? false,
                 canRedo: undoManager?.canRedo ?? false,
+                onWords: { if let chosenWords { edit(chosenWords) } },
                 onDelete: { model.deleteSelection() },
                 onDuplicate: { model.duplicateSelection() },
                 onToggleSelectAll: { model.toggleSelectAll() },
@@ -381,6 +393,8 @@ private struct IOToolPalette: View, Equatable {
 
 private struct IOEditingToolbar: View, Equatable {
     let selectionCount: Int
+    /// A double tap on them does the same as the button.
+    let chosenWords: Int?
     let hasMasks: Bool
     let allMasksSelected: Bool
     let showsTranslucentMasks: Bool
@@ -391,6 +405,7 @@ private struct IOEditingToolbar: View, Equatable {
     let undoManager: UndoManager?
     let canUndo: Bool
     let canRedo: Bool
+    let onWords: () -> Void
     let onDelete: () -> Void
     let onDuplicate: () -> Void
     let onToggleSelectAll: () -> Void
@@ -399,6 +414,7 @@ private struct IOEditingToolbar: View, Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.selectionCount == rhs.selectionCount
+            && lhs.chosenWords == rhs.chosenWords
             && lhs.hasMasks == rhs.hasMasks
             && lhs.allMasksSelected == rhs.allMasksSelected
             && lhs.showsTranslucentMasks == rhs.showsTranslucentMasks
@@ -415,6 +431,8 @@ private struct IOEditingToolbar: View, Equatable {
 
                 IOToolbarIconButton(title: L("Redo"), systemImage: "arrow.uturn.forward") { undoManager?.redo() }
                     .disabled(!canRedo)
+
+                if chosenWords != nil { IOToolbarIconButton(title: L("Change the Words"), systemImage: "pencil", action: onWords) }
 
                 IOToolbarIconButton(title: L("Delete"), systemImage: "trash", action: onDelete)
                     .disabled(selectionCount == 0)

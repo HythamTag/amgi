@@ -36,10 +36,11 @@ struct BothSides<First: View, Second: View>: View {
         } else {
             GeometryReader { space in
                 FileSplit(
-                    size: space.size, hasSecond: true, name: L("Room for the Two Sides"), handleID: "sides.handle", share: $share
+                    size: space.size, hasSecond: true, name: L("Room for the Two Sides"), handleID: "sides.handle", share: $share,
+                    side: .usual(in: space.size)
                 ) {
                     part(first) { left }
-                } second: {
+                } second: { _ in
                     part(title ?? second) { right }
                 }
             }

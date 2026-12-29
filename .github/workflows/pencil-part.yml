@@ -221,13 +221,21 @@ jobs:
             case "$line" in
               *"idle notification not received"*|*"(retry 1)"*)
                 sample "$(pgrep -x AmgiApp | tail -1)" 3 -mayDie -file "shots/not-answering-$(date +%H%M%S).txt" > /dev/null 2>&1 || true ;;
+              # Something on the screen never stops moving: which one is it?
+              *"animations complete notification not received"*)
+                NOTE="shots/always-moving-$(date +%H%M%S).txt"
+                [ "$(ls shots/always-moving-* 2> /dev/null | wc -l)" -lt 3 ] || continue
+                sample "$(pgrep -x AmgiApp | tail -1)" 2 -mayDie -file "$NOTE" > /dev/null 2>&1 || true
+                perl -e 'alarm 60; exec @ARGV' xcrun lldb --batch -p "$(pgrep -x AmgiApp | tail -1)" \
+                  -o 'expression -l objc -O -- (id)[[UIApplication sharedApplication] valueForKeyPath:@"windows.recursiveDescription"]' < /dev/null 2>&1 \
+                  | grep -E "animations = |error:" >> "$NOTE" || true ;;
             esac
           done &
           # Twelve tours at a time.
           RESULT=0
           GROUP=0
           # What is worked on now comes first.
-          export NOW='Video|EquationPreview|FormulaWindow|BoxParts|Map|Board|StudyLecture|Subjects|Hands|Settings'
+          export NOW='SecondFile|Dots|Video|EquationPreview|FormulaWindow|BoxParts|Map|Board|StudyLecture|Subjects|Hands|Settings'
           TOURS=$(python3 scripts/tours.py "$PART")
           GROUPS_OF_TOURS=$(( ($(echo "$TOURS" | wc -l) + 11) / 12 ))
           while read -r -a names; do

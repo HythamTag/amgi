@@ -5,69 +5,15 @@
 
 import AnkiKit
 import AppShared
+import Handwriting
 import SwiftUI
 import Theme
 import UI
 
-/// How much of the screen the first of two files gets.
-enum FileShare {
-    static let key = "subjects.second.share"
-    static let half = 0.5
-
-    /// Neither gets too small, and half and half is easy to hit.
-    static func near(_ share: Double) -> Double {
-        let share = min(max(share, 0.3), 0.7)
-        return (share - half).magnitude < 0.03 ? half : share
-    }
-
-    /// What the second takes away from the first, on the right or below.
-    static func room(of share: Double, in size: CGSize) -> EdgeInsets {
-        let rest = 1 - near(share)
-        return size.width > size.height
-            ? EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: size.width * rest)
-            : EdgeInsets(top: 0, leading: 0, bottom: size.height * rest, trailing: 0)
-    }
-}
-
-/// Two things with a line between them that can be moved, such as two files.
-/// Without the second, the first has all the room.
-struct FileSplit<First: View, Second: View>: View {
-    let size: CGSize
-    let hasSecond: Bool
-    /// Read aloud, such as "Room for the Two Files".
-    let name: String
-    let handleID: String
-    @Binding var share: Double
-    @ViewBuilder let first: First
-    @ViewBuilder let second: Second
-
-    private var isWide: Bool { size.width > size.height }
-    private var length: CGFloat { isWide ? size.width : size.height }
-
-    var body: some View {
-        let layout = isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-        let room = FileShare.room(of: share, in: size)
-        layout {
-            first
-            if hasSecond {
-                Divider()
-                second.frame(width: isWide ? room.trailing : nil, height: isWide ? nil : room.bottom)
-            }
-        }
-        .overlay(alignment: .topLeading) { if hasSecond { handle } }
-    }
-
-    private var handle: some View {
-        SplitHandle(
-            size: size, isWide: isWide, place: length * FileShare.near(share), share: FileShare.near(share), name: name, id: handleID,
-            settled: { length > 0 ? length * FileShare.near($0 / length) : 0 }, onMove: { if length > 0 { share = FileShare.near($0 / length) } }
-        )
-    }
-}
-
 /// The second file with its name above it.
 struct SecondFilePanel: View {
     @Bindable var model: DocumentModel
+    let place: FilePlace
     let onStudy: ((DeckID) -> Void)?
     /// Shows another file here.
     let onChoose: () -> Void
@@ -77,10 +23,11 @@ struct SecondFilePanel: View {
     @Environment(\.palette) private var palette
 
     init(
-        model: DocumentModel, message: DocumentMessage, onStudy: ((DeckID) -> Void)?, onOpen: @escaping (DocumentModel) -> Void,
-        onChoose: @escaping () -> Void, onClose: @escaping () -> Void
+        model: DocumentModel, place: FilePlace, message: DocumentMessage, onStudy: ((DeckID) -> Void)?,
+        onOpen: @escaping (DocumentModel) -> Void, onChoose: @escaping () -> Void, onClose: @escaping () -> Void
     ) {
         self.model = model
+        self.place = place
         self.onStudy = onStudy
         self.onChoose = onChoose
         self.onClose = onClose
@@ -132,6 +79,8 @@ struct SecondFilePanel: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            // The file can be held here too.
+            .highPriorityGesture(drag)
             .accessibilityHint(L("Shows another file here"))
             .accessibilityIdentifier("second.choose")
             Spacer(minLength: 0)
@@ -141,13 +90,53 @@ struct SecondFilePanel: View {
                     .foregroundStyle(palette.textSecondary)
                     .lineLimit(1)
                     .layoutPriority(1)
+                    .allowsHitTesting(false)
             }
+            sides
             PanelCloseButton(L("Close the Second File"), action: onClose)
                 .accessibilityIdentifier("second.close")
         }
         .padding(.leading, AmgiSpacing.lg)
         .padding(.trailing, AmgiSpacing.sm)
-        .background(palette.surface)
+        .background {
+            palette.surface
+                .overlay { WindowGrip(isWriting: { [model] in model.tools.isWriting }, onHand: place.onHand) }
+                .overlay(alignment: .top) {
+                    // It says that this can be held. Below the other file the
+                    // grip of the line is there already.
+                    if place.side != .bottom {
+                        Capsule().fill(palette.textTertiary).frame(width: 36, height: 4).padding(.top, AmgiSpacing.xs).allowsHitTesting(false)
+                    }
+                }
+                .accessibilityIdentifier("second.grip")
+        }
+    }
+
+    /// Holding the bar and pulling it to another edge does the same.
+    private var sides: some View {
+        Menu {
+            Section(L("Place")) {
+                ForEach(FileSide.allCases) { side in
+                    Toggle(isOn: Binding(get: { side == place.side }, set: { _ in place.onChoose(side) })) {
+                        Label(side.label, systemImage: side.symbol)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: place.side.symbol)
+                .foregroundStyle(palette.accent)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel(L("Place"))
+        .accessibilityValue(place.side.label)
+        .accessibilityIdentifier("second.place")
+    }
+
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { place.onHand(.move($0.translation, at: $0.location, isDone: false)) }
+            .onEnded { place.onHand(.move($0.translation, at: $0.location, isDone: true)) }
     }
 }
 

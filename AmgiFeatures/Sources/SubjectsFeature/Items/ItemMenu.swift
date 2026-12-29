@@ -18,6 +18,7 @@ struct ItemMenu {
         ChosenMenu(
             piece: Piece(page: item.page, rect: item.shownRect), model: model, change: edit, back: back,
             onCard: { model.wish = .card(item) }, onCopy: { model.copy(item) }, colours: colours, own: own,
+            onMove: { model.hand(Picked(page: item.page, items: [item.id], rect: item.rect), to: $0) },
             onDuplicate: { model.duplicate(item) }, onDelete: { model.delete(item) }
         ).elements
     }

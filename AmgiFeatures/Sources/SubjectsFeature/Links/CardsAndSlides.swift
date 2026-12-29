@@ -279,14 +279,18 @@ struct CardsAndSlidesView: View {
             Button(L("Link")) { model.link(guess, of: lecture, to: guess.page) }
                 .buttonStyle(.bordered)
                 .accessibilityLabel(L("Link \(guess.card.shownQuestion)"))
+            MoreMenu(for: guess.card.shownQuestion) { others(guess, of: lecture) }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(L("No Slide"), systemImage: "minus.circle") { model.link(guess, of: lecture, to: nil) }
         }
-        .contextMenu {
-            Button(L("Choose Another Page…"), systemImage: "doc.text.magnifyingglass") { choose(guess, of: lecture) }
-            Button(L("Belongs to No Slide"), systemImage: "minus.circle") { model.link(guess, of: lecture, to: nil) }
-        }
+        .contextMenu { others(guess, of: lecture) }
+    }
+
+    @ViewBuilder
+    private func others(_ guess: CardsAndSlidesModel.Guess, of lecture: CardsAndSlidesModel.Lecture) -> some View {
+        Button(L("Choose Another Page…"), systemImage: "doc.text.magnifyingglass") { choose(guess, of: lecture) }
+        Button(L("Belongs to No Slide"), systemImage: "minus.circle") { model.link(guess, of: lecture, to: nil) }
     }
 
     private func choose(_ guess: CardsAndSlidesModel.Guess, of lecture: CardsAndSlidesModel.Lecture) {

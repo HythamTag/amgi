@@ -287,6 +287,37 @@ extension DocumentModel {
         set(PKDrawing(strokes: strokes), items: items, on: key)
     }
 
+    func canClean(_ picked: Picked) -> Bool { !cleanLines(in: picked).isEmpty }
+
+    /// Straight lines, circles and shapes with corners instead of the lines in
+    /// the frame that nearly are one.
+    func clean(_ picked: Picked) {
+        let own = content(of: picked), key = key(of: picked.page), new = cleanLines(in: picked)
+        guard !new.isEmpty else { return }
+        let strokes = drawing(for: key).strokes.enumerated().map { new[$0.offset] ?? $0.element }
+        self.picked = nil
+        set(PKDrawing(strokes: strokes), items: items(on: picked.page), on: key)
+        self.picked = frame(around: own, on: picked.page)
+    }
+
+    private func cleanLines(in picked: Picked) -> [Int: PKStroke] {
+        let own = content(of: picked).ink, strokes = drawing(for: key(of: picked.page)).strokes
+        // Whoever chose a whole text wants something else, and looking takes
+        // time.
+        guard !own.isEmpty, own.count <= 40 else { return [:] }
+        var found: [Int: PKStroke] = [:]
+        for number in own where strokes.indices.contains(number) {
+            let old = strokes[number], points = old.path.map(\.location), size = hypot(old.transform.a, old.transform.b)
+            guard let shape = CleanShape(points, scale: max(size, 0.01)), old.ink.inkType != .marker || shape.isStraight else { continue }
+            var new = shape.stroke(like: old)
+            new.transform = old.transform
+            // It is clean already.
+            if new.path.count == points.count, zip(new.path, points).allSatisfy({ hypot($0.location.x - $1.x, $0.location.y - $1.y) < 1 }) { continue }
+            found[number] = new
+        }
+        return found
+    }
+
     func delete(_ picked: Picked) {
         let load = load(of: picked), key = key(of: picked.page)
         self.picked = nil

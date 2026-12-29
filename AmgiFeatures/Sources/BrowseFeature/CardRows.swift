@@ -4,6 +4,7 @@
 //
 
 package import AnkiKit
+import AppShared
 package import SwiftUI
 import Theme
 
@@ -36,17 +37,20 @@ package struct CardRows: View {
 
     package var body: some View {
         ForEach(ids, id: \.self) { id in
-            Button { opened = id } label: {
-                HStack {
-                    BrowseNoteRow(model: model, id: id)
-                    Image(systemName: "chevron.forward")
-                        .amgiFont(.caption)
-                        .foregroundStyle(palette.textTertiary)
-                        .accessibilityHidden(true)
+            HStack(spacing: 0) {
+                Button { opened = id } label: {
+                    HStack {
+                        BrowseNoteRow(model: model, id: id)
+                        Image(systemName: "chevron.forward")
+                            .amgiFont(.caption)
+                            .foregroundStyle(palette.textTertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .contentShape(.rect)
                 }
-                .contentShape(.rect)
+                .buttonStyle(.plain)
+                if removeTitle != nil { MoreMenu(for: model.cachedSummary(for: id)?.title ?? L("Card")) { removeButton(id) } }
             }
-            .buttonStyle(.plain)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) { removeButton(id) }
             .contextMenu { removeButton(id) }
             // A list hands the modifiers of all rows to each one, so the first

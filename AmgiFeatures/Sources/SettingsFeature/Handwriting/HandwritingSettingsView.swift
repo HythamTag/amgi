@@ -11,58 +11,97 @@ import SwiftUI
 import Theme
 import UIKit
 
-/// Everything about the pencil: who writes, and how handwriting becomes type.
+/// The pencil: who writes, how handwriting becomes type, and who reads the
+/// formulas. What hardly anybody changes lies behind "More".
 struct HandwritingSettingsView: View {
     @AppStorage(WritingTools.Keys.allowsFinger) private var fingerOnPages = UIDevice.current.userInterfaceIdiom != .pad
+    @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
+    @Shared(.appStorage(ReaderSettings.Keys.whileWriting)) private var whileWriting = false
+    @Shared(.appStorage(ReaderSettings.Keys.letters)) private var letters = Letters.friendly
+    @Shared(.appStorage(ReaderSettings.Keys.wait)) private var wait = ReaderSettings.standardWait
+
+    var body: some View {
+        SettingsPage {
+            fingerSection
+            typeSection
+            readerSection
+            moreSection
+        }
+        .navigationTitle(L("Writing"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var fingerSection: some View {
+        Section {
+            Toggle(L("Write with a finger"), isOn: $fingerOnPages)
+                .accessibilityIdentifier("settings.finger")
+        } footer: {
+            Text("Off: only the pencil writes, and a finger moves the page. On: two fingers move it.", bundle: .module)
+        }
+    }
+
+    private var typeSection: some View {
+        Section {
+            Toggle(L("Turn into type while I write"), isOn: Binding($whileWriting))
+                .accessibilityIdentifier("handwriting.whileWriting")
+            Picker(L("When my pen rests for"), selection: Binding($wait)) {
+                ForEach(ReaderSettings.waits, id: \.self) { Text(L("\(Int($0)) seconds")).tag($0) }
+            }
+            .accessibilityIdentifier("handwriting.wait")
+            NavigationLink { LettersSettingsView() } label: {
+                LabeledContent(L("Font")) { Text(letters.label).font(letters.label(size: 17)) }
+            }
+            .accessibilityIdentifier("handwriting.font")
+        } header: {
+            Text("Turn Into Type", bundle: .module)
+        } footer: {
+            Text(L("Nothing changes while you write: every new line starts the wait again. The wait also counts for maps, cards and questions. Your handwriting is always kept: hold the typed words and choose Back to My Writing."))
+        }
+    }
+
+    private var readerSection: some View {
+        Section {
+            NavigationLink { FormulaReadersView() } label: { LabeledContent(L("Who Reads My Formulas"), value: place.label) }
+                .accessibilityIdentifier("handwriting.readers")
+        }
+    }
+
+    private var moreSection: some View {
+        Section {
+            NavigationLink { MoreWritingSettingsView() } label: { Text("More", bundle: .module) }
+                .accessibilityIdentifier("handwriting.more")
+        } footer: {
+            Text("Scribbles and clean shapes, taps, boxes on a map, signs, Side Pages.", bundle: .module)
+        }
+    }
+}
+
+/// What works well for most people as it is.
+struct MoreWritingSettingsView: View {
     @AppStorage(ReviewPreferences.Keys.inkAllowsFinger) private var fingerOnCards = false
     @AppStorage(WritingTools.Keys.crossesOut) private var crossesOut = true
     @AppStorage(WritingTools.Keys.cleansShapes) private var cleansShapes = true
     @AppStorage(WritingTools.Keys.tapsUndo) private var tapsUndo = true
     @AppStorage(PencilTap.key) private var pencilTap = PencilTap.standard
     @AppStorage(BoxCare.key) private var boxCare = BoxCare.normal
-    @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
-    @Shared(.appStorage(ReaderSettings.Keys.model)) private var model = FormulaModel.standard
+    @AppStorage(ReaderSettings.Keys.preview) private var hasPreview = true
     @Shared(.appStorage(ReaderSettings.Keys.languages)) private var languages = ReaderSettings.Languages.english
     @Shared(.appStorage(ReaderSettings.Keys.marksUnsure)) private var marksUnsure = true
-    @Shared(.appStorage(ReaderSettings.Keys.whileWriting)) private var whileWriting = false
-    @Shared(.appStorage(ReaderSettings.Keys.letters)) private var letters = Letters.friendly
-    @AppStorage(ReaderSettings.Keys.preview) private var hasPreview = true
-    @Shared(.appStorage(ReaderSettings.Keys.wait)) private var wait = ReaderSettings.standardWait
-    @State private var ready: Set<ReaderSettings.Place> = []
     @State private var correctionCount = 0
-
-    @Environment(\.palette) private var palette
 
     var body: some View {
         SettingsPage {
-            fingerSection
             penSection
             tapSection
             boxSection
-            whileWritingSection
-            resultSection
-            readerSection
+            signSection
             wordsSection
+            cardSection
             sidePageSection
         }
-        .navigationTitle(L("Writing"))
+        .navigationTitle(L("More"))
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            ready = Set(ReaderSettings.Place.allCases.filter(\.isSetUp))
-            correctionCount = LearnedStore.shared.signs.fixes.reduce(0) { $0 + $1.times }
-        }
-    }
-
-    private var fingerSection: some View {
-        Section {
-            Toggle(L("On slides and paper"), isOn: $fingerOnPages)
-                .accessibilityIdentifier("settings.finger")
-            Toggle(L("On cards"), isOn: $fingerOnCards)
-        } header: {
-            Text("Write With a Finger", bundle: .module)
-        } footer: {
-            Text("Off: only the pencil writes, and a finger moves the page. On: two fingers move it.", bundle: .module)
-        }
+        .onAppear { correctionCount = LearnedStore.shared.signs.fixes.reduce(0) { $0 + $1.times } }
     }
 
     private var penSection: some View {
@@ -117,6 +156,39 @@ struct HandwritingSettingsView: View {
         }
     }
 
+    private var signSection: some View {
+        Section {
+            Toggle(L("Show equations before they change"), isOn: $hasPreview)
+                .accessibilityIdentifier("handwriting.preview")
+            Toggle(L("Mark signs that are not clear"), isOn: Binding($marksUnsure))
+            NavigationLink { LearnedWritingView() } label: {
+                LabeledContent(L("It Learns My Writing"), value: L("\(correctionCount) corrections"))
+            }
+            .accessibilityIdentifier("handwriting.learned")
+        } header: {
+            Text("Equations", bundle: .module)
+        } footer: {
+            Text(L("Below an equation you see how it is read: tap a wrong or a marked sign to choose the right one. Writing that is not clear stays as it is."))
+        }
+    }
+
+    private var wordsSection: some View {
+        Section {
+            Picker(L("My Words"), selection: Binding($languages)) {
+                ForEach(ReaderSettings.Languages.allCases) { Text($0.label).tag($0) }
+            }
+        } footer: {
+            Text(L("Words are always read on this iPad."))
+        }
+    }
+
+    private var cardSection: some View {
+        Section {
+            Toggle(L("Write with a finger on cards"), isOn: $fingerOnCards)
+                .accessibilityIdentifier("settings.fingerOnCards")
+        }
+    }
+
     private var sidePageSection: some View {
         Section {
             NavigationLink { SidePageSettingsView() } label: { Text("Side Pages", bundle: .module) }
@@ -124,6 +196,20 @@ struct HandwritingSettingsView: View {
         } footer: {
             Text("Notes, derivations, examples: paper of its own beside a slide or in a box.", bundle: .module)
         }
+    }
+}
+
+/// Who reads the formulas: the computer, Gemini, a reader online or this iPad.
+struct FormulaReadersView: View {
+    @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
+    @Shared(.appStorage(ReaderSettings.Keys.model)) private var model = FormulaModel.standard
+    @State private var ready: Set<ReaderSettings.Place> = []
+
+    var body: some View {
+        SettingsPage { readerSection }
+            .navigationTitle(L("Who Reads My Formulas"))
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear { ready = Set(ReaderSettings.Place.allCases.filter(\.isSetUp)) }
     }
 
     private var readerSection: some View {
@@ -140,8 +226,6 @@ struct HandwritingSettingsView: View {
             link(.online) { OnlineReaderView() }
             NavigationLink { DeviceReaderView() } label: { LabeledContent(L("Reader on This iPad"), value: model.name) }
                 .accessibilityIdentifier("handwriting.device")
-        } header: {
-            Text(L("Who Reads My Formulas"))
         } footer: {
             Text(advice)
         }
@@ -166,50 +250,6 @@ struct HandwritingSettingsView: View {
             LabeledContent(place.label, value: ready.contains(place) ? L("Ready") : L("Not set up"))
         }
         .accessibilityIdentifier("handwriting.\(place.rawValue)")
-    }
-
-    private var wordsSection: some View {
-        Section {
-            Picker(L("My Words"), selection: Binding($languages)) {
-                ForEach(ReaderSettings.Languages.allCases) { Text($0.label).tag($0) }
-            }
-        } footer: {
-            Text(L("Words are always read on this iPad."))
-        }
-    }
-
-    private var whileWritingSection: some View {
-        Section {
-            Toggle(L("Turn into type while I write"), isOn: Binding($whileWriting))
-                .accessibilityIdentifier("handwriting.whileWriting")
-            Toggle(L("Show equations before they change"), isOn: $hasPreview)
-                .accessibilityIdentifier("handwriting.preview")
-            Picker(L("When my pen rests for"), selection: Binding($wait)) {
-                ForEach(ReaderSettings.waits, id: \.self) { Text(L("\(Int($0)) seconds")).tag($0) }
-            }
-            .accessibilityIdentifier("handwriting.wait")
-        } header: {
-            Text("Turn Into Type", bundle: .module)
-        } footer: {
-            Text(L("Nothing changes while you write: every new line starts the wait again. Below an equation you see how it is read: tap a wrong sign to change it. Writing that is not clear stays as it is. This also counts for maps, cards and questions."))
-        }
-    }
-
-    private var resultSection: some View {
-        Section {
-            NavigationLink { LettersSettingsView() } label: {
-                LabeledContent(L("Font")) { Text(letters.label).font(letters.label(size: 17)) }
-            }
-            Toggle(L("Mark signs that are not clear"), isOn: Binding($marksUnsure))
-            NavigationLink { LearnedWritingView() } label: {
-                LabeledContent(L("It Learns My Writing"), value: L("\(correctionCount) corrections"))
-            }
-            .accessibilityIdentifier("handwriting.learned")
-        } header: {
-            Text(L("The Result"))
-        } footer: {
-            Text(L("Tap a marked sign to choose the right one. Your handwriting is always kept: hold the typed words and choose Back to My Writing."))
-        }
     }
 }
 

@@ -31,6 +31,8 @@ struct HomeGrid<Content: View>: View {
 }
 
 struct HomeRow<Icon: View>: View {
+    /// Three dots take the place of the arrow.
+    var hasMenu = false
     let title: String
     let detail: String
     @ViewBuilder let icon: Icon
@@ -57,6 +59,7 @@ struct HomeRow<Icon: View>: View {
             Image(systemName: "chevron.forward")
                 .amgiFont(.caption)
                 .foregroundStyle(palette.textTertiary)
+                .opacity(hasMenu ? 0 : 1)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, AmgiSpacing.lg)

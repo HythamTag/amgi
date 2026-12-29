@@ -715,8 +715,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
         guard hands?.shownFrame == nil else { return }
         let new = picked?.page == number ? picked : nil
         if new != shownPick { frame(new, accent: accent) }
-        guard new != nil, opensMenu else { return }
+        guard new != nil, opensMenu || model.opensPickMenu else { return }
         opensMenu = false
+        model.opensPickMenu = false
         showPickMenu()
     }
 
@@ -894,13 +895,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             // Without a field of the page it does not end the new typing.
             textView = nil
             model.undoTyping = nil
-            old.isHidden = true
-            // The keyboard moves after the update. In the middle of it the
-            // whole app can stop.
-            Task {
-                old.resignFirstResponder()
-                old.removeFromSuperview()
-            }
+            old.leaveQuietly()
         }
         typedItem = item?.id
         guard let item, let text = item.text else { return }

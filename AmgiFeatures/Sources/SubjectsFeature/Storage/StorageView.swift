@@ -4,6 +4,7 @@
 //
 
 import AppCore
+import AppShared
 package import SwiftUI
 import Theme
 import UI
@@ -151,11 +152,13 @@ package struct StorageView<PictureCheck: View, EmptyCards: View, Repair: View>: 
                         .frame(width: 30)
                         .accessibilityHidden(true)
                     Text(folder.name ?? L("Not there now")).foregroundStyle(folder.name == nil ? palette.textSecondary : palette.textPrimary)
+                    Spacer(minLength: 0)
+                    MoreMenu(for: folder.name ?? L("Folder")) { forgetButton(folder) }
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     Button(L("Forget"), role: .destructive) { forget(folder) }
                 }
-                .contextMenu { Button(L("Forget This Folder"), systemImage: "minus.circle", role: .destructive) { forget(folder) } }
+                .contextMenu { forgetButton(folder) }
             }
             Button(L("Add a Folder…"), systemImage: "plus") { choosesFolder = true }
                 .accessibilityIdentifier("storage.addFolder")
@@ -164,6 +167,10 @@ package struct StorageView<PictureCheck: View, EmptyCards: View, Repair: View>: 
         } footer: {
             Text("The videos stay where they are and take no more space. Videos in the folder of a subject are always found.", bundle: .module)
         }
+    }
+
+    private func forgetButton(_ folder: VideoFolders.Folder) -> some View {
+        Button(L("Forget This Folder"), systemImage: "minus.circle", role: .destructive) { forget(folder) }
     }
 
     private func forget(_ folder: VideoFolders.Folder) {

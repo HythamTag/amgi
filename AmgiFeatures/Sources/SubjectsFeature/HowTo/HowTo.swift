@@ -101,7 +101,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("In a lecture, tap Page at the top. Choose empty paper on the right, on the left or below, or a new page behind the slide. The PDF itself stays as it is."),
             L("Pull the small handle at its edge with a finger, as wide or as long as you like. Your writing is never cut off."),
             L("For something long, such as a derivation or an example, draw around the place with the lasso and choose Side Page behind More. A small line on the slide opens it again."),
-            L("A whole file fits there too: choose Open a Second File behind the three dots."),
+            L("A whole file fits there too: choose Open a Second File behind the three dots. Hold its bar and pull it to any edge, or use the button in the bar."),
         ]
         case .watch: [
             L("In a lecture, tap the video button at the top. The first time, choose the folder with your videos or paste a link. They stay where they are."),
@@ -127,7 +127,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .pen: [
             L("Scribble over a word or a line, and it is gone. Over the edge of a box, the whole box goes. What will go turns red first."),
             L("Draw a line, a circle or a corner and hold the pen still at the end. It becomes a clean shape."),
-            L("Undo takes both back. You can turn them off in the settings, at Writing."),
+            L("Undo takes both back. You can turn them off in the settings, at Writing and then More."),
         ]
         case .type: [
             L("Write as you always do. A formula can stand in the middle of a sentence."),

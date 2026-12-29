@@ -54,6 +54,9 @@ struct MapMenu {
                 isClosed ? L("Show Its Content") : L("Show Only Its Name"), isClosed ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
             ) { map.toggleContent(box.id) })
         }
+        if !isMiddle, map.map.rows(all: true).count > 2 {
+            elements.append(button(L("Put Under Another Box…"), "arrow.turn.down.right") { map.putsUnder(box.id) })
+        }
         if box.isSized == true {
             elements.append(button(L("As Large as Its Content"), "arrow.down.right.and.arrow.up.left") { map.fitSize([box.id]) })
         }

@@ -105,7 +105,7 @@ struct MapChrome: ViewModifier {
     @ViewBuilder
     private func hint(_ map: MapModel) -> some View {
         if map.connecting != nil {
-            DocumentHint(L("Tap the box to connect it with")) {
+            DocumentHint(map.goesUnder ? L("Tap the box it goes under") : L("Tap the box to connect it with")) {
                 Button(L("Cancel")) { map.connecting = nil }
             }
         } else if map.isChoosing {

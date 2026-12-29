@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import SwiftUI
 import Theme
 import UI
@@ -21,29 +22,23 @@ struct ExamPointsSheet: View {
             List {
                 Section {
                     ForEach(run.exam.questions) { question in
-                        Button {
-                            run.go(to: run.exam.questions.firstIndex { $0.id == question.id } ?? 0)
-                            dismiss()
-                        } label: { row(question) }
-                            .swipeActions(allowsFullSwipe: false) {
-                                if run.sheet != nil {
-                                    Button(L("Delete"), systemImage: "trash", role: .destructive) { run.remove([question.id]) }
-                                    Button(L("Change"), systemImage: "pencil") { changed = question }
-                                }
+                        HStack(spacing: 0) {
+                            Button {
+                                run.go(to: run.exam.questions.firstIndex { $0.id == question.id } ?? 0)
+                                dismiss()
+                            } label: { row(question) }
+                                .buttonStyle(.plain)
+                            if run.sheet != nil {
+                                MoreMenu(for: question.title) { changes(of: question) }
+                                    .accessibilityIdentifier("exam.points.more")
                             }
-                            .contextMenu {
-                                if run.sheet != nil {
-                                    Button(L("Change…"), systemImage: "pencil") { changed = question }
-                                    Button(L("Delete"), systemImage: "trash", role: .destructive) { run.remove([question.id]) }
-                                }
-                            }
+                        }
+                        .contextMenu { if run.sheet != nil { changes(of: question) } }
                     }
                     if run.sheet != nil {
                         Button(L("Add a Question"), systemImage: "plus") { run.addQuestion() }
                             .accessibilityIdentifier("exam.points.add")
                     }
-                } footer: {
-                    if run.sheet != nil { Text("Press and hold a question to change its name or what it is worth.", bundle: .module) }
                 }
                 .groupedRows()
             }
@@ -53,6 +48,13 @@ struct ExamPointsSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done")) { dismiss() } } }
             .sheet(item: $changed) { QuestionSheet(run: run, question: $0) }
         }
+    }
+
+    /// Its name, and what it is worth.
+    @ViewBuilder
+    private func changes(of question: ExamTry.Question) -> some View {
+        Button(L("Change…"), systemImage: "pencil") { changed = question }
+        Button(L("Delete"), systemImage: "trash", role: .destructive) { run.remove([question.id]) }
     }
 
     private func row(_ question: ExamTry.Question) -> some View {

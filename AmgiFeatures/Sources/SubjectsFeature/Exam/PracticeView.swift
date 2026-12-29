@@ -188,12 +188,18 @@ struct PracticeView: View {
     }
 
     private func row(_ kept: KeptTry) -> some View {
-        Button { onOpen(ExamRun(kept, in: subject)) } label: { TryRow(exam: kept.exam, title: kept.sheet?.name) }
-            .swipeActions(allowsFullSwipe: false) {
-                Button(L("Delete"), systemImage: "trash", role: .destructive) { deleting = kept }
-            }
-            .contextMenu { Button(L("Delete"), systemImage: "trash", role: .destructive) { deleting = kept } }
-            .accessibilityIdentifier("practice.try")
+        HStack(spacing: 0) {
+            Button { onOpen(ExamRun(kept, in: subject)) } label: { TryRow(exam: kept.exam, title: kept.sheet?.name) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("practice.try")
+            MoreMenu(for: kept.sheet?.name ?? TryRow.name(of: kept.exam)) { deleteButton(kept) }
+        }
+        .swipeActions(allowsFullSwipe: false) { deleteButton(kept) }
+        .contextMenu { deleteButton(kept) }
+    }
+
+    private func deleteButton(_ kept: KeptTry) -> some View {
+        Button(L("Delete"), systemImage: "trash", role: .destructive) { deleting = kept }
     }
 
     private var topicActions: TopicActions { TopicActions(deck: deck, solve: solve, read: onRead, study: onStudyDeck) }

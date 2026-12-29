@@ -38,6 +38,15 @@ struct PageMenu: View {
             if isOwn { Button(L("Copy of This Page"), systemImage: "plus.square.on.square") { model.copyPages([page]) } }
             Menu(L("Page From"), systemImage: "square.and.arrow.down") { PageSourceButtons(onChoose: onSource) }
         }
+        if model.hasSomething(on: page) {
+            Section {
+                Button(L("Choose Everything on It"), systemImage: "selection.pin.in.out") {
+                    model.opensPickMenu = true
+                    model.pickEverything(on: page)
+                }
+                .accessibilityIdentifier("page.everything")
+            }
+        }
         Section {
             if isOwn {
                 Button(L("Paper…"), systemImage: "squareshape.split.3x3", action: onPaper)

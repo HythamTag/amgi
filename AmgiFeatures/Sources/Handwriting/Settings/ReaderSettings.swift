@@ -87,7 +87,7 @@ package struct ReaderSettings: Equatable, Sendable {
 
     package static func wait(_ defaults: UserDefaults) -> TimeInterval {
         let chosen = defaults.double(forKey: Keys.wait)
-        return chosen > 0 ? min(max(chosen, 0.5), 10) : standardWait
+        return chosen > 0 ? min(max(chosen, 0.5), 60) : standardWait
     }
 
     /// The part of the wait after which the readers begin. Those of this iPad

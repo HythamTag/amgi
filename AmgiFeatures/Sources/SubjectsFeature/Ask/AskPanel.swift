@@ -236,17 +236,25 @@ struct AskPanel: View {
         .buttonStyle(.bordered)
     }
 
+    private func forgetButton(_ question: String, _ title: String) -> some View {
+        Button(title, systemImage: "trash", role: .destructive) { model.forget(question) }
+    }
+
     /// My own ones first, then those that fit most answers.
     private func chips(_ questions: [String]) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: AmgiSpacing.sm) {
                 ForEach(questions, id: \.self) { question in
                     Button(question) { model.ask(.own, question) }
-                        .contextMenu {
-                            if model.kept.contains(question) {
-                                Button(L("Remove"), systemImage: "trash", role: .destructive) { model.forget(question) }
-                            }
-                        }
+                        .contextMenu { if model.kept.contains(question) { forgetButton(question, L("Remove")) } }
+                }
+                if !model.kept.isEmpty {
+                    Menu {
+                        Section(L("Remove a Question")) { ForEach(model.kept, id: \.self) { forgetButton($0, $0) } }
+                    } label: {
+                        Image(systemName: "ellipsis").accessibilityLabel(L("My Questions"))
+                    }
+                    .accessibilityIdentifier("ask.questions")
                 }
             }
             .buttonStyle(.bordered)

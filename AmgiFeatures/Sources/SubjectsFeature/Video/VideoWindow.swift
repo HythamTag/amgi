@@ -82,7 +82,8 @@ struct VideoWindow: View {
     var body: some View {
         let area = rect
         ZStack(alignment: .topLeading) {
-            if let target { landing(target) }
+            // The slides make room there.
+            if let target { LandingArea(rect: target.rect(of: share, in: whole, isBare: !showsList)) }
             panel(at: area)
             if isHidden {
                 tab(at: area)
@@ -182,17 +183,6 @@ struct VideoWindow: View {
         place = new.settled(in: room, showsList: showsList)
         place.save()
         knows = true
-    }
-
-    /// The slides make room there.
-    private func landing(_ dock: VideoDock) -> some View {
-        let rect = dock.rect(of: share, in: whole, isBare: !showsList).insetBy(dx: 6, dy: 6), shape = RoundedRectangle(cornerRadius: AmgiRadius.control)
-        return shape.fill(palette.accent.opacity(0.16))
-            .overlay { shape.strokeBorder(palette.accent, lineWidth: 2) }
-            .frame(width: max(rect.width, 0), height: max(rect.height, 0))
-            .offset(x: rect.minX, y: rect.minY)
-            .allowsHitTesting(false)
-            .transition(.opacity)
     }
 
     private func handle(at rect: CGRect) -> some View {
