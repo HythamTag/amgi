@@ -140,7 +140,7 @@ package struct CardCheckView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(L("Close")) { dismiss() }.accessibilityIdentifier("check.close")
+            Button(L("Close"), systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).accessibilityIdentifier("check.close")
         }
         ToolbarItem(placement: .principal) {
             VStack(spacing: 0) {

@@ -27,7 +27,7 @@ public struct PeriodStatsCard: View {
         switch period {
         case .day: return L("Today")
         case .week: return L("Last 7 Days")
-        case .month: return L("Last Month")
+        case .month: return L("Last 30 Days")
         case .threeMonths: return L("Last 3 Months")
         case .year: return L("Last Year")
         case .all: return L("All Time")

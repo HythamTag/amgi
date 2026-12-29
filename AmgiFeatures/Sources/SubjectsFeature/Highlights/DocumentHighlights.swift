@@ -43,7 +43,7 @@ extension DocumentModel {
     private func piece(of selection: PDFSelection, on page: Int) -> Piece? {
         guard let paper = document?.printedPage(at: page) else { return nil }
         let lines = selection.selectionsByLine().compactMap { paper.paperRect($0.bounds(for: paper)) }.filter { $0.width > 1 && $0.height > 1 }
-        let text = (selection.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let text = selection.words(on: paper)
         guard !lines.isEmpty, !text.isEmpty else { return nil }
         return Piece(page: page, rect: lines.reduce(CGRect.null) { $0.union($1) }, text: text, lines: lines)
     }

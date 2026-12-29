@@ -480,6 +480,19 @@ struct SubjectsTests {
         #expect(model.printed(in: CGRect(x: 100, y: 100, width: 2, height: 2), on: 0) == nil)
     }
 
+    /// Two lines of a slide don't grow together, and the signs of a list go.
+    @Test func theLinesOfASlideBecomeOneText() {
+        func row(_ text: String, _ y: CGFloat, _ height: CGFloat = 12) -> (text: String, rect: CGRect) { (text, CGRect(x: 10, y: y, width: 200, height: height)) }
+        #expect(PrintedText.joined("▶ A policy gives every▶ We want it", lines: [row("▶ A policy gives every", 100), row("▶ We want it", 80)]) == "A policy gives every We want it")
+        #expect(PrintedText.joined("the expectedreturn", lines: [row("the expected", 100), row("return", 80)]) == "the expected return")
+        // A lowered sign stays at its letter.
+        #expect(PrintedText.joined("πθ(a | s)", lines: [row("π", 100), row("θ", 97, 7), row("(a | s)", 100)]) == "πθ(a | s)")
+        #expect(PrintedText.joined("one\n  two", lines: []) == "one two")
+        // Other signs than in the whole text change nothing.
+        #expect(PrintedText.joined("ab cd", lines: [row("ab", 100), row("cde", 80)]) == "ab cd")
+        #expect(PrintedText.joined("a • b", lines: [row("a • b", 100)]) == "a • b")
+    }
+
     @Test func aLoopThroughAWordTakesAllOfIt() throws {
         // "one two" and a row below it.
         let rows = [("one two", 100.0), ("three", 130.0)]

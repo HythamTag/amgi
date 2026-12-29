@@ -194,6 +194,8 @@ struct PagesGrid: View {
                 Spacer()
                 Text("\(selection.count) selected", bundle: .module)
                     .amgiFont(.caption)
+                    // The bar would make it "1 sel…".
+                    .fixedSize()
                     .foregroundStyle(palette.textSecondary)
                 Spacer()
                 if !model.index.sheets.isEmpty {

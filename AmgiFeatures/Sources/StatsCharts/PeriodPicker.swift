@@ -21,8 +21,8 @@ public enum StatsPeriod: String, CaseIterable, Sendable {
         switch self {
         case .day: 1
         case .week: 7
-        case .month: 31
-        case .threeMonths: 92
+        case .month: 30
+        case .threeMonths: 90
         case .year: 365
         case .all: 36500
         }
