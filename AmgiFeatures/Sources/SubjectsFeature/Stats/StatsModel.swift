@@ -89,14 +89,14 @@ final class StatsModel {
 
     /// The cards of a part that are missed most.
     func study(_ part: WeakPart) async -> DeckID? {
-        do { return try await round(try await AfterExam().weakest(of: part.deck)) } catch {
+        do { return try await round(try await AfterExam().weakest(of: part.deck), order: .weakest) } catch {
             self.error = error.localizedDescription
             return nil
         }
     }
 
-    func round(_ cards: [CardID]) async throws -> DeckID {
-        let deck = try await deckClient.startRound(StudyRound(cards: cards))
+    func round(_ cards: [CardID], order: StudyRound.Order = .made) async throws -> DeckID {
+        let deck = try await deckClient.startRound(StudyRound(cards: cards, order: order))
         store.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
         return deck
     }

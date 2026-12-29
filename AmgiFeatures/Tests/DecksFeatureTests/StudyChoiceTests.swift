@@ -61,11 +61,25 @@ struct StudyChoiceTests {
         let rounds = LockIsolated<[StudyRound]>([])
         let model = model(rounds: rounds)
         model.limit = 20
-        model.isMixed = true
+        model.order = .mixed
         model.onlyPractises = true
         #expect(await model.start() == DeckID(9))
-        let round = StudyRound(cards: (0..<30).map { CardID(Int64($0)) }, limit: 20, isMixed: true, counts: false)
+        let round = StudyRound(cards: (0..<30).map { CardID(Int64($0)) }, limit: 20, order: .mixed, counts: false)
         #expect(rounds.value == [round] && !model.isWorking && model.error == nil)
+    }
+
+    /// 30 cards, and 12 of them were studied before.
+    @Test(arguments: [(10, 12, Int?.some(10)), (20, 20, nil), (40, 30, 40)])
+    func theWeakestComeFirstAndNewOnesFillUp(most: Int, cards: Int, limit: Int?) async throws {
+        let rounds = LockIsolated<[StudyRound]>([])
+        let model = model(rounds: rounds) { $0.contains("-is:new") ? 12 : 30 }
+        model.limit = most
+        model.order = .weakest
+        #expect(await model.start() == DeckID(9))
+        let round = try #require(rounds.value.first)
+        #expect(round.order == .weakest && round.counts)
+        #expect(round.cards == (0..<cards).map { CardID(Int64($0)) })
+        #expect(round.limit == limit)
     }
 
     @Test func nothingFoundStartsNothing() async {

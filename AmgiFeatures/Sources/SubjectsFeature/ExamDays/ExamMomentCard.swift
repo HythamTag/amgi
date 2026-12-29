@@ -109,7 +109,7 @@ struct ExamMomentCard: View {
         Task {
             defer { isStarting = false }
             do {
-                let deck = try await deckClient.startRound(StudyRound(cards: weakest))
+                let deck = try await deckClient.startRound(StudyRound(cards: weakest, order: .weakest))
                 collection.apply(CollectionChanges(card: true, deck: true, studyQueues: true))
                 onStudy(deck)
             } catch {

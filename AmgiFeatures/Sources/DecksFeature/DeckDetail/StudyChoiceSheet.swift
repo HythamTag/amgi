@@ -80,10 +80,12 @@ struct StudyChoiceSheet: View {
                 Text("All", bundle: .module).tag(Int?.none)
                 ForEach(StudyChoiceModel.limits, id: \.self) { Text($0, format: .number).tag(Int?.some($0)) }
             }
-            Picker(L("Order"), selection: $model.isMixed) {
-                Text("As in the deck", bundle: .module).tag(false)
-                Text("Mixed", bundle: .module).tag(true)
+            Picker(L("Order"), selection: $model.order) {
+                Text("As in the deck", bundle: .module).tag(StudyRound.Order.made)
+                Text("Mixed", bundle: .module).tag(StudyRound.Order.mixed)
+                Text("Weakest first", bundle: .module).tag(StudyRound.Order.weakest)
             }
+            .accessibilityIdentifier("choice.order")
             Toggle(L("Only Practise"), isOn: $model.onlyPractises)
                 .accessibilityIdentifier("choice.practise")
         } footer: {

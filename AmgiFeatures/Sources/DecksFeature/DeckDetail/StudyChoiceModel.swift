@@ -56,7 +56,7 @@ final class StudyChoiceModel {
     private(set) var counts: [Kind: Int] = [:]
     /// `nil` for all of them.
     var limit: Int?
-    var isMixed = false
+    var order = StudyRound.Order.made
     /// The answers change no dates.
     var onlyPractises = false
     private(set) var isWorking = false
@@ -110,9 +110,15 @@ final class StudyChoiceModel {
         isWorking = true
         defer { isWorking = false }
         do {
-            let cards = try await cardClient.search(search(kind))
+            var cards = try await cardClient.search(search(kind)), limit = limit
+            if order == .weakest, let most = limit, most < cards.count {
+                let known = try await cardClient.search("\(search(kind)) -is:new"), all = Set(known)
+                // With too few known ones, new ones fill the round.
+                if known.count < most { limit = nil }
+                cards = known.count < most ? known + cards.filter { !all.contains($0) }.prefix(most - known.count) : known
+            }
             guard !cards.isEmpty else { return nil }
-            return try await deckClient.startRound(StudyRound(cards: cards, limit: limit, isMixed: isMixed, counts: !onlyPractises))
+            return try await deckClient.startRound(StudyRound(cards: cards, limit: limit, order: order, counts: !onlyPractises))
         } catch is CancellationError {
             return nil
         } catch {

@@ -182,6 +182,17 @@ import AnkiKit
         }
     }
 
+    @Test func theWeakestFirst_leavesNewCardsForTheEnd() throws {
+        try withScratchCollection("sched-weakest") { backend, _ in
+            let cards = [try addCard(backend), try addCard(backend), try addCard(backend)]
+            try backend.invoke(.setDueDate(cardIds: [cards[1]], days: "4"))
+            let deck = try backend.invoke(.studyDeck(StudyRound(cards: cards, order: .weakest, counts: false), name: "Chosen"))
+            try backend.invoke(.setCurrentDeck(deckId: deck))
+            let first = try #require(try backend.invoke(.getQueuedCards(fetchLimit: 3)).cards.first)
+            #expect(first.card.id == cards[1])
+        }
+    }
+
     @Test func aRoundThatDoesNotCount_leavesEveryCardAsItWas() throws {
         try withScratchCollection("sched-practise") { backend, _ in
             let cards = [try addCard(backend), try addCard(backend), try addCard(backend)]

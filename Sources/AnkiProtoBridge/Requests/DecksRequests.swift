@@ -235,23 +235,37 @@ extension Request where Response == DeckID {
     /// The engine refuses when no card is left, because all of them are paused
     /// or borrowed by another filtered deck.
     ///
+    /// With the weakest first, the limit counts for the known cards and for the
+    /// new ones, each on their own.
+    ///
     /// - Parameter reusing: a filtered deck to fill again instead of a new one.
     public static func studyDeck(_ round: StudyRound, name: String, reusing deck: DeckID? = nil) -> Self {
         Self(
             serviceId: ServiceID.decks,
             methodId: DecksMethod.addOrUpdateFilteredDeck,
             encode: {
-                var term = Anki_Decks_Deck.Filtered.SearchTerm()
-                term.search = "cid:" + round.cards.map { String($0.rawValue) }.joined(separator: ",")
-                term.limit = UInt32(clamping: round.limit ?? round.cards.count)
-                term.order = round.isMixed ? .random : .added
+                let cards = "cid:" + round.cards.map { String($0.rawValue) }.joined(separator: ",")
+                func term(_ search: String, _ order: Anki_Decks_Deck.Filtered.SearchTerm.Order) -> Anki_Decks_Deck.Filtered.SearchTerm {
+                    var term = Anki_Decks_Deck.Filtered.SearchTerm()
+                    term.search = search
+                    term.limit = UInt32(clamping: round.limit ?? round.cards.count)
+                    term.order = order
+                    return term
+                }
                 var proto = Anki_Decks_FilteredDeckForUpdate()
                 proto.id = deck?.rawValue ?? 0
                 proto.name = name
                 proto.config.reschedule = round.counts
                 proto.config.previewAgainSecs = 60
                 proto.config.previewHardSecs = 600
-                proto.config.searchTerms = [term]
+                proto.config.searchTerms = switch round.order {
+                case .made: [term(cards, .added)]
+                case .mixed: [term(cards, .random)]
+                // The engine would put cards without an answer before all others.
+                // Sorting by the chance to remember works only with FSRS, this
+                // one with both ways of timing.
+                case .weakest: [term(cards + " -is:new", .relativeOverdueness), term(cards + " is:new", .added)]
+                }
                 return try proto.serializedData()
             },
             decode: { try DeckID(Anki_Collection_OpChangesWithId(serializedBytes: $0).id) }
