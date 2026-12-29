@@ -229,14 +229,17 @@ struct DerivationPanel: View {
     }
 
     private func typePaper(_ pen: PenText) -> some View {
-        PenTextResult(pen: pen)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .bottomTrailing) {
-                Button(L("Back to My Writing"), systemImage: "pencil.line", action: leaveType)
-                    .buttonStyle(.bordered)
-                    .padding(AmgiSpacing.lg)
-                    .accessibilityIdentifier("subjects.derivation.ink")
-            }
+        VStack(alignment: .trailing, spacing: 0) {
+            Button(L("Back to My Writing"), systemImage: "pencil.line", action: leaveType)
+                .amgiFont(.body)
+                .buttonStyle(.bordered)
+                .padding([.top, .horizontal], AmgiSpacing.md)
+                .accessibilityIdentifier("subjects.derivation.ink")
+            PenTextResult(pen: pen)
+        }
+            // The pens lie over the lower end.
+            .padding(.bottom, WritingTools.barHeight)
+            .background(Color(uiColor: PaperTint.white.color))
             .onChange(of: pen.isReading) { _, isReading in
                 if !isReading { model.folder.save(pen.reading, of: derivation.id) }
             }

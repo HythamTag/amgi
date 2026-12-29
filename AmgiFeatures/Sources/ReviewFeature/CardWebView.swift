@@ -252,6 +252,7 @@ struct CardWebView {
                         // A JS exception in _showQuestion/_showAnswer renders
                         // a blank card; dropping the error left no diagnostic.
                         if let error { Log.review.error("showCard script failed: \(error)") }
+                        coordinator.onShown?()
                     }
                 } else {
                     coordinator.pendingUpdateScript = showCardScript
@@ -305,7 +306,8 @@ struct CardWebView {
 
 extension CardWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
-        makeWebView(coordinator: context.coordinator)
+        context.coordinator.onShown = context.environment.onCardShown
+        return makeWebView(coordinator: context.coordinator)
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {

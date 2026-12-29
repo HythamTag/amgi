@@ -198,11 +198,13 @@ struct BoardTests {
         model.record(ink(at: CGPoint(x: 9000, y: 2000)), for: model.key(of: 0))
         model.save()
         let file = model.file, folder = model.folder
-        let drawn = await withTaskGroup(of: Bool.self) { group in
+        let drawn = await withTaskGroup(of: Bool.self, returning: Int.self) { group in
             for _ in 0..<40 {
                 group.addTask { await PageRenderer(isForTile: true).lastPage(of: file, in: folder, pixels: 300) != nil }
             }
-            return await group.reduce(0) { $0 + ($1 ? 1 : 0) }
+            var drawn = 0
+            for await isThere in group where isThere { drawn += 1 }
+            return drawn
         }
         #expect(drawn == 40)
     }

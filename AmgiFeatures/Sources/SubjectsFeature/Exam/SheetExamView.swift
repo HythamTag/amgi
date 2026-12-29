@@ -72,15 +72,6 @@ private struct SheetExamWriting: View {
             .toolbar { toolbar }
             .examClock(run, tools: model.tools, isPaused: $isPaused, onHandIn: handIn)
             .onChange(of: scenePhase) { _, phase in if phase != .active { model.save() } }
-            .confirmationDialog(L("Hand in now?"), isPresented: $asksToHandIn, titleVisibility: .visible) {
-                Button(L("Hand In"), action: handIn)
-                Button(L("Stop Without Handing In")) {
-                    run.handIn(isStopped: true)
-                    model.save()
-                }
-            } message: {
-                Text("\(ExamText.left(run)) Then you see the solution beside your sheet.", bundle: .module)
-            }
             .subjectError(Binding(get: { model.saveError ?? run.error }, set: { _ in (model.saveError, run.error) = (nil, nil) }))
     }
 
@@ -108,6 +99,15 @@ private struct SheetExamWriting: View {
             if !run.exam.questions.isEmpty { menu.disabled(isPaused) }
             Button(L("Hand In")) { asksToHandIn = true }
                 .accessibilityIdentifier("exam.handIn")
+                .confirmationDialog(L("Hand in now?"), isPresented: $asksToHandIn, titleVisibility: .visible) {
+                    Button(L("Hand In"), action: handIn)
+                    Button(L("Stop Without Handing In")) {
+                        run.handIn(isStopped: true)
+                        model.save()
+                    }
+                } message: {
+                    Text("\(ExamText.left(run)) Then you see the solution beside your sheet.", bundle: .module)
+                }
         }
     }
 

@@ -403,6 +403,8 @@ struct SubjectFiles: Sendable {
     /// A name that is safe for a file, or `nil` when nothing is left of it.
     static func cleaned(_ name: String) -> String? {
         var name = name
+            .replacing(#/(\d):(\d)/#) { "\($0.1).\($0.2)" }
+            .replacingOccurrences(of: ": ", with: " - ")
             .replacingOccurrences(of: "/", with: "-")
             .replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)

@@ -61,11 +61,11 @@ struct ExamStartSheet: View {
             }
         }
         .task { await load() }
-        .confirmationDialog(
-            L("Delete this try?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible, presenting: deleting
+        .alert(
+            L("Delete this try?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting
         ) { kept in
             Button(L("Delete"), role: .destructive) { delete(kept) }
+            Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
             Text("What you wrote in it is gone then. The sheet itself stays.", bundle: .module)
         }

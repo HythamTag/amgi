@@ -70,15 +70,15 @@ private struct MemoryMapDrawing: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button(L("Empty Paper"), systemImage: "arrow.counterclockwise") { asksToStartAgain = true }
                         .disabled(memory.isEmpty || memory.isReading)
+                        .confirmationDialog(L("Start again with empty paper?"), isPresented: $asksToStartAgain, titleVisibility: .visible) {
+                            Button(L("Start Again"), role: .destructive) { memory.startAgain() }
+                        } message: {
+                            Text("What you drew here is gone then. The real map stays as it is.", bundle: .module)
+                        }
                     Button(L("Compare")) { Task { await memory.compare() } }
                         .disabled(memory.isEmpty || memory.isReading)
                         .accessibilityIdentifier("memory.compare")
                 }
-            }
-            .confirmationDialog(L("Start again with empty paper?"), isPresented: $asksToStartAgain, titleVisibility: .visible) {
-                Button(L("Start Again"), role: .destructive) { memory.startAgain() }
-            } message: {
-                Text("What you drew here is gone then. The real map stays as it is.", bundle: .module)
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { model.save() } }
     }
@@ -131,9 +131,9 @@ private struct MemoryMapCheck: View {
                 Button(L("Done")) { go(.done) }.accessibilityIdentifier("memory.done")
             }
         }
-        .confirmationDialog(
-            L("Keep what you drew?"), isPresented: Binding(get: { next != nil }, set: { if !$0 { next = nil } }),
-            titleVisibility: .visible, presenting: next
+        // Three buttons lead here, so it belongs to none of them.
+        .alert(
+            L("Keep what you drew?"), isPresented: Binding(get: { next != nil }, set: { if !$0 { next = nil } }), presenting: next
         ) { next in
             Button(L("Keep It as a Map")) {
                 memory.keep()
@@ -141,6 +141,7 @@ private struct MemoryMapCheck: View {
             }
             .accessibilityIdentifier("memory.keep")
             Button(L("Don't Keep It"), role: .destructive) { finish(next) }
+            Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
             Text("The real map stays as it is.", bundle: .module)
         }

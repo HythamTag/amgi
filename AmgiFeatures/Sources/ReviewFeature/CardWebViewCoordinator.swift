@@ -65,6 +65,8 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     private let onCardBackgroundColorChange: ((Color, Bool) -> Void)?
     /// Comes and goes: a dictionary can turn up after the first card.
     var onLookupRequested: ((String?, String?, CGPoint) -> Void)?
+    /// A card is on the screen, or it never will be.
+    var onShown: (() -> Void)?
     private let onShowAnswerRequested: (() -> Void)?
 
     // MARK: Private state
@@ -320,8 +322,10 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
             if let error {
                 Log.review.error("evaluateJavaScript error: \(error)")
             }
-            guard let self, let start = self.opened else { return }
-            self.opened = nil
+            guard let self else { return }
+            onShown?()
+            guard let start = opened else { return }
+            opened = nil
             let page = loaded - start, card = ContinuousClock.now - start
             Log.review.notice("First card: page after \(page, privacy: .public), card after \(card, privacy: .public)")
         }

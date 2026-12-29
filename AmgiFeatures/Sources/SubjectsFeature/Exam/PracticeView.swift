@@ -60,11 +60,11 @@ struct PracticeView: View {
             }
         }
         .task(id: Key(files: files.map(\.id), changes: changes)) { await model.load(files, of: subject, in: store.files) }
-        .confirmationDialog(
-            L("Delete this exam?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            titleVisibility: .visible, presenting: deleting
+        .alert(
+            L("Delete this exam?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting
         ) { kept in
             Button(L("Delete"), role: .destructive) { delete(kept) }
+            Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
             Text("Your answers in it are gone then. Your cards stay.", bundle: .module)
         }

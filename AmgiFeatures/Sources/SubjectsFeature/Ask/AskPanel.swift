@@ -27,6 +27,8 @@ struct AskPanel: View {
     /// Below an answer there is one line for the next question. It opens on a
     /// tap.
     @State private var asksAgain = false
+    /// The first answer waits for the page that draws its formulas.
+    @State private var isShown = false
     @FocusState private var isTyping: Bool
     @Environment(\.palette) private var palette
     @Environment(\.openURL) private var openURL
@@ -36,7 +38,9 @@ struct AskPanel: View {
             header
             if !model.turns.isEmpty {
                 AnswerFace(html: model.html)
+                    .environment(\.onCardShown) { isShown = true }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay { if !isShown { ProgressView() } }
                     .accessibilityIdentifier("ask.answer")
                 Divider()
             }
