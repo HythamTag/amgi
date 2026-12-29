@@ -95,6 +95,7 @@ struct WritingPreviewTests {
         let point = CGPoint(x: view.frame.minX + PreviewView.padding + place.midX, y: view.frame.minY + PreviewView.padding + place.midY)
         #expect(preview.touch(at: point, on: 0))
         #expect(preview.openSign?.text == "y" && preview.choices.contains("\\gamma"))
+        #expect(preview.covers(point, on: 0) && preview.touch(at: point, on: 0) && preview.openSign?.text == "y", "The dot of a drawing finger is no second tap")
         #expect(tools.isHeld, "Nothing becomes type while someone chooses")
 
         preview.choose("\\gamma")
@@ -105,8 +106,6 @@ struct WritingPreviewTests {
         await preview.show(fixed, marks: [], area: shown.area, on: 0, with: pictures)
         #expect(preview.shown?.rows[0].line.signs.map(\.text) == ["V", "=", "\\gamma", "x", "+", "1"])
         #expect(preview.shown != shown && preview.open == nil)
-        // The dot that a drawing finger leaves is no second tap.
-        #expect(preview.covers(point, on: 0) && preview.touch(at: point, on: 0) && preview.open == nil)
 
         // A touch beside it means something else.
         #expect(!preview.touch(at: CGPoint(x: 5, y: 5), on: 0))
