@@ -170,7 +170,7 @@ private struct MapTestResult: View {
                     .lineLimit(1)
                 Spacer(minLength: AmgiSpacing.md)
                 if let slide = box.slide {
-                    Text("page \(slide.page + 1)", bundle: .module).foregroundStyle(palette.textSecondary)
+                    Text("page \(slide.pageName)", bundle: .module).foregroundStyle(palette.textSecondary)
                 }
             }
             .amgiFont(.body)

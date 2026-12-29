@@ -40,12 +40,16 @@ package enum InkWindow {
 
 extension PKCanvasView {
     /// Lays the canvas over the visible part of its sheet, which is as large
-    /// as its content and starts at the origin of the superview. Never call it
-    /// during a stroke: a canvas that changes its size would drop it.
-    package func cover(visible: CGRect) {
-        let part = InkWindow.frame(sheet: contentSize, visible: visible, current: frame)
-        guard part != frame || contentOffset != part.origin else { return }
-        frame = part
+    /// as its content. Never call it during a stroke: a canvas that changes its
+    /// size would drop it.
+    /// - Parameter corner: where the sheet starts in the superview.
+    package func cover(visible: CGRect, from corner: CGPoint = .zero) {
+        let part = InkWindow.frame(
+            sheet: contentSize, visible: visible.offsetBy(dx: -corner.x, dy: -corner.y), current: frame.offsetBy(dx: -corner.x, dy: -corner.y)
+        )
+        let new = part.offsetBy(dx: corner.x, dy: corner.y)
+        guard new != frame || contentOffset != part.origin else { return }
+        frame = new
         contentOffset = part.origin
     }
 }

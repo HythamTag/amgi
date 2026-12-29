@@ -84,13 +84,13 @@ extension DocumentModel {
         pauseTools(false)
     }
 
-    /// In a notebook the draft becomes its next page, elsewhere a notebook of
-    /// the folder.
-    /// - Returns: its name, or `nil` for a page of this notebook.
+    /// The draft becomes the next page. Beside a board or a map it becomes a
+    /// notebook of the folder.
+    /// - Returns: its name, or `nil` for a page of this file.
     func keep(_ draft: DraftPaper) throws -> String? {
         let ink = draft.ink, end = (ink.bounds.maxY + 60).rounded(.up)
-        if let notebook = index.notebook, !isBoard {
-            let page = NotebookPage(paper: notebook.paper, height: max(NotebookPage.sheetHeight, end))
+        if !isBoard {
+            let page = NotebookPage(paper: index.newPaper, height: max(NotebookPage.sheetHeight, end))
             addPages([page], after: currentPage)
             record(ink, for: .sheet(page.id))
             showInk?(.sheet(page.id), ink)
@@ -111,5 +111,5 @@ extension DocumentModel {
     }
 
     /// Only where a draft has somewhere to go.
-    var canKeepDraft: Bool { maps != nil || (isNotebook && !isBoard) }
+    var canKeepDraft: Bool { maps != nil || !isBoard }
 }

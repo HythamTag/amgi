@@ -19,7 +19,7 @@ final class LargeWriting {
 
     init(model: DocumentModel) {
         self.model = model
-        let page = min(model.currentPage, max(model.pageCount - 1, 0)), paper = model.layout.pages[page].size
+        let page = min(model.currentPage, max(model.pageCount - 1, 0)), paper = Self.paper(of: page, in: model.layout)
         let middle = model.middle?().flatMap { $0.page == page ? $0.point : nil } ?? CGPoint(x: paper.width / 2, y: paper.height / 2)
         // Until the panel says how large it is.
         spot = LargeSpot(page: page, middle: middle, size: CGSize(width: 340, height: 48), in: paper, isBoard: model.isBoard)
@@ -27,7 +27,13 @@ final class LargeWriting {
 
     var paper: CGSize {
         guard let pages = model?.layout.pages, pages.indices.contains(spot.page) else { return .zero }
-        return pages[spot.page].size
+        return Self.paper(of: spot.page, in: model?.layout)
+    }
+
+    /// The slide and what is on its right. This paper starts at the slide.
+    private static func paper(of page: Int, in layout: PaperLayout?) -> CGSize {
+        guard let paper = layout?.paper(of: page) else { return .zero }
+        return CGSize(width: paper.maxX, height: paper.maxY)
     }
 
     var isAtEnd: Bool { spot.isAtEnd(in: paper) }

@@ -20,6 +20,8 @@ struct SearchDocument: Identifiable, Sendable {
     var typed: [Own] = []
     var ink: [Own] = []
     var videos: [Spoken] = []
+    /// What the own pages of a PDF are called.
+    var ownPages: [Int: String] = [:]
 
     var id: String { subject.id + "/" + file.id }
 
@@ -68,6 +70,8 @@ struct FoundPlace: Identifiable, Sendable {
     /// A few words around it.
     let words: String
     let score: Double
+    /// "3a" for an own page of a PDF.
+    var ownPage: String?
 
     var id: [AnyHashable] { [kind, document, spot] }
 
@@ -78,6 +82,8 @@ struct FoundPlace: Identifiable, Sendable {
         case .start, .moment: nil
         }
     }
+
+    var pageName: String? { ownPage ?? page.map { "\($0 + 1)" } }
 }
 
 struct FoundPlaces: Sendable {
@@ -100,9 +106,9 @@ extension [SearchDocument] {
         for one in self {
             guard !Task.isCancelled else { return FoundPlaces() }
             func add(_ kind: FoundPlace.Kind, _ spot: FoundPlace.Spot, _ words: String, _ score: Double) {
-                found[kind, default: []].append(FoundPlace(
-                    kind: kind, document: one.id, subject: one.subject, file: one.file, spot: spot, words: words, score: score
-                ))
+                var place = FoundPlace(kind: kind, document: one.id, subject: one.subject, file: one.file, spot: spot, words: words, score: score)
+                place.ownPage = place.page.flatMap { one.ownPages[$0] }
+                found[kind, default: []].append(place)
             }
             if let score = query.score(one.name) { add(.file, .start, "", score) }
             for (page, text) in one.printed.enumerated() {
@@ -154,7 +160,9 @@ extension SubjectFiles {
                     subject: subject, file: file, writing: writing, isExam: sheets.contains(file.id) || exams.showsAnswers(file),
                     name: SearchText(file.name)
                 )
-                one.typed = writing.loadIndex().searchable
+                let index = writing.loadIndex()
+                one.typed = index.searchable
+                one.ownPages = index.ownNames
                 return one
             }
         }
@@ -187,7 +195,7 @@ extension WritingIndex {
             switch key {
             case .page(let page): return .init(texts: texts, page: page, rect: rect, key: key)
             case .sheet(let id):
-                return notebook?.pages.firstIndex { $0.id == id }.map { .init(texts: texts, page: $0, rect: rect, key: key) }
+                return page(ofSheet: id).map { .init(texts: texts, page: $0, rect: rect, key: key) }
             case .derivation(let id):
                 if let one = derivations.first(where: { $0.id == id }) {
                     return .init(texts: texts, page: one.page, rect: rect, derivation: id, key: key)

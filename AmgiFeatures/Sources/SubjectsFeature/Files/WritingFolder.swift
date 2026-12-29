@@ -22,6 +22,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var derivations: [Derivation] = []
     /// Extra paper below a page, by page.
     var space: [Int: CGFloat] = [:]
+    /// Extra paper beside all pages.
+    var side: SidePaper?
     var lastPage = 0
     var covers: [Cover] = []
     var bookmarks: Set<Int> = []
@@ -30,6 +32,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var items: [PageItem] = []
     /// The pages of a notebook. A PDF brings its own.
     var notebook: Notebook?
+    /// Own pages between those of a PDF.
+    var own: OwnPages?
     /// The boxes and lines on the free page of a map.
     var map: MindMap?
     /// What was on screen last on a board.
@@ -58,12 +62,14 @@ struct WritingIndex: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         derivations = try values.decodeIfPresent([Derivation].self, forKey: .derivations) ?? []
         space = try values.decodeIfPresent([Int: CGFloat].self, forKey: .space) ?? [:]
+        side = try? values.decode(SidePaper.self, forKey: .side)
         lastPage = try values.decodeIfPresent(Int.self, forKey: .lastPage) ?? 0
         covers = try values.decodeIfPresent([Cover].self, forKey: .covers) ?? []
         bookmarks = try values.decodeIfPresent(Set<Int>.self, forKey: .bookmarks) ?? []
         highlights = try values.decodeIfPresent(Readable<Highlight>.self, forKey: .highlights)?.elements ?? []
         items = try values.decodeIfPresent(Readable<PageItem>.self, forKey: .items)?.elements ?? []
         notebook = try values.decodeIfPresent(Notebook.self, forKey: .notebook)
+        own = try values.decodeIfPresent(OwnPages.self, forKey: .own)
         // As with the pages: a map that can't be read is set aside as a whole.
         map = try values.decodeIfPresent(MindMap.self, forKey: .map)
         boardView = try? values.decode(BoardView.self, forKey: .boardView)
@@ -74,14 +80,17 @@ struct WritingIndex: Codable, Equatable, Sendable {
     /// The PDFs, formulas and pictures that its pages show, also the deleted
     /// ones.
     var usedFiles: Set<String> {
-        let deleted = notebook?.deleted ?? []
-        let prints = ((notebook?.pages ?? []) + deleted.map(\.page)).compactMap(\.print?.file)
+        let deleted = deletedPages
+        let prints = (sheets + deleted.map(\.page)).compactMap(\.print?.file)
         return Set(prints + (items + deleted.flatMap(\.items)).flatMap(\.files) + (map?.boxes.flatMap(\.files) ?? []))
     }
 
     /// In reading order.
     var sortedDerivations: [Derivation] {
-        derivations.sorted { ($0.page, $0.rect.minY, $0.created) < ($1.page, $1.rect.minY, $1.created) }
+        derivations.sorted {
+            let first = place(of: $0.page), second = place(of: $1.page)
+            return first == second ? ($0.rect.minY, $0.created) < ($1.rect.minY, $1.created) : first < second
+        }
     }
 
     /// The number in the mark on the slide: every page starts at 1.
@@ -182,7 +191,7 @@ struct WritingFolder: Sendable {
     func dropUnusedItemFiles(of index: WritingIndex, now: Date = .now) {
         let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         guard !files.contains(where: { $0.pathExtension.hasPrefix("damaged") }) else { return }
-        let beside = index.derivations + (index.notebook?.deleted ?? []).flatMap(\.derivations)
+        let beside = index.derivations + index.deletedPages.flatMap(\.derivations)
         var used = index.usedFiles.union(history?.usedFiles ?? []).union(beside.map { InkKey.derivation($0.id).fileName })
         // What was read in a derivation goes together with it.
         used.formUnion(used.filter { $0.hasPrefix("derivation-") }.map { "typed-" + $0.dropFirst("derivation-".count).dropLast(".ink".count) + ".json" })

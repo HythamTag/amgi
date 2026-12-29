@@ -99,8 +99,8 @@ struct FoundPageTile: View {
                 .amgiFont(.captionBold)
                 .foregroundStyle(palette.textPrimary)
                 .lineLimit(1)
-            if let page = place.page {
-                Text("Page \(page + 1)", bundle: .module)
+            if let page = place.pageName {
+                Text("Page \(page)", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }
@@ -160,9 +160,9 @@ struct FoundOwnTile: View {
     }
 
     private var origin: String {
-        guard !place.file.isBoard, !place.file.isMap, let page = place.page else { return place.file.name }
-        if case .own(_, _, _, .some, _) = place.spot { return L("\(place.file.name), beside page \(page + 1)") }
-        return L("\(place.file.name), page \(page + 1)")
+        guard !place.file.isBoard, !place.file.isMap, let page = place.pageName else { return place.file.name }
+        if case .own(_, _, _, .some, _) = place.spot { return L("\(place.file.name), beside page \(page)") }
+        return L("\(place.file.name), page \(page)")
     }
 }
 
@@ -176,7 +176,8 @@ enum FoundPictures {
         if case .derivation(let id)? = key { return await ink(.derivation(id), around, in: folder) }
         let index = folder.loadIndex()
         let size = CGSize(width: max(PaperLayout.pageWidth, around.maxX), height: max(around.maxY, 1))
-        let area = around.intersection(CGRect(origin: .zero, size: size))
+        let side = index.side ?? SidePaper(), paper = CGRect(x: -side.left, y: 0, width: size.width + side.left + side.right, height: size.height)
+        let area = around.intersection(paper)
         guard !area.isNull, area.width >= 1, area.height >= 1 else { return nil }
         let look = index.fullLook(of: page, size: size, document: place.file.url, folder: folder.url)
         return await renderer.image(of: look, region: area, pixels: min(area.width * 2, 1200), ink: folder.ink(key ?? index.key(of: page)))

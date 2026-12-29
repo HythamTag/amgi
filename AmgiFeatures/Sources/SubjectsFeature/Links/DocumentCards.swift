@@ -50,8 +50,10 @@ final class DocumentCards {
         let cards = cards, files = files, subject = subject
         let found = try? await backendOffload { () -> [Int: [SlideCard]] in
             guard let (place, file) = files.find(source, in: [subject]), let document = PDFDocument.readable(file.url) else { return [:] }
+            // On a map the cards of an own page belong to the slide in front.
+            let index = files.writing(on: file, of: place).loadIndex(), own = index.sheetPages.mapValues(index.slide)
             let sorted = SortedCards(
-                cards, of: file, in: place.id, identity: files.identity(of: file, in: place), pageCount: document.pageCount, sheets: nil,
+                cards, of: file, in: place.id, identity: files.identity(of: file, in: place), pageCount: document.pageCount, own: own,
                 lectures: LectureFiles(files.contents(of: subject).documents), choices: files.links(of: subject).all
             )
             let all = Dictionary(uniqueKeysWithValues: cards.map { ($0.id, $0) })
@@ -82,11 +84,11 @@ final class DocumentCards {
     }
 
     private func sort(for model: DocumentModel) async {
-        let cards = cards, files = files, subject = subject, file = model.file, count = model.pageCount
-        let identity = model.index.id, sheets = model.index.notebook?.pages.map(\.id)
+        let cards = cards, files = files, subject = subject, file = model.file, count = model.printedCount
+        let identity = model.index.id, isNotebook = model.isNotebook, own = model.index.sheetPages
         let sorted = try? await backendOffload {
             SortedCards(
-                cards, of: file, in: subject.id, identity: identity, pageCount: count, sheets: sheets,
+                cards, of: file, in: subject.id, identity: identity, pageCount: count, isNotebook: isNotebook, own: own,
                 lectures: LectureFiles(files.contents(of: subject).documents), choices: files.links(of: subject).all
             )
         }

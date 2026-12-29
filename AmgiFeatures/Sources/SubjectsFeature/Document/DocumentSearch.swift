@@ -41,7 +41,10 @@ extension DocumentModel {
         }
         let all = own + (document?.places(of: query) ?? [])
         return all.enumerated()
-            .sorted { ($0.element.page, $0.element.rect?.minY ?? 0, $0.offset) < ($1.element.page, $1.element.rect?.minY ?? 0, $1.offset) }
+            .sorted {
+                let first = index.place(of: $0.element.page), second = index.place(of: $1.element.page)
+                return first == second ? ($0.element.rect?.minY ?? 0, $0.offset) < ($1.element.rect?.minY ?? 0, $1.offset) : first < second
+            }
             .enumerated()
             .map { number, one in
                 let hit = one.element

@@ -133,8 +133,8 @@ extension DocumentModel {
     func source(page: Int, rect: CGRect = .null, box: UUID? = nil) -> PageItem.Source {
         PageItem.Source(
             subject: subject, file: file.id, name: file.name, page: page,
-            sheet: index.notebook.flatMap { $0.pages.indices.contains(page) ? $0.pages[page].id : nil },
-            rect: rect.isNull ? .zero : rect, document: identity, box: box
+            sheet: index.sheet(of: page)?.id, rect: rect.isNull ? .zero : rect, document: identity, box: box,
+            label: index.own?.name(of: page), behind: index.own?.slide(before: page)
         )
     }
 }

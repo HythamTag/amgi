@@ -193,7 +193,7 @@ extension DocumentModel {
 
     /// The printed words of a piece, when they are short enough for a name.
     func words(in piece: Piece) -> String? {
-        guard let page = document?.page(at: piece.page), let rect = page.pdfRect(piece.rect) else { return nil }
+        guard let page = document?.printedPage(at: piece.page), let rect = page.pdfRect(piece.rect) else { return nil }
         let words = LectureOutline.clean(page.selection(for: rect)?.string ?? "")
         return words.isEmpty || words.count > 60 || !words.contains(where: \.isLetter) ? nil : words
     }

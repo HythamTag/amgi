@@ -253,7 +253,7 @@ final class PageHands: NSObject {
             guard var area, grip.hasMoved || area.rect != nil else { return }
             let from = page.onPaper(grip.start), to = page.onPaper(grip.place)
             let rect = CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
-                .intersection(CGRect(origin: .zero, size: page.pageSize))
+                .intersection(page.paper)
             guard !rect.isNull, rect != area.rect else { return }
             let old = area.load
             area.rect = rect
@@ -264,13 +264,13 @@ final class PageHands: NSObject {
             self.area?.hasBoxes = !boxes.isEmpty
         case .item, .picked:
             guard var item else { return }
-            let move = CGSize(width: grip.move.width / page.scale, height: grip.move.height / page.scale), paper = page.pageSize
+            let move = CGSize(width: grip.move.width / page.scale, height: grip.move.height / page.scale), paper = page.paper
             switch grip.part {
             case .corner(let corner):
                 item.now = item.start.resized(corner, by: move, on: paper).fitted()
                 // Words can need another height than the finger wants: the lower
                 // edge stays where it is.
-                if corner.isTop, item.now.text != nil { item.now.rect.origin.y = max(item.start.rect.maxY - item.now.rect.height, 0) }
+                if corner.isTop, item.now.text != nil { item.now.rect.origin.y = max(item.start.rect.maxY - item.now.rect.height, paper.minY) }
             case .both: item.now = item.start.scaled(by: grip.factor, moved: move, on: paper)
             case .whole, nil: item.now = item.start.moved(by: move, on: paper)
             }
@@ -394,7 +394,7 @@ final class PageHands: NSObject {
         let place = grip.place
         var by = Self.speed(at: place, in: seen)
         // Behind the edge of its page there is nothing for it.
-        if by.x < 0 ? seen.minX < -Self.beside : seen.maxX > page.bounds.maxX + Self.beside { by.x = 0 }
+        if by.x < 0 ? seen.minX < page.bounds.minX - Self.beside : seen.maxX > page.bounds.maxX + Self.beside { by.x = 0 }
         if by.y < 0 ? seen.minY < -Self.beside : seen.maxY > page.bounds.maxY + Self.beside { by.y = 0 }
         // The paper moves below the finger, so the thing goes on with it.
         if by != .zero, page.onScroll?(by) != .zero { self.grip.update() }

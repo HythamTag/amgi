@@ -202,7 +202,7 @@ struct ItemTests {
         }
         step { model.addText(at: PageSpot(page: 0, point: CGPoint(x: 300, y: 300))); type("first", in: model) }
         let first = try #require(model.index.items.first)
-        step { model.change(first.moved(by: CGSize(width: 100, height: 50), on: CGSize(width: 1000, height: 1414))) }
+        step { model.change(first.moved(by: CGSize(width: 100, height: 50), on: CGRect(x: 0, y: 0, width: 1000, height: 1414))) }
         #expect(model.index.items[0].rect.minX == first.rect.minX + 100)
         step { model.duplicate(model.index.items[0]) }
         step { model.delete(model.index.items[0]) }
@@ -402,7 +402,7 @@ struct ItemTests {
         window.isHidden = false
         window.addSubview(page)
         defer { window.isHidden = true }
-        page.place(in: CGRect(x: 0, y: 0, width: 1000, height: 1400), slide: CGSize(width: 1000, height: 1400), scale: 0.5)
+        page.place(at: .zero, paper: CGRect(x: 0, y: 0, width: 1000, height: 1400), slide: CGSize(width: 1000, height: 1400), scale: 0.5)
         page.melt(PKDrawing())
         #expect(page.melting.isEmpty)
         model.melt = { page.melt($1) }

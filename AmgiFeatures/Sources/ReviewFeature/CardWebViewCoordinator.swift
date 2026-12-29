@@ -41,6 +41,8 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     var lastStopAudioRequestID: Int = 0
     var lastLookupHighlightGeneration: Int = 0
     var isPageLoaded = false
+    /// For the log: how long someone waits for the first card.
+    private var opened: ContinuousClock.Instant? = .now
     var pendingUpdateScript: String?
     /// What is on screen, to show it again when its process has ended.
     var frameHTML: String?
@@ -313,10 +315,15 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
 
         guard let pendingUpdateScript else { return }
         self.pendingUpdateScript = nil
-        webView.evaluateJavaScript(paperScript + paddingScript + pendingUpdateScript) { _, error in
+        let loaded = ContinuousClock.now
+        webView.evaluateJavaScript(paperScript + paddingScript + pendingUpdateScript) { [weak self] _, error in
             if let error {
                 Log.review.error("evaluateJavaScript error: \(error)")
             }
+            guard let self, let start = self.opened else { return }
+            self.opened = nil
+            let page = loaded - start, card = ContinuousClock.now - start
+            Log.review.notice("First card: page after \(page, privacy: .public), card after \(card, privacy: .public)")
         }
     }
 

@@ -203,7 +203,7 @@ private struct CardSlidePanel: View {
                     .amgiFont(.bodyEmphasis)
                     .foregroundStyle(palette.textPrimary)
                 if let document, !document.isBoard {
-                    Text("Page \(document.currentPage + 1)", bundle: .module)
+                    Text("Page \(document.index.name(of: document.currentPage))", bundle: .module)
                         .amgiFont(.caption, .monospacedDigits)
                         .foregroundStyle(palette.textSecondary)
                 }
@@ -236,7 +236,7 @@ private struct CardSlidePanel: View {
     private var menu: some View {
         Menu {
             if let document {
-                Button(L("Link to Page \(document.currentPage + 1)"), systemImage: "link") { model.linkShownPage() }
+                Button(L("Link to Page \(document.index.name(of: document.currentPage))"), systemImage: "link") { model.linkShownPage() }
             }
             documentsMenu
             Button(L("Belongs to No Slide"), systemImage: "minus.circle") { model.linkToNone() }
@@ -349,7 +349,7 @@ private struct CardSlidePanel: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("slide.another")
             }
-            Button(L("Link to Page \((model.document?.currentPage ?? 0) + 1)")) { model.linkShownPage() }
+            Button(L("Link to Page \(model.document.map { $0.index.name(of: $0.currentPage) } ?? "1")")) { model.linkShownPage() }
                 .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("slide.link")
         }

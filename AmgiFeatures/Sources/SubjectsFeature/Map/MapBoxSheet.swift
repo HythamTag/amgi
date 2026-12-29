@@ -318,7 +318,7 @@ struct MapBoxSheet: View {
                 LabeledContent {
                     Image(systemName: "chevron.forward").accessibilityHidden(true)
                 } label: {
-                    Label(L("\(slide.name), page \(slide.page + 1)"), systemImage: "doc.text.magnifyingglass")
+                    Label(L("\(slide.name), page \(slide.pageName)"), systemImage: "doc.text.magnifyingglass")
                 }
             }
             .accessibilityIdentifier("map.box.slide")

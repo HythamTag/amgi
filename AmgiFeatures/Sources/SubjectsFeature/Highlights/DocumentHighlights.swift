@@ -13,7 +13,7 @@ extension DocumentModel {
     /// The words from one point to another, always whole ones. `nil` where
     /// nothing is printed.
     func words(from start: CGPoint, to end: CGPoint, on page: Int) -> Piece? {
-        guard let paper = document?.page(at: page), let first = paper.word(at: start) else { return nil }
+        guard let paper = document?.printedPage(at: page), let first = paper.word(at: start) else { return nil }
         let last = paper.word(at: end) ?? first, low = min(first.location, last.location)
         guard let selection = paper.selection(for: NSRange(location: low, length: max(NSMaxRange(first), NSMaxRange(last)) - low)) else { return nil }
         return piece(of: selection, on: page)
@@ -22,21 +22,21 @@ extension DocumentModel {
     /// The printed words in a loop. A loop around a drawing has none.
     func printedWords(in piece: Piece) -> Piece? {
         guard piece.text.isEmpty else { return piece }
-        guard let paper = document?.page(at: piece.page), let rect = paper.pdfRect(piece.rect), let selection = paper.selection(for: rect) else { return nil }
+        guard let paper = document?.printedPage(at: piece.page), let rect = paper.pdfRect(piece.rect), let selection = paper.selection(for: rect) else { return nil }
         return self.piece(of: selection, on: piece.page)
     }
 
     /// The part of a slide in a loop. The paper beside and below it has
-    /// nothing printed on it.
+    /// nothing printed on it, and an own page neither.
     func printed(in area: CGRect, on page: Int) -> Piece? {
-        guard document != nil, layout.slides.indices.contains(page) else { return nil }
+        guard document != nil, index.sheet(of: page) == nil, layout.slides.indices.contains(page) else { return nil }
         let rect = area.intersection(CGRect(origin: .zero, size: layout.slides[page]))
         guard !rect.isNull, rect.width >= 8, rect.height >= 8 else { return nil }
         return Piece(page: page, rect: rect)
     }
 
     private func piece(of selection: PDFSelection, on page: Int) -> Piece? {
-        guard let paper = document?.page(at: page) else { return nil }
+        guard let paper = document?.printedPage(at: page) else { return nil }
         let lines = selection.selectionsByLine().compactMap { paper.paperRect($0.bounds(for: paper)) }.filter { $0.width > 1 && $0.height > 1 }
         let text = (selection.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !lines.isEmpty, !text.isEmpty else { return nil }

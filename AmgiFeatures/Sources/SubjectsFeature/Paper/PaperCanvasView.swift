@@ -49,10 +49,31 @@ final class PaperCanvasView: PKCanvasView, TakesPenWishes {
         onWindowChange?()
     }
 
+    /// Paper on the left of the slide. PencilKit has no places below zero, so
+    /// its ink lies further to the right than on the page.
+    private(set) var shift: CGFloat = 0
+
+    /// The ink with its places on the page.
+    var ink: PKDrawing {
+        get { shift == 0 ? drawing : drawing.transformed(using: CGAffineTransform(translationX: -shift, y: 0)) }
+        set { drawing = shift == 0 ? newValue : newValue.transformed(using: CGAffineTransform(translationX: shift, y: 0)) }
+    }
+
+    /// From places on the canvas to those on the page.
+    var toPage: CGAffineTransform { CGAffineTransform(translationX: -shift, y: 0) }
+
     /// Shows ink that was not just written: there is nothing to undo.
     func load(_ newDrawing: PKDrawing) {
-        drawing = newDrawing
+        ink = newDrawing
         history.removeAllActions()
+    }
+
+    /// What could be undone has the old places, so that is over.
+    func set(shift new: CGFloat) {
+        guard new != shift else { return }
+        let old = ink
+        shift = new
+        load(old)
     }
 
     /// Paper that is `scale` times as large on screen. PencilKit draws the ink

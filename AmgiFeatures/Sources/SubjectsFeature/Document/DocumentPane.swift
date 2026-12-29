@@ -18,7 +18,7 @@ struct DocumentPane: View {
     /// sorted again when the pages of a notebook change.
     private struct CardsKey: Equatable {
         let generation: Int?
-        let sheets: [UUID]?
+        let sheets: [UUID]
         let round: Int
     }
 
@@ -56,7 +56,7 @@ struct DocumentPane: View {
                 model.asksForMap = false
                 actions.makesMap = true
             }
-            .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.notebook?.pages.map(\.id), round: model.round)) {
+            .task(id: CardsKey(generation: model.cards?.generation, sheets: model.index.sheets.map(\.id), round: model.round)) {
                 await model.cards?.load(for: model)
             }
             .task(id: WordsKey(isOn: linksWords, isOnItsWay: actions.mapPiece != nil || actions.makesMap)) {

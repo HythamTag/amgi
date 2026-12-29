@@ -233,7 +233,7 @@ final class DocumentActions {
     /// A sheet can only come once the menu at the loop is gone.
     func present(_ maker: CardMakerModel, for page: Int, rect: CGRect = .null) {
         if let cards = model.cards {
-            maker.link = CardPageLink(title: model.map != nil ? L("Link to This Map") : model.isBoard ? L("Link to This Board") : L("Link to Page \(page + 1)")) { [model] in
+            maker.link = CardPageLink(title: model.map != nil ? L("Link to This Map") : model.isBoard ? L("Link to This Board") : L("Link to Page \(model.index.name(of: page))")) { [model] in
                 await cards.link($0, to: page, rect: rect, in: model)
             }
         }

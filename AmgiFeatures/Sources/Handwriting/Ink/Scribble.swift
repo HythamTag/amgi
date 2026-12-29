@@ -9,10 +9,10 @@ import Foundation
 /// A line that goes back and forth over something. That is how people cross
 /// things out on paper.
 package struct Scribble: Sendable {
-    package let bounds: CGRect
-    private let line: InkStroke
+    package private(set) var bounds: CGRect
+    private var line: InkStroke
     /// The outermost points of the line, one after the other.
-    private let corners: [CGPoint]
+    private var corners: [CGPoint]
     private let scale: CGFloat
 
     /// Four times back and forth can still be a letter.
@@ -42,6 +42,16 @@ package struct Scribble: Sendable {
         self.scale = scale
         bounds = line.bounds
         corners = Self.around(points)
+    }
+
+    /// The same line at another place.
+    package func moved(by move: CGAffineTransform) -> Scribble {
+        guard let line = InkStroke(points: line.points.map { $0.applying(move) }) else { return self }
+        var new = self
+        new.line = line
+        new.bounds = line.bounds
+        new.corners = corners.map { $0.applying(move) }
+        return new
     }
 
     /// Where the way turns back, with its beginning and its end.

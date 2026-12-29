@@ -52,7 +52,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private var farRect = CGRect.zero
     private var farTask: Task<Void, Never>?
     private var boardVisible: CGRect?
-    private let edge = UIView()
+    /// Where the slide ends and empty paper begins: below it, left and right.
+    private let edges = [UIView(), UIView(), UIView()]
     /// Over the words that someone selects.
     private let selection = CAShapeLayer()
     private var selectionStart: CGPoint?
@@ -103,7 +104,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private var typedItem: UUID?
     /// What was just touched shows its menu at once.
     var opensMenu = false
-    private(set) var pageSize = CGSize.zero
+    /// All of its paper, also what lies beside the slide.
+    private(set) var paper = CGRect.zero
     private var look: PageLook
     private var slide = CGSize.zero
     private(set) var scale: CGFloat = 0
@@ -125,11 +127,11 @@ final class PageView: UIView, PKCanvasViewDelegate {
         super.init(frame: .zero)
         clipsToBounds = true
         farInk.isHidden = true
-        edge.backgroundColor = .separator
+        edges.forEach { $0.backgroundColor = .separator }
         outline.isHidden = true
         outline.layer.borderWidth = 2
         outline.layer.cornerRadius = 6
-        for view in [slideView, detailView, boardPaper, farInk, edge, outline].compactMap(\.self) {
+        for view in [slideView, detailView, boardPaper, farInk].compactMap(\.self) + edges + [outline] {
             view.isUserInteractionEnabled = false
             addSubview(view)
         }
@@ -138,13 +140,20 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         canvas.isScrollEnabled = false
         canvas.accessibilityIdentifier = "subjects.page.\(number + 1)"
-        canvas.accessibilityLabel = L("Page \(number + 1)")
+        canvas.accessibilityLabel = L("Page \(model.index.name(of: number))")
         addSubview(canvas)
         if let mapView { addSubview(mapView.controls) }
         canvas.delegate = self
-        canvas.onWish = { [weak self] in self?.fulfil($0) ?? true }
-        canvas.onErase = { [weak self] in self?.rub($0, isEnd: $1) }
+        canvas.onWish = { [weak self] in
+            guard let self else { return true }
+            return fulfil($0.moved(by: canvas.toPage))
+        }
+        canvas.onErase = { [weak self] rubber, isEnd in
+            guard let self else { return }
+            rub(rubber?.moved(by: canvas.toPage), isEnd: isEnd)
+        }
         if let pen = model.map?.pen { canvas.onTrail = { [weak pen] in pen?.trail($0) } }
+        canvas.set(shift: model.layout.side.left)
         canvas.load(model.drawing(for: key))
         isLoading = false
         colourPaper()
@@ -197,22 +206,31 @@ final class PageView: UIView, PKCanvasViewDelegate {
     // MARK: Layout
 
     /// Never during a stroke: a canvas that changes its size would drop it.
-    func place(in frame: CGRect, slide: CGSize, scale: CGFloat) {
-        let frame = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)
-        guard frame != self.frame || scale != self.scale || slide != self.slide else { return }
+    /// - Parameters:
+    ///   - corner: of the slide, among all pages.
+    ///   - paper: seen from there. What lies on the left has places below zero,
+    ///     so the slide and everything on it stay where they are.
+    func place(at corner: CGPoint, paper: CGRect, slide: CGSize, scale: CGFloat) {
+        let frame = CGRect(
+            x: (corner.x + paper.minX) * scale, y: (corner.y + paper.minY) * scale, width: paper.width * scale, height: paper.height * scale
+        )
+        guard frame != self.frame || scale != self.scale || slide != self.slide || paper != self.paper else { return }
         if scale != self.scale { dropDetail() }
         self.frame = frame
+        bounds.origin = CGPoint(x: paper.minX * scale, y: paper.minY * scale)
+        self.paper = paper
         self.slide = slide
         self.scale = scale
-        pageSize = CGSize(width: frame.width / scale, height: frame.height / scale)
-        slideView.frame = CGRect(x: 0, y: 0, width: slide.width * scale, height: slide.height * scale)
-        edge.frame = CGRect(x: 0, y: slideView.frame.maxY, width: bounds.width, height: 1)
-        edge.isHidden = bounds.height <= slideView.frame.maxY + 1
+        slideView.frame = onScreen(CGRect(x: -look.side.left, y: 0, width: slide.width + look.side.left + look.side.right, height: slide.height))
+        layoutEdges()
         // The zoom of a canvas without a size would be lost.
         if canvas.frame.isEmpty {
-            canvas.frame = CGRect(x: 0, y: 0, width: min(bounds.width, 100), height: min(bounds.height, 100))
+            canvas.frame = CGRect(x: bounds.minX, y: 0, width: min(bounds.width, 100), height: min(bounds.height, 100))
         }
-        canvas.setPaper(size: CGSize(width: frame.width / scale, height: frame.height / scale), scale: scale)
+        isLoading = true
+        canvas.set(shift: -paper.minX)
+        isLoading = false
+        canvas.setPaper(size: paper.size, scale: scale)
         mapView?.place(scale: scale)
         layoutMarks()
         layoutOutline()
@@ -224,10 +242,22 @@ final class PageView: UIView, PKCanvasViewDelegate {
         loadSlide()
     }
 
+    private func layoutEdges() {
+        let slide = slideView.frame, sides = [slide.maxY < bounds.maxY - 1, bounds.minX < slide.minX - 1, slide.maxX < bounds.maxX - 1]
+        let lines = [
+            CGRect(x: 0, y: slide.maxY, width: slide.width, height: 1), CGRect(x: -1, y: 0, width: 1, height: slide.height),
+            CGRect(x: slide.maxX, y: 0, width: 1, height: slide.height),
+        ]
+        for (number, edge) in edges.enumerated() {
+            edge.frame = lines[number]
+            edge.isHidden = !sides[number]
+        }
+    }
+
     /// Ink that did not come from the pen. New paper under a line that is being
     /// drawn would end it, so it waits for the end of the line.
     func show(ink: PKDrawing) {
-        if isWriting { before = canvas.drawing } else { canvas.drawing = ink }
+        if isWriting { before = canvas.ink } else { canvas.ink = ink }
     }
 
     /// Ink that became type fades while the type comes, below the pen: a
@@ -253,14 +283,14 @@ final class PageView: UIView, PKCanvasViewDelegate {
         guard let before else { return }
         self.before = nil
         let old = Set(before.strokes.map(\.path.creationDate))
-        canvas.drawing = PKDrawing(strokes: model.drawing(for: key).strokes + canvas.drawing.strokes.filter { !old.contains($0.path.creationDate) })
+        canvas.ink = PKDrawing(strokes: model.drawing(for: key).strokes + canvas.ink.strokes.filter { !old.contains($0.path.creationDate) })
     }
 
     /// `visible` is the screen in the coordinates of this page.
     func showInk(visible: CGRect) {
         seen = visible
         guard !isWriting else { return }
-        canvas.cover(visible: visible)
+        canvas.cover(visible: visible, from: bounds.origin)
         showsInk = true
     }
 
@@ -308,11 +338,11 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// About 32 MB for one page.
     private static let maximumPixels: CGFloat = 8_000_000
 
-    private var wantedPixels: CGFloat { slide.width * scale * max(traitCollection.displayScale, 1) }
+    private var wantedPixels: CGFloat { slideView.bounds.width * max(traitCollection.displayScale, 1) }
 
     private var slidePixels: CGFloat {
         guard slide.height > 0 else { return 0 }
-        return min(wantedPixels, (Self.maximumPixels * slide.width / slide.height).squareRoot()).rounded()
+        return min(wantedPixels, (Self.maximumPixels * look.area.width / slide.height).squareRoot()).rounded()
     }
 
     private func loadSlide() {
@@ -321,7 +351,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         shown = (look, pixels)
         slideTask?.cancel()
         slideTask = Task { [weak self, renderer = model.renderer, look] in
-            let image = await renderer.image(of: look, region: CGRect(origin: .zero, size: look.size), pixels: pixels)
+            let image = await renderer.image(of: look, region: look.area, pixels: pixels)
             guard !Task.isCancelled, let image else { return }
             self?.slideView.image = image
         }
@@ -378,7 +408,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             guard let rect = button.derivation?.rect else { continue }
             let half = MarkButton.side / 2
             var center = CGPoint(
-                x: min(rect.maxX * scale + half + 6, bounds.width - half - 2),
+                x: min(rect.maxX * scale + half + 6, bounds.maxX - half - 2),
                 y: max(rect.midY * scale, half + 2)
             )
             while taken.contains(where: { abs($0.x - center.x) < half * 2 && abs($0.y - center.y) < half * 2 }) {
@@ -596,7 +626,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// as fast as the thing itself.
     func pickUp(_ load: ItemLoad, boxes: Set<UUID> = []) {
         putDown()
-        let strokes = canvas.drawing.strokes, isFramed = framed.map { rect in boxes.contains { model.map?.plan.rects[$0]?.intersects(rect) == true } } ?? false
+        let strokes = canvas.ink.strokes, isFramed = framed.map { rect in boxes.contains { model.map?.plan.rects[$0]?.intersects(rect) == true } } ?? false
         var picture: UIImageView?
         if !load.ink.isEmpty, load.ink.allSatisfy(strokes.indices.contains), !isWriting {
             let ink = PKDrawing(strokes: load.ink.sorted().map { strokes[$0] }), rect = ink.bounds.insetBy(dx: -4, dy: -4), shown = onScreen(rect)
@@ -607,7 +637,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
             insertSubview(view, aboveSubview: canvas)
             picture = view
             isLoading = true
-            canvas.drawing = PKDrawing(strokes: strokes.enumerated().filter { !load.ink.contains($0.offset) }.map(\.element))
+            canvas.ink = PKDrawing(strokes: strokes.enumerated().filter { !load.ink.contains($0.offset) }.map(\.element))
             isLoading = false
         }
         carried = Carried(ink: picture, items: load.items.compactMap { items[$0] }, isFramed: isFramed)
@@ -638,7 +668,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         layoutOutline()
         guard let ink = carried.ink else { return }
         let drawing = model.drawing(for: key)
-        if canvas.drawing != drawing { show(ink: drawing) }
+        if canvas.ink != drawing { show(ink: drawing) }
         guard isDone, window != nil else { return ink.removeFromSuperview() }
         // The paper needs a moment to draw it there.
         Task {
@@ -1096,7 +1126,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         // Ink that a finger carries is not on the canvas, but it is not gone.
         guard !isLoading, carried?.ink == nil else { return }
         if before != nil { showLateInk() }
-        model.record(canvasView.drawing, for: key)
+        model.record(canvas.ink, for: key)
         model.map?.pen.inkChanged()
         loadFarInk(after: 2.5)
     }

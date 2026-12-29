@@ -194,7 +194,7 @@ private struct MapListRow: View {
     private var numbers: some View {
         HStack(spacing: AmgiSpacing.md) {
             if box.isFolded { caption(L("\(map.map.hidden(below: box.id)) more")) }
-            if let slide = box.slide { caption(L("page \(slide.page + 1)")) }
+            if let slide = box.slide { caption(L("page \(slide.pageName)")) }
             if let cards = map.known[box.id], cards.count > 0 {
                 HStack(spacing: AmgiSpacing.xs) {
                     caption(cards.count.formatted())

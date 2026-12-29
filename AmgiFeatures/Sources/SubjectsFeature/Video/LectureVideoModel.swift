@@ -131,7 +131,7 @@ final class LectureVideoModel: Identifiable {
         }
         // A video is heard also when the iPad is set to silent.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        if notes.videos[new.name]?.slides == nil || notes.videos[new.name]?.pageCount != document.pageCount { findSlides() }
+        if notes.videos[new.name]?.slides == nil || notes.videos[new.name]?.pageCount != document.printedCount { findSlides() }
     }
 
     @concurrent
@@ -182,7 +182,7 @@ final class LectureVideoModel: Identifiable {
     var slides: [SlideMatcher.Moment] { video.flatMap { notes.videos[$0.name]?.slides } ?? [] }
 
     /// Where the video is, when the pages are somewhere else.
-    var otherPage: Int? { shownPage.flatMap { $0 == document.currentPage ? nil : $0 } }
+    var otherPage: Int? { shownPage.flatMap { $0 == document.currentSlide ? nil : $0 } }
 
     var follows: Bool {
         get { notes.follows }
@@ -209,7 +209,7 @@ final class LectureVideoModel: Identifiable {
         guard let video, !document.isNotebook else { return }
         search?.cancel()
         progress = 0
-        let pages = document.pageCount
+        let pages = document.printedCount
         search = Task { [weak self, document] in
             let slides = await SlideFinder.moments(in: video.url, of: document.file.url) { [weak self] part in
                 Task { @MainActor [weak self] in self?.found(part) }
@@ -232,7 +232,7 @@ final class LectureVideoModel: Identifiable {
 
     /// Someone knows better: from now on this page is on screen.
     func setPageHere() {
-        let now = time, page = document.currentPage
+        let now = time, page = document.currentSlide
         change { video in
             var slides = video.slides ?? []
             let after = slides.first { $0.time > now }
@@ -257,7 +257,7 @@ final class LectureVideoModel: Identifiable {
     func unmark(_ time: Double) { change { $0.marks.removeAll { $0 == time } } }
 
     func moment(at time: Double) -> Moment {
-        Moment(page: slides.page(at: time) ?? document.currentPage, words: captions.words(around: time))
+        Moment(page: slides.page(at: time) ?? document.currentSlide, words: captions.words(around: time))
     }
 
     // MARK: Keeping

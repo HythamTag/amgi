@@ -13,51 +13,51 @@ enum PaperScope: CaseIterable, Identifiable {
     var id: Self { self }
 }
 
-/// What only a notebook can do: its pages come, go and move.
+/// Pages of someone's own: they come, go, and in a notebook they also move.
 extension DocumentModel {
     /// Empty paper behind a page.
     func addPage(after page: Int) {
-        guard let notebook = index.notebook else { return }
-        addPages([NotebookPage(paper: notebook.paper)], after: page)
+        addPages([NotebookPage(paper: index.newPaper)], after: page)
     }
 
     /// PDFs and pictures. When one can't be read, the ones before it stay.
     func addPages(from picked: [PickedPage], after page: Int) throws {
-        guard let notebook = index.notebook else { return }
         var new: [NotebookPage] = []
         defer { addPages(new, after: page) }
-        for one in picked { new += try folder.addPages(from: one.data, name: one.name, paper: notebook.paper) }
+        for one in picked { new += try folder.addPages(from: one.data, name: one.name, paper: index.newPaper) }
     }
 
     func addPages(_ new: [NotebookPage], after page: Int) {
-        guard isNotebook, !isBoard, !new.isEmpty else { return }
-        changePages { $0.insert(new, at: page + 1) }
-        show(page: min(page + 1, pageCount - 1))
+        guard !isBoard, !isLocked, layout.order.contains(page), !new.isEmpty else { return }
+        var numbers: [Int] = []
+        let printed = printedCount
+        changePages { numbers = $0.insert(new, behind: page, printed: printed) }
+        if let first = numbers.first { show(page: first) }
     }
 
     /// Each copy lies behind its original, with everything on it but the
     /// derivations.
     func copyPages(_ numbers: Set<Int>) {
-        guard let pages = index.notebook?.pages else { return }
+        var last: Int?
+        let printed = printedCount
         // From the end: the numbers in front stay what they are.
-        for number in numbers.filter(pages.indices.contains).sorted(by: >) {
-            let old = pages[number]
+        for number in numbers.sorted(by: >) {
+            guard let old = index.sheet(of: number) else { continue }
             let copy = NotebookPage(paper: old.paper, print: old.print, height: old.height)
             let covers = index.covers.filter { $0.page == number }
             let items = index.items.filter { $0.page == number }
             let space = index.space[number]
             changePages {
-                $0.insert([copy], at: number + 1)
-                $0.items += items.map {
-                    PageItem(page: number + 1, rect: $0.rect, content: $0.content, colour: $0.colour)
-                }
-                $0.covers += covers.map { Cover(id: UUID(), page: number + 1, rect: $0.rect) }
-                $0.space[number + 1] = space
+                guard let new = $0.insert([copy], behind: number, printed: printed).first else { return }
+                $0.items += items.map { PageItem(page: new, rect: $0.rect, content: $0.content, colour: $0.colour) }
+                $0.covers += covers.map { Cover(id: UUID(), page: new, rect: $0.rect) }
+                $0.space[new] = space
+                last = new
             }
             let ink = drawing(for: .sheet(old.id))
             if !ink.strokes.isEmpty { record(ink, for: .sheet(copy.id)) }
         }
-        if let first = numbers.min(), numbers.count == 1 { show(page: first + 1) }
+        if let last, numbers.count == 1 { show(page: last) }
     }
 
     /// Before the page that now has the number `target`.
@@ -68,16 +68,18 @@ extension DocumentModel {
     /// Returns what `restorePages` needs to bring them back.
     @discardableResult
     func deletePages(_ numbers: Set<Int>) -> Set<UUID> {
-        guard let pages = index.notebook?.pages else { return [] }
-        let ids = Set(numbers.filter(pages.indices.contains).map { pages[$0].id })
+        let ids = Set(numbers.compactMap { index.sheet(of: $0)?.id })
+        guard !ids.isEmpty else { return [] }
+        let isHere = ids.contains(index.sheet(of: currentPage)?.id ?? UUID())
         changePages { $0.delete(numbers) }
+        if isHere, !isNotebook { show(page: currentPage) }
         save()
         return ids
     }
 
     func restorePages(_ ids: Set<UUID>) {
         changePages { $0.restore(ids) }
-        if let place = index.notebook?.pages.firstIndex(where: { ids.contains($0.id) }) { show(page: place) }
+        if let place = ids.compactMap(index.page).min() { show(page: place) }
     }
 
     // MARK: Paper
@@ -86,7 +88,11 @@ extension DocumentModel {
     /// one did to the other pages.
     func setPaper(_ paper: Paper, for scope: PaperScope, page: Int, from before: Notebook) {
         changePages { index in
-            guard var notebook = index.notebook else { return }
+            guard var notebook = index.notebook else {
+                index.change(sheet: page) { $0.paper = paper }
+                index.own?.paper = paper
+                return
+            }
             let old = Dictionary(uniqueKeysWithValues: before.pages.map { ($0.id, $0.paper) })
             for place in notebook.pages.indices {
                 let isMeant = scope == .notebook || (scope == .page && place == page)
@@ -104,11 +110,11 @@ extension DocumentModel {
         let last = lastContent(on: page)
         let end = last > 0 ? (last + 60).rounded(.up) : 0
         changePages {
-            guard let pages = $0.notebook?.pages, pages.indices.contains(page) else { return }
+            guard let old = $0.sheet(of: page) else { return }
             let isPaper = new.print == nil
-            $0.notebook?.pages[page] = NotebookPage(
-                id: pages[page].id, paper: new.paper, print: new.print, height: isPaper ? max(new.height, end) : new.height
-            )
+            $0.change(sheet: page) {
+                $0 = NotebookPage(id: old.id, paper: new.paper, print: new.print, height: isPaper ? max(new.height, end) : new.height)
+            }
             $0.space[page] = !isPaper && end > new.height ? end - new.height : nil
         }
     }

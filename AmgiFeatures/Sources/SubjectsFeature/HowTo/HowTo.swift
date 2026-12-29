@@ -17,7 +17,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .ask: L("Ask About Anything")
         case .loop: L("Make a Card From a Piece")
         case .hands: L("Move What You Wrote")
-        case .beside: L("Space Beside the Slide")
+        case .beside: L("Space for Your Notes")
         case .cover: L("Test Yourself on the Slide")
         case .map: L("Draw a Map")
         case .pen: L("Scribble and Hold")
@@ -33,7 +33,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .ask: L("circle it with the AI Pen")
         case .loop: L("in five seconds")
         case .hands: L("with one finger")
-        case .beside: L("for a long derivation")
+        case .beside: L("beside a slide or below it")
         case .cover: L("cover, guess, look")
         case .map: L("with the pencil alone")
         case .pen: L("delete, and draw clean shapes")
@@ -78,9 +78,9 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
             L("With the lasso you draw around it yourself. Undo takes the whole change back."),
         ]
         case .beside: [
-            L("Take the lasso, draw around the formula and choose Write Beside It behind More."),
-            L("Paper opens next to the slide. It grows as long as you write."),
-            L("The slide shows a small line where the derivation is. Tap it to open it again."),
+            L("In a lecture, tap Page at the top. Choose empty paper on the right, on the left or below, or a new page behind the slide. The PDF itself stays as it is."),
+            L("Pull the small handle at its edge with a finger, as wide or as long as you like. Your writing is never cut off."),
+            L("For a long derivation, draw around the formula with the lasso and choose Write Beside It behind More. A small line on the slide opens it again."),
             L("A whole file fits there too: choose Open a Second File behind the three dots."),
         ]
         case .cover: [

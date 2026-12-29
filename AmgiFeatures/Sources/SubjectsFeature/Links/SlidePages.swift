@@ -77,7 +77,7 @@ struct SlideChooser: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(L("Cancel")) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(L("Link to Page \(model.currentPage + 1)")) { choose(model.currentPage) }
+                        Button(L("Link to Page \(model.index.name(of: model.currentPage))")) { choose(model.currentPage) }
                             .accessibilityIdentifier("slide.choose")
                     }
                     ToolbarItem(placement: .bottomBar) {

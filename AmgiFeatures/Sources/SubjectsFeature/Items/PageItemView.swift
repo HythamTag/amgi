@@ -71,7 +71,7 @@ extension PageItem {
         case .text(let text): text.plain
         case .note(let text): L("Sticky note: \(text.plain)")
         case .formula(let tex, _): L("Formula: \(tex)")
-        case .picture(_, let source?): L("Piece of \(source.name), page \(source.page + 1)")
+        case .picture(_, let source?): L("Piece of \(source.name), page \(source.pageName)")
         case .picture: L("Picture")
         }
     }

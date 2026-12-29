@@ -41,16 +41,15 @@ extension WritingFolder {
 
     /// Deletes for good what was deleted a month ago.
     func dropOldPages(of index: inout WritingIndex, now: Date = .now) {
-        guard let old = index.notebook?.deleted.filter({ $0.isOver(now) }), !old.isEmpty else { return }
+        let old = index.deletedPages.filter { $0.isOver(now) }
+        guard !old.isEmpty else { return }
         dropPages(Set(old.map(\.id)), of: &index)
     }
 
     /// Only pages that are in the list of the deleted ones.
     func dropPages(_ ids: Set<UUID>, of index: inout WritingIndex) {
-        guard var notebook = index.notebook else { return }
-        let gone = notebook.deleted.filter { ids.contains($0.id) }
-        notebook.deleted.removeAll { ids.contains($0.id) }
-        index.notebook = notebook
+        let gone = index.deletedPages.filter { ids.contains($0.id) }
+        index.removeDeleted(ids)
         // There is no way back from this.
         let folder = WritingFolder(url: url)
         // First the list: a file too many does no harm, a missing one does.

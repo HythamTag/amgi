@@ -9,8 +9,8 @@ import Theme
 import UI
 import UIKit
 
-/// All pages as small pictures. In a notebook they can be moved, copied and
-/// deleted here.
+/// All pages as small pictures. Own ones can be copied and deleted here, and
+/// in a notebook also moved.
 struct PagesGrid: View {
     let model: DocumentModel
     var onlyBookmarks = false
@@ -25,7 +25,7 @@ struct PagesGrid: View {
     @State private var error: String?
 
     private var shown: [Int] {
-        (0..<model.pageCount).filter { !onlyBookmarks || model.index.bookmarks.contains($0) }
+        model.layout.order.filter { !onlyBookmarks || model.index.bookmarks.contains($0) }
     }
 
     var body: some View {
@@ -62,9 +62,9 @@ struct PagesGrid: View {
                         ForEach(shown, id: \.self) { page in
                             tile(page).id(page)
                         }
-                        if model.isNotebook, !onlyBookmarks, !isSelecting { newPage }
+                        if !onlyBookmarks, !isSelecting { newPage }
                     }
-                    if model.isNotebook, !onlyBookmarks { footer }
+                    if !onlyBookmarks { footer }
                 }
                 .padding(AmgiSpacing.lg)
             }
@@ -108,10 +108,11 @@ struct PagesGrid: View {
                 model.toggleBookmark(page)
             }
         }
-        if model.isNotebook {
-            Section {
-                Button(L("New Page Behind It"), systemImage: "plus") { model.addPage(after: page) }
-                Button(L("Copy"), systemImage: "plus.square.on.square") { model.copyPages([page]) }
+        let isOwn = model.index.sheet(of: page) != nil
+        Section {
+            Button(L("New Page Behind It"), systemImage: "plus") { model.addPage(after: page) }
+            if isOwn { Button(L("Copy"), systemImage: "plus.square.on.square") { model.copyPages([page]) } }
+            if model.isNotebook {
                 if page > 0 {
                     Button(L("Move to the Front"), systemImage: "arrow.up.to.line") { model.movePages([page], before: 0) }
                 }
@@ -124,14 +125,12 @@ struct PagesGrid: View {
         }
         Section {
             Button(L("Save as a PDF…"), systemImage: "square.and.arrow.up") { Task { await share([page]) } }
-            if model.isNotebook {
-                Button(L("Delete"), systemImage: "trash", role: .destructive) { delete([page]) }
-            }
+            if isOwn { Button(L("Delete"), systemImage: "trash", role: .destructive) { delete([page]) } }
         }
     }
 
     private var newPage: some View {
-        Button { model.addPage(after: model.pageCount - 1) } label: {
+        Button { model.addPage(after: model.layout.order.last ?? 0) } label: {
             VStack(spacing: AmgiSpacing.sm) {
                 VStack(spacing: AmgiSpacing.sm) {
                     Image(systemName: "plus").amgiFont(.sectionHeading)
@@ -157,12 +156,13 @@ struct PagesGrid: View {
     @ViewBuilder
     private var footer: some View {
         VStack(spacing: AmgiSpacing.sm) {
-            if model.pageCount > 1 {
+            if model.isNotebook, model.pageCount > 1 {
                 Text("Pull a page to another place, or hold it for more.", bundle: .module)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }
-            if let deleted = model.index.notebook?.deleted, !deleted.isEmpty {
+            let deleted = model.index.deletedPages
+            if !deleted.isEmpty {
                 NavigationLink {
                     DeletedPagesView(model: model)
                 } label: {
@@ -196,14 +196,16 @@ struct PagesGrid: View {
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
                 Spacer()
-                if model.isNotebook {
+                if !model.index.sheets.isEmpty {
+                    // The printed pages of a PDF are always there.
+                    let isOwn = !selection.isEmpty && selection.allSatisfy { model.index.sheet(of: $0) != nil }
                     Button(L("Copy"), systemImage: "plus.square.on.square") {
                         model.copyPages(selection)
                         selection = []
                     }
-                    .disabled(selection.isEmpty)
+                    .disabled(!isOwn)
                     Button(L("Delete"), systemImage: "trash", role: .destructive) { delete(selection) }
-                        .disabled(selection.isEmpty)
+                        .disabled(!isOwn)
                 }
             }
         }
@@ -276,14 +278,14 @@ private struct PageThumbnail: View {
     private var ratio: CGFloat {
         guard model.layout.slides.indices.contains(page) else { return 1 }
         let slide = model.layout.slides[page]
-        return slide.width / min(max(slide.height, 1), NotebookPage.sheetHeight)
+        return model.layout.paper(of: page).width / min(max(slide.height, 1), NotebookPage.sheetHeight)
     }
 
     private var derivations: Int { model.index.derivations.filter { $0.page == page }.count }
     private var isBookmarked: Bool { model.index.bookmarks.contains(page) }
 
     private var label: String {
-        var parts = [L("Page \(page + 1)")]
+        var parts = [L("Page \(model.index.name(of: page))")]
         if isBookmarked { parts.append(L("Bookmark")) }
         if derivations > 0 { parts.append(L("\(derivations) derivations")) }
         return parts.joined(separator: ", ")
@@ -293,10 +295,11 @@ private struct PageThumbnail: View {
     private struct PictureKey: Equatable {
         let key: InkKey
         let look: PageLook?
+        let side: SidePaper
     }
 
     private var pictureKey: PictureKey {
-        PictureKey(key: model.key(of: page), look: model.layout.slides.indices.contains(page) ? model.look(of: page) : nil)
+        PictureKey(key: model.key(of: page), look: model.layout.slides.indices.contains(page) ? model.look(of: page) : nil, side: model.layout.side)
     }
 
     var body: some View {
@@ -324,7 +327,7 @@ private struct PageThumbnail: View {
                 }
             }
             HStack(spacing: AmgiSpacing.xs) {
-                Text(verbatim: "\(page + 1)")
+                Text(verbatim: model.index.name(of: page))
                     .amgiFont(isCurrent ? .captionBold : .caption, .monospacedDigits)
                 if isBookmarked {
                     Image(systemName: "bookmark.fill")

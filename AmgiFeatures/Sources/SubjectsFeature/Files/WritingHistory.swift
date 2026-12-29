@@ -193,8 +193,8 @@ struct WritingHistory: Sendable {
             let file = version.url.appending(path: Self.index)
             guard !isEmpty(file), var index = try? read(file) else { continue }
             let before = index
-            index.delete(Set((index.notebook?.pages ?? []).indices.filter { pages.contains(index.notebook?.pages[$0].id ?? UUID()) }))
-            index.notebook?.deleted.removeAll { pages.contains($0.id) }
+            index.delete(Set(pages.compactMap(index.page)))
+            index.removeDeleted(pages)
             if index != before { try? JSONEncoder().encode(index).write(to: file, options: .atomic) }
         }
     }

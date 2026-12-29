@@ -20,6 +20,8 @@ struct SelfTest: Identifiable, Hashable, Sendable {
 
     let file: SubjectFile
     let kind: Kind
+    /// "3a" for an own page in a PDF.
+    var page: String?
 
     var id: String {
         switch kind {
@@ -42,7 +44,7 @@ struct SelfTest: Identifiable, Hashable, Sendable {
         switch kind {
         case .map(let boxes): L("Map, \(L("\(boxes) boxes"))")
         case .covers(let count, _): L("\(count) covered places")
-        case .derivation(let derivation): L("Derivation, “\(file.name)”, page \(derivation.page + 1)")
+        case .derivation(let derivation): L("Derivation, “\(file.name)”, page \(page ?? "\(derivation.page + 1)")")
         case .boxDerivation: L("Derivation, “\(file.name)”")
         }
     }
@@ -68,7 +70,11 @@ struct SelfTest: Identifiable, Hashable, Sendable {
         kinds += (index.map?.derivations ?? []).filter { isWritten($0.derivation.id) }.map {
             .boxDerivation($0.derivation.id, title: $0.derivation.title.isEmpty ? $0.box.title : $0.derivation.title)
         }
-        return kinds.map { SelfTest(file: file, kind: $0) }
+        return kinds.map { kind in
+            var test = SelfTest(file: file, kind: kind)
+            if case .derivation(let derivation) = kind { test.page = index.name(of: derivation.page) }
+            return test
+        }
     }
 }
 

@@ -62,7 +62,8 @@ private struct SheetExamWriting: View {
             .background(palette.background)
             .overlay(alignment: .bottom) {
                 PenBar(tools: model.tools, onUndo: model.undo, onRedo: model.redo) {
-                    Button(L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") { model.addSpace(below: model.currentPage) }
+                    Button(L("Space Below This Page"), systemImage: "rectangle.bottomhalf.inset.filled") { model.addSpace(below: model.currentPage) }
+                    Button(L("New Page Behind This One"), systemImage: "plus") { model.addPage(after: model.currentPage) }
                 }
                 .padding(.bottom, AmgiSpacing.sm)
             }
@@ -93,7 +94,7 @@ private struct SheetExamWriting: View {
             ToolbarItem(placement: .topBarLeading) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(model.file.shortName).amgiFont(.bodyEmphasis).foregroundStyle(palette.textPrimary).lineLimit(1)
-                    Text("Page \(model.currentPage + 1) of \(model.pageCount)", bundle: .module)
+                    Text(model.pageTitle)
                         .amgiFont(.micro, .monospacedDigits)
                         .foregroundStyle(palette.textSecondary)
                 }

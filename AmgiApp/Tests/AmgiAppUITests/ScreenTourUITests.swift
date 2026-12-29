@@ -334,14 +334,11 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
         write(on: pages, from: 0.15, to: 0.7)
         shot("notebook-2-write", settle: 2)
-        tap(app.buttons["notebook.add"].firstMatch)
-        shot("notebook-3-add")
+        tap(app.buttons["document.page"].firstMatch)
+        shot("notebook-3-page")
         tap(app.buttons["notebook.newPage"].firstMatch)
 
-        tap(app.buttons["subjects.document.menu"].firstMatch)
-        shot("notebook-4-menu")
-        tap(app.buttons["document.look"].firstMatch)
-        shot("notebook-4b-look")
+        tap(app.buttons["document.page"].firstMatch)
         tap(app.buttons["notebook.paper"].firstMatch)
         tap(app.buttons["paper.colour.FFF8E7"].firstMatch)
         tap(app.buttons["paper.pattern.squares"].firstMatch)
@@ -749,6 +746,86 @@ final class ScreenTourUITests: TourCase {
 
     /// The recording of a lecture beside its slides.
     /// The slides, and a notebook beside them with the same pens.
+    func testSpaceForNotes() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        openFile("Policy Gradients")
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        tap(app.segmentedControls["subjects.mode"].firstMatch.buttons.element(boundBy: 1))
+        tap(app.buttons["document.page"].firstMatch)
+        shot("space-1-menu")
+        tap(app.buttons["page.space.right"].firstMatch)
+        let right = app.descendants(matching: .any)["space.right"].firstMatch
+        XCTAssertTrue(right.waitForExistence(timeout: 10))
+        shot("space-2-right", settle: 2)
+        write(on: pages, from: 0.72, to: 0.95)
+        shot("space-3-written", settle: 2)
+        // Wider by hand, with everything on it.
+        let before = right.frame.midX, middle = CGVector(dx: 0.5, dy: 0.5)
+        right.coordinate(withNormalizedOffset: middle)
+            .press(forDuration: 0.1, thenDragTo: right.coordinate(withNormalizedOffset: middle).withOffset(CGVector(dx: -160, dy: 0)))
+        shot("space-4-wider", settle: 2)
+        XCTAssertEqual(right.frame.midX, before - 160, accuracy: 30)
+        // Not narrower than the writing, however far someone pulls.
+        right.coordinate(withNormalizedOffset: middle)
+            .press(forDuration: 0.1, thenDragTo: pages.coordinate(withNormalizedOffset: CGVector(dx: 0.995, dy: 0.45)))
+        shot("space-5-narrow", settle: 2)
+        XCTAssertTrue(right.exists)
+
+        tap(app.buttons["document.page"].firstMatch)
+        tap(app.buttons["page.space.left"].firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)["space.left"].firstMatch.waitForExistence(timeout: 10))
+        tap(app.buttons["document.page"].firstMatch)
+        tap(app.buttons["page.space.below"].firstMatch)
+        shot("space-6-everywhere", settle: 2)
+        let below = app.descendants(matching: .any)["space.below.0"].firstMatch
+        XCTAssertTrue(below.waitForExistence(timeout: 10))
+        if below.frame.midY > app.frame.height * 0.8 { pages.swipeUp(velocity: .slow) }
+        let low = below.frame.midY
+        below.coordinate(withNormalizedOffset: middle)
+            .press(forDuration: 0.1, thenDragTo: below.coordinate(withNormalizedOffset: middle).withOffset(CGVector(dx: 0, dy: -70)))
+        shot("space-7-shorter", settle: 2)
+        XCTAssertLessThan(below.frame.midY, low - 30)
+    }
+
+    /// Pages of someone's own between the slides, and gone again.
+    func testNewPageInAPDF() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
+        open("Reinforcement Learning")
+        openFile("Policy Gradients")
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        tap(app.segmentedControls["subjects.mode"].firstMatch.buttons.element(boundBy: 1))
+        tap(app.buttons["document.page"].firstMatch)
+        tap(app.buttons["notebook.newPage"].firstMatch)
+        let own = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '.*Page [0-9]+a of [0-9]+.*'")).firstMatch
+        XCTAssertTrue(own.waitForExistence(timeout: 10))
+        shot("ownpage-1-new", settle: 2)
+        write(on: pages, from: 0.25, to: 0.7)
+        shot("ownpage-2-written", settle: 2)
+        tap(app.buttons["document.page"].firstMatch)
+        shot("ownpage-3-menu")
+        tap(app.buttons["notebook.paper"].firstMatch)
+        XCTAssertTrue(app.buttons["paper.done"].firstMatch.waitForExistence(timeout: 10))
+        shot("ownpage-4-paper", settle: 2)
+        tap(app.buttons["paper.done"].firstMatch)
+
+        openPageMenu("subjects.pages")
+        XCTAssertTrue(app.buttons["pages.page.1"].firstMatch.waitForExistence(timeout: 10))
+        shot("ownpage-5-grid", settle: 3)
+        tapLast("Close")
+
+        tap(app.buttons["document.page"].firstMatch)
+        tap(app.buttons["page.delete"].firstMatch)
+        XCTAssertTrue(app.buttons["toast.undo"].firstMatch.waitForExistence(timeout: 10))
+        shot("ownpage-6-deleted")
+        XCTAssertFalse(own.exists)
+        tap(app.buttons["toast.undo"].firstMatch)
+        XCTAssertTrue(own.waitForExistence(timeout: 10))
+        shot("ownpage-7-back", settle: 2)
+    }
+
     func testSecondFile() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")

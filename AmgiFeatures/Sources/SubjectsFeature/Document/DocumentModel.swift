@@ -191,8 +191,10 @@ final class DocumentModel: Identifiable {
         folder.history?.thin()
         folder.dropOldPages(of: &index)
         folder.dropUnusedItemFiles(of: index)
+        let slides = Self.slides(of: document)
+        index.makeRoom(forPrinted: slides.count)
         self.index = index
-        slides = Self.slides(of: document)
+        self.slides = slides
         layout = Self.layout(of: index, slides: slides)
         if layout.pages.indices.contains(index.lastPage) {
             currentPage = index.lastPage
@@ -220,7 +222,9 @@ final class DocumentModel: Identifiable {
         typing = nil
         found = nil
         large = nil
-        index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
+        var index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
+        index.makeRoom(forPrinted: slides.count)
+        self.index = index
         layout = Self.layout(of: index, slides: slides)
         round += 1
         show(page: min(currentPage, max(pageCount - 1, 0)))
@@ -263,6 +267,7 @@ final class DocumentModel: Identifiable {
         guard let document, document.unlock(withPassword: password), !document.isLocked else { return false }
         PDFPasswords.shared.add(password, keeps: keeps)
         slides = Self.slides(of: document)
+        index.makeRoom(forPrinted: slides.count)
         layout = Self.layout(of: index, slides: slides)
         isLocked = false
         if layout.pages.indices.contains(index.lastPage) { show(page: index.lastPage) }
@@ -271,11 +276,25 @@ final class DocumentModel: Identifiable {
 
     private static func layout(of index: WritingIndex, slides: [CGSize]) -> PaperLayout {
         if let notebook = index.notebook, notebook.isBoard { return PaperLayout(board: notebook.pages[0].size) }
-        return PaperLayout(slides: index.notebook?.pages.map(\.size) ?? slides, space: index.space)
+        let side = index.side ?? SidePaper()
+        if let pages = index.notebook?.pages { return PaperLayout(slides: pages.map(\.size), space: index.space, side: side) }
+        guard let own = index.own, !slides.isEmpty else { return PaperLayout(slides: slides, space: index.space, side: side) }
+        let nothing = CGSize(width: PaperLayout.pageWidth, height: 0)
+        let missing = Array(repeating: nothing, count: max(own.first - slides.count, 0))
+        return PaperLayout(
+            slides: slides + missing + own.places.map { $0.page?.size ?? nothing }, space: index.space, side: side, order: own.order(with: slides.count)
+        )
     }
 
+    /// Every number of a page is below it.
     var pageCount: Int { layout.pages.count }
+    /// Without the own pages between those of a PDF.
+    var printedCount: Int { isNotebook ? pageCount : slides.count }
     var isNotebook: Bool { index.notebook != nil }
+    /// "Page 3a of 40".
+    var pageTitle: String { L("Page \(index.name(of: currentPage)) of \(printedCount)") }
+    /// The printed page that is open, or the one in front of an own page.
+    var currentSlide: Int { index.slide(at: currentPage) }
 
     func key(of page: Int) -> InkKey { index.key(of: page) }
 
@@ -405,8 +424,8 @@ final class DocumentModel: Identifiable {
         if item(chosenItem) == nil { chosenItem = nil }
         picked = nil
         if item(typing?.item) == nil { typing = nil }
-        if let spot = large?.spot, !layout.pages.indices.contains(spot.page) { large = nil }
-        currentPage = min(max(index.lastPage, 0), max(pageCount - 1, 0))
+        if let spot = large?.spot, !layout.order.contains(spot.page) { large = nil }
+        currentPage = shownPage(index.lastPage)
     }
 
     /// Deletes pages for good. They are in the list of the deleted ones.
@@ -427,7 +446,14 @@ final class DocumentModel: Identifiable {
         if keepsPlace { changeIndex { $0.lastPage = page } }
     }
 
+    /// An own page that was deleted is gone, but the one in front of it is not.
+    private func shownPage(_ page: Int) -> Int {
+        let page = min(max(page, 0), max(pageCount - 1, 0))
+        return layout.order.contains(page) ? page : min(index.slide(at: page), max(printedCount - 1, 0))
+    }
+
     func show(page: Int, rect: CGRect? = nil) {
+        let place = shownPage(page), rect = place == page ? rect : nil, page = place
         target = PageTarget(id: (target?.id ?? 0) + 1, page: page, rect: rect)
         point(at: rect.map { Spot(page: page, rect: $0) })
     }
@@ -567,24 +593,24 @@ final class DocumentModel: Identifiable {
     /// A piece of a page as it looks now, with the ink on it.
     func picture(page: Int, rect: CGRect) async -> UIImage? {
         guard layout.slides.indices.contains(page) else { return nil }
-        let area = rect.insetBy(dx: -8, dy: -8).intersection(CGRect(origin: .zero, size: layout.pages[page].size))
+        let area = rect.insetBy(dx: -8, dy: -8).intersection(layout.paper(of: page))
         guard !area.isNull, area.width >= 1, area.height >= 1 else { return nil }
         return await renderer.image(of: fullLook(of: page), region: area, pixels: min(area.width * 2, 2000), ink: inkData(of: page))
     }
 
     func thumbnail(of page: Int, pixels: CGFloat) async -> UIImage? {
         guard layout.slides.indices.contains(page) else { return nil }
-        return await thumbnail(fullLook(of: page), ink: inkData(of: page), pixels: pixels)
+        return await thumbnail(fullLook(of: page), paper: layout.paper(of: page), ink: inkData(of: page), pixels: pixels)
     }
 
     func thumbnail(of deleted: DeletedPage, pixels: CGFloat) async -> UIImage? {
         let look = deleted.page.look(in: folder.url).with(deleted.items, in: folder.url)
-        return await thumbnail(look, ink: data(for: .sheet(deleted.id)), pixels: pixels)
+        return await thumbnail(look, paper: CGRect(origin: .zero, size: look.size), ink: data(for: .sheet(deleted.id)), pixels: pixels)
     }
 
     /// `pixels` wide, with the ink. Of a long page the beginning.
-    private func thumbnail(_ look: PageLook, ink: Data?, pixels: CGFloat) async -> UIImage? {
-        let region = CGRect(x: 0, y: 0, width: look.size.width, height: min(look.size.height, NotebookPage.sheetHeight))
+    private func thumbnail(_ look: PageLook, paper: CGRect, ink: Data?, pixels: CGFloat) async -> UIImage? {
+        let region = CGRect(x: paper.minX, y: 0, width: paper.width, height: min(look.size.height, NotebookPage.sheetHeight))
         return await renderer.image(of: look, region: region, pixels: pixels, ink: ink)
     }
 
@@ -617,6 +643,8 @@ final class DocumentModel: Identifiable {
     // MARK: Extra paper
 
     private static let spaceStep: CGFloat = 400
+    /// Nobody pulls further at once.
+    private static let longest: CGFloat = 8000
 
     /// A page of paper becomes longer itself, a printed one gets paper below it.
     private func isPaper(_ page: Int) -> Bool {
@@ -628,9 +656,77 @@ final class DocumentModel: Identifiable {
         let isPaper = isPaper(page), more = (needed / Self.spaceStep).rounded(.up) * Self.spaceStep
         changePages {
             if isPaper {
-                $0.notebook?.pages[page].height += more
+                $0.change(sheet: page) { $0.height += more }
             } else {
                 $0.space[page, default: 0] += more
+            }
+        }
+    }
+
+    var side: SidePaper { index.side ?? SidePaper() }
+
+    /// Paper beside all pages. It never becomes narrower than what is written
+    /// there.
+    func setSide(_ wished: SidePaper) async {
+        guard !isNotebook else { return }
+        let isNarrower = wished.left < side.left || wished.right < side.right
+        let new = isNarrower ? wished.atLeast(await usedSide()) : wished
+        guard new != side else { return }
+        changePages { $0.side = new.isEmpty ? nil : new }
+    }
+
+    private func usedSide() async -> SidePaper {
+        let rects = index.items.map(\.shownRect) + index.covers.map(\.rect) + index.derivations.map(\.rect)
+        var used = rects.reduce(SidePaper()) { $0.atLeast(.needed(for: $1)) }, closed: [InkKey] = []
+        for key in layout.order.map(key) {
+            guard let drawing = ink[key] else {
+                closed.append(key)
+                continue
+            }
+            if !drawing.strokes.isEmpty { used = used.atLeast(.needed(for: drawing.bounds)) }
+        }
+        return used.atLeast(await Self.usedSide(by: closed, in: folder))
+    }
+
+    /// Of the pages that nobody opened since the document came.
+    @concurrent
+    private static func usedSide(by keys: [InkKey], in folder: WritingFolder) async -> SidePaper {
+        keys.reduce(SidePaper()) { used, key in
+            guard let data = folder.ink(key), let drawing = try? PKDrawing(data: data), !drawing.strokes.isEmpty else { return used }
+            return used.atLeast(.needed(for: drawing.bounds))
+        }
+    }
+
+    /// It is longer than a slide or a sheet, so its lower end can be pulled.
+    func isStretched(_ page: Int) -> Bool {
+        if index.space[page] != nil { return true }
+        guard !isBoard, let sheet = index.sheet(of: page) else { return false }
+        return sheet.print == nil && sheet.height > NotebookPage.sheetHeight + 1
+    }
+
+    /// From the menu. What is written stays, so it may stay longer.
+    func setStretched(_ page: Int, _ isLonger: Bool) {
+        if isLonger { addSpace(below: page) } else { setHeight(of: page, to: 0) }
+    }
+
+    /// How long a page would be if its lower end was pulled there: with room
+    /// for everything on it, and either not longer at all or enough to write.
+    func height(of page: Int, near wished: CGFloat) -> CGFloat {
+        guard layout.pages.indices.contains(page) else { return 0 }
+        let end = lastContent(on: page), plain = isPaper(page) ? NotebookPage.sheetHeight : layout.slides[page].height
+        let new = max(wished, end > plain ? end + 60 : plain).rounded()
+        return new - plain < 60 ? plain : min(new, plain + Self.longest)
+    }
+
+    func setHeight(of page: Int, to wished: CGFloat) {
+        guard !isBoard, layout.pages.indices.contains(page) else { return }
+        let new = height(of: page, near: wished), isPaper = isPaper(page), slide = layout.slides[page].height
+        guard (new - layout.pages[page].height).magnitude > 1 else { return }
+        changePages {
+            if isPaper {
+                $0.change(sheet: page) { $0.height = new }
+            } else {
+                $0.space[page] = new > slide ? new - slide : nil
             }
         }
     }
@@ -640,30 +736,6 @@ final class DocumentModel: Identifiable {
         let drawing = drawing(for: key(of: page))
         let items = index.items.filter { $0.page == page }.map(\.shownRect.maxY)
         return max(drawing.strokes.isEmpty ? 0 : drawing.bounds.maxY, items.max() ?? 0)
-    }
-
-    /// Where the page would end without its empty extra paper.
-    private func shortest(_ page: Int) -> CGFloat {
-        isPaper(page) ? max(NotebookPage.sheetHeight, (lastContent(on: page) + 60).rounded(.up)) : layout.slides[page].height
-    }
-
-    /// Only empty paper can go.
-    func canRemoveSpace(below page: Int) -> Bool {
-        guard layout.pages.indices.contains(page) else { return false }
-        if isPaper(page) { return layout.pages[page].height > shortest(page) + 1 }
-        return index.space[page] != nil && lastContent(on: page) <= layout.slides[page].height
-    }
-
-    func removeSpace(below page: Int) {
-        guard canRemoveSpace(below: page) else { return }
-        let height = shortest(page), isPaper = isPaper(page)
-        changePages {
-            if isPaper {
-                $0.notebook?.pages[page].height = height
-            } else {
-                $0.space[page] = nil
-            }
-        }
     }
 
     /// A page that is longer than a sheet, or has paper below it, grows before

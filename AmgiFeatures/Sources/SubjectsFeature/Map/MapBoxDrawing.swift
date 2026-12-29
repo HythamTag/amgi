@@ -13,8 +13,8 @@ import UIKit
 struct MapBoxLook: Hashable, Sendable {
     /// Its page stands below its name, and the others at its lower edge.
     struct Numbers: Hashable, Sendable {
-        /// Counted from one.
-        var page: Int?
+        /// As it is called: "3" or "3a".
+        var page: String?
         var cards = 0
         var lines = 0
         var known: MapKnown?
@@ -367,7 +367,7 @@ struct MapBoxDrawing: Equatable, Sendable {
         ])
     }
 
-    private static func words(page: Int) -> NSAttributedString {
+    private static func words(page: String) -> NSAttributedString {
         NSAttributedString(string: L("Page \(page)"), attributes: [
             .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: PaperTint.white.color(of: WordTint.black),
         ])

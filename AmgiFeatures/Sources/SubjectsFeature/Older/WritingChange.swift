@@ -47,7 +47,7 @@ enum WritingChange: Hashable, Sendable {
     }
 
     private static func pages(from old: WritingIndex, to new: WritingIndex) -> [WritingChange] {
-        let before = Set((old.notebook?.pages ?? []).map(\.id)), after = Set((new.notebook?.pages ?? []).map(\.id))
+        let before = Set(old.sheets.map(\.id)), after = Set(new.sheets.map(\.id))
         let added = after.subtracting(before).count, gone = before.subtracting(after).count
         return (added > 0 ? [.addedPages(added)] : []) + (gone > 0 ? [.deletedPages(gone)] : [])
     }
@@ -56,7 +56,7 @@ enum WritingChange: Hashable, Sendable {
     private static func page(of key: InkKey, _ old: WritingIndex, _ new: WritingIndex) -> Int? {
         switch key {
         case .page(let number): number
-        case .sheet(let id): old.notebook?.pages.firstIndex { $0.id == id }
+        case .sheet(let id): old.page(ofSheet: id)
         case .derivation(let id):
             (old.derivations.first { $0.id == id } ?? new.derivations.first { $0.id == id })?.page
                 ?? (old.map?.derivation(id) == nil && new.map?.derivation(id) == nil ? nil : 0)

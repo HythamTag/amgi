@@ -66,8 +66,7 @@ extension SubjectFiles {
         case .noSlide: return .noSlide
         case .slide(let source):
             guard let (subject, file) = find(source, in: subjects) else { return nil }
-            let pages = writing(on: file, of: subject).loadIndex().notebook?.pages
-            let page = source.sheet.flatMap { sheet in pages?.firstIndex { $0.id == sheet } } ?? source.page
+            let page = source.sheet.flatMap(writing(on: file, of: subject).loadIndex().page) ?? source.page
             return .page(SlidePlace(subject: subject, file: file, page: page, box: source.box))
         case nil: return nil
         }

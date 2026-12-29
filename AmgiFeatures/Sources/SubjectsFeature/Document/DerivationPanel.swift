@@ -188,7 +188,7 @@ struct DerivationPanel: View {
 
     private var isInBox: Bool { model.isInBox(derivation) }
 
-    private var from: String { isInBox ? L("The box on the map") : L("Formula from page \(derivation.page + 1)") }
+    private var from: String { isInBox ? L("The box on the map") : L("Formula from page \(model.index.name(of: derivation.page))") }
 
     private func loadFormula() async {
         test = .off

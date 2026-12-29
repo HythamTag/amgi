@@ -70,7 +70,7 @@ struct ItemArtist {
 
     /// Where the piece is from.
     private func draw(_ source: PageItem.Source) {
-        L("\(source.name), page \(source.page + 1)").draw(
+        L("\(source.name), page \(source.pageName)").draw(
             with: CGRect(x: item.rect.minX, y: item.rect.maxY + 4, width: item.rect.width, height: PageItem.captionHeight - 4),
             options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
             attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .medium), .foregroundColor: paper.color(of: WordTint.blue)], context: nil

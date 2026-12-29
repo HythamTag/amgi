@@ -17,7 +17,8 @@ struct DocumentExport: Sendable {
         var look: PageLook?
         /// With the extra paper below.
         var size: CGSize
-        /// Of a board only the part with something on it.
+        /// Of a board only the part with something on it, and of a PDF also the
+        /// paper beside its slide.
         var region: CGRect?
         var ink: Data?
         /// Marks of derivations, at the end of their formula.
@@ -209,17 +210,18 @@ extension DocumentModel {
     func makeExport(of numbers: Set<Int>? = nil) -> DocumentExport {
         var pages: [DocumentExport.Page] = []
         let derivations = Dictionary(grouping: index.sortedDerivations, by: \.page)
-        for (number, paper) in layout.pages.enumerated() where numbers?.contains(number) != false {
+        for number in layout.order where numbers?.contains(number) != false {
+            let page = layout.pages[number]
             let own = derivations[number] ?? []
-            let look = fullLook(of: number), ink = inkData(of: number)
+            let look = fullLook(of: number), ink = inkData(of: number), paper = layout.paper(of: number)
             pages.append(DocumentExport.Page(
-                look: look, size: paper.size, region: isBoard ? boardExport : nil, ink: ink,
+                look: look, size: page.size, region: isBoard ? boardExport : isNotebook ? nil : paper, ink: ink,
                 marks: own.map {
-                    (index.number(of: $0), CGPoint(x: min($0.rect.maxX + 20, paper.width - 15), y: max($0.rect.midY, 15)))
+                    (index.number(of: $0), CGPoint(x: min($0.rect.maxX + 20, paper.maxX - 15), y: max($0.rect.midY, 15)))
                 }
             ))
             for derivation in own {
-                let title = L("\(self.title(of: derivation)) \(index.number(of: derivation)), page \(number + 1)")
+                let title = L("\(self.title(of: derivation)) \(index.number(of: derivation)), page \(index.name(of: number))")
                 pages.append(DocumentExport.Page(
                     look: nil, size: DocumentExport.sheet, ink: data(for: .derivation(derivation.id)),
                     formula: DocumentExport.Formula(look: look, ink: ink, rect: derivation.rect, title: title)

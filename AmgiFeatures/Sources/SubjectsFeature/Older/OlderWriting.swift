@@ -46,7 +46,8 @@ final class OlderWriting: Identifiable {
         preview.colour = model.colour
         preview.setMode(.read)
         preview.map?.isFixed = true
-        if preview.pageCount > 0 { preview.show(page: min(model.currentPage, preview.pageCount - 1)) }
+        // An own page can be younger than this version.
+        if preview.pageCount > 0 { preview.show(page: preview.layout.order.contains(model.currentPage) ? model.currentPage : model.currentSlide) }
     }
 
     var version: WritingHistory.Version? { versions.indices.contains(place) ? versions[place] : nil }
@@ -76,7 +77,7 @@ final class OlderWriting: Identifiable {
         }
         let changes = changes(after: old, files)
         change = history.wentBack(after: old)
-            ? L("Before you went back to an older version") : WritingChange.text(changes, isBoard: preview.isBoard)
+            ? L("Before you went back to an older version") : WritingChange.text(changes, isBoard: preview.isBoard, in: preview.index)
         if let page = changes.lazy.compactMap(\.page).first, preview.layout.pages.indices.contains(page) { preview.show(page: page) }
     }
 

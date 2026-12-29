@@ -32,13 +32,10 @@ struct PaperPanel: View {
         _before = State(initialValue: notebook)
         // A board has only one page.
         _scope = State(initialValue: notebook.isBoard ? .notebook : .page)
-        _paper = State(initialValue: notebook.pages.indices.contains(page) ? notebook.pages[page].paper : notebook.paper)
+        _paper = State(initialValue: model.index.sheet(of: page)?.paper ?? model.index.newPaper)
     }
 
-    private var isPrinted: Bool {
-        guard let pages = model.index.notebook?.pages, pages.indices.contains(page) else { return false }
-        return pages[page].print != nil
-    }
+    private var isPrinted: Bool { model.index.sheet(of: page)?.print != nil }
 
     var body: some View {
         VStack(spacing: AmgiSpacing.lg) {
@@ -78,7 +75,8 @@ struct PaperPanel: View {
                 if isPrinted, scope == .page { printedNote }
                 PaperPicker(paper: $paper, patterns: model.isBoard ? PaperPattern.forBoards : PaperPattern.allCases)
                     .disabled(isPrinted && scope == .page)
-                if !model.isBoard {
+                // The other pages of a PDF are printed.
+                if model.isNotebook, !model.isBoard {
                     Divider()
                     scopes
                 }

@@ -180,7 +180,7 @@ extension DocumentModel {
         let rects = own.map(\.renderBounds) + items(on: page).filter { load.items.contains($0.id) }.map(\.shownRect)
         let around = rects.dropFirst().reduce(rects.first ?? .zero) { $0.union($1) }.insetBy(dx: -Self.room, dy: -Self.room)
         // No frame stands out of the page.
-        let inside = layout.pages.indices.contains(page) ? around.intersection(CGRect(origin: .zero, size: layout.pages[page].size)) : around
+        let inside = layout.pages.indices.contains(page) ? around.intersection(layout.paper(of: page)) : around
         return Picked(page: page, ink: InkMarks(own), items: load.items, rect: inside.isNull ? around : inside)
     }
 
@@ -295,7 +295,7 @@ extension DocumentModel {
     }
 
     func duplicate(_ picked: Picked) {
-        let load = load(of: picked), page = layout.pages[picked.page].size
+        let load = load(of: picked), page = layout.paper(of: picked.page)
         let place = PageItem.inside(picked.rect.offsetBy(dx: 24, dy: 24), of: page)
         let way = CGAffineTransform(translationX: place.minX - picked.rect.minX, y: place.minY - picked.rect.minY)
         let strokes = drawing(for: key(of: picked.page)).strokes

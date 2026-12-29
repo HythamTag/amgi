@@ -94,9 +94,10 @@ struct SortedCards: Equatable, Sendable {
     /// - Parameters:
     ///   - pageCount: a card can name a page of an older version.
     ///   - identity: of the document, see `DocumentModel.identity`.
+    ///   - own: the pages of a notebook, or own ones in a PDF.
     init(
-        _ cards: [SlideCard], of file: SubjectFile, in subject: Subject.ID, identity: UUID?, pageCount: Int, sheets: [UUID]?,
-        lectures: LectureFiles, choices: [NoteID: CardLinks.Choice]
+        _ cards: [SlideCard], of file: SubjectFile, in subject: Subject.ID, identity: UUID?, pageCount: Int, isNotebook: Bool = false,
+        own sheets: [UUID: Int] = [:], lectures: LectureFiles, choices: [NoteID: CardLinks.Choice]
     ) {
         let own = lectures.number(of: file)
         for card in cards {
@@ -105,10 +106,10 @@ struct SortedCards: Equatable, Sendable {
             case .slide(let source):
                 let isHere = source.document.map { $0 == identity } ?? (source.subject == subject && source.file == file.id)
                 guard isHere else { continue }
-                let page = source.sheet.map { id in sheets?.firstIndex(of: id) } ?? source.page
-                if let page, page < pageCount { pages[page, default: []].append(card.id) }
+                let page = source.sheet.map { sheets[$0] } ?? (source.page < pageCount ? source.page : nil)
+                if let page { pages[page, default: []].append(card.id) }
             case nil:
-                guard sheets == nil else { continue }
+                guard !isNotebook else { continue }
                 let named = card.mentions.filter { lectures[$0.lecture] != nil }
                 guard named.isEmpty else {
                     let here = named.filter { $0.lecture == own }.flatMap(\.pages).filter { $0 < pageCount }

@@ -180,7 +180,7 @@ struct VideoPanel: View {
             }
             if model.video != nil, !model.document.isNotebook {
                 Section(L("Pages")) {
-                    Button(L("Page \(model.document.currentPage + 1) Starts Now"), systemImage: "arrow.right.to.line") { model.setPageHere() }
+                    Button(L("Page \(model.document.currentSlide + 1) Starts Now"), systemImage: "arrow.right.to.line") { model.setPageHere() }
                     Button(L("Find the Pages Again"), systemImage: "arrow.clockwise") { model.findSlides() }
                         .disabled(model.progress != nil)
                 }
@@ -246,7 +246,7 @@ struct VideoPanel: View {
 
     @ViewBuilder
     private var placeButton: some View {
-        let page = model.document.currentPage
+        let page = model.document.currentSlide
         if let other = model.otherPage, model.isPlaying {
             Button(L("Go to Page \(other + 1)")) { model.document.show(page: other) }
                 .buttonStyle(.bordered)

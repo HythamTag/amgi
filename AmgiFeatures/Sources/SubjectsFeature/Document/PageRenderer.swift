@@ -19,6 +19,8 @@ struct PageLook: Hashable, Sendable {
     var base: Base
     /// In the coordinates of `PaperLayout`.
     var size: CGSize
+    /// Own paper between slides goes on beside them, with its lines.
+    var side = SidePaper()
     /// What was put on the page. The screen has its own views for that.
     var items: [PageItem] = []
     /// The same for the boxes of a map.
@@ -36,6 +38,15 @@ struct PageLook: Hashable, Sendable {
     var tint: PaperTint {
         if case .paper(let paper) = base { paper.tint } else { colour.tint }
     }
+
+    /// Everything that is printed or has lines.
+    var area: CGRect { CGRect(x: -side.left, y: 0, width: size.width + side.left + side.right, height: size.height) }
+}
+
+extension PDFDocument {
+    /// `nil` for an own page between those of the file: PDFKit only promises to
+    /// know its own numbers.
+    func printedPage(at number: Int) -> PDFPage? { (0..<pageCount).contains(number) ? page(at: number) : nil }
 }
 
 extension PDFPage {
@@ -120,8 +131,11 @@ final class PageArtist {
             drawPrint(url, page, look.colour, in: context)
             look.highlights.forEach { draw($0, isDark: look.tint.isDark, in: context) }
         case .paper(let paper):
-            PaperPrint(paper, size: look.size, part: visible)
-                .draw(in: context, on: paper.tint, visible: visible ?? CGRect(origin: .zero, size: look.size))
+            let area = look.area, visible = (visible ?? area).offsetBy(dx: -area.minX, dy: 0)
+            context.saveGState()
+            context.translateBy(x: area.minX, y: 0)
+            PaperPrint(paper, size: area.size, part: visible).draw(in: context, on: paper.tint, visible: visible)
+            context.restoreGState()
         }
         if let map = look.map { MapArtist(map, known: look.known, inside: look.inside).draw(in: context, folder: look.folder, visible: visible) }
         for item in look.items where visible?.intersects(item.shownRect) != false {
@@ -134,7 +148,7 @@ private extension PageArtist {
     /// At night light and dark change places, but every colour stays the one it
     /// is: blue words are light blue then.
     func drawPrint(_ url: URL, _ number: Int, _ colour: PrintColour, in context: CGContext) {
-        guard let page = document(at: url)?.page(at: number) else { return }
+        guard let page = document(at: url)?.printedPage(at: number) else { return }
         guard colour != .white else { return page.drawOnPaper(context) }
         let slide = CGRect(origin: .zero, size: PaperLayout.slide(for: page.shownSize))
         context.saveGState()
@@ -185,7 +199,7 @@ actor PageRenderer {
     /// A part of a page, `pixels` wide, with `ink` on it.
     func image(of look: PageLook, region: CGRect, pixels: CGFloat, ink: Data? = nil) -> UIImage? {
         guard !Task.isCancelled, region.width >= 1, region.height >= 1, pixels >= 1 else { return nil }
-        if case .pdf(let url, let page) = look.base, artist.document(at: url)?.page(at: page) == nil { return nil }
+        if case .pdf(let url, let page) = look.base, artist.document(at: url)?.printedPage(at: page) == nil { return nil }
         let scale = pixels / region.width
         let size = CGSize(width: pixels.rounded(.up), height: (region.height * scale).rounded(.up))
         let format = UIGraphicsImageRendererFormat()
@@ -217,7 +231,7 @@ actor PageRenderer {
 
     /// A page of a PDF, without anything written on it.
     func page(_ number: Int, of document: URL, pixels: CGFloat) -> UIImage? {
-        guard let page = artist.document(at: document)?.page(at: number) else { return nil }
+        guard let page = artist.document(at: document)?.printedPage(at: number) else { return nil }
         let size = PaperLayout.slide(for: page.shownSize)
         return image(
             of: PageLook(base: .pdf(document, page: number), size: size), region: CGRect(origin: .zero, size: size), pixels: pixels
@@ -228,11 +242,15 @@ actor PageRenderer {
     func page(
         _ number: Int, of document: URL, with index: WritingIndex, in folder: WritingFolder, ink: Data?, pixels: CGFloat
     ) -> UIImage? {
-        guard let page = artist.document(at: document)?.page(at: number) else { return nil }
-        let size = PaperLayout.slide(for: page.shownSize)
+        guard let size = size(of: number, in: document, index) else { return nil }
         let look = index.fullLook(of: number, size: size, document: document, folder: folder.url)
-        let region = CGRect(x: 0, y: 0, width: size.width, height: size.height + (index.space[number] ?? 0))
+        let region = PaperLayout(slides: [size], space: [0: index.space[number] ?? 0], side: index.side ?? SidePaper()).paper(of: 0)
         return image(of: look, region: region, pixels: pixels, ink: ink)
+    }
+
+    /// Of a printed page or an own one.
+    private func size(of number: Int, in document: URL, _ index: WritingIndex) -> CGSize? {
+        index.sheet(of: number)?.size ?? artist.document(at: document)?.printedPage(at: number).map { PaperLayout.slide(for: $0.shownSize) }
     }
 
     /// What is on the first page of a notebook, without the empty paper.
@@ -257,14 +275,7 @@ actor PageRenderer {
     func lastPage(of file: SubjectFile, in folder: WritingFolder, pixels: CGFloat) -> UIImage? {
         let index = folder.loadIndex()
         let page = index.lastPage
-        let size: CGSize
-        if let notebook = index.notebook {
-            guard notebook.pages.indices.contains(page) else { return nil }
-            size = notebook.pages[page].size
-        } else {
-            guard let slide = artist.document(at: file.url)?.page(at: page) else { return nil }
-            size = PaperLayout.slide(for: slide.shownSize)
-        }
+        guard let size = index.notebook == nil ? size(of: page, in: file.url, index) : index.sheet(of: page)?.size else { return nil }
         let ink = folder.ink(index.key(of: page))
         var region = CGRect(x: 0, y: 0, width: size.width, height: min(size.height, NotebookPage.sheetHeight))
         if index.notebook?.isBoard == true {
@@ -281,17 +292,18 @@ actor PageRenderer {
 
 extension WritingIndex {
     func key(of page: Int) -> InkKey {
-        guard let notebook, notebook.pages.indices.contains(page) else { return .page(page) }
-        return .sheet(notebook.pages[page].id)
+        sheet(of: page).map { .sheet($0.id) } ?? .page(page)
     }
 
     func look(of page: Int, size: CGSize, document: URL, folder: URL) -> PageLook {
-        guard let notebook, notebook.pages.indices.contains(page) else {
+        guard let sheet = sheet(of: page) else {
             var look = PageLook(base: .pdf(document, page: page), size: size)
             look.highlights = highlights.filter { $0.page == page }
             return look
         }
-        return notebook.pages[page].look(in: folder)
+        var look = sheet.look(in: folder)
+        if sheet.print == nil, let side { look.side = side }
+        return look
     }
 
     /// With everything that was put on it.

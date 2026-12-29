@@ -15,7 +15,7 @@ struct DeletedPagesView: View {
     @Environment(\.palette) private var palette
     @State private var asksForAll = false
 
-    private var pages: [DeletedPage] { (model.index.notebook?.deleted ?? []).sorted { $0.date > $1.date } }
+    private var pages: [DeletedPage] { model.index.deletedPages.sorted { $0.date > $1.date } }
 
     var body: some View {
         Group {
@@ -48,7 +48,7 @@ struct DeletedPagesView: View {
                     HStack(spacing: AmgiSpacing.lg) {
                         DeletedPagePicture(model: model, page: page)
                         VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                            Text("Page \(page.number + 1)", bundle: .module)
+                            Text("Page \(model.index.name(of: page.number))", bundle: .module)
                                 .amgiFont(.body)
                                 .foregroundStyle(palette.textPrimary)
                             Text(page.date, format: .relative(presentation: .named))

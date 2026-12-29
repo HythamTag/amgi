@@ -77,6 +77,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     private let paper = UIView()
     private let formulaPicker = FormulaPickerView()
     private let largeFrame = LargeFrameView()
+    private lazy var grips = PaperGrips(on: self, hands: Self.hands)
     private var shownSpot: LargeSpot?
     private var content: DocumentPages.Content
     /// What the pages on screen show. Behind `content` while someone writes.
@@ -93,9 +94,10 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     /// Points on screen for one point on paper, without a pinch in progress.
     private var scale: CGFloat { max(bounds.width, 1) / PaperLayout.screenWidth * zoom }
 
-    /// A page is never narrower than the screen, and a board never smaller.
+    /// All the paper is never narrower than the screen, and a board never
+    /// smaller.
     private var minimumZoom: CGFloat {
-        guard layout.isBoard, bounds.width > 0 else { return 1 }
+        guard layout.isBoard, bounds.width > 0 else { return layout.zoomOfWidth }
         let whole = max(bounds.width / layout.size.width, bounds.height / layout.size.height)
         return max(whole * PaperLayout.screenWidth / bounds.width, BoardView.smallest)
     }
@@ -107,6 +109,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         self.content = content.withoutPlace
         layout = content.layout
         added = content.added
+        zoom = content.layout.isBoard ? 1 : content.layout.zoomOfWidth
         super.init(frame: .zero)
         clipsToBounds = true
         scrollView.delegate = self
@@ -123,6 +126,11 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         formulaPicker.isHidden = true
         formulaPicker.onPick = { [weak self] in self?.picked($0) }
         addSubview(formulaPicker)
+        grips.isWriting = { [weak self] in self?.isWriting ?? true }
+        grips.ghost = { [weak self] in self?.ghost(of: $0, at: $1) }
+        grips.onEnd = { [weak self] in self?.pulled($0, to: $1) }
+        grips.onCancel = { [weak self] in self?.showGrips() }
+        grips.onStep = { [weak self] in self?.stepped($0, isMore: $1) }
         model.middle = { [weak self] in self?.middle }
         model.history = { [weak self] in self?.history(of: $0) }
         model.showInk = { [weak self] key, ink in self?.pages.values.first { $0.key == key }?.show(ink: ink) }
@@ -153,12 +161,14 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         scrollView.panGestureRecognizer.minimumNumberOfTouches = isWritable && content.allowsFinger ? 2 : 1
         formulaPicker.isHidden = !content.isLooping
         tintColor = UIColor(content.accent)
+        grips.colour(tintColor)
         updateLayout()
         for page in pages.values { showMarks(on: page) }
         goToTarget()
         showChosenBox()
         makeRoomForTyping()
         showLarge()
+        showGrips()
         if content.openDerivation == nil, content.typing == nil, !content.paperIsOnTop { returnPalette() }
     }
 
@@ -264,9 +274,14 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         for page in pages.values { page.show(model.look(of: page.number)) }
         let move = CGSize(width: content.added.width - added.width, height: content.added.height - added.height)
         guard layout != content.layout || !moved.isEmpty || move != .zero else { return }
-        let top = topOnPaper.moved(move)
+        var top = topOnPaper.moved(move)
+        // With more paper beside the slides, all of it is on the screen again
+        // for someone who saw all of it. Everyone else stays where they are.
+        let sawAll = zoom <= minimumZoom * 1.001, isSheet = !layout.isBoard && !content.layout.isBoard
+        top.x += content.layout.side.left - layout.side.left
         layout = content.layout
         added = content.added
+        if isSheet { zoom = sawAll ? minimumZoom : max(zoom, minimumZoom) }
         if laidOutWidth > 0 { settle(at: top) }
     }
 
@@ -306,7 +321,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         }
         let page = layout.pages[target.page]
         var top = page.minY - PaperLayout.gap
-        var left: CGFloat = 0
+        var left = page.minX - PaperLayout.gap
         if let rect = target.rect {
             let screen = CGSize(width: bounds.width / scale, height: bounds.height / scale)
             // The whole slide if it fits, or else the formula in the upper part.
@@ -431,7 +446,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
 
     private func place(_ page: PageView) {
         guard layout.pages.indices.contains(page.number) else { return }
-        page.place(in: layout.pages[page.number], slide: layout.slides[page.number], scale: scale)
+        page.place(at: layout.pages[page.number].origin, paper: layout.paper(of: page.number), slide: layout.slides[page.number], scale: scale)
     }
 
     /// Keeps the pages on screen, those next to them, and the one that was
@@ -455,10 +470,89 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
             showMarks(on: page)
         }
         showInk()
+        showGrips()
         let current = layout.page(at: top + height * 0.4)
         if current != model.currentPage {
             // Not while SwiftUI is still updating this view.
             Task { [model] in model.pageBecameCurrent(current) }
+        }
+    }
+
+    // MARK: Extra paper
+
+    /// The edges that can be pulled. The ones beside the slides only while all
+    /// the paper is on the screen from side to side.
+    private func showGrips() {
+        guard content.mode == .write, !layout.isBoard, laidOutWidth > 0, !content.isLooping, !content.hasLasso, content.typing == nil else {
+            return grips.show([:], accent: tintColor)
+        }
+        var places: [PaperEdge: CGPoint] = [:]
+        if scrollView.zoomScale == 1, zoom <= minimumZoom * 1.001 {
+            for side in SidePaper.Side.allCases where layout.side[side] > 0 {
+                places[.side(side)] = CGPoint(x: layout.side.place(of: side) * bounds.width, y: bounds.height * 0.45)
+            }
+        }
+        let now = scale * scrollView.zoomScale, offset = scrollView.contentOffset
+        for number in pages.keys where layout.pages.indices.contains(number) && model.isStretched(number) {
+            let page = layout.pages[number]
+            places[.below(number)] = CGPoint(x: page.midX * now - offset.x, y: page.maxY * now - offset.y)
+        }
+        grips.show(places, accent: tintColor)
+    }
+
+    /// The height of a page whose lower end lies there on the screen.
+    private func height(of page: Int, at place: CGPoint) -> CGFloat {
+        (place.y + scrollView.contentOffset.y) / (scale * scrollView.zoomScale) - layout.pages[page].minY
+    }
+
+    private func ghost(of edge: PaperEdge, at place: CGPoint) -> PaperGrips.Ghost? {
+        switch edge {
+        case .side(let side):
+            guard bounds.width > 0 else { return nil }
+            let new = layout.side.pulled(side, to: place.x / bounds.width), x = new.place(of: side) * bounds.width
+            let paper = side == .left ? CGRect(x: 0, y: 0, width: x, height: bounds.height)
+                : CGRect(x: x, y: 0, width: bounds.width - x, height: bounds.height)
+            return PaperGrips.Ghost(line: CGRect(x: x - 1, y: 0, width: 2, height: bounds.height), paper: paper)
+        case .below(let number):
+            guard layout.pages.indices.contains(number) else { return nil }
+            let now = scale * scrollView.zoomScale, offset = scrollView.contentOffset
+            let page = layout.pages[number], paper = layout.paper(of: number)
+            let left = (page.minX + paper.minX) * now - offset.x, width = paper.width * now
+            let end = (page.minY + model.height(of: number, near: height(of: number, at: place))) * now - offset.y
+            let slide = (page.minY + min(layout.slides[number].height, NotebookPage.sheetHeight)) * now - offset.y
+            return PaperGrips.Ghost(
+                line: CGRect(x: left, y: end - 1, width: width, height: 2),
+                paper: CGRect(x: left, y: slide, width: width, height: max(end - slide, 0))
+            )
+        }
+    }
+
+    private func pulled(_ edge: PaperEdge, to place: CGPoint) {
+        switch edge {
+        case .side(let side):
+            guard bounds.width > 0 else { return }
+            let new = layout.side.pulled(side, to: place.x / bounds.width)
+            Task {
+                await model.setSide(new)
+                showGrips()
+            }
+        case .below(let page):
+            guard layout.pages.indices.contains(page) else { return }
+            model.setHeight(of: page, to: height(of: page, at: place))
+            Task { showGrips() }
+        }
+    }
+
+    private func stepped(_ edge: PaperEdge, isMore: Bool) {
+        let step: CGFloat = isMore ? 250 : -250
+        switch edge {
+        case .side(let side):
+            var new = layout.side
+            new[side] = SidePaper.near(new[side] + step)
+            Task { [model, new] in await model.setSide(new) }
+        case .below(let page):
+            guard layout.pages.indices.contains(page) else { return }
+            model.setHeight(of: page, to: layout.pages[page].height + step)
         }
     }
 
@@ -467,7 +561,8 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         let pinch = scrollView.zoomScale
         let corner = CGPoint(x: scrollView.contentOffset.x / pinch, y: scrollView.contentOffset.y / pinch)
         for page in pages.values {
-            let visible = CGRect(origin: corner, size: bounds.size).offsetBy(dx: -page.frame.minX, dy: -page.frame.minY)
+            let visible = CGRect(origin: corner, size: bounds.size)
+                .offsetBy(dx: page.bounds.minX - page.frame.minX, dy: page.bounds.minY - page.frame.minY)
             if pinch == 1 || !page.showsInk { page.showInk(visible: visible) }
             guard layout.isBoard else { continue }
             let seen = CGSize(width: bounds.width / pinch, height: bounds.height / pinch)
@@ -509,7 +604,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         // A tap instead of a circle: take what is around it.
         if onPaper.width < 30 { onPaper = onPaper.insetBy(dx: -120, dy: 0) }
         if onPaper.height < 16 { onPaper = onPaper.insetBy(dx: 0, dy: -35) }
-        guard let part = layout.slidePart(in: onPaper) else { return }
+        guard let part = layout.part(in: onPaper) else { return }
         let corner = layout.pages[part.page].origin
         let frame = CGRect(
             x: (corner.x + part.rect.minX) * scale - offset.x, y: (corner.y + part.rect.minY) * scale - offset.y,

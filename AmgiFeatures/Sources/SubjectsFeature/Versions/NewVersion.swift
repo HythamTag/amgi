@@ -61,10 +61,14 @@ extension VersionChanges {
 extension WritingIndex {
     /// What is on these pages, at the page of the other document that they
     /// became. What lies on other pages is left out.
-    func moved(_ pages: [Int: Int]) -> WritingIndex {
+    /// - Parameter all: also the pages whose writing stays: own pages go
+    ///   behind them all the same.
+    func moved(_ pages: [Int: Int], among all: [Int: Int]? = nil) -> WritingIndex {
         var new = WritingIndex()
         new.space = Dictionary(space.compactMap { page, space in pages[page].map { ($0, space) } }, uniquingKeysWith: max)
+        new.side = side
         new.lastPage = pages[lastPage] ?? 0
+        if let own { new.own = own.moved(all ?? pages, first: own.places.isEmpty ? own.first : pages[own.first] ?? own.first) }
         new.bookmarks = Set(bookmarks.compactMap { pages[$0] })
         new.derivations = derivations.compactMap { one in
             pages[one.page].map { Derivation(id: one.id, title: one.title, page: $0, rect: one.rect, created: one.created) }
@@ -85,9 +89,20 @@ extension WritingIndex {
         return new
     }
 
-    /// Pages with something on them, apart from ink.
+    /// Printed pages with something on them, apart from ink.
     var usedPages: Set<Int> {
-        Set(derivations.map(\.page)).union(covers.map(\.page)).union(highlights.map(\.page)).union(items.map(\.page)).union(bookmarks)
+        let all = Set(derivations.map(\.page)).union(covers.map(\.page)).union(highlights.map(\.page)).union(items.map(\.page)).union(bookmarks)
+        return own.map { own in all.filter { $0 < own.first } } ?? all
+    }
+
+    /// The same with the own pages, that come along as they are.
+    /// - Parameters:
+    ///   - count: how many pages the new document has.
+    ///   - there: what is written on that one already.
+    func withOwnPages(_ pages: [Int: Int], printed count: Int, there: WritingIndex) -> [Int: Int] {
+        guard let own else { return pages }
+        let start = max(count, there.own?.first ?? 0) + (there.own?.places.count ?? 0)
+        return pages.merging(own.places.indices.map { (own.first + $0, start + $0) }) { $1 }
     }
 
     /// Everything on this one that points at a page somewhere else.
@@ -193,7 +208,7 @@ extension SubjectFiles {
     ///   - leaving: old pages whose writing stays where it is.
     /// - Returns: both, where they are now.
     @concurrent
-    func replace(_ version: NewVersion, pages: [Int: Int], leaving: Set<Int> = [], in subject: Subject) async throws -> NewVersion {
+    func replace(_ version: NewVersion, pages printed: [Int: Int], leaving: Set<Int> = [], in subject: Subject) async throws -> NewVersion {
         let identity = try makeIdentity(of: version.old, in: subject)
         let writing = writing(on: version.old, of: subject), target = self.writing(on: version.new, of: subject)
         let count = PDFDocument.readable(version.new.url)?.pageCount
@@ -205,7 +220,8 @@ extension SubjectFiles {
         defer { try? manager.removeItem(at: stage.url) }
         if manager.fileExists(atPath: target.url.path) { try manager.copyItem(at: target.url, to: stage.url) }
         let before = writing.loadIndex()
-        try fill(stage, from: writing, before, pages: pages.filter { !leaving.contains($0.key) }, identity: identity) { index in
+        let pages = before.withOwnPages(printed, printed: count ?? 0, there: stage.loadIndex())
+        try fill(stage, from: writing, before, pages: pages.filter { !leaving.contains($0.key) }, among: pages, identity: identity) { index in
             index.lastPage = pages[before.lastPage] ?? 0
         }
         try turnVideo(of: writing, into: stage, pages: pages, count: count)
@@ -232,12 +248,16 @@ extension SubjectFiles {
     }
 
     private func fill(
-        _ target: WritingFolder, from writing: WritingFolder, _ before: WritingIndex, pages: [Int: Int], identity: UUID,
+        _ target: WritingFolder, from writing: WritingFolder, _ before: WritingIndex, pages: [Int: Int], among all: [Int: Int], identity: UUID,
         _ change: (inout WritingIndex) -> Void
     ) throws {
-        let moved = before.moved(pages)
+        let moved = before.moved(pages, among: all)
         var index = target.loadIndex()
         index.space.merge(moved.space, uniquingKeysWith: max)
+        if let side = moved.side { index.side = side.atLeast(index.side ?? SidePaper()) }
+        if let own = moved.own {
+            if index.own == nil { index.own = own } else { index.own?.append(own) }
+        }
         index.bookmarks.formUnion(moved.bookmarks)
         index.derivations += moved.derivations
         index.covers += moved.covers
@@ -247,7 +267,9 @@ extension SubjectFiles {
         change(&index)
         try target.save(index)
         for (old, new) in pages { try copyInk(from: writing, .page(old), to: target, .page(new)) }
-        for one in moved.derivations { try copyInk(from: writing, .derivation(one.id), to: target, .derivation(one.id)) }
+        let gone = moved.deletedPages
+        for one in moved.sheets.map(\.id) + gone.map(\.id) { try copyInk(from: writing, .sheet(one), to: target, .sheet(one)) }
+        for one in moved.derivations + gone.flatMap(\.derivations) { try copyInk(from: writing, .derivation(one.id), to: target, .derivation(one.id)) }
         for name in moved.usedFiles {
             let from = writing.url.appending(path: name), to = target.url.appending(path: name)
             if FileManager.default.fileExists(atPath: from.path), !FileManager.default.fileExists(atPath: to.path) {

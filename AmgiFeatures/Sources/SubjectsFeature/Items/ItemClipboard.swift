@@ -119,7 +119,7 @@ extension DocumentModel {
             let isFormula = old.hasSuffix("pdf")
             names[old] = try folder.addItemFile(data, kind: isFormula ? "formula" : "picture", type: isFormula ? "pdf" : "jpg")
         }
-        let page = layout.pages[spot.page].size
+        let page = layout.paper(of: spot.page)
         // What is wider than the page becomes smaller.
         let factor = min(1, page.width * 0.9 / max(group.size.width, 1), page.height * 0.9 / max(group.size.height, 1))
         let size = CGSize(width: group.size.width * factor, height: group.size.height * factor)

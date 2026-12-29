@@ -46,7 +46,7 @@ struct WordMeaningView: View {
             .frame(width: Self.width, height: min(height, Self.most))
             .accessibilityIdentifier("word.meaning")
             if let slide = link.box.slide {
-                row(L("Go There"), L("\(slide.name), page \(slide.page + 1)"), "doc.text.magnifyingglass", .slide(slide))
+                row(L("Go There"), L("\(slide.name), page \(slide.pageName)"), "doc.text.magnifyingglass", .slide(slide))
                     .accessibilityIdentifier("word.slide")
             }
             row(L("On the Map"), link.map.name, NotebookKind.map.symbol, .map)

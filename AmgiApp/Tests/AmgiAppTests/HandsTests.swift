@@ -120,15 +120,16 @@ struct HandsTests {
     // MARK: Things
 
     @Test func letterAndNoteGrowTogether() {
-        let page = CGSize(width: 1000, height: 1414)
+        let page = CGRect(x: 0, y: 0, width: 1000, height: 1414)
         let note = PageItem(page: 0, rect: CGRect(x: 100, y: 100, width: 240, height: 240), content: .note(TypedText(plain: "ask")))
         let large = note.scaled(by: 1.5, on: page)
         #expect((large.rect.width - 360).magnitude < 0.5)
-        #expect(((large.text?.size ?? 0) - (note.text?.size ?? 0) * 1.5).magnitude < 0.01)
+        let before: Double = Double(note.text?.size ?? 0), after: Double = Double(large.text?.size ?? 0)
+        #expect((after - before * 1.5).magnitude < 0.01)
         #expect((large.rect.midX - note.rect.midX).magnitude < 0.5)
         // Never so small that nobody can catch it, nor beyond the paper.
         #expect(note.scaled(by: 0.001, on: page).rect.width >= 20)
-        #expect(CGRect(origin: .zero, size: page).insetBy(dx: -0.5, dy: -0.5).contains(note.scaled(by: 100, on: page).rect))
+        #expect(page.insetBy(dx: -0.5, dy: -0.5).contains(note.scaled(by: 100, on: page).rect))
     }
 
     @Test func whatLiesOnANoteGoesWithIt() throws {
@@ -141,7 +142,7 @@ struct HandsTests {
         model.record(PKDrawing(strokes: [on, beside]), for: key)
         let load = model.load(on: note)
         #expect(load.ink == [0])
-        let moved = note.moved(by: CGSize(width: 100, height: 200), on: CGSize(width: 1000, height: 1414))
+        let moved = note.moved(by: CGSize(width: 100, height: 200), on: CGRect(x: 0, y: 0, width: 1000, height: 1414))
         model.change(moved, with: load)
         let ink = model.drawing(for: key).strokes
         #expect((ink[0].renderBounds.midX - on.renderBounds.midX - 100).magnitude < 0.5)

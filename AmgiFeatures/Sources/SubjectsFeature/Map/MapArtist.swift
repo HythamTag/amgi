@@ -45,7 +45,7 @@ struct MapArtist {
             if map.look.showsNumbers {
                 look.numbers = .init(
                     // In the map of a folder a box is a whole lecture.
-                    page: map.isOfFolder ? nil : box.slide.map { $0.page + 1 },
+                    page: map.isOfFolder ? nil : box.slide.map(\.pageName),
                     cards: known[box.id]?.count ?? box.cards.count, lines: links[box.id] ?? 0,
                     known: known[box.id]?.known
                 )
@@ -82,7 +82,7 @@ struct MapArtist {
         var look = MapBoxLook(title: box.title, parts: box.parts, tint: map.tint(of: box.id), isMiddle: false)
         look.inside = Self.inside(box, on: map, inside[box.id])
         look.numbers = .init(
-            page: box.slide.map { $0.page + 1 }, cards: known[box.id]?.count ?? box.cards.count, lines: map.lines(of: box.id).count,
+            page: box.slide.map(\.pageName), cards: known[box.id]?.count ?? box.cards.count, lines: map.lines(of: box.id).count,
             known: known[box.id]?.known
         )
         return MapBoxDrawing(look, least: MapBoxDrawing.usualWidth)

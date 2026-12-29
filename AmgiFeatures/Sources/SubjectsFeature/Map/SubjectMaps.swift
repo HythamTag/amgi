@@ -135,10 +135,10 @@ extension MindMap {
     /// Where something from a page belongs: below the box of that page, or of
     /// the last one before it.
     func parent(for source: PageItem.Source) -> UUID {
-        let near = boxes.filter { $0.slide?.document == source.document && ($0.slide?.page ?? .max) <= source.page && $0.parent != nil }
+        let near = boxes.filter { $0.slide?.document == source.document && ($0.slide?.slide ?? .max) <= source.slide && $0.parent != nil }
         // Of several boxes for one page the first is the page itself.
-        let page = near.compactMap { $0.slide?.page }.max()
-        return near.first { $0.slide?.page == page }?.id ?? middle.id
+        let page = near.compactMap { $0.slide?.slide }.max()
+        return near.first { $0.slide?.slide == page }?.id ?? middle.id
     }
 
     /// One box for each topic, below each other as in the slides.
@@ -163,7 +163,7 @@ extension MindMap {
     func home(of page: Int, in document: PageItem.Source, title: (Int) -> String) -> MapBox? {
         var source = document
         source.page = page
-        guard let box = self[parent(for: source)], let start = box.slide?.page, box.id != middle.id else { return nil }
+        guard let box = self[parent(for: source)], let start = box.slide?.slide, box.id != middle.id else { return nil }
         return start == page || (page - start < 10 && box.title != title(start)) ? box : nil
     }
 

@@ -114,7 +114,7 @@ struct KeepGoing: View {
         switch item.file.kind {
         case .board: L("Board")
         case .map: L("Map")
-        case .pages, nil: pages.map { L("Page \(min(item.page + 1, $0)) of \($0)") } ?? L("Page \(item.page + 1)")
+        case .pages, nil: pages.map { L("Page \(item.own ?? "\(min(item.page + 1, $0))") of \($0)") } ?? L("Page \(item.pageName)")
         }
     }
 }
@@ -186,9 +186,13 @@ struct LastOpened: Identifiable {
     let subject: Subject
     let file: SubjectFile
     let folder: WritingFolder
-    /// Counted from zero.
+    /// Counted from zero. Of a PDF always a printed one.
     let page: Int
+    /// "3a" when someone was on an own page behind it.
+    let own: String?
     let written: Date?
+
+    var pageName: String { own ?? "\(page + 1)" }
 
     var id: String { subject.id + "/" + file.id }
 
@@ -196,7 +200,7 @@ struct LastOpened: Identifiable {
         switch file.kind {
         case .board: L("\(subject.name), board")
         case .map: L("\(subject.name), map")
-        case .pages, nil: L("\(subject.name), page \(page + 1)")
+        case .pages, nil: L("\(subject.name), page \(pageName)")
         }
     }
 
@@ -205,7 +209,9 @@ struct LastOpened: Identifiable {
         self.file = file
         self.subject = subject
         folder = files.writing(on: file, of: subject)
-        page = folder.loadIndex().lastPage
+        let index = folder.loadIndex()
+        page = index.slide(at: index.lastPage)
+        own = index.lastPage == page ? nil : index.name(of: index.lastPage)
         written = folder.lastChange
     }
 

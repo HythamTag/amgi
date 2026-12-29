@@ -111,6 +111,6 @@ extension DocumentModel {
     /// Says whose cards they are.
     func cardsTitle(page: Int) -> String {
         if map != nil { return L("Cards of This Map") }
-        return isBoard ? L("Cards of This Board") : L("Cards of Page \(page + 1)")
+        return isBoard ? L("Cards of This Board") : L("Cards of Page \(index.name(of: page))")
     }
 }

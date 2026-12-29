@@ -62,7 +62,7 @@ final class WordLinks {
 
     func links(on page: Int, of model: DocumentModel) -> [WordLink] {
         if let there = shown[page] { return there }
-        guard let known, let paper = model.document?.page(at: page), let text = paper.string else { return [] }
+        guard let known, let paper = model.document?.printedPage(at: page), let text = paper.string else { return [] }
         let links = known.words.hits(in: text).compactMap { hit -> WordLink? in
             let one = known.boxes[hit.name]
             guard !known.tooOften.contains(hit.name), !one.box.isAbout(page, of: model) else { return nil }

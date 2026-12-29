@@ -286,7 +286,7 @@ struct MapOutline: View {
                             .lineLimit(2)
                         Spacer(minLength: 0)
                         if let slide = row.box.slide {
-                            Text("page \(slide.page + 1)", bundle: .module)
+                            Text("page \(slide.pageName)", bundle: .module)
                                 .amgiFont(.caption)
                                 .foregroundStyle(palette.textSecondary)
                         }

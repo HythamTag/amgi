@@ -113,7 +113,7 @@ struct BoardTests {
     }
 
     @Test func aPictureOnItIsNotAsLargeAsTheBoard() {
-        let rect = PageItem.rect(for: CGSize(width: 5000, height: 3000), around: CGPoint(x: 6000, y: 6000), on: CGSize(width: 12_000, height: 12_000))
+        let rect = PageItem.rect(for: CGSize(width: 5000, height: 3000), around: CGPoint(x: 6000, y: 6000), on: CGRect(x: 0, y: 0, width: 12_000, height: 12_000))
         #expect(rect.width <= 600)
     }
 

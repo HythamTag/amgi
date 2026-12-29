@@ -162,7 +162,7 @@ struct SecondFilePanel: View {
             .accessibilityIdentifier("second.choose")
             Spacer(minLength: 0)
             if !model.isLocked, !model.isBoard {
-                Text("Page \(model.currentPage + 1) of \(model.pageCount)", bundle: .module)
+                Text(model.pageTitle)
                     .amgiFont(.caption, .monospacedDigits)
                     .foregroundStyle(palette.textSecondary)
                     .lineLimit(1)

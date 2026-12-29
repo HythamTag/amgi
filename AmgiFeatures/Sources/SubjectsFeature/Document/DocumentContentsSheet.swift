@@ -115,7 +115,7 @@ struct DocumentContentsSheet: View {
                                 .lineLimit(2)
                             // A board and a map have only one.
                             if !model.isBoard {
-                                Text("Page \(hit.page + 1)", bundle: .module)
+                                Text("Page \(model.index.name(of: hit.page))", bundle: .module)
                                     .amgiFont(.caption)
                                     .foregroundStyle(palette.textSecondary)
                             }

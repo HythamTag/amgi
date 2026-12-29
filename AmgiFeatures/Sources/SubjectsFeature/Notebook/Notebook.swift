@@ -127,7 +127,7 @@ extension DeletedPage {
 /// without the numbers of the others.
 extension WritingIndex {
     /// `new` gives each page its new number, or `nil` when it is gone.
-    private mutating func renumber(_ new: (Int) -> Int?) {
+    mutating func renumber(_ new: (Int) -> Int?) {
         derivations = derivations.renumbered(new)
         covers = covers.renumbered(new)
         items = items.renumbered(new)
@@ -160,15 +160,12 @@ extension WritingIndex {
 
     /// A notebook always keeps one page: without the others, an empty one comes.
     mutating func delete(_ numbers: Set<Int>, now: Date = .now) {
-        guard let pages = notebook?.pages else { return }
+        guard let pages = notebook?.pages else { return deleteOwn(numbers, now: now) }
         let gone = numbers.filter(pages.indices.contains)
         guard !gone.isEmpty else { return }
         for number in gone.sorted() {
-            notebook?.deleted.append(DeletedPage(
-                page: pages[number], number: number, date: now,
-                derivations: derivations.filter { $0.page == number }, covers: covers.filter { $0.page == number },
-                items: items.filter { $0.page == number }, isBookmarked: bookmarks.contains(number)
-            ))
+            let left = leaving(pages[number], number: number, now: now)
+            notebook?.deleted.append(left)
         }
         let left = pages.indices.filter { !gone.contains($0) }
         let empty = NotebookPage(paper: notebook?.paper ?? Paper())
@@ -181,15 +178,28 @@ extension WritingIndex {
 
     /// Back to where they were, as far as that place still exists.
     mutating func restore(_ ids: Set<UUID>) {
-        guard let deleted = notebook?.deleted.filter({ ids.contains($0.id) }) else { return }
+        guard let deleted = notebook?.deleted.filter({ ids.contains($0.id) }) else { return restoreOwn(ids) }
         notebook?.deleted.removeAll { ids.contains($0.id) }
         for old in deleted.sorted(by: { $0.number < $1.number }) {
             let number = min(old.number, notebook?.pages.count ?? 0)
             insert([old.page], at: number)
-            derivations += old.derivations.renumbered { _ in number }
-            covers += old.covers.renumbered { _ in number }
-            items += old.items.renumbered { _ in number }
-            if old.isBookmarked { bookmarks.insert(number) }
+            takeBack(old, as: number)
         }
+    }
+
+    /// A page with everything that goes with it.
+    func leaving(_ page: NotebookPage, number: Int, now: Date) -> DeletedPage {
+        DeletedPage(
+            page: page, number: number, date: now,
+            derivations: derivations.filter { $0.page == number }, covers: covers.filter { $0.page == number },
+            items: items.filter { $0.page == number }, isBookmarked: bookmarks.contains(number)
+        )
+    }
+
+    mutating func takeBack(_ old: DeletedPage, as number: Int) {
+        derivations += old.derivations.renumbered { _ in number }
+        covers += old.covers.renumbered { _ in number }
+        items += old.items.renumbered { _ in number }
+        if old.isBookmarked { bookmarks.insert(number) }
     }
 }

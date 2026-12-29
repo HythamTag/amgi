@@ -136,7 +136,9 @@ struct LectureMapSheet: View {
             let source = model.source(page: 0)
             // What points at this document needs its name on disk.
             model.save()
-            let cards = withCards ? (model.cards?.pages ?? [:]).mapValues { $0.map(\.rawValue) } : [:]
+            // Those of an own page belong to the slide in front of it.
+            let all = withCards ? model.cards?.pages ?? [:] : [:]
+            let cards = Dictionary(all.sorted { $0.key < $1.key }.map { (model.index.slide(at: $0), $1.map(\.rawValue)) }, uniquingKeysWith: +)
             let chosen = chosen
             let file = try maps.create(model.file.name) { map in
                 map.about = source

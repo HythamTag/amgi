@@ -186,7 +186,7 @@ extension FolderStore {
         guard let (subject, file) = files.find(source, in: places) else { throw SubjectFileError.gone(source.name) }
         let model = try open(file, of: subject)
         // The place where someone stopped, when it is inside the task.
-        if task.pages?.contains(model.currentPage) != true { model.show(source) }
+        if task.pages?.contains(model.currentSlide) != true { model.show(source) }
         return model
     }
 }

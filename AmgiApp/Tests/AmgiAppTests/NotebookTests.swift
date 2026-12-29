@@ -240,9 +240,12 @@ struct NotebookTests {
         model.addSpace(below: 0)
         #expect(model.layout.pages[0].height == NotebookPage.sheetHeight + 800)
         model.record(ink(at: 1600), for: model.key(of: 0))
-        model.removeSpace(below: 0)
+        #expect(model.isStretched(0))
+        model.setStretched(0, false)
         #expect(model.layout.pages[0].height > 1600 && model.layout.pages[0].height < 1800)
-        #expect(!model.canRemoveSpace(below: 0))
+        model.record(PKDrawing(), for: model.key(of: 0))
+        model.setStretched(0, false)
+        #expect(model.layout.pages[0].height == NotebookPage.sheetHeight && !model.isStretched(0))
     }
 
     // MARK: Paper

@@ -152,18 +152,49 @@ struct SubjectsTests {
         let roomy = PaperLayout(slides: slides, space: [0: 400])
         #expect(roomy.pages[0].height == plain.pages[0].height + 400)
         #expect(roomy.pages[1].minY == plain.pages[1].minY + 400)
-        #expect(plain.pages(from: 0, to: 100) == 0..<1)
-        #expect(plain.pages(from: 0, to: 5000) == 0..<2)
+        #expect(plain.pages(from: 0, to: 100) == [0])
+        #expect(plain.pages(from: 0, to: 5000) == [0, 1])
         #expect(plain.pages(from: 9000, to: 9999).isEmpty)
         #expect(plain.page(at: 9999) == 1)
 
-        // Mostly on the second page, and only as far as its slide goes.
+        // Mostly on the second page, and only as far as its paper goes.
         let second = plain.pages[1]
-        let part = plain.slidePart(in: CGRect(x: -50, y: second.minY - 40, width: 400, height: 300))
+        let part = plain.part(in: CGRect(x: -50, y: second.minY - 40, width: 400, height: 300))
         #expect(part?.page == 1)
         #expect(part?.rect.minX == 0)
         #expect(part?.rect.minY == 0)
-        #expect(roomy.slidePart(in: CGRect(x: 100, y: roomy.pages[0].maxY - 100, width: 50, height: 50)) == nil)
+        #expect(roomy.part(in: CGRect(x: 100, y: roomy.pages[0].maxY - 100, width: 50, height: 50))?.page == 0)
+    }
+
+    @Test func paperBesideTheSlidesLeavesEverythingWhereItIs() throws {
+        let slides = [CGSize(width: 960, height: 540), CGSize(width: 960, height: 540)].map(PaperLayout.slide(for:))
+        let plain = PaperLayout(slides: slides), wide = PaperLayout(slides: slides, side: SidePaper(left: 250, right: 500))
+        #expect(wide.pages[1].minY == plain.pages[1].minY)
+        #expect(wide.pages[1].width == 1000)
+        #expect(wide.pages[1].minX == plain.pages[1].minX + 250)
+        #expect(wide.size.width == plain.size.width + 750)
+        #expect(wide.paper(of: 1) == CGRect(x: -250, y: 0, width: 1750, height: slides[1].height))
+        #expect((wide.size.width * wide.zoomOfWidth - PaperLayout.screenWidth).magnitude < 0.001)
+        // A loop on the left of the slide has places below zero.
+        let part = try #require(wide.part(in: CGRect(x: 60, y: wide.pages[0].minY + 50, width: 100, height: 40)))
+        #expect(part.rect == CGRect(x: 60 - 16 - 250, y: 50, width: 100, height: 40))
+    }
+
+    @Test func anEdgeStaysUnderTheFinger() {
+        let start = SidePaper(left: 500, right: 250)
+        for side in SidePaper.Side.allCases {
+            #expect(start.pulled(side, to: start.place(of: side)) == start)
+            let new = start.pulled(side, to: side == .left ? 0.4 : 0.6)
+            #expect((new.place(of: side) - (side == .left ? 0.4 : 0.6)).magnitude < 0.01)
+            #expect(new[side] > start[side])
+        }
+        // Pulled to the edge of the screen it is gone, and a narrow strip is
+        // of no use to anybody.
+        #expect(start.pulled(.right, to: 1).right == 0)
+        #expect(start.pulled(.left, to: 0).left == 0)
+        #expect(SidePaper.near(120) == SidePaper.smallest)
+        #expect(SidePaper.near(488) == 500)
+        #expect(SidePaper.near(9000) == SidePaper.largest)
     }
 
     // MARK: Writing
@@ -276,13 +307,83 @@ struct SubjectsTests {
         model.contentChanged(on: 0)
         #expect(model.layout.pages[0].height == slide)
         model.addSpace(below: 0)
-        #expect(model.canRemoveSpace(below: 0))
+        #expect(model.isStretched(0) && !model.isStretched(1))
         model.record(ink(atHeight: slide + 350), for: .page(0))
         model.contentChanged(on: 0)
         #expect(model.layout.pages[0].height == slide + 800)
-        #expect(!model.canRemoveSpace(below: 0))
-        model.removeSpace(below: 0)
-        #expect(model.layout.pages[0].height == slide + 800)
+        // What is written stays, and the rest goes.
+        model.setStretched(0, false)
+        let end = model.layout.pages[0].height
+        #expect(end > slide + 400 && end < slide + 430)
+        model.record(PKDrawing(), for: .page(0))
+        model.setStretched(0, false)
+        #expect(model.layout.pages[0].height == slide)
+        #expect(model.index.space.isEmpty)
+    }
+
+    @Test func theLowerEndIsPulledToAnyHeight() throws {
+        let (model, _, _) = try open()
+        let slide = model.layout.slides[1].height
+        model.setHeight(of: 1, to: slide + 333)
+        #expect(model.layout.pages[1].height == (slide + 333).rounded())
+        #expect(model.layout.pages[0].height == slide)
+        // Almost nothing is nothing.
+        model.setHeight(of: 1, to: slide + 20)
+        #expect(model.layout.pages[1].height == slide)
+        #expect(!model.isStretched(1))
+        model.setHeight(of: 1, to: 99_999)
+        #expect(model.layout.pages[1].height == slide + 8000)
+    }
+
+    @Test func paperBesideIsNeverNarrowerThanTheWriting() async throws {
+        let (model, subject, _) = try open()
+        await model.setSide(SidePaper(left: 500, right: 1000))
+        #expect(model.layout.side == SidePaper(left: 500, right: 1000))
+        // One line on each side, and nobody opens these pages again.
+        model.record(PKDrawing(strokes: [line(from: CGPoint(x: -300, y: 100), to: CGPoint(x: -100, y: 100))]), for: .page(2))
+        model.record(PKDrawing(strokes: [line(from: CGPoint(x: 1100, y: 100), to: CGPoint(x: 1400, y: 100))]), for: .page(4))
+        model.save()
+        let later = DocumentModel(file: model.file, folder: place.files.writing(on: model.file, of: subject), tools: try tools())
+        #expect(later.side == model.side)
+        #expect(later.drawing(for: .page(2)).bounds.minX < -290)
+        await later.setSide(SidePaper())
+        #expect(later.side.left > 300 && later.side.left < 340)
+        #expect(later.side.right > 400 && later.side.right < 440)
+        later.record(PKDrawing(), for: .page(2))
+        later.record(PKDrawing(), for: .page(4))
+        await later.setSide(SidePaper())
+        #expect(later.index.side == nil)
+    }
+
+    @Test func writingFromBeforeHasNoPaperBeside() throws {
+        let old = try JSONDecoder().decode(WritingIndex.self, from: Data(#"{"lastPage":3}"#.utf8))
+        #expect(old.side == nil && old.lastPage == 3)
+        var new = old
+        new.side = SidePaper(left: 0, right: 250)
+        #expect(try JSONDecoder().decode(WritingIndex.self, from: JSONEncoder().encode(new)).side == new.side)
+        #expect(old.written != new.written)
+    }
+
+    /// The pencil writes left of a slide, where its places are below zero.
+    @Test func inkBesideASlideKeepsItsPlace() async throws {
+        let (model, _, _) = try open()
+        await model.setSide(SidePaper(left: 500, right: 0))
+        let page = PageView(number: 0, model: model)
+        let layout = model.layout
+        page.place(at: layout.pages[0].origin, paper: layout.paper(of: 0), slide: layout.slides[0], scale: 0.5)
+        page.showInk(visible: page.bounds)
+        #expect(page.frame.width == 750 && page.bounds.minX == -250)
+        #expect(page.canvas.contentSize.width == 750)
+        // Where the slide begins, the canvas has 500 points of paper before it.
+        page.canvas.drawing = PKDrawing(strokes: [line(from: CGPoint(x: 100, y: 80), to: CGPoint(x: 400, y: 80))])
+        page.canvasViewDrawingDidChange(page.canvas)
+        let kept = model.drawing(for: .page(0))
+        #expect((kept.bounds.minX + 400).magnitude < 8 && (kept.bounds.maxX + 100).magnitude < 8)
+        // Narrower paper moves the ink on the canvas and not on the page.
+        page.place(at: .zero, paper: CGRect(x: -450, y: 0, width: 1450, height: layout.slides[0].height), slide: layout.slides[0], scale: 0.5)
+        #expect((page.canvas.drawing.bounds.minX - 50).magnitude < 8)
+        #expect((page.canvas.ink.bounds.minX - kept.bounds.minX).magnitude < 0.5)
+        #expect(Set(page.canvas.ink.strokes.map(\.mark)) == Set(kept.strokes.map(\.mark)))
     }
 
     @Test func derivationsAreNumberedInReadingOrder() throws {

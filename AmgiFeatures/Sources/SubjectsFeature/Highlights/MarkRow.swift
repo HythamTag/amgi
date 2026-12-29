@@ -47,7 +47,7 @@ struct MarkRow: View {
                 }
             }
             Spacer(minLength: AmgiSpacing.sm)
-            Text("Page \(mark.page + 1)", bundle: .module)
+            Text("Page \(mark.pageName)", bundle: .module)
                 .amgiFont(.caption, .monospacedDigits)
                 .foregroundStyle(palette.textSecondary)
         }

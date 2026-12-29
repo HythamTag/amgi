@@ -25,7 +25,7 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         var name: String
         /// Counted from zero.
         var page: Int
-        /// The page itself, when it is one of a notebook.
+        /// The page itself, when it is one of a notebook or an own one in a PDF.
         var sheet: UUID?
         var rect: CGRect
         /// Stays the same when the document gets another name.
@@ -34,6 +34,14 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         var box: UUID?
         /// Its paper beside the page is open then.
         var derivation: UUID?
+        /// "3a" for an own page in a PDF, as it was called then.
+        var label: String?
+        /// The printed page in front of an own one.
+        var behind: Int?
+
+        var pageName: String { label ?? "\(page + 1)" }
+        /// Where it is among the printed pages.
+        var slide: Int { behind ?? page }
     }
 
     /// The handwriting that became these words. One tap brings it back.
@@ -121,25 +129,25 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
     // MARK: Moving
 
     /// On the page, whatever someone does.
-    static func inside(_ rect: CGRect, of page: CGSize) -> CGRect {
+    static func inside(_ rect: CGRect, of page: CGRect) -> CGRect {
         CGRect(
-            x: min(max(rect.minX, 0), max(page.width - rect.width, 0)),
-            y: min(max(rect.minY, 0), max(page.height - rect.height, 0)),
+            x: min(max(rect.minX, page.minX), max(page.maxX - rect.width, page.minX)),
+            y: min(max(rect.minY, page.minY), max(page.maxY - rect.height, page.minY)),
             width: rect.width, height: rect.height
         )
     }
 
-    func moved(by move: CGSize, on page: CGSize) -> PageItem {
+    func moved(by move: CGSize, on page: CGRect) -> PageItem {
         var new = self
         new.rect = Self.inside(rect.offsetBy(dx: move.width, dy: move.height), of: page)
         return new
     }
 
     /// The opposite corner stays where it is.
-    func resized(_ corner: Corner, by move: CGSize, on page: CGSize) -> PageItem {
+    func resized(_ corner: Corner, by move: CGSize, on page: CGRect) -> PageItem {
         let room = CGSize(
-            width: corner.isLeft ? rect.maxX : page.width - rect.minX,
-            height: corner.isTop ? rect.maxY : page.height - rect.minY
+            width: corner.isLeft ? rect.maxX - page.minX : page.maxX - rect.minX,
+            height: corner.isTop ? rect.maxY - page.minY : page.maxY - rect.minY
         )
         var size = CGSize(
             width: rect.width + (corner.isLeft ? -move.width : move.width),
@@ -166,7 +174,7 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
     /// Between two fingers: all of it becomes larger or smaller, with its
     /// letters.
     /// - Parameter move: of its middle.
-    func scaled(by factor: CGFloat, moved move: CGSize = .zero, on page: CGSize) -> PageItem {
+    func scaled(by factor: CGFloat, moved move: CGSize = .zero, on page: CGRect) -> PageItem {
         guard rect.width > 0, rect.height > 0 else { return self }
         var least = min(Self.smallest / max(rect.width, rect.height), 1), most = min(page.width / rect.width, page.height / rect.height)
         if let size = text?.size, size > 0 {
@@ -188,7 +196,7 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
 
     /// A picture or formula with this size at a point: not larger than it is,
     /// and never wider than most of the page.
-    static func rect(for size: CGSize, around center: CGPoint, on page: CGSize, widest: CGFloat = 0.6) -> CGRect {
+    static func rect(for size: CGSize, around center: CGPoint, on page: CGRect, widest: CGFloat = 0.6) -> CGRect {
         guard size.width > 0, size.height > 0 else { return CGRect(origin: center, size: .zero) }
         // A board is large, but a picture on it should not be.
         let sheet = CGSize(width: min(page.width, PaperLayout.pageWidth), height: min(page.height, NotebookPage.sheetHeight))

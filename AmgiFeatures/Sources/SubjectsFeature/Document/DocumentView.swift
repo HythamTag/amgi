@@ -334,9 +334,10 @@ struct DocumentView: View {
             }
             // A lecture that was watched here before is one tap away.
             if canShowVideo, sizeClass != .compact, video != nil || model.hasVideo { videoButton }
-            if canAdd, sizeClass != .compact {
-                Menu { newPageItems(model) } label: { Label(L("Add"), systemImage: "plus") }
-                    .accessibilityIdentifier("notebook.add")
+            if hasPages, sizeClass != .compact {
+                Menu { pageMenu } label: { BarLabel(L("Page"), systemImage: "doc") }
+                    .accessibilityIdentifier("document.page")
+                    .popover(item: $paperPage) { paperPanel($0) }
             }
             if let cards = model.cards, sizeClass != .compact {
                 Button { showCards() } label: { cardsLabel(cards) }
@@ -344,11 +345,7 @@ struct DocumentView: View {
                     .popover(item: $cardsPage) { pageCards(cards, page: $0.id) }
             }
             menu
-                .popover(item: $paperPage) { page in
-                    PaperPanel(model: model, page: page.id) { message.error = $0.localizedDescription }
-                        .presentationDetents([.medium, .large])
-                        .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-                }
+                .popover(item: hasPages && sizeClass != .compact ? .constant(nil) : $paperPage) { paperPanel($0) }
                 .popover(item: $mapPanel) { panel in
                     if let map = model.map {
                         switch panel {
@@ -363,7 +360,7 @@ struct DocumentView: View {
     private var subtitle: String {
         if let map = model.map?.map { return map.isOfFolder ? L("Map of the whole folder") : map.about.map { L("Map of “\($0.name)”") } ?? L("Map") }
         if model.isLocked { return L("Has a password") }
-        return model.isBoard ? L("Board") : L("Page \(model.currentPage + 1) of \(model.pageCount)")
+        return model.isBoard ? L("Board") : model.pageTitle
     }
 
     private func close() {
@@ -453,8 +450,28 @@ struct DocumentView: View {
         }, onStudy: onStudy)
     }
 
-    /// While someone writes, this is in the bar of the pens.
-    private var canAdd: Bool { model.mode != .write && model.isNotebook && !model.isBoard }
+    private var hasPages: Bool { !model.isBoard }
+
+    /// Of two files the one that was touched last.
+    private var active: DocumentModel { model.mode == .write ? model.front : model }
+
+    /// All about the page on the screen, and nowhere else.
+    @ViewBuilder
+    private var pageMenu: some View {
+        let active = active
+        if !active.isBoard {
+            PageMenu(model: active, onPaper: { paperPage = PaperPage(id: active.currentPage) }, onSource: { choose($0, isForPicture: false) }) {
+                let gone = active.deletePages([active.currentPage])
+                message.say(L("\(gone.count) pages deleted")) { active.restorePages(gone) }
+            }
+        }
+    }
+
+    private func paperPanel(_ page: PaperPage) -> some View {
+        PaperPanel(model: active, page: page.id) { message.error = $0.localizedDescription }
+            .presentationDetents([.medium, .large])
+            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+    }
 
     private var modePicker: some View {
         Picker(L("Mode"), selection: Binding(get: { model.mode }, set: { model.setMode($0) })) {
@@ -474,7 +491,10 @@ struct DocumentView: View {
         Menu {
             if sizeClass == .compact {
                 modePicker
-                if canAdd { Menu(L("Add"), systemImage: "plus") { newPageItems(model) } }
+                if hasPages {
+                    Menu(L("Page"), systemImage: "doc") { pageMenu }
+                        .accessibilityIdentifier("document.page")
+                }
                 if model.cards != nil {
                     Button(model.cardsTitle(page: model.currentPage), systemImage: "rectangle.stack") {
                         showCards()
@@ -487,7 +507,9 @@ struct DocumentView: View {
                         .keyboardShortcut("f", modifiers: .command)
                         .accessibilityIdentifier("board.contents")
                 } else {
-                    pageItems
+                    Button(L("Pages, Highlights and Search"), systemImage: "square.grid.2x2") { show(.pages) }
+                        .keyboardShortcut("f", modifiers: .command)
+                        .accessibilityIdentifier("subjects.pages")
                 }
                 if let map = model.map, model.mode != .test { boxItems(map) }
                 if model.canHaveSecond, sizeClass != .compact { secondButton }
@@ -498,11 +520,6 @@ struct DocumentView: View {
                 Menu(L("How It Looks"), systemImage: "paintpalette") { lookItems }
                     .accessibilityIdentifier("document.look")
                 saveItems
-            }
-            if model.isNotebook, !model.isBoard {
-                Section {
-                    Button(L("Delete This Page"), systemImage: "trash", role: .destructive, action: deletePage)
-                }
             }
         } label: {
             Label(L("More"), systemImage: "ellipsis")
@@ -516,26 +533,6 @@ struct DocumentView: View {
             if model.second == nil { choosesSecond = true } else { model.closeSecond() }
         }
         .accessibilityIdentifier("subjects.second")
-    }
-
-    @ViewBuilder
-    private var pageItems: some View {
-        let isBookmarked = model.index.bookmarks.contains(model.currentPage)
-        Button(L("Pages, Highlights and Search"), systemImage: "square.grid.2x2") { show(.pages) }
-            .keyboardShortcut("f", modifiers: .command)
-            .accessibilityIdentifier("subjects.pages")
-        Button(
-            isBookmarked ? L("Remove Bookmark") : L("Bookmark This Page"),
-            systemImage: isBookmarked ? "bookmark.slash" : "bookmark"
-        ) { model.toggleBookmark(model.currentPage) }
-        Button(model.isNotebook ? L("Make This Page Longer") : L("Add Space Below Page"), systemImage: "rectangle.bottomhalf.inset.filled") {
-            model.addSpace(below: model.currentPage)
-        }
-        if model.canRemoveSpace(below: model.currentPage) {
-            Button(L("Remove Empty Space"), systemImage: "rectangle.compress.vertical") {
-                model.removeSpace(below: model.currentPage)
-            }
-        }
     }
 
     @ViewBuilder
@@ -612,7 +609,8 @@ struct DocumentView: View {
             Button(L("What I See…"), systemImage: "eye") { mapPanel = .look }
                 .accessibilityIdentifier("map.look")
         }
-        if model.isNotebook {
+        // Of a page it is in the menu of the page.
+        if model.isBoard {
             Button(L("Paper…"), systemImage: "squareshape.split.3x3") { paperPage = PaperPage(id: model.currentPage) }
                 .accessibilityIdentifier("notebook.paper")
         }
@@ -681,7 +679,7 @@ struct DocumentView: View {
             let name = try model.keep(draft)
             draft.replace(with: PKDrawing())
             model.toggleDraft()
-            message.say(name.map { L("Kept in this folder as “\($0)”") } ?? L("It is a page of this notebook now"))
+            message.say(name.map { L("Kept in this folder as “\($0)”") } ?? (model.isNotebook ? L("It is a page of this notebook now") : L("It is page \(model.index.name(of: model.currentPage)) now")))
         }
     }
 
@@ -707,7 +705,6 @@ struct DocumentView: View {
             }
             .accessibilityIdentifier("subjects.add.paste")
         }
-        if model.isNotebook, !model.isBoard { newPageItems(model) }
     }
 
     private func newTitle(_ model: DocumentModel) -> String {
@@ -715,24 +712,9 @@ struct DocumentView: View {
         return model.map != nil ? L("On This Map") : model.isBoard ? L("On This Board") : L("On This Page")
     }
 
-    @ViewBuilder
-    private func newPageItems(_ model: DocumentModel) -> some View {
-        Section {
-            Button(L("New Page"), systemImage: "plus") { model.addPage(after: model.currentPage) }
-                .accessibilityIdentifier("notebook.newPage")
-            Button(L("Copy of This Page"), systemImage: "plus.square.on.square") { model.copyPages([model.currentPage]) }
-        }
-        Section(L("Page From")) { PageSourceButtons { choose($0, isForPicture: false) } }
-    }
-
     private func choose(_ source: PageSource, isForPicture: Bool) {
         self.isForPicture = isForPicture
         pageSource = source
-    }
-
-    private func deletePage() {
-        let gone = model.deletePages([model.currentPage])
-        message.say(L("\(gone.count) pages deleted")) { model.restorePages(gone) }
     }
 
     // MARK: Sheets
@@ -764,7 +746,7 @@ struct DocumentView: View {
             .pageImporter($pageSource, isPicture: isForPicture) { picked in
                 // Pages from the bar above are for the first file, and while
                 // someone writes everything is for the one in front.
-                let model = model.mode == .write ? model.front : model
+                let model = active
                 actions.perform {
                     if isForPicture {
                         for one in picked { try model.addPicture(one.data, name: one.name, at: model.middleSpot) }

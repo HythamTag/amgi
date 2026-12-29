@@ -26,6 +26,17 @@ package enum PenWish {
         }
     }
 
+    /// The same with other places, as when the paper starts beside the canvas.
+    package func moved(by move: CGAffineTransform) -> PenWish {
+        guard !move.isIdentity else { return self }
+        return switch self {
+        case .clean(let line, let new, let isStraight): .clean(line.moved(by: move), as: new.moved(by: move), isStraight: isStraight)
+        case .crossOut(let line, let scribble, let gone):
+            .crossOut(line.moved(by: move), scribble.moved(by: move), gone: gone.map { $0.moved(by: move) })
+        case .tap(let dot): .tap(dot.moved(by: move))
+        }
+    }
+
     /// The rest of the ink, with the clean shape where the rough one was.
     package func applied(to ink: [PKStroke]) -> [PKStroke] {
         switch self {

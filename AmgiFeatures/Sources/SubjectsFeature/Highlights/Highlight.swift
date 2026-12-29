@@ -75,6 +75,10 @@ struct Mark: Identifiable, Hashable, Sendable {
     /// Empty when only its picture says what it is.
     var title = ""
     var tint: HighlightTint?
+    /// "3a" for an own page in a PDF.
+    var ownPage: String?
+
+    var pageName: String { ownPage ?? "\(page + 1)" }
 }
 
 extension WritingIndex {
@@ -83,6 +87,15 @@ extension WritingIndex {
         let all = highlights.map { Mark(id: $0.id, kind: .highlight, page: $0.page, rect: $0.rect, title: $0.text, tint: $0.tint) }
             + derivations.map { Mark(id: $0.id, kind: .derivation, page: $0.page, rect: $0.rect, title: $0.title) }
             + covers.map { Mark(id: $0.id, kind: .cover, page: $0.page, rect: $0.rect) }
-        return all.sorted { ($0.page, $0.rect.minY, $0.rect.minX) < ($1.page, $1.rect.minY, $1.rect.minX) }
+        let names = ownNames
+        return all.map { mark in
+            var mark = mark
+            mark.ownPage = names[mark.page]
+            return mark
+        }
+        .sorted {
+            let first = place(of: $0.page), second = place(of: $1.page)
+            return first == second ? ($0.rect.minY, $0.rect.minX) < ($1.rect.minY, $1.rect.minX) : first < second
+        }
     }
 }

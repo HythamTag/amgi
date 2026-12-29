@@ -24,11 +24,29 @@ package extension InkStroke {
 }
 
 extension PKStroke {
-    /// Tells the lines of one page apart.
+    /// Tells the lines of one page apart. Two pieces of one line have the same
+    /// date, but not the same place.
     package struct Mark: Hashable, Sendable {
         var date: Date
         var x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat
         var points: Int
+
+        /// Ink that went over a canvas can be a hair off.
+        package static func == (a: Mark, b: Mark) -> Bool {
+            a.date == b.date && a.points == b.points && [a.x - b.x, a.y - b.y, a.width - b.width, a.height - b.height].allSatisfy { $0.magnitude < 0.1 }
+        }
+
+        package func hash(into hasher: inout Hasher) {
+            hasher.combine(date)
+            hasher.combine(points)
+        }
+    }
+
+    /// The same line at another place.
+    package func moved(by move: CGAffineTransform) -> PKStroke {
+        var new = self
+        new.transform = transform.concatenating(move)
+        return new
     }
 
     package var mark: Mark {

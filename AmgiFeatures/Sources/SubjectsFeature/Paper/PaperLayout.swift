@@ -15,32 +15,53 @@ struct PaperLayout: Equatable, Sendable {
     /// What a screen shows from edge to edge without a zoom.
     static let screenWidth = pageWidth + 2 * gap
 
-    /// The printed part of each page.
+    /// The printed part of each page, by its number.
     let slides: [CGSize]
-    /// Each page with its extra paper.
+    /// The numbers of the pages from the first to the last. Only own pages in a
+    /// PDF stand somewhere else than their number says, and the deleted ones
+    /// among them nowhere.
+    let order: [Int]
+    /// Each page with its extra paper below. What lies beside it is in `side`.
     let pages: [CGRect]
+    let side: SidePaper
     let size: CGSize
     /// Only one page, and it goes to the edges of the screen.
     let isBoard: Bool
 
     init(board: CGSize) {
         slides = [board]
+        order = [0]
         pages = [CGRect(origin: .zero, size: board)]
+        side = SidePaper()
         size = board
         isBoard = true
     }
 
-    init(slides: [CGSize], space: [Int: CGFloat] = [:]) {
+    init(slides: [CGSize], space: [Int: CGFloat] = [:], side: SidePaper = SidePaper(), order: [Int]? = nil) {
         self.slides = slides
+        self.side = side
+        self.order = order ?? Array(slides.indices)
         var top = Self.gap
-        pages = slides.enumerated().map { index, slide in
-            let page = CGRect(x: Self.gap, y: top, width: slide.width, height: slide.height + (space[index] ?? 0))
-            top = page.maxY + Self.gap
-            return page
+        var pages = slides.map { CGRect(x: Self.gap + side.left, y: 0, width: $0.width, height: 0) }
+        for number in self.order {
+            pages[number].origin.y = top
+            pages[number].size.height = slides[number].height + (space[number] ?? 0)
+            top = pages[number].maxY + Self.gap
         }
-        size = CGSize(width: Self.screenWidth, height: top)
+        self.pages = pages
+        size = CGSize(width: Self.screenWidth + side.left + side.right, height: top)
         isBoard = false
     }
+
+    /// All the paper of a page, seen from the top left corner of its slide. What
+    /// lies on the left of the slide has places below zero.
+    func paper(of page: Int) -> CGRect {
+        guard pages.indices.contains(page) else { return .zero }
+        return CGRect(x: -side.left, y: 0, width: pages[page].width + side.left + side.right, height: pages[page].height)
+    }
+
+    /// The zoom that shows everything from edge to edge.
+    var zoomOfWidth: CGFloat { Self.screenWidth / max(size.width, 1) }
 
     /// Size on paper of a page with this size in the PDF.
     static func slide(for size: CGSize) -> CGSize {
@@ -49,23 +70,21 @@ struct PaperLayout: Equatable, Sendable {
     }
 
     /// Pages that a stretch from `top` to `bottom` touches.
-    func pages(from top: CGFloat, to bottom: CGFloat) -> Range<Int> {
-        let first = pages.firstIndex { $0.maxY >= top } ?? pages.count
-        let end = pages[first...].firstIndex { $0.minY > bottom } ?? pages.count
-        return first..<end
+    func pages(from top: CGFloat, to bottom: CGFloat) -> [Int] {
+        order.filter { pages[$0].maxY >= top && pages[$0].minY <= bottom }
     }
 
     /// The page nearest to a height.
     func page(at height: CGFloat) -> Int {
-        min(pages.firstIndex { $0.maxY + Self.gap >= height } ?? pages.count, max(pages.count - 1, 0))
+        order.first { pages[$0].maxY + Self.gap >= height } ?? order.last ?? 0
     }
 
-    /// The page that holds most of `rect`, and the part of its slide inside.
-    func slidePart(in rect: CGRect) -> (page: Int, rect: CGRect)? {
+    /// The page that holds most of `rect`, and the part of its paper inside.
+    func part(in rect: CGRect) -> (page: Int, rect: CGRect)? {
         var best: (page: Int, rect: CGRect)?
         for index in pages(from: rect.minY, to: rect.maxY) {
             let onPage = rect.offsetBy(dx: -pages[index].minX, dy: -pages[index].minY)
-            let part = onPage.intersection(CGRect(origin: .zero, size: slides[index]))
+            let part = onPage.intersection(paper(of: index))
             guard !part.isNull, !part.isEmpty else { continue }
             if let old = best, old.rect.width * old.rect.height >= part.width * part.height { continue }
             best = (index, part)

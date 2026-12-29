@@ -61,26 +61,22 @@ extension DocumentModel {
 
     func item(_ id: UUID?) -> PageItem? { id.flatMap { id in index.items.first { $0.id == id } } }
 
-    private func size(of page: Int) -> CGSize {
-        layout.pages.indices.contains(page) ? layout.pages[page].size : .zero
-    }
-
     /// Words at the end of a page move up, and a page that is too short for
     /// them becomes longer.
     func placed(_ item: PageItem) -> PageItem {
         var new = item.fitted()
         if new.text != nil {
-            let missing = new.rect.height + 60 - size(of: new.page).height
+            let missing = new.rect.height + 60 - layout.paper(of: new.page).height
             if missing > 0 { addSpace(below: new.page, atLeast: missing) }
         }
-        new.rect = PageItem.inside(new.rect, of: size(of: new.page))
+        new.rect = PageItem.inside(new.rect, of: layout.paper(of: new.page))
         return new
     }
 
     /// The middle of the screen, or of the page when nothing is on screen yet.
     var middleSpot: PageSpot {
         if let spot = middle?() { return spot }
-        let size = size(of: currentPage)
+        let size = layout.pages.indices.contains(currentPage) ? layout.pages[currentPage].size : .zero
         return PageSpot(page: currentPage, point: CGPoint(x: size.width / 2, y: min(size.height / 2, 500)))
     }
 
@@ -88,7 +84,7 @@ extension DocumentModel {
 
     func addText(at spot: PageSpot? = nil) {
         let spot = spot ?? middleSpot
-        let width = min(PageItem.textWidth, size(of: spot.page).width - spot.point.x.clamped(to: 0...500))
+        let paper = layout.paper(of: spot.page), width = min(PageItem.textWidth, paper.maxX - spot.point.x.clamped(to: paper.minX...500))
         add(.text(TypedText(lines: [.init()])), size: CGSize(width: width, height: 50), at: spot, typing: true)
     }
 
@@ -126,7 +122,7 @@ extension DocumentModel {
         let factor = before.width > 0 ? item.rect.width / before.width : FormulaPage.onPaper
         new.content = .formula(tex: tex, file: file)
         new.rect.size = CGSize(width: picture.size.width * factor, height: picture.size.height * factor)
-        new.rect = PageItem.inside(new.rect, of: self.size(of: item.page))
+        new.rect = PageItem.inside(new.rect, of: layout.paper(of: item.page))
         change(new)
     }
 
@@ -142,16 +138,16 @@ extension DocumentModel {
     }
 
     func add(_ content: PageItem.Content, size: CGSize, at spot: PageSpot, colour: String? = nil, typing: Bool = false) {
-        let page = self.size(of: spot.page)
+        let page = layout.paper(of: spot.page)
         guard page != .zero else { return }
         var rect = PageItem.rect(for: size, around: spot.point, on: page)
         // Not exactly on top of the last one.
         let taken = Set(items(on: spot.page).map { Corner($0.rect.origin) })
-        while taken.contains(Corner(rect.origin)), rect.maxX + 24 < page.width, rect.maxY + 24 < page.height {
+        while taken.contains(Corner(rect.origin)), rect.maxX + 24 < page.maxX, rect.maxY + 24 < page.maxY {
             rect = rect.offsetBy(dx: 24, dy: 24)
         }
         // A map has room everywhere, and a new thing covers no box.
-        if let map { rect = Self.free(rect, among: Array(map.plan.rects.values) + items(on: spot.page).map(\.shownRect), on: page) }
+        if let map { rect = Self.free(rect, among: Array(map.plan.rects.values) + items(on: spot.page).map(\.shownRect), on: page.size) }
         let item = placed(PageItem(page: spot.page, rect: rect, content: content, colour: colour))
         // Empty words are nothing yet: they can be undone once they are typed.
         if typing {
@@ -213,7 +209,7 @@ extension DocumentModel {
     func duplicate(_ item: PageItem) {
         // The writing comes back once, not twice.
         let copy = PageItem(page: item.page, rect: item.rect, content: item.content, colour: item.colour)
-            .moved(by: CGSize(width: 24, height: 24), on: size(of: item.page))
+            .moved(by: CGSize(width: 24, height: 24), on: layout.paper(of: item.page))
         setItems(items(on: item.page) + [copy], on: key(of: item.page))
         chosenItem = copy.id
     }
@@ -258,15 +254,15 @@ extension DocumentModel {
     /// the handwriting, which is kept in the item.
     @discardableResult
     func turnIntoType(_ text: TypedText, strokes: [PKStroke], colour: WordTint, on page: Int, keeps: Bool, isChosen: Bool = true) throws -> UUID? {
-        let area = PKDrawing(strokes: strokes).bounds, size = size(of: page), padding = PageItem.padding
-        guard size != .zero, !strokes.isEmpty else { return nil }
+        let area = PKDrawing(strokes: strokes).bounds, paper = layout.paper(of: page), padding = PageItem.padding
+        guard paper != .zero, !strokes.isEmpty else { return nil }
         var origin = CGPoint(x: area.minX - padding, y: area.minY - padding)
-        let wanted = min(max(text.width, 40) + 2 * padding, size.width * 0.9)
+        let wanted = min(max(text.width, 40) + 2 * padding, paper.width * 0.9)
         if keeps {
             // Beside the writing if there is room, or else below it.
-            if area.maxX + 20 + wanted <= size.width { origin.x = area.maxX + 20 } else { origin.y = area.maxY + 8 }
+            if area.maxX + 20 + wanted <= paper.maxX { origin.x = area.maxX + 20 } else { origin.y = area.maxY + 8 }
         }
-        origin.x = max(min(origin.x, size.width - wanted), 0)
+        origin.x = max(min(origin.x, paper.maxX - wanted), paper.minX)
         var item = PageItem(
             page: page, rect: CGRect(origin: origin, size: CGSize(width: wanted, height: 50)), content: .text(text), colour: colour.rawValue
         )
@@ -295,11 +291,11 @@ extension DocumentModel {
     ///   - strokes: what is new, where it is on the page.
     func addToType(_ item: PageItem, _ text: TypedText, writing: [PKStroke], taking strokes: [PKStroke]) throws -> UUID? {
         guard let old = self.item(item.id), old.text == item.text else { return nil }
-        let size = size(of: old.page), key = key(of: old.page), ink = drawing(for: key), gone = Set(strokes.map(\.mark))
+        let paper = layout.paper(of: old.page), key = key(of: old.page), ink = drawing(for: key), gone = Set(strokes.map(\.mark))
         let file = try folder.addItemFile(PKDrawing(strokes: writing).dataRepresentation(), kind: "writing", type: "ink")
         var new = old
         new.text = text
-        new.rect.size.width = min(max(text.width, 40) + 2 * PageItem.padding, size.width * 0.9)
+        new.rect.size.width = min(max(text.width, 40) + 2 * PageItem.padding, paper.width * 0.9)
         new = placed(new)
         new.writing = PageItem.Writing(file: file, origin: new.rect.origin)
         set(PKDrawing(strokes: ink.strokes.filter { !gone.contains($0.mark) }), items: items(on: old.page).map { $0.id == new.id ? new : $0 }, on: key)
@@ -316,9 +312,9 @@ extension DocumentModel {
 
     /// Typed words that explain a piece. If the page ends there, it grows.
     func put(_ text: TypedText, below piece: Piece) {
-        let size = size(of: piece.page)
-        guard size != .zero, !text.isEmpty else { return }
-        let width = min(max(piece.rect.width, 420), size.width * 0.9), left = max(min(piece.rect.minX, size.width - width), 0)
+        let paper = layout.paper(of: piece.page)
+        guard paper != .zero, !text.isEmpty else { return }
+        let width = min(max(piece.rect.width, 420), paper.width * 0.9), left = max(min(piece.rect.minX, paper.maxX - width), paper.minX)
         let item = placed(PageItem(
             page: piece.page, rect: CGRect(x: left, y: piece.rect.maxY + 12, width: width, height: 50), content: .text(text),
             colour: WordTint.black.rawValue
@@ -355,14 +351,14 @@ extension DocumentModel {
     /// - Parameter old: around the writing before.
     func close(_ item: PageItem, with text: TypedText, writing strokes: [PKStroke], before old: CGRect) throws -> UUID? {
         guard self.item(item.id) == nil, !strokes.isEmpty else { return nil }
-        let size = size(of: item.page), key = key(of: item.page), area = PKDrawing(strokes: strokes).bounds, gone = Set(strokes.map(\.mark))
-        guard size != .zero else { return nil }
+        let paper = layout.paper(of: item.page), key = key(of: item.page), area = PKDrawing(strokes: strokes).bounds, gone = Set(strokes.map(\.mark))
+        guard paper != .zero else { return nil }
         let file = try folder.addItemFile(PKDrawing(strokes: strokes).dataRepresentation(), kind: "writing", type: "ink")
         var new = item
         new.text = text
-        new.rect.size.width = min(max(text.width, 40) + 2 * PageItem.padding, size.width * 0.9)
+        new.rect.size.width = min(max(text.width, 40) + 2 * PageItem.padding, paper.width * 0.9)
         new.rect.origin = CGPoint(
-            x: max(min(item.rect.minX + area.minX - old.minX, size.width - new.rect.width), 0), y: max(item.rect.minY + area.minY - old.minY, 0)
+            x: max(min(item.rect.minX + area.minX - old.minX, paper.maxX - new.rect.width), paper.minX), y: max(item.rect.minY + area.minY - old.minY, 0)
         )
         new = placed(new)
         new.writing = PageItem.Writing(file: file, origin: new.rect.origin)
@@ -405,7 +401,7 @@ extension DocumentModel {
     func show(_ source: PageItem.Source) {
         if let found = index.derivations.first(where: { $0.id == source.derivation }) { return open(found) }
         if let map, let box = source.box, map.map[box] != nil { return map.choose(box) }
-        let place = source.sheet.map { id in index.notebook?.pages.firstIndex { $0.id == id } } ?? source.page
+        let place = source.sheet.map(index.page) ?? source.page
         // A whole document has no place: a board or a map opens as it was left.
         show(page: min(place ?? source.page, max(pageCount - 1, 0)), rect: place == nil || source.rect.isEmpty ? nil : source.rect)
     }

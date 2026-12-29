@@ -58,11 +58,10 @@ extension DocumentModel {
     /// The same place, as it is on the disk now: beside a card a slide can get
     /// new writing, and this one would save over it.
     func reopened() throws -> DocumentModel? {
-        let pages = index.notebook?.pages ?? []
         let new = try openSource?(
             PageItem.Source(
                 subject: subject, file: file.id, name: file.name, page: currentPage,
-                sheet: pages.indices.contains(currentPage) ? pages[currentPage].id : nil, rect: .zero, document: nil
+                sheet: index.sheet(of: currentPage)?.id, rect: .zero, document: nil
             ),
             [], nil
         )

@@ -120,7 +120,7 @@ struct MapDerivationTests {
         map.change { $0.change(box.id) { $0.slide = PageItem.Source(subject: "Robots", file: "05.pdf", name: "05", page: 7, rect: .zero) } }
         let drawing = try #require(map.artist.boxes[box.id])
         let page = try #require(drawing.page)
-        #expect(drawing.look.numbers.page == 8)
+        #expect(drawing.look.numbers.page == "8")
         #expect(page.maxY < drawing.size.head)
         #expect(drawing.size.head > before.size.head)
     }
