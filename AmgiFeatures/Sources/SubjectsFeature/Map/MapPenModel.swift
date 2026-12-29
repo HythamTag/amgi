@@ -345,6 +345,14 @@ final class MapPenModel {
         guard let last = fresh.last else { return rest() }
         tapping?.cancel()
         seen = last.mark.time
+        if fresh.count == 1, isDot(last), let preview = model?.preview {
+            let place = CGPoint(x: last.rect.midX, y: last.rect.midY)
+            if preview.covers(place, on: 0) {
+                remove(last)
+                _ = preview.touch(at: place, on: 0)
+                return rest()
+            }
+        }
         if onTap != nil, fresh.count == 1, isDot(last) {
             // A finger that draws leaves a dot too, but its tap was heard.
             let isHeard = draws && Date.now.timeIntervalSince(left) < 0.7, isTap = isOnWritten(last) || (draws && isAlone(last, on: paper))
@@ -667,8 +675,10 @@ final class MapPenModel {
     private func rest() {
         guard types || !open.isEmpty || map?.isCrowded == true || !drawn.isEmpty else { return }
         pause?.cancel()
-        pause = Task { [weak self] in
-            guard let tools = self?.model?.tools, await tools.rests() else { return }
+        pause = Task(priority: .utility) { [weak self] in
+            guard let tools = self?.model?.tools, await tools.rests(share: WritingPreview.start) else { return }
+            await self?.lookAhead()
+            guard await tools.rests() else { return }
             self?.model?.questions.penRests()
             self?.turnAll(but: self?.active)
             guard self?.active != nil || self?.hasLoose == true || self?.open.isEmpty == false || self?.map?.isCrowded == true || self?.drawn.isEmpty == false
@@ -684,6 +694,68 @@ final class MapPenModel {
             self?.fit()
         }
     }
+
+    // MARK: The small preview
+
+    /// Writing that someone may want to look at before it is type.
+    private struct Look {
+        /// What is read.
+        var ink: [PKStroke]
+        /// What of it lies on the map.
+        var marks: Set<PKStroke.Mark>
+        var area: CGRect
+        /// On empty paper it can be a sketch.
+        var isLoose: Bool
+
+        init(ink: [PKStroke], on map: [PKStroke]? = nil, around place: CGRect? = nil, isLoose: Bool = false) {
+            self.ink = ink
+            self.isLoose = isLoose
+            let map = map ?? ink
+            marks = Set(map.map(\.mark))
+            area = map.reduce(place ?? .null) { $0.union($1.renderBounds) }
+        }
+    }
+
+    /// What someone wrote last, or changes right now.
+    private func newest(on map: MapModel) -> Look? {
+        let last = map.ink.filter { $0.ink.inkType != .marker }.max { $0.path.creationDate < $1.path.creationDate }.map(Mark.init)
+        let changed = open.map { (one: $0, ink: ink(of: $0, on: map)) }.filter { !$0.ink.isEmpty && Shape.all($0.ink) != $0.one.shapes }
+        if let own = changed.last(where: { one in one.ink.contains { Mark($0) == last } }) { return Look(ink: own.ink) }
+        if types, let active, let job = job(for: active, on: map) {
+            guard let behind = goesOn(job, in: active, on: map) else { return job.content.isEmpty ? nil : Look(ink: job.content) }
+            return LateInk.joined(behind.strokes, to: behind.old, shownIn: behind.place).map { Look(ink: $0, on: behind.strokes, around: behind.place) }
+        }
+        if let last, let loose = loose(on: map, Paper(map, adopted)).first(where: { $0.line == nil && $0.marks.contains(last) }) { return Look(ink: loose.strokes, isLoose: true) }
+        return changed.last.map { Look(ink: $0.ink) }
+    }
+
+    /// More of the formula at the end of a box, with the writing it was made
+    /// from.
+    private func goesOn(_ job: Job, in id: UUID, on map: MapModel) -> (part: MapPart, place: CGRect, strokes: [PKStroke], old: PKDrawing)? {
+        guard job.isBeside, let folder = model?.folder, let part = map.map[id]?.parts.last, case .formula = part.content, let old = part.ink(in: folder),
+              let place = map.artist.boxes[id]?.oneLiners.first(where: { $0.part.id == part.id })?.place else { return nil }
+        return (part, place.offsetBy(dx: job.corner.x, dy: job.corner.y), job.beside, old)
+    }
+
+    /// The pen rests for a moment. This iPad reads the writing now, and nobody
+    /// on the network is asked twice.
+    private func lookAhead() async {
+        guard let map, let model, model.preview.isOn, model.mode == .write, !map.isFixed else { return }
+        guard let look = newest(on: map) else { return model.preview.hide() }
+        isAwake = true
+        var reader = WritingReader()
+        reader.settings.place = .device
+        let found = await lines(in: look.ink, reader, isEnough: ReaderSettings.early < 1).lines
+        guard !Task.isCancelled else { return }
+        await show(found, look)
+    }
+
+    private func show(_ lines: [ReadLine], _ look: Look) async {
+        await model?.preview.show(lines, marks: look.marks, area: look.area, on: 0, with: pictures, isWriting: !look.isLoose)
+    }
+
+    /// Someone chose a sign in it.
+    func signChanged() { rest() }
 
     /// The pen is put away, so everything that waits is finished.
     func finish() {
@@ -892,6 +964,7 @@ final class MapPenModel {
         defer { reading.remove(id) }
         let folder = model.folder, reader = WritingReader(), isWord = KnownWords.check()
         let name = await Self.name(in: job.name, reader)
+        let changes = model.preview.changes, isNewest = !isAsked && active == id, isBehind = goesOn(job, in: id, on: map) != nil
         var longer = await longer(job.late, reader, isWord, folder)
         // More of a formula is read together with the old ink: alone, "+ 2" or
         // a bar says little.
@@ -905,7 +978,8 @@ final class MapPenModel {
             job.content.removeAll { gone.contains(Mark($0)) }
             job.isBeside = false
         }
-        let found = await Self.lines(in: job.content, reader)
+        let found = await self.lines(in: job.content, reader)
+        if isNewest, !isBehind, !job.content.isEmpty { await show(found.lines, Look(ink: job.content)) }
         var lines = WrittenText.lines(of: found.lines, room: job.room, isWord: isWord), made: [MapWritten] = [], hasBefore = false
         // It cannot be read yet. Below the formula it would be in the wrong
         // line, so it stays where it was written.
@@ -926,14 +1000,19 @@ final class MapPenModel {
             if line.isUnsure { made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? [] }
         }
         if hasBefore { made[0].hasBefore = true }
+        if isNewest { await model.preview.isSeen() }
         // Nothing on the map moves while someone writes on it.
         if isAsked { await penIsUp() } else { await model.tools.rests() }
         // Meanwhile someone can have written more, rubbed it out or closed it.
         guard let now = self.map, self.model != nil, now.plan.rects[id] != nil else { return }
         let used = job.name + job.content, late = longer.flatMap(\.strokes)
         guard Set(written(in: id, on: now, Paper(now, adopted)).map(Mark.init)) == job.all, now.map[id]?.title == job.title else { return rest() }
-        // "V(s) =" is not done. It waits until the pen goes elsewhere.
-        if !isAsked, active == id, found.lines.contains(where: \.isUnfinished) { return }
+        // Someone chose another sign, so that one goes into the box.
+        if model.preview.changes != changes { return await turn(id) }
+        // "V(s) =" is not done. It waits until the pen goes elsewhere, and so
+        // does a sign that nobody can read.
+        if !isAsked, active == id, found.lines.contains(where: \.isUnfinished) || model.preview.isAsking(about: Set(used.map(\.mark))) { return }
+        model.preview.hide(about: Set((used + late).map(\.mark)))
         // What could not be read would be the same the next time.
         turned.formUnion(job.late.flatMap(\.strokes).map(Mark.init))
         if let waits, let formula {
@@ -1005,7 +1084,7 @@ final class MapPenModel {
         let marks = place.marks
         await penIsUp()
         guard let model, isLoose(marks, at: line) else { return }
-        let found = await Self.lines(in: place.strokes, WritingReader()).lines
+        let found = await lines(in: place.strokes, WritingReader()).lines
         await model.tools.rests()
         guard let map, self.model != nil, isLoose(marks, at: line) else { return rest() }
         let read = found.compactMap { $0.isUnsure ? nil : $0.plain }.joined(separator: " ")
@@ -1028,14 +1107,21 @@ final class MapPenModel {
         // Someone wrote on. Then this comes again when the pen rests.
         guard let model, isStillThere() else { return }
         let folder = model.folder, reader = WritingReader(), isWord = KnownWords.check()
-        let found = await Self.lines(in: strokes, reader), lines = WrittenText.lines(of: found.lines, isWord: isWord)
+        let changes = model.preview.changes, own = Set(strokes.map(\.mark))
+        let found = await self.lines(in: strokes, reader), lines = WrittenText.lines(of: found.lines, isWord: isWord)
         var made: [MapWritten] = []
+        let isNewest = self.map.flatMap(newest)?.marks == own
+        if isNewest { await show(found.lines, Look(ink: strokes, isLoose: true)) }
         for line in lines {
             made.append(await MapWritten(line, strokes: line.lines.flatMap { found.strokes[$0] }, pictures: pictures, folder: folder))
             if line.isUnsure { made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? [] }
         }
+        if isNewest { await model.preview.isSeen() }
         await model.tools.rests()
         guard let map, self.model != nil, isStillThere() else { return rest() }
+        if model.preview.changes != changes { return await makeBox(of: strokes) }
+        if model.preview.isAsking(about: own) { return }
+        model.preview.hide(about: own)
         // "V(s) =" is not done, and a sketch never will be.
         guard MapWritten.isText(made), !found.lines.contains(where: \.isUnfinished) else {
             unread.insert(marks)
@@ -1278,13 +1364,20 @@ final class MapPenModel {
         let folder = model.folder, box = map.map[one.box]
         // Handwriting that someone wants to keep only has other lines now.
         let keeps = box?.writing(one.part) != nil && (!types || box?.keepsWriting == true)
+        let changes = model.preview.changes
         let found = keeps ? Found() : await understand(strokes, folder)
+        if !isEnd, !keeps {
+            await show(found.rows.flatMap(\.lines), Look(ink: strokes))
+            await model.preview.isSeen()
+        }
         await model.tools.rests()
         guard let now = self.map, self.model != nil, open.contains(where: { $0.part == one.part }) else { return }
         // Someone wrote on. Then this comes again when the pen rests.
         guard Shape.all(ink(of: one, on: now)) == shapes else { return rest() }
+        if model.preview.changes != changes { return await read(one, isEnd: isEnd) }
         // "V(s) =" is not done. It waits until the pen goes elsewhere.
-        if !isEnd, found.isUnfinished { return }
+        if !isEnd, found.isUnfinished || model.preview.isAsking(about: Set(strokes.map(\.mark))) { return }
+        model.preview.hide(about: Set(strokes.map(\.mark)))
         // The disk can be full, for example. The writing stays then.
         guard var parts = try? found.parts(as: one.part, in: folder) else { return }
         if parts.isEmpty {
@@ -1327,7 +1420,7 @@ final class MapPenModel {
     }
 
     private func understand(_ strokes: [PKStroke], _ folder: WritingFolder) async -> Found {
-        let reader = WritingReader(), read = await Self.lines(in: strokes, reader)
+        let reader = WritingReader(), read = await lines(in: strokes, reader)
         var found = Found()
         for line in WrittenText.lines(of: read.lines, isWord: KnownWords.check()) {
             var made = await MapWritten(line, strokes: line.lines.flatMap { read.strokes[$0] }, pictures: pictures, folder: folder)
@@ -1450,12 +1543,13 @@ final class MapPenModel {
         var found: [(part: MapPart, strokes: [PKStroke])] = []
         for one in late {
             guard let old = one.part.ink(in: folder), let ink = LateInk.joined(one.strokes, to: old, shownIn: one.place) else { continue }
-            let read: [ReadLine]
+            var read: [ReadLine]
             if case .formula = one.part.content {
                 read = [try? await reader.read(ReadLine(strokes: InkStroke.strokes(of: ink)), as: .formula)].compactMap(\.self)
             } else {
                 read = await reader.read(InkStroke.strokes(of: ink))
             }
+            if let fixes = model?.preview.fixes { read = fixes.applied(to: read) }
             let rows = WrittenText.lines(of: read, isWord: isWord)
             guard rows.count == 1, read.allSatisfy({ !$0.isUnsure && !$0.missesInk }) else { continue }
             let made = await MapWritten(rows[0], strokes: ink, pictures: pictures, folder: folder)
@@ -1516,11 +1610,15 @@ final class MapPenModel {
     }
 
     /// What was read, with the lines of the pen for each part of it.
-    private static func lines(in strokes: [PKStroke], _ reader: WritingReader) async -> (lines: [ReadLine], strokes: [[PKStroke]]) {
+    /// - Parameter isEnough: nobody else is asked later, so the same writing is
+    ///   not read twice.
+    private func lines(in strokes: [PKStroke], _ reader: WritingReader, isEnough: Bool = false) async -> (lines: [ReadLine], strokes: [[PKStroke]]) {
         guard !strokes.isEmpty else { return ([], []) }
         var origin: [InkStroke: Int] = [:]
         for (number, stroke) in strokes.enumerated() { for ink in InkStroke.strokes(of: stroke) { origin[ink] = number } }
-        let lines = await reader.read(InkStroke.strokes(of: strokes))
+        let read = await reader.read(InkStroke.strokes(of: strokes), known: model?.preview.known ?? [])
+        if isEnough { model?.preview.known = read }
+        let lines = model?.preview.fixes.applied(to: read) ?? read
         return (lines, lines.map { line in Set(line.strokes.compactMap { origin[$0] }).sorted().map { strokes[$0] } })
     }
 

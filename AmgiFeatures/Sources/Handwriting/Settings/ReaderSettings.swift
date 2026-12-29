@@ -78,6 +78,7 @@ package struct ReaderSettings: Equatable, Sendable {
         package static let learns = "handwriting.learns"
         package static let letters = "handwriting.letters"
         package static let wait = "handwriting.wait"
+        package static let preview = "handwriting.preview"
     }
 
     /// How long the pen rests before writing turns into type, in seconds.

@@ -41,8 +41,9 @@ package struct WritingReader: Sendable {
 
     /// The best that all readers find. A formula that nobody could read is
     /// empty.
-    package func read(_ strokes: [InkStroke]) async -> [ReadLine] {
-        var lines = await words(in: strokes)
+    /// - Parameter known: with the same ink these are not read again.
+    package func read(_ strokes: [InkStroke], known: [ReadLine] = []) async -> [ReadLine] {
+        var lines = await words(in: strokes).map { $0.known(from: known) }
         try? await readFormulas(in: lines) { lines = $0.lines }
         return lines
     }

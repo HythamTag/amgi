@@ -5,6 +5,12 @@
 
 import Foundation
 
+package extension [ReadSign] {
+    /// The same formula, and every sign can be found on the page as `s` with
+    /// its number.
+    var markedTeX: String { TypedLinesPage.marked(self) }
+}
+
 /// The web page that shows what was read: one block for each line. Every sign
 /// of a formula can be touched.
 enum TypedLinesPage {

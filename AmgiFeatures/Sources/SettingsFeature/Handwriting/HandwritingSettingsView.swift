@@ -26,6 +26,7 @@ struct HandwritingSettingsView: View {
     @Shared(.appStorage(ReaderSettings.Keys.marksUnsure)) private var marksUnsure = true
     @Shared(.appStorage(ReaderSettings.Keys.whileWriting)) private var whileWriting = false
     @Shared(.appStorage(ReaderSettings.Keys.letters)) private var letters = Letters.friendly
+    @AppStorage(ReaderSettings.Keys.preview) private var hasPreview = true
     @Shared(.appStorage(ReaderSettings.Keys.wait)) private var wait = ReaderSettings.standardWait
     @State private var ready: Set<ReaderSettings.Place> = []
     @State private var correctionCount = 0
@@ -181,6 +182,8 @@ struct HandwritingSettingsView: View {
         Section {
             Toggle(L("Turn into type while I write"), isOn: Binding($whileWriting))
                 .accessibilityIdentifier("handwriting.whileWriting")
+            Toggle(L("Show equations before they change"), isOn: $hasPreview)
+                .accessibilityIdentifier("handwriting.preview")
             Picker(L("When my pen rests for"), selection: Binding($wait)) {
                 ForEach(ReaderSettings.waits, id: \.self) { Text(L("\(Int($0)) seconds")).tag($0) }
             }
@@ -188,7 +191,7 @@ struct HandwritingSettingsView: View {
         } header: {
             Text("Turn Into Type", bundle: .module)
         } footer: {
-            Text(L("Nothing changes while you write: every new line starts the wait again. Writing that is not clear stays as it is. This also counts for maps, cards and questions."))
+            Text(L("Nothing changes while you write: every new line starts the wait again. Below an equation you see how it is read: tap a wrong sign to change it. Writing that is not clear stays as it is. This also counts for maps, cards and questions."))
         }
     }
 

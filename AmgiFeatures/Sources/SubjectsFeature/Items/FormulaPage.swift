@@ -7,6 +7,7 @@ import AmgiCardWeb
 import AppShared
 import CoreGraphics
 import Foundation
+import Handwriting
 import SwiftUI
 import WebKit
 
@@ -73,8 +74,8 @@ final class FormulaPage: NSObject, WKNavigationDelegate {
         </style>
         <script>
         window.MathJax = {
-            tex: { packages: { '[+]': ['mathtools'], '[-]': ['noerrors', 'noundefined', 'textmacros'] } },
-            loader: { load: ['[tex]/mathtools'], paths: { mathjax: 'amgi-asset://assets/mathjax/vendor' } },
+            tex: { packages: { '[+]': ['mathtools', 'html'], '[-]': ['noerrors', 'noundefined', 'textmacros'] } },
+            loader: { load: ['[tex]/mathtools', '[tex]/html'], paths: { mathjax: 'amgi-asset://assets/mathjax/vendor' } },
             startup: { typeset: false },
             options: { enableMenu: false }
         };
@@ -111,6 +112,17 @@ final class FormulaPage: NSObject, WKNavigationDelegate {
             mark.remove();
             const area = box.getBoundingClientRect();
             return { x: area.x + scrollX, y: area.y + scrollY, width: area.width, height: area.height, depth: Math.max(area.bottom - line, 0) };
+        }
+        // Where each sign of the formula lies in it: number, x, y, width, height.
+        function places() {
+            const box = document.getElementById('formula'), area = box.getBoundingClientRect(), all = [];
+            for (const node of box.querySelectorAll('[class]')) {
+                const sign = [...node.classList].find((name) => /^s[0-9]+$/.test(name));
+                if (!sign) continue;
+                const place = node.getBoundingClientRect();
+                all.push([Number(sign.slice(1)), place.x - area.x, place.y - area.y, place.width, place.height]);
+            }
+            return all;
         }
         </script>
         <script src="amgi-asset://assets/mathjax/vendor/tex-chtml-full.js"></script>
@@ -161,6 +173,30 @@ final class FormulaPage: NSObject, WKNavigationDelegate {
         }
         queue = Task { _ = await work.value }
         return await work.value
+    }
+
+    /// The same, with the place of every sign in it.
+    func picture(of signs: [ReadSign]) async -> (picture: FormulaPicture, places: [Int: CGRect])? {
+        let work = Task { [weak self, before = queue] () -> (picture: FormulaPicture, places: [Int: CGRect])? in
+            await before?.value
+            guard let self else { return nil }
+            if let picture = await draw(signs.markedTeX) { return (picture, await places()) }
+            // Some signs can't be marked. Then nobody can touch one.
+            return await draw(signs.tex).map { ($0, [:]) }
+        }
+        queue = Task { _ = await work.value }
+        return await work.value
+    }
+
+    private func places() async -> [Int: CGRect] {
+        guard let answer = try? await webView?.callAsyncJavaScript("return places()", arguments: [:], in: nil, contentWorld: .page) as? [[NSNumber]] else { return [:] }
+        var places: [Int: CGRect] = [:]
+        for one in answer where one.count == 5 {
+            let rect = CGRect(x: one[1].doubleValue, y: one[2].doubleValue, width: one[3].doubleValue, height: one[4].doubleValue)
+            // A sign can have several parts.
+            places[one[0].intValue] = places[one[0].intValue]?.union(rect) ?? rect
+        }
+        return places
     }
 
     private func draw(_ tex: String) async -> FormulaPicture? {

@@ -146,6 +146,15 @@ final class TypeMakerModel: Identifiable {
         self.touched = nil
     }
 
+    /// What someone chose in the small preview on the page.
+    func take(_ fixes: SignFixes) {
+        guard let read = reading?.lines, read.count == lines.count else { return }
+        for (number, line) in fixes.applied(to: read).enumerated() where line.signs != read[number].signs && line.signs != lines[number].signs {
+            lines[number].signs = line.signs
+            own.insert(number)
+        }
+    }
+
     func setWords(_ words: String) {
         guard let line = touched?.line, lines.indices.contains(line) else { return }
         own.insert(line)

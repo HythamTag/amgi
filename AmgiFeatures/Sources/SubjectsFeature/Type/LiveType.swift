@@ -29,6 +29,8 @@ final class LiveType {
         var open: UUID?
 
         var marks: Set<PKStroke.Mark> { Set(strokes.map(\.mark)) }
+        /// Someone looks at how it is read.
+        var isLooked: Bool { isNewest || open != nil }
     }
 
     /// Typed words with their own writing on the paper, to change it.
@@ -172,8 +174,46 @@ final class LiveType {
         work = Task { [weak self] in await self?.turn(newest: page) }
     }
 
+    /// Someone chose a sign in the small preview.
+    func signChanged(on page: Int) {
+        pages.insert(page)
+        work?.cancel()
+        work = Task { [weak self] in await self?.turn(newest: page) }
+    }
+
+    /// Somebody on the network is only asked when the pen has rested long
+    /// enough. Until then someone sees what this iPad reads.
+    private func lookAhead(on page: Int) async {
+        guard let model, let row = rows(on: page, isNewest: true).last(where: \.isLooked) else { return }
+        var reader = WritingReader()
+        reader.settings.place = .device
+        let (writing, item) = writing(of: row, in: model)
+        let maker = TypeMakerModel(strokes: writing, page: page, isDark: false, reader: reader)
+        await maker.read()
+        maker.take(model.preview.fixes)
+        guard !Task.isCancelled else { return }
+        await show(maker, row, item, on: page)
+    }
+
+    /// Beside a slide there are arrows and sketches too. Nobody wants to be
+    /// asked about them.
+    private func show(_ maker: TypeMakerModel, _ row: Row, _ item: PageItem?, on page: Int) async {
+        let signs = maker.lines.filter { $0.kind == .formula }.flatMap(\.signs).filter(\.isVisible)
+        let isWriting = row.open != nil || signs.count > 3 && signs.count(where: \.isUnsure) * 5 <= signs.count
+        await model?.preview.show(maker.lines, marks: row.marks, area: Self.area(of: row, item), on: page, with: pictures, isWriting: isWriting)
+    }
+
+    private static func area(of row: Row, _ item: PageItem?) -> CGRect {
+        row.strokes.reduce(item?.rect ?? .null) { $0.union($1.renderBounds) }
+    }
+
     private func turn(newest: Int?) async {
-        guard let tools = model?.tools, await tools.rests(share: ReaderSettings.early) else { return }
+        guard let tools = model?.tools else { return }
+        if let newest, model?.preview.isOn == true, ReaderSettings.early >= 1 {
+            guard await tools.rests(share: WritingPreview.start) else { return }
+            await lookAhead(on: newest)
+        }
+        guard await tools.rests(share: ReaderSettings.early) else { return }
         var ready: [Ready] = [], left: [Row] = [], waiting: Set<Int> = []
         for page in pages.sorted() {
             for row in rows(on: page, isNewest: page == newest) {
@@ -181,8 +221,14 @@ final class LiveType {
                 guard !Task.isCancelled, !tools.isWriting, let model else { return }
                 let (writing, item) = writing(of: row, in: model)
                 guard var maker = await read(writing, marks: row.marks, on: page) else { return }
-                // More of it comes, so it waits until then.
-                if row.isNewest, maker.lines.contains(where: \.isUnfinished) {
+                maker.take(model.preview.fixes)
+                if row.isLooked, page == newest {
+                    await show(maker, row, item, on: page)
+                    guard !Task.isCancelled else { return }
+                }
+                // More of it comes, or a sign is still to be chosen, so it
+                // waits until then.
+                if row.isNewest, maker.lines.contains(where: \.isUnfinished) || model.preview.isAsking(about: row.marks) {
                     waiting.insert(page)
                     continue
                 }
@@ -203,8 +249,10 @@ final class LiveType {
                 ready.append(Ready(row: row, page: page, maker: maker, text: text, writing: row.item == nil ? row.strokes : writing))
             }
         }
+        if !ready.isEmpty { await model?.preview.isSeen() }
         // Everything changes in one moment, and "Undo" takes back all of it.
         guard await tools.rests(), !Task.isCancelled, let model else { return }
+        if newest.map(waiting.contains) != true { model.preview.hide() }
         for row in left {
             if let place = open.firstIndex(where: { $0.item.id == row.open }) { open[place].tried = row.marks } else { seen.formUnion(row.strokes.map(Self.time)) }
         }

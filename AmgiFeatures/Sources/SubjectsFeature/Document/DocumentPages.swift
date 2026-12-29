@@ -24,6 +24,8 @@ struct DocumentPages: UIViewRepresentable {
         var target: PageTarget?
         /// What has a frame around it.
         var framed: DocumentModel.Spot?
+        /// Below an equation that is not type yet.
+        var preview: PreviewLook?
         /// Printed words, while their menu is open.
         var selected: Piece?
         var map: MapShown?
@@ -44,6 +46,11 @@ struct DocumentPages: UIViewRepresentable {
         }
 
         fileprivate var added: CGSize { index.notebook?.pages.first?.added ?? .zero }
+    }
+
+    struct PreviewLook: Equatable {
+        var shown: WritingPreview.Shown
+        var open: WritingPreview.Sign?
     }
 
     let model: DocumentModel
@@ -153,6 +160,13 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     func show(_ new: DocumentPages.Content) {
         let new = new.withoutPlace
         guard new != content else { return }
+        // The small preview comes and goes while someone writes, and moves
+        // nothing else.
+        content.preview = new.preview
+        guard new != content else {
+            for page in pages.values { page.show(preview: new.preview, accent: tintColor) }
+            return
+        }
         content = new
         apply(new)
     }
@@ -280,6 +294,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         page.show(picked: content.picked, accent: tintColor)
         page.show(lasso: content.hasLasso)
         page.canvas.isUserInteractionEnabled = content.mode == .write && !content.hasLasso
+        page.show(preview: content.preview, accent: tintColor)
         page.highlight(content.framed?.page == page.number ? content.framed?.rect : nil)
     }
 

@@ -80,6 +80,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
         var isFramed: Bool
     }
 
+    private var previewView: PreviewView?
+    private var previewArea = CGRect.zero
     private let outline = UIView()
     /// What the outline is around, in the coordinates of `PaperLayout`.
     private var framed: CGRect?
@@ -240,6 +242,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         mapView?.place(scale: scale)
         layoutMarks()
         layoutOutline()
+        if let previewView { previewView.place(below: onScreen(previewArea), in: room) }
         layoutCovers()
         layoutItems()
         layoutWords()
@@ -947,6 +950,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
         model.comesToFront()
+        if touchPreview(at: gesture.location(in: self)) { return }
         model.leaveAsked()
         if let mapView { return tapMap(mapView, at: gesture.location(in: self)) }
         guard model.mode == .write else {
@@ -1057,6 +1061,50 @@ final class PageView: UIView, PKCanvasViewDelegate {
         ).insetBy(dx: -5, dy: -5)
     }
 
+    // MARK: The small preview
+
+    func show(preview new: DocumentPages.PreviewLook?, accent: UIColor) {
+        guard let new, new.shown.page == number, scale > 0 else {
+            guard let old = previewView else { return }
+            previewView = nil
+            model.preview.hit = nil
+            UIView.animate(withDuration: 0.12) { old.alpha = 0 } completion: { _ in old.removeFromSuperview() }
+            return
+        }
+        let view = previewView ?? PreviewView(model.preview)
+        previewArea = new.shown.area
+        view.show(new.shown, area: onScreen(previewArea), in: room, accent: accent)
+        guard previewView == nil else { return }
+        previewView = view
+        addSubview(view)
+        model.preview.hit = { [weak self] in
+            guard let self, let previewView else { return nil }
+            return previewView.hit(CGPoint(x: $0.x * scale, y: $0.y * scale))
+        }
+        view.alpha = 0
+        UIView.animate(withDuration: 0.15) { view.alpha = 1 }
+    }
+
+    /// The small preview takes no touches, and nothing below it should.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let previewView, previewView.frame.contains(point), canvas.isUserInteractionEnabled else { return super.hitTest(point, with: event) }
+        return canvas.hitTest(convert(point, to: canvas), with: event) ?? super.hitTest(point, with: event)
+    }
+
+    /// What is seen of this page.
+    private var room: CGRect {
+        var above = superview
+        while let view = above, !(view is UIScrollView) { above = view.superview }
+        guard let scroll = above as? UIScrollView else { return bounds }
+        let seen = scroll.convert(scroll.bounds.inset(by: scroll.adjustedContentInset), to: self).intersection(bounds)
+        return seen.isNull ? bounds : seen
+    }
+
+    /// The pencil or a finger touched the small preview.
+    private func touchPreview(at place: CGPoint) -> Bool {
+        model.mode == .write && scale > 0 && model.preview.touch(at: onPaper(place), on: number)
+    }
+
     // MARK: PKCanvasViewDelegate
 
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
@@ -1065,6 +1113,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         model.stopChoosing()
         model.leaveAsked()
         model.tools.began(on: canvas)
+        model.preview.penCameDown()
         model.map?.pen.touched()
         lastPen = .now
         hands?.penCameDown()
@@ -1084,6 +1133,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     private func wrote() {
         model.tools.ended()
+        model.preview.penWentUp()
         model.map?.pen.touched()
         lastPen = .now
         if !model.hasWritten { model.hasWritten = true }
@@ -1131,6 +1181,11 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// - Returns: `false` for a dot that stays.
     private func touched(_ dot: PKStroke) -> Bool {
         let place = CGPoint(x: dot.renderBounds.midX, y: dot.renderBounds.midY)
+        if model.mode == .write, model.preview.covers(place, on: number) {
+            let mark = dot.mark, ink = model.drawing(for: key)
+            model.set(PKDrawing(strokes: ink.strokes.filter { $0.mark != mark }), items: model.items(on: number), on: key, isStep: false)
+            return model.preview.touch(at: place, on: number)
+        }
         guard model.mode == .write, let item = model.items(on: number).last(where: { $0.rect.contains(place) }) else { return false }
         let isFormula = if case .formula = item.content { true } else { false }
         guard item.writing != nil || isFormula else { return false }

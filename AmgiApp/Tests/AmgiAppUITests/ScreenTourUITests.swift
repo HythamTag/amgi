@@ -518,6 +518,49 @@ final class ScreenTourUITests: TourCase {
         shot("window-5-page", settle: 2)
     }
 
+    /// An equation on a page: how it is read comes below it, a sign is changed,
+    /// and only then it becomes type.
+    func testEquationPreview() {
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-handwriting.whileWriting", "<true/>", "-handwriting.wait", "5"])
+        open("Reinforcement Learning")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Notebook…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Preview\n")
+        let paper = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 15))
+        func line(_ from: (Double, Double), _ to: (Double, Double)) {
+            paper.coordinate(withNormalizedOffset: CGVector(dx: from.0, dy: from.1)).press(
+                forDuration: 0, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: to.0, dy: to.1)), withVelocity: .fast, thenHoldForDuration: 0
+            )
+        }
+        // "x + 1 = 7"
+        line((0.20, 0.25), (0.23, 0.31))
+        line((0.23, 0.25), (0.20, 0.31))
+        line((0.26, 0.28), (0.29, 0.28))
+        line((0.275, 0.26), (0.275, 0.30))
+        line((0.32, 0.25), (0.32, 0.31))
+        line((0.35, 0.27), (0.38, 0.27))
+        line((0.35, 0.29), (0.38, 0.29))
+        line((0.41, 0.25), (0.435, 0.25))
+        line((0.435, 0.25), (0.415, 0.31))
+        let formula = app.images["preview.formula"].firstMatch
+        XCTAssertTrue(formula.waitForExistence(timeout: 20), "What was read is below the writing")
+        shot("preview-1-read", settle: 0)
+        formula.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
+        let choices = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'preview.choice.'"))
+        XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 5), "A tap on a sign shows what else it could be")
+        shot("preview-2-choices", settle: 8)
+        XCTAssertTrue(formula.exists, "It waits for as long as someone chooses")
+        choices.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(choices.firstMatch.waitForNonExistence(timeout: 5))
+        shot("preview-3-chosen", settle: 0)
+        XCTAssertTrue(formula.waitForNonExistence(timeout: 20), "Then it becomes type")
+        shot("preview-4-type", settle: 2)
+    }
+
     func testBoard() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")

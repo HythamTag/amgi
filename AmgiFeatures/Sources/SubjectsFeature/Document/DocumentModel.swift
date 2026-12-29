@@ -150,6 +150,8 @@ final class DocumentModel: Identifiable {
     @ObservationIgnored var steps: ((InkKey) -> UndoManager?)?
     /// Writing that can be one of the formulas on the cards.
     @ObservationIgnored let questions = FormulaQuestions()
+    /// How the app reads an equation that is not type yet.
+    @ObservationIgnored let preview = WritingPreview()
     /// While lines turn into type by themselves, and while someone changes
     /// typed words in their own writing.
     var liveType: LiveType?
@@ -216,6 +218,11 @@ final class DocumentModel: Identifiable {
         if layout.pages.indices.contains(index.lastPage) {
             currentPage = index.lastPage
             target = PageTarget(id: 0, page: index.lastPage)
+        }
+        preview.tools = tools
+        preview.onChange = { [weak self] page in
+            guard let self else { return }
+            if let map { map.pen.signChanged() } else { liveType?.signChanged(on: page) }
         }
         guard index.map != nil, layout.isBoard else { return }
         map = MapModel(model: self)
@@ -349,6 +356,7 @@ final class DocumentModel: Identifiable {
     func record(_ drawing: PKDrawing, for key: InkKey) {
         ink[key] = drawing
         unsaved.insert(key)
+        if let page = preview.shown?.page, self.key(of: page) == key { preview.inkChanged(drawing, on: page) }
         noteWhetherWritten(key)
         checkPicked()
         saveSoon()
@@ -528,6 +536,7 @@ final class DocumentModel: Identifiable {
     /// The document is closed. Typed words that someone only looked at in their
     /// own writing are type again.
     func putAway() {
+        preview.hide()
         liveType?.leave(isClosing: true)
         map?.pen.putAway()
     }
@@ -535,6 +544,7 @@ final class DocumentModel: Identifiable {
     func setMode(_ new: DocumentMode) {
         guard new != mode else { return }
         LastSteps.note("mode \(new)")
+        preview.hide()
         if mode == .write {
             map?.pen.finish()
             liveType?.leave()

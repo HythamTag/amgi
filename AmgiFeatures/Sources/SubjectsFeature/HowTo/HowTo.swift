@@ -131,6 +131,7 @@ enum HowTo: String, CaseIterable, Identifiable, Hashable {
         case .type: [
             L("Write as you always do. A formula can stand in the middle of a sentence."),
             L("Hold it with a finger and choose Turn Into Type. On a map and on new cards it happens by itself."),
+            L("Below an equation you see how it is read. Right? Do nothing. A wrong sign? Tap it there, or scribble over it and write it again."),
             L("Something is wrong or missing? Tap it with the pencil. Your own writing comes back: change it, and it becomes type again."),
         ]
         case .times: [
