@@ -160,12 +160,8 @@ final class DocumentModel: Identifiable {
     var colour = SlideColour.shownNow
     /// Paper in front of the pages, to try something out.
     var draft: DraftPaper?
-    /// A piece of the page to write on in large.
-    var large: LargeWriting?
     /// How long someone works on it.
     var clock: ExamClock?
-    /// The panel for large writing shows the same ink as the page.
-    @ObservationIgnored var inkChanged: ((InkKey, PKDrawing) -> Void)?
     /// One more every time that everything was replaced on disk.
     private(set) var round = 0
 
@@ -224,7 +220,6 @@ final class DocumentModel: Identifiable {
         stopChoosing()
         typing = nil
         found = nil
-        large = nil
         var index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
         index.makeRoom(forPrinted: slides.count)
         self.index = index
@@ -339,7 +334,6 @@ final class DocumentModel: Identifiable {
         noteWhetherWritten(key)
         checkPicked()
         saveSoon()
-        if large != nil { inkChanged?(key, drawing) }
     }
 
     private func noteWhetherWritten(_ key: InkKey) {
@@ -427,7 +421,6 @@ final class DocumentModel: Identifiable {
         if item(chosenItem) == nil { chosenItem = nil }
         picked = nil
         if item(typing?.item) == nil { typing = nil }
-        if let spot = large?.spot, !layout.order.contains(spot.page) { large = nil }
         currentPage = shownPage(index.lastPage)
     }
 
@@ -491,8 +484,8 @@ final class DocumentModel: Identifiable {
 
     // MARK: Read, write, test
 
-    /// The bar for the boxes of a map is there instead of the pens. There is
-    /// never more than one of them.
+    /// The bar for a test or a question of a map is there instead of the pens.
+    /// There is never more than one of them.
     var hasMapBar: Bool { map.map { $0.hasBar && $0.naming == nil } == true && !isLooping && openDerivation == nil }
 
     var hasPens: Bool {
@@ -525,7 +518,6 @@ final class DocumentModel: Identifiable {
         }
         mode = new
         isLooping = false
-        large = nil
         endTyping()
         stopChoosing()
         // Every test starts with everything hidden.
@@ -769,7 +761,6 @@ final class DocumentModel: Identifiable {
 
     func open(_ derivation: Derivation) {
         isLooping = false
-        large = nil
         openDerivation = derivation
         updateTools()
         noteWhetherWritten(.derivation(derivation.id))

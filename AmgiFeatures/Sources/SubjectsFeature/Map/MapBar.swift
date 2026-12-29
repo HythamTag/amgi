@@ -8,19 +8,12 @@ import SwiftUI
 import Theme
 import UI
 
-/// What can be done with the boxes that someone chose, in the place of the
-/// pens. The first line of the pen brings the pens back.
+/// A question or a test, in the place of the pens. What can be done with a box
+/// is in the menu beside it.
 struct MapBar: View {
-    private enum Panel: Hashable { case colour, shape }
-
     let model: DocumentModel
-    @Bindable var map: MapModel
-    /// `nil` where a round of cards can't start.
-    let onStudy: ((Set<UUID>) -> Void)?
+    let map: MapModel
     let onTomorrow: (([Int64]) -> Void)?
-
-    @State private var panel: Panel?
-    @Environment(\.palette) private var palette
 
     var body: some View {
         Group {
@@ -28,160 +21,20 @@ struct MapBar: View {
                 MapTestBar(map: map, onDraw: drawFromMemory, onTomorrow: onTomorrow)
             } else if let question = map.question {
                 MapDropBar(map: map, question: question)
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    buttons
-                    ScrollView(.horizontal) { buttons }
-                        .scrollIndicators(.hidden)
-                        .clipShape(.capsule)
-                }
-                .amgiMaterial(.regular, in: .capsule)
             }
         }
         .padding(.horizontal, AmgiSpacing.md)
         .padding(.bottom, AmgiSpacing.md)
-        .closesPanel(panel != nil) { panel = nil }
-        .animation(AmgiMotion.quick, value: map.chosen.count)
-    }
-
-    private var buttons: some View {
-        HStack(spacing: 0) {
-            if map.chosen.count > 1 || map.isChoosing { several } else if let box = map.one { single(box) }
-        }
-        .padding(.horizontal, AmgiSpacing.md)
     }
 
     private func drawFromMemory() {
         do { map.memory = try MemoryMap(of: model) } catch { model.saveError = error.localizedDescription }
     }
-
-    // MARK: One box
-
-    @ViewBuilder
-    private func single(_ box: MapBox) -> some View {
-        let isMiddle = box.id == map.map.middle.id
-        MapBarButton(title: L("Open"), symbol: "arrow.up.left.and.arrow.down.right") { map.open(box.id) }
-            .accessibilityIdentifier("map.open")
-        if box.inside != nil {
-            MapBarButton(title: L("Go In"), symbol: NotebookKind.map.symbol) { map.enter(box.id) }
-                .accessibilityIdentifier("map.enter")
-        }
-        MapBarButton(title: L("New Box"), symbol: "plus") { map.addChild(of: box.id) }
-        MapBarButton(title: L("Connect"), symbol: "point.topleft.down.to.point.bottomright.curvepath") { map.connecting = box.id }
-            .accessibilityIdentifier("map.connect")
-        colourButton
-        shapeButton
-        Menu {
-            Button(box.title.isEmpty ? L("Give It a Name") : L("Rename"), systemImage: "pencil") { map.rename(box.id) }
-            if box.title.isEmpty, map.map.firstLine(of: box.id) != nil {
-                Button(L("First Line Is Its Name"), systemImage: "arrow.up.to.line") { map.change { $0.nameByFirstLine(box.id) } }
-                    .accessibilityIdentifier("map.name.first")
-            } else if !box.title.isEmpty, !isMiddle {
-                Button(L("Its Name Is Only Text"), systemImage: "arrow.down.to.line") { map.change { $0.putNameIntoText(box.id) } }
-                    .accessibilityIdentifier("map.name.none")
-            }
-            if !isMiddle {
-                Button(L("Choose More Boxes"), systemImage: "checkmark.circle") { map.isChoosing = true }
-                    .accessibilityIdentifier("map.choose.more")
-            }
-            if map.pen.hasWriting(in: box.id) {
-                Button(L("Turn the Writing in It Into Type"), systemImage: "textformat") { map.pen.turnIntoType(box.id) }
-                    .accessibilityIdentifier("map.type")
-            }
-            if !map.map.children(of: box.id).isEmpty, !isMiddle {
-                Button(box.isFolded ? L("Unfold") : L("Fold"), systemImage: box.isFolded ? "chevron.down" : "chevron.up") { map.toggleFold(box.id) }
-                Button(L("Show Only This Branch"), systemImage: "scope") { map.setFocus(box.id) }
-            }
-            if !isMiddle, !box.parts.isEmpty || map.map.holdsMap(box) {
-                Button(
-                    map.map.isClosed(box) ? L("Show Its Content") : L("Show Only Its Name"),
-                    systemImage: map.map.isClosed(box) ? "rectangle.expand.vertical" : "rectangle.compress.vertical"
-                ) { map.toggleContent(box.id) }
-            }
-            Button(box.isFramed ? L("No Frame") : L("Frame Around It"), systemImage: "rectangle.dashed") { map.toggleFrame([box.id]) }
-            if box.isSized == true {
-                Button(L("As Large as Its Content"), systemImage: "arrow.down.right.and.arrow.up.left") { map.fitSize([box.id]) }
-                    .accessibilityIdentifier("map.fit")
-            }
-            if let onStudy, !map.cards(below: [box.id]).isEmpty {
-                Button(L("Study Its Cards"), systemImage: "play") { onStudy([box.id]) }
-            }
-            if !isMiddle, model.cards != nil, !map.map.children(of: box.id).isEmpty {
-                Button(L("New Cards From This Branch…"), systemImage: "rectangle.stack.badge.plus") {
-                    map.cardsWish = .init(boxes: Set(map.map.branch(of: box.id).map(\.id)))
-                }
-            }
-            if let derivation = box.parts.lazy.compactMap(\.derivation).first {
-                Button(L("Open the Derivation"), systemImage: "scroll") { map.openDerivation(derivation.id, on: model) }
-            } else {
-                Button(L("Add a Derivation"), systemImage: "scroll") { map.addDerivation(to: box.id, on: model) }
-            }
-            if !isMiddle, box.inside == nil, model.maps != nil {
-                Button(L("Put a Map Inside…"), systemImage: NotebookKind.map.symbol) { map.fills = box.id }
-            }
-            if !isMiddle {
-                Section {
-                    Button(L("Take Off the Map"), systemImage: "trash", role: .destructive) { map.takeOff([box.id]) }
-                }
-            }
-        } label: {
-            MapBarLabel(title: L("More"), symbol: "ellipsis")
-        }
-        .accessibilityIdentifier("map.more")
-    }
-
-    // MARK: Several boxes
-
-    @ViewBuilder
-    private var several: some View {
-        Text("\(map.chosen.count) boxes", bundle: .module)
-            .amgiFont(.bodyEmphasis)
-            .foregroundStyle(palette.textPrimary)
-            .padding(.horizontal, AmgiSpacing.md)
-            .fixedSize()
-        Group {
-            if let onStudy, !map.cards(below: map.chosen).isEmpty {
-                MapBarButton(title: L("Study"), symbol: "play") { onStudy(map.chosen) }
-            }
-            if model.cards != nil {
-                MapBarButton(title: L("New Cards"), symbol: "rectangle.stack.badge.plus") { map.cardsWish = .init(boxes: map.chosen) }
-                    .accessibilityIdentifier("map.cards.chosen")
-            }
-            if map.chosen.count > 1 {
-                MapBarButton(title: L("Join"), symbol: "square.on.square") { map.joinChosen() }
-            }
-            colourButton
-            MapBarButton(title: L("Frame"), symbol: "rectangle.dashed") { map.toggleFrame(map.chosen) }
-            MapBarButton(title: L("Take Off"), symbol: "trash", isDestructive: true) { map.takeOff(map.chosen) }
-        }
-        .disabled(map.chosen.isEmpty)
-        MapBarButton(title: L("Done"), symbol: "checkmark") { map.stopChoosing() }
-            .accessibilityIdentifier("map.done")
-    }
-
-    // MARK: Panels
-
-    private func shows(_ wanted: Panel) -> Binding<Bool> {
-        Binding(get: { panel == wanted }, set: { if !$0, panel == wanted { panel = nil } })
-    }
-
-    private var colourButton: some View {
-        MapBarButton(title: L("Colour"), symbol: "paintpalette") { panel = .colour }
-            .popover(isPresented: shows(.colour)) { MapColourPanel(map: map) }
-            .accessibilityIdentifier("map.colour")
-    }
-
-    private var shapeButton: some View {
-        MapBarButton(title: L("Shape"), symbol: "list.bullet.indent") { panel = .shape }
-            .popover(isPresented: shows(.shape)) { MapShapePanel(map: map) }
-            .accessibilityIdentifier("map.shape")
-    }
 }
 
-struct MapBarLabel: View {
+private struct MapBarLabel: View {
     let title: String
     let symbol: String
-    var isDestructive = false
 
     @Environment(\.palette) private var palette
     @Environment(\.isEnabled) private var isEnabled
@@ -195,7 +48,7 @@ struct MapBarLabel: View {
                 .amgiFont(.micro)
                 .fixedSize()
         }
-        .foregroundStyle(isDestructive ? palette.danger : palette.textPrimary)
+        .foregroundStyle(palette.textPrimary)
         .opacity(isEnabled ? 1 : 0.4)
         .padding(.horizontal, AmgiSpacing.sm)
         .frame(minWidth: 58, minHeight: 56)
@@ -206,13 +59,10 @@ struct MapBarLabel: View {
 struct MapBarButton: View {
     let title: String
     let symbol: String
-    var isDestructive = false
     let action: () -> Void
 
     var body: some View {
-        Button(role: isDestructive ? .destructive : nil, action: action) {
-            MapBarLabel(title: title, symbol: symbol, isDestructive: isDestructive)
-        }
+        Button(action: action) { MapBarLabel(title: title, symbol: symbol) }
         .buttonStyle(.plain)
         .hoverEffect()
         .accessibilityLabel(title)

@@ -71,14 +71,13 @@ extension WritingFolder {
 
 extension DocumentModel {
     /// Another sheet of paper is in front of the pages.
-    var paperIsOnTop: Bool { draft != nil || large != nil || asked != nil }
+    var paperIsOnTop: Bool { draft != nil || asked != nil }
 
     func toggleDraft() {
         if let open = draft {
             open.save()
             draft = nil
         } else {
-            large = nil
             draft = DraftPaper(folder: folder)
         }
         pauseTools(false)

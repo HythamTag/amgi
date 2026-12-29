@@ -672,10 +672,6 @@ struct DocumentView: View {
                 Toggle(isOn: $turnsBoxesIntoType) { Label(L("Turn Into Type While I Write"), systemImage: "textformat") }
                     .accessibilityIdentifier("map.pen.types")
             }
-            Toggle(isOn: Binding(get: { model.large != nil }, set: { _ in model.toggleLarge() })) {
-                Label(L("Write in Large"), systemImage: "plus.magnifyingglass")
-            }
-            .accessibilityIdentifier("subjects.large")
         }
     }
 

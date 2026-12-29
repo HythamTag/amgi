@@ -41,7 +41,7 @@ extension MapModel {
 
 /// The boxes and lines of a map on a page, below the ink. The pencil draws and
 /// writes over them. A finger taps and moves them, without any mode for it.
-final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
+final class MapView: UIView, UITextFieldDelegate, UIEditMenuInteractionDelegate, TakesNoLetters {
     private let model: DocumentModel
     private let map: MapModel
     private var shown: MapShown?
@@ -69,6 +69,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     private var sizing: Sizing?
     /// At the corner of the only chosen box: it changes its size.
     private let corner = UIView()
+    private lazy var menu = UIEditMenuInteraction(delegate: self)
 
     private struct Drag {
         var ids: Set<UUID>
@@ -130,6 +131,8 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         controls.addSubview(corner)
         map.pen.onTap = { [weak self] in self?.tapped(on: $0, isPen: true) }
         map.pen.onHint = { [weak self] in self?.show(hint: $0) }
+        addInteraction(menu)
+        map.onMenu = { [weak self] in self?.showMenu() }
     }
 
     /// The side of a hand is larger than a finger.
@@ -151,6 +154,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         let old = shown
         shown = new
         controls.isUserInteractionEnabled = !new.isFixed
+        if old?.chosen.isEmpty == false, new.chosen.isEmpty || new.naming != nil || new.connecting != nil { menu.dismissMenu() }
         guard scale > 0 else { return }
         // A box that someone just changed is there at once. A whole map, or a
         // new size of all boxes, would keep the fingers waiting.
@@ -478,6 +482,31 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         if isMiddle { addNeighbour.isHidden = true }
     }
 
+    // MARK: Menu
+
+    /// The chosen boxes, as far as they are in sight. The "+" below one of them
+    /// stays free.
+    private var menuArea: CGRect? {
+        guard scale > 0, let area = map.chosenArea.map(onScreen) else { return nil }
+        let seen = visible.map(area.intersection) ?? area
+        return seen.isNull ? nil : CGRect(x: seen.minX, y: seen.minY, width: seen.width, height: seen.height + 44)
+    }
+
+    private func showMenu() {
+        guard window != nil, let area = menuArea else { return }
+        menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: area.midX, y: area.minY)))
+    }
+
+    func editMenuInteraction(
+        _ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+        map.chosen.isEmpty ? nil : UIMenu(children: MapMenu(map: map, model: model).elements)
+    }
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect {
+        menuArea ?? CGRect(origin: configuration.sourcePoint, size: .zero)
+    }
+
     // MARK: Names
 
     private func showField(_ new: MapShown) {
@@ -658,6 +687,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         if !map.chosen.contains(id) { map.chosen = map.isChoosing ? map.chosen.union([id]) : [id] }
         let ids = Set(tree.tops(of: map.chosen).map(\.id)).subtracting(tree.isTidy ? [tree.middle.id] : [])
         drag = Drag(ids: ids, all: Set(ids.flatMap { tree.branch(of: $0).map(\.id) }), start: start, now: now)
+        menu.dismissMenu()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         for id in drag?.all ?? [] { if let view = boxes[id] { bringSubviewToFront(view) } }
         bringSubviewToFront(mark)
@@ -716,8 +746,9 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         let move = CGSize(width: (drag.now.x - drag.start.x) / scale, height: (drag.now.y - drag.start.y) / scale)
         for id in drag.all { boxes[id]?.transform = .identity }
         if let shown { show(shown) }
-        // A press without a move only chooses the box.
-        guard isDropped, hypot(move.width, move.height) * scale > 8 else { return }
+        guard isDropped else { return }
+        // Held without a move: someone wants to do something with it.
+        guard hypot(move.width, move.height) * scale > 8 else { return map.offer() }
         map.drop(drag.ids, drag.drop, by: move)
     }
 
@@ -727,6 +758,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     func beginSizing(_ id: UUID, isPinch: Bool) {
         guard let shown, let rect = shown.plan.rects[id], let drawing = shown.boxes[id] else { return }
         if !map.chosen.contains(id) { map.chosen = [id] }
+        menu.dismissMenu()
         let isMiddle = drawing.look.isMiddle, isTidy = map.map.isTidy
         // The middle grows to all sides. On a tidy map the branch holds the
         // others, and by hand they follow the fingers.
@@ -780,8 +812,8 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         guard canBecomeFirstResponder, shown?.naming == nil else { return nil }
         let keys: [(String, Selector, String)] = [
             ("\t", #selector(keyChild), L("New Box Below")), ("\r", #selector(keyNeighbour), L("New Box Beside")),
-            (" ", #selector(keyRename), L("Rename")), (UIKeyCommand.inputDelete, #selector(keyRemove), L("Take Off")),
-            ("\u{8}", #selector(keyRemove), L("Take Off")),
+            (" ", #selector(keyRename), L("Rename")), (UIKeyCommand.inputDelete, #selector(keyRemove), L("Delete")),
+            ("\u{8}", #selector(keyRemove), L("Delete")),
             (UIKeyCommand.inputUpArrow, #selector(keyUp), ""), (UIKeyCommand.inputDownArrow, #selector(keyDown), ""),
             (UIKeyCommand.inputLeftArrow, #selector(keyLeft), ""), (UIKeyCommand.inputRightArrow, #selector(keyRight), ""),
             (UIKeyCommand.inputEscape, #selector(keyEscape), ""),

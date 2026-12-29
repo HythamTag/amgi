@@ -38,15 +38,26 @@ final class MapModel {
     }
 
     private(set) var artist: MapArtist
-    var chosen: Set<UUID> = []
+    var chosen: Set<UUID> = [] {
+        didSet { if chosen != oldValue { withdrawOffer() } }
+    }
+    /// The menu was beside these boxes, so another tap means the name.
+    @ObservationIgnored private(set) var isOffered = false
+    /// Shows the menu beside the chosen boxes.
+    @ObservationIgnored var onMenu: (() -> Void)?
+    @ObservationIgnored private var offering: Task<Void, Never>?
+    /// Whether a round of cards can start from here.
+    @ObservationIgnored var canStudy = false
+    /// What a box asks for outside of the map.
+    var wish: MapBoxWish?
     /// Only to look at, such as beside a card.
     var isFixed = false
     private(set) var style = MapStyle.map
     /// The next loop chooses boxes, and asks nothing about what is in it.
     var picksBoxes = false
-    /// Something is chosen, asked or tested. Then the bar for it takes the
-    /// place of the pens: there is never more than one.
-    var hasBar: Bool { test != nil || question != nil || isChoosing || !chosen.isEmpty }
+    /// Something is asked or tested. Then the bar for it takes the place of the
+    /// pens: there is never more than one.
+    var hasBar: Bool { test != nil || question != nil }
     /// Every tap adds a box to the chosen ones, or takes it away.
     var isChoosing = false
     /// The next tap on a box draws a line to it from here.
@@ -103,6 +114,15 @@ final class MapModel {
 
     /// The only chosen one.
     var one: MapBox? { chosen.count == 1 ? map[chosen.first] : nil }
+
+    /// Around everything that is chosen.
+    var chosenArea: CGRect? {
+        let rects = chosen.compactMap { plan.rects[$0] }
+        return rects.first.map { rects.dropFirst().reduce($0) { $0.union($1) } }
+    }
+
+    /// Whether one of them has a colour of its own.
+    var canFollow: Bool { chosen.contains { map[$0]?.colourName != nil && map[$0]?.parent != map.middle.id } }
 
     /// What is not pale, or `nil` when nothing is.
     var bright: Set<UUID>? { found ?? focus.map { Set(map.branch(of: $0).map(\.id)) } }
@@ -311,30 +331,48 @@ final class MapModel {
 
     // MARK: Choosing
 
+    /// The menu comes beside the chosen boxes.
+    /// - Parameter seconds: time to choose another one before it comes.
+    func offer(after seconds: Double = 0) {
+        // Whoever wants more than one is not done yet.
+        guard !chosen.isEmpty, !isChoosing || chosen.count > 1, test == nil, !isFixed else { return }
+        isOffered = true
+        offering?.cancel()
+        offering = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self, naming == nil, connecting == nil, question == nil else { return }
+            onMenu?()
+        }
+    }
+
+    func withdrawOffer() {
+        isOffered = false
+        offering?.cancel()
+    }
+
+    /// The first tap on a box chooses it and brings its menu, the second one is
+    /// for its name.
     /// - Parameter isPen: whoever holds the pencil wants no keyboard, so the
     ///   second tap lets go of the box.
     func tapped(_ id: UUID?, isPen: Bool = false) {
         let wasNaming = naming != nil
         endNaming()
-        guard let id, map[id] != nil else {
-            connecting = nil
-            question = nil
-            if !isChoosing { chosen = [] }
-            return
-        }
+        guard let id, map[id] != nil else { return stopChoosing() }
         if let from = connecting {
             connecting = nil
             guard from != id else { return }
             connect(from, id)
         } else if isChoosing {
-            if chosen.remove(id) == nil { chosen.insert(id) }
+            chosen.formSymmetricDifference([id])
+            offer(after: 0.7)
         } else if isPen, chosen == [id] {
             chosen = []
-        } else if chosen == [id], !wasNaming {
+        } else if chosen == [id], isOffered, !wasNaming {
             // Without a name there is none to change, so all of it opens.
             if let box = map[id], box.title.isEmpty, !box.parts.isEmpty { open(id) } else { rename(id) }
         } else {
             chosen = [id]
+            offer()
         }
     }
 
@@ -345,7 +383,8 @@ final class MapModel {
         // Those that are inside, or else the ones it touches.
         let inside = found.filter { rect.contains(CGPoint(x: $0.value.midX, y: $0.value.midY)) }
         chosen.formUnion((inside.isEmpty ? found : inside).keys)
-        isChoosing = !chosen.isEmpty
+        isChoosing = chosen.count > 1
+        offer()
     }
 
     /// Goes to a box from a list.
@@ -361,6 +400,7 @@ final class MapModel {
         connecting = nil
         chosen = ids.filter { plan.rects[$0] != nil }
         isChoosing = chosen.count > 1
+        offer()
     }
 
     func stopChoosing() {
@@ -562,7 +602,7 @@ final class MapModel {
     }
 
     /// With everything below them. What is written beside them stays on the
-    /// paper.
+    /// paper, and their cards stay in the deck.
     /// - Parameter ink: what is left of the writing, when some of it goes too.
     func takeOff(_ ids: Set<UUID>, ink: (([PKStroke]) -> [PKStroke])? = nil) {
         endNaming()
@@ -576,9 +616,10 @@ final class MapModel {
                 map.setFolded(false, Set(gone.map(\.id)))
             }
         }
+        let hasCards = gone.contains { !$0.cards.isEmpty }
         apply(ink: ink) { $0.remove(ids) }
         allowUndo(to: before)
-        note = L("\(gone.count) boxes taken off the map")
+        note = hasCards ? L("\(gone.count) boxes deleted. The cards stay in the deck.") : L("\(gone.count) boxes deleted")
     }
 
     /// Also the way back from the note at the lower edge.

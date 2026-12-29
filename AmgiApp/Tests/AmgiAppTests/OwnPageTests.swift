@@ -95,6 +95,7 @@ struct OwnPageTests {
         model.addPage(after: 1)
         #expect(model.layout.order == [0, 1, 5, 3, 4, 2])
         #expect(names(model) == ["1", "2", "2a", "2b", "2c", "3"])
+        model.save()
         #expect(try Data(contentsOf: model.file.url) == before)
         #expect(try open(model.file).layout == model.layout)
     }
@@ -194,7 +195,7 @@ struct OwnPageTests {
     // MARK: Older and newer files
 
     @Test func writingFromBeforeHasNoOwnPages() throws {
-        let old = Data(#"{"derivations":[],"space":[],"lastPage":1,"bookmarks":[1]}"#.utf8)
+        let old = Data(#"{"derivations":[],"space":{},"lastPage":1,"bookmarks":[1]}"#.utf8)
         let index = try JSONDecoder().decode(WritingIndex.self, from: old)
         #expect(index.own == nil && index.bookmarks == [1])
         #expect(index.name(of: 1) == "2" && index.sheet(of: 1) == nil)

@@ -467,11 +467,22 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         for word in ["REINFORCE", "Baseline", "Actor-Critic"] {
             newBox(word)
-            // Back to the pens: a tap on the empty paper.
+            // A tap on the empty paper lets go of it.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
         }
-        XCTAssertFalse(app.buttons["map.open"].firstMatch.exists)
         shot("map-2-boxes", settle: 2)
+        touch(box: "Baseline")
+        XCTAssertTrue(menuItem("Connect").exists)
+        shot("map-2-menu", settle: 1)
+        tap(menuItem("Colour"))
+        shot("map-2-colours", settle: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
+        touch(box: "Policy Gradient")
+        tap(menuItem("Shape"))
+        shot("map-2-shapes", settle: 1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
         tap(app.buttons["pens.more"].firstMatch)
         shot("map-2-pens-menu", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
@@ -546,6 +557,29 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "No keyboard for \(name)")
         app.typeText(name + "\n")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10), "The keyboard stays after \(name)")
+    }
+
+    private func box(_ name: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "map.box").matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+    }
+
+    /// Its upper edge: what is in it can have a use of its own.
+    private func touch(box name: String) {
+        XCTAssertTrue(box(name).waitForExistence(timeout: 10), "No box \(name)")
+        box(name).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0)).withOffset(CGVector(dx: 0, dy: 12)).tap()
+    }
+
+    /// Something of the menu beside a thing on the paper.
+    private func menuItem(_ label: String) -> XCUIElement {
+        let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label))
+        let end = Date(timeIntervalSinceNow: 8)
+        repeat {
+            for one in [app.menuItems[label].firstMatch, all.allElementsBoundByIndex.last(where: \.isHittable)].compactMap(\.self) where one.exists && one.isHittable {
+                return one
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+        } while Date.now < end
+        return app.menuItems[label].firstMatch
     }
 
     /// Plans a lecture over several days, does the first part, and makes a day
@@ -1271,7 +1305,8 @@ final class ScreenTourUITests: TourCase {
         name.typeText("Monte Carlo\n")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         newBox("Incremental Sample Mean")
-        tap(app.buttons["map.open"].firstMatch)
+        touch(box: "Incremental")
+        tap(menuItem("Open"))
         tap(app.buttons["map.box.text"].firstMatch)
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
         app.typeText("Update the previous mean without storing all past returns.")
@@ -1292,9 +1327,10 @@ final class ScreenTourUITests: TourCase {
         shot("box-4-derivation", settle: 2)
         tap(app.buttons["subjects.derivation.close"].firstMatch)
         shot("box-5-map", settle: 2)
-        tap(app.buttons["map.more"].firstMatch)
+        touch(box: "Incremental")
+        tap(menuItem("More"))
         shot("box-6-more", settle: 1)
-        tap(app.buttons["Show Only Its Name"].firstMatch)
+        tap(menuItem("Show Only Its Name"))
         shot("box-7-name", settle: 2)
         tap(app.buttons["subjects.document.menu"].firstMatch)
         tap(app.buttons["map.cards"].firstMatch)
@@ -1346,12 +1382,12 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["pens.more"].firstMatch)
         shot("pen-6-menu", settle: 1)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap()
-        // A finger on a box chooses it, and its bar takes the place of the pens.
+        // A finger on a box chooses it, and brings its menu. The pens stay.
         paper.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.44)).tap()
-        XCTAssertTrue(app.buttons["map.open"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["pens.more"].firstMatch.exists)
+        XCTAssertTrue(menuItem("Open").exists)
+        XCTAssertTrue(app.buttons["pens.more"].firstMatch.exists)
         shot("pen-7-chosen", settle: 2)
-        // The next line of the pen brings the pens back.
+        // The next line of the pen lets go of the box.
         line((0.1, 0.7), (0.2, 0.72))
         XCTAssertTrue(app.buttons["pens.more"].firstMatch.waitForExistence(timeout: 5))
         shot("pen-8-pens", settle: 1)
@@ -1396,7 +1432,7 @@ final class ScreenTourUITests: TourCase {
         shot("wish-2-its-box", settle: 1)
         draw([(0.6, 0.1), (0.95, 0.1), (0.95, 0.75), (0.6, 0.75), (0.6, 0.1)], on: paper, seconds: 1.5)
         shot("wish-3-chosen", settle: 1)
-        XCTAssertTrue(app.buttons["map.cards.chosen"].firstMatch.exists || app.buttons["map.done"].firstMatch.exists, "A loop chooses")
+        XCTAssertTrue(app.buttons["map.done"].firstMatch.exists, "A loop chooses")
         XCTAssertEqual(boxes.count, before + 2)
         draw(zigzag(from: 0.63, to: 0.93, top: 0.12, bottom: 0.36), on: paper, seconds: 1.5)
         wait(for: before + 1, "A scribble deletes a box")
@@ -1537,7 +1573,8 @@ final class ScreenTourUITests: TourCase {
         // With a pencil a new box is empty paper. Its name can be typed too.
         tap(app.buttons["notebook.add"].firstMatch)
         tap(app.buttons["map.new"].firstMatch)
-        tap(app.buttons["map.open"].firstMatch)
+        app.descendants(matching: .any).matching(identifier: "map.box").matching(NSPredicate(format: "NOT label CONTAINS 'Ideas'")).firstMatch.tap()
+        tap(menuItem("Open"))
         let title = app.textFields["map.box.name"].firstMatch
         tap(title)
         title.typeText("Critic")
@@ -1878,7 +1915,7 @@ final class ScreenTourUITests: TourCase {
         shot("pens-18-put-away", settle: 1)
     }
 
-    /// Draft paper, the clock, and a piece of the page in large.
+    /// Draft paper and the clock.
     func testWhileIWrite() {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
@@ -1898,19 +1935,6 @@ final class ScreenTourUITests: TourCase {
         shot("while-3-kept", settle: 1)
         tap(app.buttons["pens.more"].firstMatch)
         shot("while-3b-pens", settle: 1)
-        tap(app.buttons["subjects.large"].firstMatch)
-        let large = app.scrollViews["large.paper"].firstMatch
-        XCTAssertTrue(large.waitForExistence(timeout: 5))
-        shot("while-4-large", settle: 3)
-        write(on: large, from: 0.1, to: 0.5)
-        shot("while-5-large-written", settle: 3)
-        // A line that ends on the right leads on.
-        write(on: large, from: 0.6, to: 0.9)
-        shot("while-6-large-moved", settle: 3)
-        tap(app.buttons["large.line"].firstMatch)
-        shot("while-7-large-next-line", settle: 2)
-        tap(app.buttons["large.done"].firstMatch)
-        shot("while-8-done", settle: 2)
     }
 
     private func lookBack() {

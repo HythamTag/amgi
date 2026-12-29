@@ -26,7 +26,7 @@ struct HandsHint: ViewModifier {
 
     private var hint: Hint? {
         // A map has a hint of its own.
-        guard isTime, !isDone, model.mode == .write, !model.isLooping, model.found == nil, model.large == nil, model.map == nil else { return nil }
+        guard isTime, !isDone, model.mode == .write, !model.isLooping, model.found == nil, model.map == nil else { return nil }
         // A finger that draws can't hold anything.
         if !knowsHands, !model.tools.allowsFinger { return .hands }
         if !knowsChange, model.index.items.contains(where: { $0.writing != nil }) { return .change }

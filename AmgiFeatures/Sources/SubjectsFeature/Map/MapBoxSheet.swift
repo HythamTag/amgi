@@ -17,6 +17,8 @@ enum MapBoxWish: Equatable {
     case slide(PageItem.Source)
     case card(MapBox)
     case study(UUID)
+    /// With everything below them.
+    case studyAll(Set<UUID>)
     case connect(UUID)
     case takeOff(UUID)
     case line(UUID)
@@ -82,7 +84,7 @@ struct MapBoxSheet: View {
                 linesSection
                 if box.parent != nil {
                     Section {
-                        Button(L("Take Off the Map"), systemImage: "trash", role: .destructive) { finish(.takeOff(box.id)) }
+                        Button(L("Delete This Box"), systemImage: "trash", role: .destructive) { finish(.takeOff(box.id)) }
                             .foregroundStyle(palette.danger)
                     }
                     .groupedRows()
@@ -128,6 +130,13 @@ struct MapBoxSheet: View {
                 // To see at once whether it was read right.
                 paper { Image(uiImage: picture).resizable().scaledToFit().frame(maxHeight: 44) }
                     .accessibilityLabel(L("The name as you wrote it"))
+            }
+            if box.title.isEmpty, box.lineForName != nil {
+                Button(L("First Line Is Its Name"), systemImage: "arrow.up.to.line") { box.nameByFirstLine() }
+                    .accessibilityIdentifier("map.name.first")
+            } else if box.written != nil, box.parent != nil {
+                Button(L("Its Name Is Only Text"), systemImage: "arrow.down.to.line") { box.putNameIntoText() }
+                    .accessibilityIdentifier("map.name.none")
             }
         }
         .groupedRows()
@@ -480,6 +489,7 @@ struct MapBoxSheet: View {
         map.change { map in
             map.change(new.id) {
                 $0.title = new.title.trimmingCharacters(in: .whitespacesAndNewlines)
+                $0.written = new.written
                 $0.parts = new.parts
                 $0.cards = new.cards
             }

@@ -120,18 +120,18 @@ struct MapCardsTests {
         var map = MindMap(title: "", center: .zero), box = MapBox(title: "")
         box.parts = [MapPart(.words(TypedText(plain: "Return\nAll rewards")))]
         map.add(box, under: map.middle.id)
-        #expect(map.firstLine(of: box.id) == "Return")
-        map.nameByFirstLine(box.id)
+        #expect(map[box.id]?.lineForName == "Return")
+        map.change(box.id) { $0.nameByFirstLine() }
         #expect(map[box.id]?.title == "Return")
         #expect(map[box.id]?.parts.map(\.words) == ["All rewards"])
-        map.putNameIntoText(box.id)
+        map.change(box.id) { $0.putNameIntoText() }
         #expect(map[box.id]?.title.isEmpty == true)
         #expect(map[box.id]?.parts.map(\.words) == ["Return\nAll rewards"])
         // With only one line nothing is left below the name.
         map.change(box.id) { $0.parts = [MapPart(.words(TypedText(plain: "Return")))] }
-        map.nameByFirstLine(box.id)
+        map.change(box.id) { $0.nameByFirstLine() }
         #expect(map[box.id]?.parts.isEmpty == true)
-        map.putNameIntoText(box.id)
+        map.change(box.id) { $0.putNameIntoText() }
         #expect(map[box.id]?.parts.map(\.words) == ["Return"])
     }
 

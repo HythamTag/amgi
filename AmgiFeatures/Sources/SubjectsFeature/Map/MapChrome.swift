@@ -64,7 +64,7 @@ struct MapChrome: ViewModifier {
                         MapInsideSheet(map: map, maps: maps, own: model.file, box: box) { error = $0.localizedDescription }
                     }
                 }
-                .sheet(item: Binding(get: { map.map[map.opened] }, set: { if $0 == nil { map.opened = nil } }), onDismiss: { grant(map) }) { box in
+                .sheet(item: Binding(get: { map.map[map.opened] }, set: { if $0 == nil { map.opened = nil } }), onDismiss: { grant(on: map) }) { box in
                     MapBoxSheet(model: model, map: map, box: box, canStudy: onStudy != nil) { wish = $0 }
                 }
                 .sheet(item: Binding(get: { map.map.lines.first { $0.id == map.line } }, set: { if $0 == nil { map.line = nil } })) { line in
@@ -80,6 +80,12 @@ struct MapChrome: ViewModifier {
                     generation: model.cards?.generation, cards: cards(of: map), about: map.map.about?.document,
                     inside: Dictionary(uniqueKeysWithValues: map.map.boxes.compactMap { box in box.inside.map { (box.id, $0) } })
                 )) { await read(map) }
+                .onChange(of: onStudy != nil, initial: true) { _, canStudy in map.canStudy = canStudy }
+                .onChange(of: map.wish) { _, new in
+                    guard let new else { return }
+                    map.wish = nil
+                    grant(new, on: map)
+                }
                 .task(id: map.note) {
                     guard map.note != nil else { return }
                     try? await Task.sleep(for: .seconds(6))
@@ -99,16 +105,21 @@ struct MapChrome: ViewModifier {
             DocumentHint(L("Tap the box to connect it with")) {
                 Button(L("Cancel")) { map.connecting = nil }
             }
+        } else if map.isChoosing {
+            DocumentHint(map.chosen.count > 1 ? L("\(map.chosen.count) boxes") : L("Tap the other boxes")) {
+                Button(L("Done")) { map.stopChoosing() }
+                    .accessibilityIdentifier("map.done")
+            }
         } else if let focus = map.map[map.focus] {
             DocumentHint(L("Only “\(focus.shownName)”")) {
                 Button(L("Show All")) { map.setFocus(nil) }
             }
-        } else if model.mode == .write, !knowsPen, drawsBoxes, model.large == nil, map.naming == nil, !map.hasBar {
+        } else if model.mode == .write, !knowsPen, drawsBoxes, map.naming == nil, !map.hasBar, map.chosen.isEmpty {
             DocumentHint(L("Write anywhere, or draw a box first. A line out of a box makes the next one.")) {
                 Button(L("Got It")) { knowsPen = true }
             }
             .accessibilityIdentifier("map.pen.hint")
-        } else if model.mode == .write, !knowsHands, map.one != nil, model.hasMapBar, map.naming == nil {
+        } else if model.mode == .write, !knowsHands, map.one != nil, !map.hasBar, map.naming == nil {
             DocumentHint(L("Drag the box to move it. Two fingers change its size.")) {
                 Button(L("Got It")) { knowsHands = true }
             }
@@ -122,8 +133,7 @@ struct MapChrome: ViewModifier {
                 .padding(.bottom, AmgiSpacing.md)
             if sizeClass == .compact { missingButton(map).padding(.bottom, AmgiSpacing.sm) }
             if model.hasMapBar {
-                MapBar(model: model, map: map, onStudy: onStudy.map { start in { ids in model.study(map.cards(below: ids), start) } },
-                       onTomorrow: model.cards == nil ? nil : onTomorrow)
+                MapBar(model: model, map: map, onTomorrow: model.cards == nil ? nil : onTomorrow)
                     .transition(AmgiMotion.slide(from: .bottom))
             }
         }
@@ -212,13 +222,18 @@ struct MapChrome: ViewModifier {
     // MARK: Wishes
 
     /// Only once the sheet is gone: nothing else can come before that.
-    private func grant(_ map: MapModel) {
+    private func grant(on map: MapModel) {
         guard let wish else { return }
         self.wish = nil
+        grant(wish, on: map)
+    }
+
+    private func grant(_ wish: MapBoxWish, on map: MapModel) {
         switch wish {
         case .slide(let source): onSlide(source)
         case .card(let box): onCard(map.map[box.id] ?? box)
         case .study(let id): if let onStudy, let box = map.map[id] { model.study(box.cards, onStudy) }
+        case .studyAll(let boxes): if let onStudy { model.study(map.cards(below: boxes), onStudy) }
         case .connect(let id):
             map.setStyle(.map)
             map.connecting = id

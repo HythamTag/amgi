@@ -338,7 +338,7 @@ final class MapPenModel {
         lastWriting = last.mark.time
         model?.questions.penMoves()
         // Whoever draws on is done with the boxes they chose.
-        if map.hasBar || map.connecting != nil || map.naming != nil { map.stopChoosing() }
+        if map.hasBar || !map.chosen.isEmpty || map.connecting != nil || map.naming != nil { map.stopChoosing() }
         var written: [Paper.Line] = []
         for line in fresh {
             let wish = model?.tools.wish(of: line.stroke, among: paper.lines.map(\.stroke))

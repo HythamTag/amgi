@@ -29,7 +29,7 @@ struct MapListView: View {
                         .moveDisabled(filter != .all || row.level == 0)
                         .swipeActions(edge: .trailing) {
                             if row.level > 0 {
-                                Button(L("Take Off"), systemImage: "trash", role: .destructive) { map.takeOff([row.box.id]) }
+                                Button(L("Delete"), systemImage: "trash", role: .destructive) { map.takeOff([row.box.id]) }
                             }
                         }
                 }

@@ -6,64 +6,25 @@
 import SwiftUI
 import Theme
 import UI
+import UIKit
 
-/// The colour of a box and of everything below it.
-struct MapColourPanel: View {
-    let map: MapModel
-
-    @Environment(\.palette) private var palette
-
-    /// `nil` when they have more than one.
-    private var chosen: FolderTint? {
-        let tints = Set(map.chosen.map(map.map.tint))
-        return tints.count == 1 ? tints.first : nil
-    }
-
-    private var canFollow: Bool { map.chosen.contains { map.map[$0]?.colourName != nil && map.map[$0]?.parent != map.map.middle.id } }
-
-    var body: some View {
-        VStack(spacing: AmgiSpacing.md) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(48), spacing: 0), count: 4), spacing: 0) {
-                ForEach(FolderTint.allCases) { tint in
-                    TintButton(tint: tint, chosen: Binding(get: { chosen?.rawValue ?? "" }, set: { map.setColour(FolderTint(rawValue: $0)) }))
-                }
-            }
-            .fixedSize()
-            if canFollow {
-                Button(L("Same as the Box Above")) { map.setColour(nil) }
-                    .frame(minHeight: 44)
-            }
-            Text("Everything below it gets the colour too.", bundle: .module)
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
-        }
-        .padding(AmgiSpacing.lg)
-        .presentationCompactAdaptation(.popover)
-    }
-}
-
-/// How the branches stand: of the whole map, or below one box.
+/// How the branches of the whole map stand. Below one box it is in its menu.
 struct MapShapePanel: View {
     let map: MapModel
 
     @Environment(\.palette) private var palette
 
-    /// `nil` for the whole map.
-    private var box: MapBox? { map.one.flatMap { $0.id == map.map.middle.id ? nil : $0 } }
-
-    private var chosen: MapShape { box.map { map.map.shape(below: $0.id) } ?? map.map.shape(below: map.map.middle.id) }
-
-    private var shapes: [MapShape] { MapShape.allCases.filter { box == nil || !$0.isOnlyForTheMiddle } }
+    private var chosen: MapShape { map.map.shape(below: map.map.middle.id) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-                Text(box == nil ? L("Shape of the Map") : L("Shape of This Branch"))
+                Text("Shape of the Map", bundle: .module)
                     .amgiFont(.bodyEmphasis)
                     .foregroundStyle(palette.textPrimary)
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(84), spacing: AmgiSpacing.sm), count: 4), spacing: AmgiSpacing.sm) {
-                    ForEach(shapes) { shape in
-                        Button { map.setShape(shape, below: box?.id) } label: { tile(shape) }
+                    ForEach(MapShape.allCases) { shape in
+                        Button { map.setShape(shape, below: nil) } label: { tile(shape) }
                             .buttonStyle(.plain)
                             .accessibilityLabel(shape.label)
                             .accessibilityAddTraits(shape == chosen ? .isSelected : [])
@@ -71,10 +32,6 @@ struct MapShapePanel: View {
                     }
                 }
                 .fixedSize()
-                if let box, box.shape != nil {
-                    Button(L("As in the Rest of the Map")) { map.setShape(nil, below: box.id) }
-                        .frame(minHeight: 44)
-                }
                 Divider()
                 Toggle(isOn: Binding(get: { map.map.isTidy }, set: { map.setTidy($0) })) {
                     VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
@@ -128,7 +85,7 @@ extension MapShape {
 }
 
 /// A tiny map with this shape, made by the same rules as a real one.
-private struct MapShapePicture: View {
+struct MapShapePicture: View {
     let shape: MapShape
     let colour: Color
 
@@ -143,6 +100,18 @@ private struct MapShapePicture: View {
         }
         return (shape, MapPlan(map, sizes: Dictionary(uniqueKeysWithValues: map.boxes.map { ($0.id, size) })))
     })
+
+    private static var images: [MapShape: UIImage] = [:]
+
+    /// For a menu, which gives it a colour of its own.
+    static func image(of shape: MapShape) -> UIImage? {
+        if let image = images[shape] { return image }
+        let renderer = ImageRenderer(content: MapShapePicture(shape: shape, colour: .primary).frame(width: 30, height: 24))
+        renderer.scale = 3
+        let image = renderer.uiImage?.withRenderingMode(.alwaysTemplate)
+        images[shape] = image
+        return image
+    }
 
     var body: some View {
         Canvas { context, size in

@@ -199,7 +199,7 @@
         }
       }
     },
-    "%lld boxes taken off the map" : {
+    "%lld boxes deleted" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -207,13 +207,35 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld box taken off the map"
+                  "value" : "%lld box deleted"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld boxes taken off the map"
+                  "value" : "%lld boxes deleted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld boxes deleted. The cards stay in the deck." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld box deleted. The cards stay in the deck."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld boxes deleted. The cards stay in the deck."
                 }
               }
             }

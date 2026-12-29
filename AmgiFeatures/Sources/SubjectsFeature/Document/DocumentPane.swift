@@ -67,24 +67,18 @@ struct DocumentPane: View {
     // MARK: Pages and derivation
 
     private var sides: some View {
-        VStack(spacing: 0) {
-            let layout = isRoomy ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-            layout {
-                pages
-                if let derivation = model.openDerivation {
-                    Divider()
-                    DerivationPanel(
-                        model: model, derivation: derivation, onMakeCard: { actions.makeCard(from: derivation) },
-                        onPutOnMap: model.maps == nil || model.map != nil ? nil : {
-                            actions.mapPiece = Piece(id: UUID(), page: derivation.page, rect: derivation.rect)
-                        }
-                    )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            if let large = model.large {
-                LargeWritingPanel(model: model, large: large)
-                    .padding(.bottom, WritingTools.barHeight)
+        let layout = isRoomy ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            pages
+            if let derivation = model.openDerivation {
+                Divider()
+                DerivationPanel(
+                    model: model, derivation: derivation, onMakeCard: { actions.makeCard(from: derivation) },
+                    onPutOnMap: model.maps == nil || model.map != nil ? nil : {
+                        actions.mapPiece = Piece(id: UUID(), page: derivation.page, rect: derivation.rect)
+                    }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
@@ -129,7 +123,7 @@ struct DocumentPane: View {
         }
         .overlay(alignment: .bottomLeading) {
             StudyClock(clock: $model.clock)
-                .padding(.bottom, model.large == nil ? model.tools.room : 0)
+                .padding(.bottom, model.tools.room)
         }
         .overlay(alignment: .top) { if model.isLooping { loopHint } }
         .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil, model.found == nil { testHint } }
