@@ -76,7 +76,7 @@ final class BoxTryPaper: UIView, UIGestureRecognizerDelegate {
         }
         ink.strokeColor = UIColor.black.cgColor
         // At once, so that the list below does not scroll.
-        let pen = UILongPressGestureRecognizer(target: self, action: #selector(draw(_:)))
+        let pen = UILongPressGestureRecognizer(target: self, action: #selector(penMoved(_:)))
         pen.minimumPressDuration = 0
         pen.allowableMovement = .greatestFiniteMagnitude
         addGestureRecognizer(pen)
@@ -101,7 +101,7 @@ final class BoxTryPaper: UIView, UIGestureRecognizerDelegate {
         box.path = nil
     }
 
-    @objc private func draw(_ pen: UILongPressGestureRecognizer) {
+    @objc private func penMoved(_ pen: UILongPressGestureRecognizer) {
         let point = pen.location(in: self)
         switch pen.state {
         case .began:
