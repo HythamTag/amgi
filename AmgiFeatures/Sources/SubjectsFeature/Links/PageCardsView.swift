@@ -26,6 +26,15 @@ struct PageCardsView: View {
     private var linked: [NoteID] { cards.linked(to: page, in: model) }
     private var guesses: [SlideCard] { cards.guesses[page] ?? [] }
 
+    /// Two cards need no window for ten. A card that is open needs all of it.
+    private var height: CGFloat {
+        guard opened == nil else { return Self.tallest }
+        let rows = linked.isEmpty ? 2 : linked.count + 1, bars: CGFloat = 100, button: CGFloat = linked.isEmpty || onStudy == nil ? 0 : 84
+        return min(bars + CGFloat(rows) * 58 + button + (guesses.isEmpty ? 0 : 110 + CGFloat(guesses.count) * 58), Self.tallest)
+    }
+
+    private static let tallest: CGFloat = 560
+
     var body: some View {
         NavigationStack {
             List {
@@ -57,7 +66,7 @@ struct PageCardsView: View {
             }
             .navigationDestination(item: $opened) { CardPage(id: $0) }
         }
-        .frame(minWidth: 340, idealWidth: 420, minHeight: 320, idealHeight: 560)
+        .frame(minWidth: 340, idealWidth: 420, minHeight: 200, idealHeight: height)
         .presentationDetents([.medium, .large])
         .task { await cards.guess(for: model) }
     }

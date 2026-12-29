@@ -94,6 +94,9 @@ struct DocumentPane: View {
         })
         .id(PagesID(model: ObjectIdentifier(model), round: model.round))
         .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { corner = $0 }
+        // Whoever takes another pen is done with what has the frame.
+        .onChange(of: model.tools.box.held) { _, held in if held != .lasso { model.stopChoosing() } }
+        .onChange(of: model.isLooping) { if model.isLooping { model.stopChoosing() } }
         .popover(item: $model.piece, attachmentAnchor: .rect(.rect(loopFrame))) { piece in
             PieceMenu(
                 isOnBoard: model.isBoard, hasMaps: model.maps != nil && model.map == nil, isWords: !piece.text.isEmpty,
@@ -125,7 +128,8 @@ struct DocumentPane: View {
             StudyClock(clock: $model.clock)
                 .padding(.bottom, model.tools.room)
         }
-        .overlay(alignment: .top) { if model.isLooping { loopHint } }
+        // Of two files that wait for one loop, the first says it for both.
+        .overlay(alignment: .top) { if model.isLooping, model.host?.isLooping != true { loopHint } }
         .overlay(alignment: .top) { if model.mode == .test, !model.isLooping, model.map == nil, model.found == nil { testHint } }
         .overlay(alignment: .top) {
             if let found = model.found, !model.isLooping { FoundBar(model: model, found: found, onList: onFound) }

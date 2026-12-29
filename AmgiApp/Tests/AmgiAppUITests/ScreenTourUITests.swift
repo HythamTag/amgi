@@ -1707,10 +1707,15 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>"])
         open("Reinforcement Learning")
         openFile("Policy Gradients")
-        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
-        lasso(from: CGVector(dx: 0.3, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.5))
-        tap(app.buttons["subjects.piece.more"].firstMatch)
-        tap(app.buttons["My Summary…"].firstMatch)
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        // A line over the printed words: the loop takes both.
+        write(on: pages, from: 0.35, to: 0.6)
+        lasso(from: CGVector(dx: 0.05, dy: 0.12), to: CGVector(dx: 0.8, dy: 0.5))
+        shot("summary-0-both", settle: 1)
+        tap(menuItem("More"))
+        shot("summary-0b-more", settle: 1)
+        tap(menuItem("My Summary…"))
         XCTAssertTrue(app.descendants(matching: .any)["summary.kind"].firstMatch.waitForExistence(timeout: 10))
         shot("summary-1-pen", settle: 2)
         let words = app.descendants(matching: .any)["summary.text"].firstMatch
@@ -1779,6 +1784,9 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["ask.card"].firstMatch)
         XCTAssertTrue(app.buttons["subjects.card.add"].firstMatch.waitForExistence(timeout: 15))
         shot("ask-8-card", settle: 2)
+        // The formula looks like one. Its code comes with a tap.
+        tap(app.buttons["subjects.card.answer.change"].firstMatch)
+        shot("ask-8b-words", settle: 1)
     }
 
     /// The code of a helper opens the app. Nothing happens before a yes.
@@ -1871,6 +1879,9 @@ final class ScreenTourUITests: TourCase {
         tap(app.descendants(matching: .any)["pens.finger"].firstMatch)
         place(0.05, 0.6).tap()
         shot("hands-1-written", settle: 2)
+        for label in ["Select All", "Insert Space"] {
+            XCTAssertFalse(app.menuItems[label].exists || app.buttons[label].exists, "A tap on empty paper opens no menu: \(label)")
+        }
         let frame = app.descendants(matching: .any)["subjects.picked.frame"].firstMatch
         place(0.36, 0.21).press(forDuration: 0.6)
         XCTAssertTrue(frame.waitForExistence(timeout: 5), "a held line gets a frame")

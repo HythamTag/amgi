@@ -25,6 +25,10 @@ final class InkCanvasView: PKCanvasView {
     private let noKeyboard = UIView()
     override var inputView: UIView? { noKeyboard }
 
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        mayShow(action) && super.canPerformAction(action, withSender: sender)
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         onWindowChange?()

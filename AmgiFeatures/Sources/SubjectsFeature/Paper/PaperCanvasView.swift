@@ -23,6 +23,10 @@ final class PaperCanvasView: PKCanvasView, TakesPenWishes {
     private let noKeyboard = UIView()
     override var inputView: UIView? { noKeyboard }
 
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        mayShow(action) && super.canPerformAction(action, withSender: sender)
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         inputAssistantItem.leadingBarButtonGroups = []

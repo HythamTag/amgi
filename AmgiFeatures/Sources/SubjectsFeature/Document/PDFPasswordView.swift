@@ -59,6 +59,8 @@ struct PDFPasswordView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // Behind the keyboard too, or there is a white piece while it comes.
+        .background { palette.background.ignoresSafeArea() }
         .onAppear { isTyping = true }
         .onChange(of: password) { isWrong = false }
     }
