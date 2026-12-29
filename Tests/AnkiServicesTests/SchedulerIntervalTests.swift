@@ -41,4 +41,37 @@ import Testing
             #expect(graphs.today.answerCount == 1)
         }
     }
+
+    /// Something is saved while a card is up: the answer can still be taken
+    /// back, and the card comes up again.
+    @Test(arguments: [Rating.again, .hard, .good]) func anAnswerAfterASaveCanBeTakenBack(rating: Rating) async throws {
+        try await withScratchCollection("undo-after-a-save-\(rating)") { backend, _ in
+            let names = try await backend.invoke(.notetypeNames)
+            let basic = try #require(names.first { $0.name == "Basic" })
+            for front in ["One", "Two"] {
+                var note = try await backend.invoke(.newNote(notetypeId: basic.id))
+                note.fields = [front, "Back"]
+                _ = try await backend.invoke(.addNote(template: note, deckId: DeckID(1)))
+            }
+            // The engine tells changes of a card apart by the second.
+            try await Task.sleep(for: .milliseconds(1100))
+            try withDependencies {
+                $0.ankiBackend = backend
+            } operation: {
+                let scheduler = SchedulerService.liveValue
+                let head = try #require(try scheduler.getQueuedCards(200).cards.first)
+                try backend.setConfigJSONValue(1, for: "amgi.test")
+                try scheduler.answerReviewCard(head.card.id, rating, 500, head.states)
+                _ = try scheduler.getQueuedCards(200)
+                _ = try CollectionService.liveValue.undoLast()
+                var queue = try scheduler.getQueuedCards(200)
+                if !queue.cards.contains(where: { $0.card.id == head.card.id }) {
+                    try scheduler.gatherAnew()
+                    queue = try scheduler.getQueuedCards(200)
+                }
+                #expect(queue.cards.count == 2)
+                #expect(queue.cards.first?.card.id == head.card.id)
+            }
+        }
+    }
 }

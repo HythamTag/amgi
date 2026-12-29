@@ -99,7 +99,7 @@ public final class ReviewSession {
     /// The changes made in this session, oldest first, by the engine's own step
     /// number. `rating` is nil for everything that is not an answer: a flag, an
     /// edit, a card taken out of study.
-    private var undoSteps: [(step: UInt32, rating: Rating?, timeMs: Int)] = []
+    private var undoSteps: [(step: UInt32, rating: Rating?, timeMs: Int, card: CardID?)] = []
     private var lastKnownStep: UInt32 = 0
     private var preparedNext: (id: CardID, card: PreparedCard)?
     @ObservationIgnored private var prefetchTask: Task<Void, Never>?
@@ -302,7 +302,7 @@ public final class ReviewSession {
                     sessionStats.reviewed += 1
                     if rating != .again { sessionStats.correct += 1 }
                     sessionStats.totalTimeMs += Int(timeSpent)
-                    recordUndoStep(step, rating: rating, timeMs: Int(timeSpent))
+                    recordUndoStep(step, rating: rating, timeMs: Int(timeSpent), card: cardId)
                     if rating == .again { await lookAtMisses(of: queued.card) }
 
                     applyFreshGather(queue)
@@ -329,6 +329,7 @@ public final class ReviewSession {
         let notes = self.notes
         let notetypes = self.notetypes
         let cardRendering = self.cardRendering
+        let answers = undoSteps.reduce(into: [UInt32: CardID]()) { $0[$1.step] = $1.card }
 
         Task {
             defer { finishTransition() }
@@ -337,7 +338,12 @@ public final class ReviewSession {
                     let undone = try collection.undoLast()
                     let last = try? collection.lastStep()
                     // Re-fetch queue — Anki places the undone card at the front
-                    return (undone, last, try scheduler.getQueuedCards(queueFetchLimit))
+                    var queue = try scheduler.getQueuedCards(queueFetchLimit)
+                    if let card = answers[undone], !queue.cards.contains(where: { $0.card.id == card }) {
+                        try scheduler.gatherAnew()
+                        queue = try scheduler.getQueuedCards(queueFetchLimit)
+                    }
+                    return (undone, last, queue)
                 }.value
 
                 // The engine undoes the last *collection* operation, which can
@@ -487,10 +493,10 @@ public final class ReviewSession {
         recordUndoStep(step, rating: nil)
     }
 
-    private func recordUndoStep(_ step: UInt32?, rating: Rating?, timeMs: Int = 0) {
+    private func recordUndoStep(_ step: UInt32?, rating: Rating?, timeMs: Int = 0, card: CardID? = nil) {
         guard let step, step > lastKnownStep else { return }
         lastKnownStep = step
-        undoSteps.append((step, rating, timeMs))
+        undoSteps.append((step, rating, timeMs, card))
     }
 
     public func updateAudioPlaying(_ playing: Bool) {
@@ -767,7 +773,7 @@ extension ReviewSession {
         session.remainingCounts = counts
         session.deckName = "한국어 · Vocab Typing"
         session.nextIntervals = [.again: "<1m", .hard: "8m", .good: "1d", .easy: "4d"]
-        session.undoSteps = reviewed > 0 ? [(1, .good, 6000)] : []
+        session.undoSteps = reviewed > 0 ? [(1, .good, 6000, nil)] : []
         return session
     }
 }

@@ -248,6 +248,13 @@ public final class AnkiBackend: Sendable {
         )
     }
 
+    /// Lets the engine gather the cards to study anew. Any save without undo
+    /// does that, so this one writes what is there already.
+    public func gatherStudyQueueAnew() throws {
+        guard let deck = try getConfigRawJSON(for: "curDeck") else { return }
+        try setConfigRawJSON(deck, for: "curDeck")
+    }
+
     // MARK: - Raw FFI
 
     private func callRaw(
