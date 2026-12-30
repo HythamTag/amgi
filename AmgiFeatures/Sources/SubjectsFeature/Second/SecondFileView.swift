@@ -47,7 +47,7 @@ struct SecondFilePanel: View {
             }
         }
         .background(palette.background)
-        .slideColour(of: model)
+        .pageColour(of: model)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("second.panel")
         .subjectError($model.saveError)

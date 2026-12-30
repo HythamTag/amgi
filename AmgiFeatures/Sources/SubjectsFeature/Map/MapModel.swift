@@ -98,7 +98,7 @@ final class MapModel {
     init?(model: DocumentModel) {
         guard let map = model.index.map else { return nil }
         self.model = model
-        artist = MapArtist(map)
+        artist = MapArtist(map, ink: MapInk(on: model.look(of: 0).tint))
     }
 
     /// Something can have come onto the map while it was closed, and then the
@@ -182,15 +182,15 @@ final class MapModel {
         new.map.dress()
         if let ink { new.ink = PKDrawing(strokes: ink(old.ink.strokes)) }
         guard isForced || new.map != old.map || ink != nil else { return false }
-        var plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan
-        if keepCorners(of: &new.map, plan) { plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan }
-        if makeWay(on: &new.map, plan) { plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan }
+        var plan = MapArtist(new.map, ink: artist.ink, known: known, inside: inside, old: artist.boxes).plan
+        if keepCorners(of: &new.map, plan) { plan = MapArtist(new.map, ink: artist.ink, known: known, inside: inside, old: artist.boxes).plan }
+        if makeWay(on: &new.map, plan) { plan = MapArtist(new.map, ink: artist.ink, known: known, inside: inside, old: artist.boxes).plan }
         // There is always empty paper around the map.
         let shift = new.page.grow(around: plan.bounds)
         if shift != .zero {
             new.map.center = new.map.center.moved(shift)
             crowded = crowded.mapValues { $0.offsetBy(dx: shift.width, dy: shift.height) }
-            plan = MapArtist(new.map, known: known, inside: inside, old: artist.boxes).plan
+            plan = MapArtist(new.map, ink: artist.ink, known: known, inside: inside, old: artist.boxes).plan
         }
         follow(from: self.plan, to: plan, shift, &new)
         set(new)
@@ -274,8 +274,13 @@ final class MapModel {
         if fills.map(there.contains) == false { fills = nil }
     }
 
+    /// The paper is light or dark now, and so is everything on it.
+    func paperChanged() { if paperInk != artist.ink { draw(map) } }
+
+    private var paperInk: MapInk { model.map { MapInk(on: $0.look(of: 0).tint) } ?? artist.ink }
+
     private func draw(_ map: MindMap) {
-        artist = MapArtist(map, known: known, inside: inside, covers: test?.covers(on: map) ?? [:], isTest: test != nil, old: artist.boxes)
+        artist = MapArtist(map, ink: paperInk, known: known, inside: inside, covers: test?.covers(on: map) ?? [:], isTest: test != nil, old: artist.boxes)
     }
 
     private var history: UndoManager? { model.flatMap { $0.history?($0.key(of: 0)) } }

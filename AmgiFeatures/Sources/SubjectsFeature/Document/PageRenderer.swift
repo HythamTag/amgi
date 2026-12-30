@@ -33,11 +33,18 @@ struct PageLook: Hashable, Sendable {
     var folder: URL?
     /// Words and pieces of a slide in a colour.
     var highlights: [Highlight] = []
-    /// Of a printed page, on the screen only.
+    /// On the screen only.
     var colour = PrintColour.white
 
     var tint: PaperTint {
-        if case .paper(let paper) = base { paper.tint } else { colour.tint }
+        if case .paper(let paper) = base { colour.shown(paper.tint) } else { colour.tint }
+    }
+
+    /// As the screen shows it.
+    var paper: Paper? {
+        guard case .paper(var paper) = base else { return nil }
+        paper.tint = tint
+        return paper
     }
 
     /// Everything that is printed or has lines.
@@ -115,8 +122,8 @@ extension PDFPage {
 /// `PaperLayout`. It keeps the documents open, so it belongs to one thread.
 final class PageArtist {
     private var documents: [URL: PDFDocument] = [:]
-    /// Pages that are dark in the file itself.
-    private var dark: [URL: [Int: Bool]] = [:]
+    /// What stays as it is at night, by page.
+    private var kept: [URL: [Int: NightParts]] = [:]
 
     func document(at url: URL) -> PDFDocument? {
         if let open = documents[url] { return open }
@@ -135,10 +142,12 @@ final class PageArtist {
             let area = look.area, visible = (visible ?? area).offsetBy(dx: -area.minX, dy: 0)
             context.saveGState()
             context.translateBy(x: area.minX, y: 0)
-            PaperPrint(paper, size: area.size, part: visible).draw(in: context, on: paper.tint, visible: visible)
+            PaperPrint(paper, size: area.size, part: visible).draw(in: context, on: look.tint, visible: visible)
             context.restoreGState()
         }
-        if let map = look.map { MapArtist(map, known: look.known, inside: look.inside).draw(in: context, folder: look.folder, visible: visible) }
+        if let map = look.map {
+            MapArtist(map, ink: MapInk(on: look.tint), known: look.known, inside: look.inside).draw(in: context, folder: look.folder, visible: visible)
+        }
         for item in look.items where visible?.intersects(item.shownRect) != false {
             ItemArtist(item: item, folder: look.folder, paper: look.tint).draw(in: context)
         }
@@ -146,34 +155,31 @@ final class PageArtist {
 }
 
 private extension PageArtist {
-    /// At night light and dark change places, but every colour stays the one it
-    /// is: blue words are light blue then.
     func drawPrint(_ url: URL, _ number: Int, _ colour: PrintColour, in context: CGContext) {
         guard let page = document(at: url)?.printedPage(at: number) else { return }
         guard colour != .white else { return page.drawOnPaper(context) }
         let slide = CGRect(origin: .zero, size: PaperLayout.slide(for: page.shownSize))
+        let parts = colour == .night ? kept[url]?[number] ?? page.nightParts : .nothing
+        if colour == .night { kept[url, default: [:]][number] = parts }
         context.saveGState()
         defer { context.restoreGState() }
         context.clip(to: slide)
-        func fill(_ color: UIColor, _ mode: CGBlendMode) {
-            context.setBlendMode(mode)
-            context.setFillColor(color.cgColor)
+        switch (colour, parts) {
+        // A slide that is dark already is right as it is.
+        case (.night, .all): NightArtist.keep(slide, dims: false, in: context) { page.drawOnPaper(context) }
+        case (.night, .pictures(let pictures)):
+            NightArtist.turn(slide, in: context) { page.drawOnPaper(context) }
+            guard !pictures.isEmpty else { return }
+            context.clip(to: pictures.map { $0.scaled(to: slide.size) })
+            NightArtist.keep(slide, dims: true, in: context) { page.drawOnPaper(context) }
+        default:
+            context.setFillColor(PaperTint.white.color.cgColor)
+            context.fill(slide)
+            page.drawOnPaper(context)
+            context.setBlendMode(.multiply)
+            context.setFillColor(colour.tint.color.cgColor)
             context.fill(slide)
         }
-        fill(PaperTint.white.color, .normal)
-        page.drawOnPaper(context)
-        guard colour == .night else { return fill(colour.tint.color, .multiply) }
-        // A slide that is dark already is right as it is.
-        let isDark = dark[url]?[number] ?? page.isDark
-        dark[url, default: [:]][number] = isDark
-        guard !isDark else { return }
-        fill(PaperTint.white.color, .difference)
-        context.setBlendMode(.color)
-        context.beginTransparencyLayer(in: slide, auxiliaryInfo: nil)
-        fill(PaperTint.white.color, .normal)
-        page.drawOnPaper(context)
-        context.endTransparencyLayer()
-        fill(colour.tint.color, .screen)
     }
 
     /// Like a real pen, the words stay as dark as they were. On a dark slide

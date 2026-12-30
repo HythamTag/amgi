@@ -307,7 +307,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     /// `visible` as in `showInk`, also during a pinch: then `pinch` is not 1.
     func showBoard(visible: CGRect, pinch: CGFloat) {
-        guard let boardPaper, case .paper(let paper) = look.base, scale > 0 else { return }
+        guard let boardPaper, let paper = look.paper, scale > 0 else { return }
         boardVisible = visible
         boardPaper.show(paper, scale: scale, pinch: pinch, visible: visible)
         mapView?.show(visible: visible)
@@ -1068,7 +1068,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         let view = previewView ?? PreviewView(model.preview)
         previewArea = new.shown.area
-        view.show(new.shown, area: onScreen(previewArea), in: room, accent: accent)
+        view.show(new.shown, area: onScreen(previewArea), in: room, accent: accent, paper: look.tint)
         guard previewView == nil else { return }
         previewView = view
         addSubview(view)

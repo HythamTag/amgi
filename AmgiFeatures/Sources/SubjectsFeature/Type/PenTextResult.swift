@@ -17,6 +17,7 @@ struct PenTextResult: View {
 
     @State private var formula: FormulaSheet.Request?
     @Environment(\.palette) private var palette
+    @Environment(\.pageColour) private var pageColour
 
     var body: some View {
         Group {
@@ -35,20 +36,22 @@ struct PenTextResult: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: PaperTint.white.color))
+        .background(Color(uiColor: paper.color))
         .sheet(item: $formula) { FormulaSheet(request: $0) }
     }
 
-    private var quiet: Quiet { Quiet(isStrip: isStrip) }
+    private var paper: PaperTint { pageColour.tint }
+    private var quiet: Quiet { Quiet(isStrip: isStrip, paper: paper) }
 
-    /// On white paper in every theme.
+    /// As the paper around it, whatever the theme.
     private struct Quiet: ViewModifier {
         let isStrip: Bool
+        let paper: PaperTint
 
         func body(content: Content) -> some View {
             content
                 .amgiFont(.caption)
-                .foregroundStyle(Color(uiColor: PaperTint.white.color(of: PaperInk.word)))
+                .foregroundStyle(Color(uiColor: paper.color(of: PaperInk.word)))
                 .padding(.horizontal, AmgiSpacing.md)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isStrip ? .leading : .center)
         }
@@ -58,7 +61,7 @@ struct PenTextResult: View {
         let layout = isStrip ? AnyLayout(HStackLayout(spacing: AmgiSpacing.sm)) : AnyLayout(VStackLayout(spacing: AmgiSpacing.sm))
         return layout {
             TypedLinesView(lines: maker.lines, open: maker.touched, look: TypedLinesView.Look(
-                letters: .usual, size: 20, ink: Color(uiColor: PaperTint.white.color(of: PaperInk.word)), mark: palette.warning, accent: palette.accent
+                letters: .usual, size: 20, ink: Color(uiColor: paper.color(of: PaperInk.word)), mark: palette.warning, accent: palette.accent
             )) { maker.touched = $0 }
             .popover(item: Binding(get: { maker.touched }, set: { maker.touched = $0 }), attachmentAnchor: .rect(.rect(maker.touched?.rect ?? .zero))) { touched in
                 SignPicker(model: maker, touched: touched) { editFormula(touched.line, in: maker) }
@@ -83,7 +86,7 @@ struct PenTextResult: View {
             }
         }
         .amgiFont(.caption)
-        .foregroundStyle(Color(uiColor: PaperTint.white.color(of: PaperInk.word)))
+        .foregroundStyle(Color(uiColor: paper.color(of: PaperInk.word)))
         .frame(minHeight: 44)
         .padding(.horizontal, isStrip ? AmgiSpacing.sm : AmgiSpacing.lg)
     }

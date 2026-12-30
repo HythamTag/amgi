@@ -45,6 +45,8 @@ final class MapPartHands {
     private var drag: Drag?
     /// How a part looks, on the screen.
     var picture: (_ box: UUID, _ place: CGRect) -> UIImage? = { _, _ in nil }
+    /// Of a box, below what is lifted.
+    var colour = UIColor.white { didSet { grips.values.forEach { $0.backgroundColor = colour } } }
     var onBegin: () -> Void = {}
     var onEnd: () -> Void = {}
 
@@ -100,7 +102,9 @@ final class MapPartHands {
     }
 
     private func make(_ part: UUID) -> MapPartGrip {
-        let grip = MapPartGrip(), press = UILongPressGestureRecognizer(target: self, action: #selector(pulled(_:)))
+        let grip = MapPartGrip()
+        grip.backgroundColor = colour
+        let press = UILongPressGestureRecognizer(target: self, action: #selector(pulled(_:)))
         // At once, or the map would scroll.
         press.minimumPressDuration = 0
         press.allowableMovement = .greatestFiniteMagnitude
@@ -139,7 +143,7 @@ final class MapPartHands {
         guard drag == nil, let ground, let place = ground.drawing.place(of: part) else { return }
         let area = onScreen(place, ground), view = UIImageView(image: picture(ground.id, place))
         view.frame = area
-        view.backgroundColor = .white
+        view.backgroundColor = colour
         view.layer.cornerRadius = 10
         view.layer.borderWidth = 1.5
         view.layer.borderColor = controls.tintColor.cgColor
@@ -239,7 +243,6 @@ final class MapPartGrip: UIControl {
         super.init(frame: CGRect(x: 0, y: 0, width: 28, height: 20))
         layer.cornerRadius = 10
         layer.borderWidth = 1
-        backgroundColor = .white
         sign.center = CGPoint(x: 14, y: 10)
         sign.contentMode = .center
         addSubview(sign)

@@ -131,8 +131,8 @@ struct SlideLookTests {
 
     @Test func atNightPaperIsDarkAndBlueStaysBlue() async throws {
         let pixels = try await pixels(file(), .night)
-        #expect(pixels[0].isNear(28, 28, 30), "\(pixels[0])")
-        #expect(pixels[1].isNear(255, 255, 255), "\(pixels[1])")
+        #expect(pixels[0].isNear(30, 30, 30), "\(pixels[0])")
+        #expect(pixels[1].isNear(227, 227, 227), "\(pixels[1])")
         #expect(pixels[2].blue > pixels[2].red + 20, "\(pixels[2])")
         #expect(pixels[2].red > 120, "\(pixels[2])")
     }
@@ -142,10 +142,10 @@ struct SlideLookTests {
         #expect(pixels[0].red < 40, "\(pixels[0])")
     }
 
-    @Test func theChoiceCanFollowTheIPad() {
-        #expect(SlideColour.automatic.shown(isDark: true) == .night)
-        #expect(SlideColour.automatic.shown(isDark: false) == .white)
-        #expect(SlideColour.warm.shown(isDark: true) == .warm)
+    @Test func theChoiceCanFollowTheApp() {
+        #expect(PageColour.automatic.shown(isDark: true) == .night)
+        #expect(PageColour.automatic.shown(isDark: false) == .white)
+        #expect(PageColour.warm.shown(isDark: true) == .warm)
         #expect(PrintColour.night.tint.isDark)
         #expect(!PrintColour.warm.tint.isDark)
     }

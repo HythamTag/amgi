@@ -9,6 +9,26 @@ import SwiftUI
 import Theme
 import UIKit
 
+/// The colours of a map, on light paper and on that of the night.
+struct MapInk: Hashable, Sendable {
+    let isNight: Bool
+
+    init(on paper: PaperTint = .white) { isNight = paper == .night }
+
+    var paper: PaperTint { isNight ? .night : .white }
+    /// Of a box.
+    var ground: UIColor { (isNight ? PaperTint.nightBox : .white).color }
+    var words: UIColor { paper.color(of: WordTint.black) }
+    /// Numbers and small signs.
+    var small: UIColor { paper.color(of: PaperInk.word) }
+    var rule: UIColor { paper.color(of: PaperInk.line) }
+    /// Lines between boxes are grey: they belong to no branch.
+    var grey: UIColor { color(.gray) }
+
+    func color(_ tint: FolderTint) -> UIColor { UIColor(tint.color(in: isNight ? .dark : .light)) }
+    func line(_ tint: FolderTint) -> UIColor { color(tint).withAlphaComponent(0.7) }
+}
+
 /// What a box shows. Two that are equal look the same.
 struct MapBoxLook: Hashable, Sendable {
     /// Its page stands below its name, and the others at its lower edge.
@@ -46,6 +66,7 @@ struct MapBoxLook: Hashable, Sendable {
     var isSized = false
     /// Of its name. What is in it has its letters already.
     var letters = MapLetters()
+    var ink = MapInk()
 }
 
 /// A box with the place of everything in it, in the coordinates of
@@ -397,7 +418,7 @@ struct MapBoxDrawing: Equatable, Sendable {
     }
 
     private static func title(_ look: MapBoxLook, _ side: TextSide = .left) -> NSAttributedString {
-        let words = look.title.isEmpty ? L("Empty Box") : look.title, black = PaperTint.white.color(of: WordTint.black)
+        let words = look.title.isEmpty ? L("Empty Box") : look.title, black = look.ink.words
         let lines = NSMutableParagraphStyle()
         lines.alignment = side.alignment
         return NSAttributedString(string: words, attributes: [
@@ -405,9 +426,9 @@ struct MapBoxDrawing: Equatable, Sendable {
         ])
     }
 
-    private static func words(page: String) -> NSAttributedString {
+    private static func words(page: String, _ ink: MapInk = MapInk()) -> NSAttributedString {
         NSAttributedString(string: L("Page \(page)"), attributes: [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: PaperTint.white.color(of: WordTint.black),
+            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .medium), .foregroundColor: ink.words,
         ])
     }
 
@@ -415,17 +436,19 @@ struct MapBoxDrawing: Equatable, Sendable {
 
     /// Needs a current UIKit context with the corner of the box at zero.
     func draw(in context: CGContext, folder: URL?) {
-        let tint = UIColor(look.tint.color(in: .light)), shape = UIBezierPath(roundedRect: rect, cornerRadius: Self.corner)
+        let ink = look.ink, isFilled = look.isMiddle && hasBar
+        // White words stand on the middle one, so it is as strong as by day.
+        let tint = isFilled ? MapInk().color(look.tint) : ink.color(look.tint), shape = UIBezierPath(roundedRect: rect, cornerRadius: Self.corner)
         context.saveGState()
         context.setShadow(offset: CGSize(width: 0, height: 1), blur: 5, color: UIColor.black.withAlphaComponent(0.2).cgColor)
-        UIColor.white.setFill()
+        ink.ground.setFill()
         shape.fill()
         context.restoreGState()
 
         context.saveGState()
         shape.addClip()
         // Without a bar only a breath of its colour, so words stay easy to read.
-        (look.isMiddle && hasBar ? tint : tint.withAlphaComponent(hasBar ? 0.17 : 0.05)).setFill()
+        (isFilled ? tint : tint.withAlphaComponent(hasBar ? 0.17 : 0.05)).setFill()
         context.fill(CGRect(x: 0, y: 0, width: rect.width, height: hasBody ? size.head : rect.height))
         context.restoreGState()
         tint.withAlphaComponent(0.45).setStroke()
@@ -433,7 +456,7 @@ struct MapBoxDrawing: Equatable, Sendable {
         shape.stroke()
         if look.isMiddle, !hasBar, look.parts.isEmpty, look.inside == nil {
             NSAttributedString(string: L("What is this map about?"), attributes: [
-                .font: UIFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: PaperTint.white.color(of: PaperInk.word),
+                .font: UIFont.systemFont(ofSize: 14, weight: .medium), .foregroundColor: ink.small,
             ]).draw(at: CGPoint(x: Self.side, y: 10))
         }
 
@@ -441,13 +464,13 @@ struct MapBoxDrawing: Equatable, Sendable {
             Self.title(look, nameSide).draw(with: namePlace, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
         }
         if hasBar, let isOpen = look.isOpen {
-            draw(isOpen ? "chevron.up" : "chevron.down", at: CGPoint(x: rect.maxX - Self.side - 13, y: name / 2), PaperTint.white.color(of: PaperInk.word))
+            draw(isOpen ? "chevron.up" : "chevron.down", at: CGPoint(x: rect.maxX - Self.side - 13, y: name / 2), ink.small)
         }
         if let page, let number = look.numbers.page {
-            UIColor.white.withAlphaComponent(0.85).setFill()
+            ink.ground.withAlphaComponent(0.85).setFill()
             UIBezierPath(roundedRect: page, cornerRadius: page.height / 2).fill()
-            let left = page.minX + 9 + draw("doc.text", at: CGPoint(x: page.minX + 9, y: page.midY), PaperTint.white.color(of: PaperInk.word)) + 5
-            let words = Self.words(page: number)
+            let left = page.minX + 9 + draw("doc.text", at: CGPoint(x: page.minX + 9, y: page.midY), ink.small) + 5
+            let words = Self.words(page: number, ink)
             words.draw(at: CGPoint(x: left, y: page.midY - words.size().height / 2))
         }
         if let cover = look.cover { draw(cover: cover) } else {
@@ -458,7 +481,7 @@ struct MapBoxDrawing: Equatable, Sendable {
     }
 
     private func drawInside(in place: CGRect, _ context: CGContext) {
-        PaperTint.white.color(of: PaperInk.line).withAlphaComponent(0.25).setFill()
+        look.ink.rule.withAlphaComponent(0.25).setFill()
         UIBezierPath(roundedRect: place, cornerRadius: Self.coverCorner).fill()
         switch look.inside {
         case .map(let preview): draw(preview, in: place.insetBy(dx: 10, dy: 10), context)
@@ -479,12 +502,12 @@ struct MapBoxDrawing: Equatable, Sendable {
         context.setLineWidth(1.2 / scale)
         for branch in preview.branches {
             context.addLines(between: branch.points)
-            context.setStrokeColor(MapArtist.line(branch.tint).cgColor)
+            context.setStrokeColor(look.ink.line(branch.tint).cgColor)
             context.strokePath()
         }
         for shape in preview.shapes {
-            let tint = UIColor(shape.tint.color(in: .light)), path = UIBezierPath(roundedRect: shape.rect, cornerRadius: Self.corner)
-            (shape.isMiddle ? tint : .white).setFill()
+            let tint = look.ink.color(shape.tint), path = UIBezierPath(roundedRect: shape.rect, cornerRadius: Self.corner)
+            (shape.isMiddle ? tint : look.ink.ground).setFill()
             path.fill()
             guard !shape.isMiddle else { continue }
             tint.withAlphaComponent(0.25).setFill()
@@ -494,7 +517,7 @@ struct MapBoxDrawing: Equatable, Sendable {
 
     private func draw(words: String, in place: CGRect) {
         let words = NSAttributedString(string: words, attributes: [
-            .font: UIFont.systemFont(ofSize: 18, weight: .semibold), .foregroundColor: UIColor(FolderTint.blue.color(in: .light)),
+            .font: UIFont.systemFont(ofSize: 18, weight: .semibold), .foregroundColor: look.ink.color(.blue),
         ])
         let size = words.size()
         words.draw(at: CGPoint(x: place.midX - size.width / 2, y: place.midY - size.height / 2))
@@ -505,7 +528,7 @@ struct MapBoxDrawing: Equatable, Sendable {
         guard part.open == nil else {
             // The writing itself is ink on the paper. This says that it is one
             // thing, and still in the box.
-            UIColor(look.tint.color(in: .light)).withAlphaComponent(0.12).setFill()
+            look.ink.color(look.tint).withAlphaComponent(0.12).setFill()
             UIBezierPath(roundedRect: place.insetBy(dx: -6, dy: -4), cornerRadius: Self.coverCorner).fill()
             return
         }
@@ -514,7 +537,7 @@ struct MapBoxDrawing: Equatable, Sendable {
             item = PageItem(page: 0, rect: place.insetBy(dx: -PageItem.padding, dy: -PageItem.padding), content: .text(text.with(partSide)))
         case .formula(let tex, let file):
             // On a strip of its own, where the eye finds it first.
-            UIColor(look.tint.color(in: .light)).withAlphaComponent(0.07).setFill()
+            look.ink.color(look.tint).withAlphaComponent(0.07).setFill()
             UIBezierPath(roundedRect: place, cornerRadius: Self.coverCorner).fill()
             item = PageItem(page: 0, rect: formula(part, in: place), content: .formula(tex: tex, file: file))
         // The number of its page stands below.
@@ -522,20 +545,20 @@ struct MapBoxDrawing: Equatable, Sendable {
         case .writing(let file):
             guard let folder else { return }
             let pixels: CGFloat = abs(context.ctm.a) > 2.5 ? 4 : 2
-            WritingPictures.shared.picture(at: folder.appending(path: file), pixels: pixels)?.draw(in: place)
+            WritingPictures.shared.picture(at: folder.appending(path: file), pixels: pixels, isDark: look.ink.isNight)?.draw(in: place)
             return
         case .derivation:
             if let derivation = part.derivation { draw(derivation, pages: MapDerivation.pages(of: part.size), in: place) }
             return
         }
-        ItemArtist(item: item, folder: folder, paper: .white).draw(in: context)
+        ItemArtist(item: item, folder: folder, paper: look.ink.paper).draw(in: context)
     }
 
     private func draw(_ derivation: MapDerivation, pages: Int, in place: CGRect) {
-        let tint = UIColor(SidePageKind.of(derivation.kind).tint.color(in: .light))
+        let tint = look.ink.color(SidePageKind.of(derivation.kind).tint)
         tint.withAlphaComponent(0.12).setFill()
         UIBezierPath(roundedRect: place, cornerRadius: Self.coverCorner).fill()
-        let black = PaperTint.white.color(of: WordTint.black), grey = PaperTint.white.color(of: PaperInk.word)
+        let black = look.ink.words, grey = look.ink.small
         let left = place.minX + 10 + draw("scroll", at: CGPoint(x: place.minX + 10, y: place.midY), tint) + 8
         draw("chevron.right", at: CGPoint(x: place.maxX - 18, y: place.midY), grey)
         let words = NSMutableAttributedString(string: derivation.shownTitle, attributes: [
@@ -569,7 +592,7 @@ struct MapBoxDrawing: Equatable, Sendable {
     private func drawNumbers() {
         let numbers = look.numbers, middle = rect.maxY - Self.foot / 2 - 1
         var left = Self.side
-        let grey = PaperTint.white.color(of: PaperInk.word)
+        let grey = look.ink.small
         for (symbol, number) in [("rectangle.stack", numbers.cards), ("link", numbers.lines)] where number > 0 {
             left += draw(symbol, at: CGPoint(x: left, y: middle), grey) + 4
             let words = NSAttributedString(string: number.formatted(), attributes: [
@@ -651,11 +674,12 @@ final class WritingPictures: Sendable {
 
     private init() { pictures.totalCostLimit = 40_000_000 }
 
-    func picture(at url: URL, pixels: CGFloat) -> UIImage? {
-        let name = "\(url.path)|\(pixels)" as NSString
+    /// - Parameter isDark: of the paper. Black ink is white there.
+    func picture(at url: URL, pixels: CGFloat, isDark: Bool = false) -> UIImage? {
+        let name = "\(url.path)|\(pixels)|\(isDark)" as NSString
         if let picture = pictures.object(forKey: name) { return picture }
         guard let data = try? Data(contentsOf: url), let drawing = try? PKDrawing(data: data), !drawing.strokes.isEmpty else { return nil }
-        let picture = drawing.picture(of: drawing.bounds, scale: pixels)
+        let picture = drawing.picture(of: drawing.bounds, scale: pixels, isDark: isDark)
         pictures.setObject(picture, forKey: name, cost: Int(picture.size.width * picture.size.height * pixels * pixels) * 4)
         return picture
     }

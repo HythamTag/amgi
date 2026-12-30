@@ -26,6 +26,27 @@ public final class ThemeManager {
         didSet { defaults.set(appearance.rawValue, forKey: Keys.appearance) }
     }
 
+    /// While a document is open: as light or dark as its pages, with
+    /// everything around them. It is not kept.
+    public var pageScheme: ColorScheme?
+
+    /// How the iPad itself is, whatever the app shows.
+    public internal(set) var systemScheme = ColorScheme.light
+
+    /// What someone chose for the app.
+    public var appScheme: ColorScheme { chosenScheme ?? systemScheme }
+
+    /// What the window has to be. `nil` follows the iPad.
+    var windowScheme: ColorScheme? { pageScheme ?? chosenScheme }
+
+    private var chosenScheme: ColorScheme? {
+        switch appearance {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
     private let defaults: UserDefaults
     private let registry: ThemeRegistry
 
@@ -45,13 +66,7 @@ public final class ThemeManager {
     }
 
     public func palette(for systemScheme: ColorScheme) -> Palette {
-        let resolved: ColorScheme
-        switch appearance {
-        case .system: resolved = systemScheme
-        case .light: resolved = .light
-        case .dark: resolved = .dark
-        }
-        return registry.palette(id: themeID, scheme: resolved)
+        registry.palette(id: themeID, scheme: windowScheme ?? systemScheme)
     }
 
     private enum Keys {

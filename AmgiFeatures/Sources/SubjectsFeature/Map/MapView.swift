@@ -12,6 +12,7 @@ import UIKit
 /// What the page shows of its map.
 struct MapShown: Equatable {
     var plan: MapPlan
+    var ink: MapInk
     var boxes: [UUID: MapBoxDrawing]
     var lines: [MapLine]
     /// What the lines say, a branch by the box it leads to.
@@ -38,7 +39,7 @@ extension MapModel {
         for box in map.boxes { if let name = box.lineWords { words[box.id] = name } }
         if let test { words = Dictionary(uniqueKeysWithValues: words.map { ($0, test.words(of: $0, $1)) }) }
         return MapShown(
-            plan: plan, boxes: artist.boxes, lines: map.look.showsLines ? map.lines : [], words: words,
+            plan: plan, ink: artist.ink, boxes: artist.boxes, lines: map.look.showsLines ? map.lines : [], words: words,
             hidden: Dictionary(uniqueKeysWithValues: map.boxes.filter(\.isFolded).map { ($0.id, map.hidden(below: $0.id)) }),
             chosen: chosen, naming: style == .map ? naming : nil, bright: bright, connecting: connecting, isTest: test != nil,
             isFixed: isFixed || style != .map, isRead: isRead, reading: pen.reading
@@ -125,7 +126,6 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         lines.layer.addSublayer(rules)
         rules.fillColor = nil
         rules.lineWidth = 1
-        rules.strokeColor = PaperTint.white.color(of: PaperInk.line).cgColor
         addSubview(lines)
         mark.isUserInteractionEnabled = false
         mark.isHidden = true
@@ -148,7 +148,6 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         }, for: .touchUpInside)
         corner.isUserInteractionEnabled = false
         corner.isHidden = true
-        corner.backgroundColor = .white
         corner.layer.borderWidth = 2
         corner.layer.cornerRadius = ItemFrameView.handle / 2
         controls.addSubview(corner)
@@ -178,6 +177,17 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
 
     // MARK: Showing
 
+    /// Light or dark, as the paper. The boxes bring their own colours.
+    private func colour(_ ink: MapInk) {
+        rules.strokeColor = ink.rule.cgColor
+        corner.backgroundColor = ink.ground
+        parts.colour = ink.ground
+        waiting.values.forEach { $0.color = ink.small }
+        field.backgroundColor = ink.ground
+        field.textColor = ink.words
+        field.overrideUserInterfaceStyle = ink.isNight ? .dark : .light
+    }
+
     func show(_ new: MapShown) {
         let old = shown
         shown = new
@@ -188,6 +198,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             Task { [weak self] in if let self, shown?.isRead == true { resignFirstResponder() } }
         }
         if old?.chosen.isEmpty == false, new.chosen.isEmpty || new.naming != nil || new.connecting != nil { menu.hide() }
+        if old?.ink != new.ink { colour(new.ink) }
         guard scale > 0 else { return }
         defer { menu.follow() }
         // A box that someone just changed is there at once. A whole map, or a
@@ -347,7 +358,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             layer.path = path
             layer.zPosition = CGFloat(place)
             layer.lineWidth = max(MapArtist.lineWidth * scale, 1)
-            layer.strokeColor = MapArtist.line(new.boxes[id]?.look.tint ?? .blue).cgColor
+            layer.strokeColor = new.ink.line(new.boxes[id]?.look.tint ?? .blue).cgColor
             layer.opacity = pale(id)
             layer.isHidden = drag?.ids.contains(id) == true
         }
@@ -363,7 +374,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
                 lines.layer.addSublayer(layer)
                 frames[id] = layer
             }
-            let color = MapArtist.line(new.boxes[id]?.look.tint ?? .blue)
+            let color = new.ink.line(new.boxes[id]?.look.tint ?? .blue)
             layer.path = UIBezierPath(roundedRect: onScreen(frame), cornerRadius: MapArtist.frameCorner * scale).cgPath
             layer.fillColor = color.withAlphaComponent(0.07).cgColor
             layer.strokeColor = color.cgColor
@@ -388,7 +399,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             guard let text = new.words[id] else { continue }
             let label = words[id] ?? newWords(id)
             words[id] = label
-            label.show(text, edge: MapArtist.line(new.boxes[id]?.look.tint ?? .blue), at: onScreen(place), scale: scale)
+            label.show(text, edge: new.ink.line(new.boxes[id]?.look.tint ?? .blue), at: onScreen(place), scale: scale, ink: new.ink)
             label.accessibilityLabel = L("Line from \(map.map[id]?.parent.map(name) ?? "") to \(name(id)): \(text)")
             label.alpha = new.bright?.contains(id) == false ? 0.2 : 1
             label.isHidden = drag?.ids.contains(id) == true
@@ -432,7 +443,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             let one = curves[line.id] ?? newCurve(line.id)
             let isPale = new.bright.map { !$0.contains(line.from) || !$0.contains(line.to) } == true
             for layer in [one.line, one.arrows] {
-                layer.strokeColor = MapArtist.grey.cgColor
+                layer.strokeColor = new.ink.grey.cgColor
                 layer.lineWidth = max(2 * scale, 1)
                 layer.opacity = isPale ? 0.2 : 1
             }
@@ -444,7 +455,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             let middle = onScreen(curve.middle)
             let text = new.words[line.id] ?? ""
             one.words.show(
-                text.isEmpty ? "…" : text, edge: MapArtist.grey.withAlphaComponent(0.4), at: CGRect(origin: middle, size: .zero), scale: scale
+                text.isEmpty ? "…" : text, edge: new.ink.grey.withAlphaComponent(0.4), at: CGRect(origin: middle, size: .zero), scale: scale, ink: new.ink
             )
             one.words.accessibilityLabel = L("Line from \(name(line.from)) to \(name(line.to)): \(text)")
         }
@@ -481,7 +492,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             let count = new.hidden[id], height = 26 * scale
             button.show(
                 count.map { $0.formatted() }, symbol: count == nil ? "minus" : nil,
-                color: MapArtist.line(new.boxes[id]?.look.tint ?? .blue), isFilled: false, height: height
+                color: new.ink.line(new.boxes[id]?.look.tint ?? .blue), isFilled: false, height: height, ink: new.ink
             )
             let name = name(id)
             button.accessibilityLabel = count == nil ? L("Fold \(name)") : L("Unfold \(name)")
@@ -503,7 +514,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             guard let rect = new.plan.rects[id], let drawing = new.boxes[id] else { continue }
             let view = waiting[id] ?? UIActivityIndicatorView(style: .medium)
             if waiting[id] == nil {
-                view.color = PaperTint.white.color(of: PaperInk.word)
+                view.color = new.ink.small
                 view.accessibilityLabel = L("Reading…")
                 view.isUserInteractionEnabled = false
                 controls.addSubview(view)
@@ -625,9 +636,6 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         made.placeholder = L("Name")
         made.returnKeyType = .done
         made.delegate = self
-        made.backgroundColor = .white
-        made.textColor = PaperTint.white.color(of: WordTint.black)
-        made.overrideUserInterfaceStyle = .light
         made.accessibilityIdentifier = "map.name"
         made.addAction(UIAction { [weak self, weak made] _ in self?.map.typed = made?.text }, for: .editingChanged)
         made.isHidden = true

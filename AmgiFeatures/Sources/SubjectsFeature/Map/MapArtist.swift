@@ -13,6 +13,7 @@ struct MapArtist {
     let map: MindMap
     let boxes: [UUID: MapBoxDrawing]
     let plan: MapPlan
+    let ink: MapInk
     private let known: [UUID: MapCards]
     private let inside: [UUID: MapInside]
 
@@ -20,10 +21,11 @@ struct MapArtist {
     /// - Parameter covers: in a test, what stands on the covered boxes.
     /// - Parameter isTest: everything is in sight, or below its cover.
     init(
-        _ map: MindMap, known: [UUID: MapCards] = [:], inside: [UUID: MapInside] = [:], covers: [UUID: String] = [:],
+        _ map: MindMap, ink: MapInk = MapInk(), known: [UUID: MapCards] = [:], inside: [UUID: MapInside] = [:], covers: [UUID: String] = [:],
         isTest: Bool = false, old: [UUID: MapBoxDrawing] = [:]
     ) {
         self.map = map
+        self.ink = ink
         self.known = known
         self.inside = inside
         var links: [UUID: Int] = [:]
@@ -41,6 +43,7 @@ struct MapArtist {
             let title = box.title.isEmpty && !shows && hasContent ? box.shownName : box.title
             var look = MapBoxLook(title: title, parts: shows ? box.parts : [], tint: own, isMiddle: box.parent == nil)
             look.letters = map.letters(of: box)
+            look.ink = ink
             if !isTest, box.parent != nil, hasContent { look.isOpen = shows }
             if map.look.colours == .known, box.parent != nil { look.tint = (known[box.id]?.known ?? .new).tint }
             if map.look.showsNumbers {
@@ -84,6 +87,7 @@ struct MapArtist {
     func whole(_ box: MapBox) -> MapBoxDrawing {
         var look = MapBoxLook(title: box.title, parts: box.parts, tint: map.tint(of: box.id), isMiddle: false)
         look.letters = map.letters(of: box)
+        look.ink = ink
         look.inside = Self.inside(box, on: map, inside[box.id])
         look.numbers = .init(
             page: box.slide.map(\.pageName), cards: known[box.id]?.count ?? box.cards.count, lines: map.lines(of: box.id).count,
@@ -102,17 +106,17 @@ struct MapArtist {
         context.setLineJoin(.round)
         for rule in plan.rules {
             context.addLines(between: rule)
-            context.setStrokeColor(PaperTint.white.color(of: PaperInk.line).cgColor)
+            context.setStrokeColor(ink.rule.cgColor)
             context.setLineWidth(1)
             context.strokePath()
         }
         for branch in plan.branches {
             context.addPath(Self.path(branch.points))
-            context.setStrokeColor(Self.line(tint(of: branch.child)).cgColor)
+            context.setStrokeColor(ink.line(tint(of: branch.child)).cgColor)
             context.setLineWidth(Self.lineWidth)
             context.strokePath()
         }
-        for (id, place) in plan.words { if let words = map[id]?.lineWords { Self.draw(words, in: place, Self.line(tint(of: id))) } }
+        for (id, place) in plan.words { if let words = map[id]?.lineWords { draw(words, in: place, ink.line(tint(of: id))) } }
         if map.look.showsLines { for line in map.lines { draw(line, in: context) } }
         for (id, rect) in plan.rects where visible?.intersects(rect.insetBy(dx: -8, dy: -8)) != false {
             context.saveGState()
@@ -130,11 +134,6 @@ struct MapArtist {
     static let frameCorner: CGFloat = 20
     private static let wordsCorner: CGFloat = 13
     static let lineWidth: CGFloat = 2.5
-
-    static func line(_ tint: FolderTint) -> UIColor { UIColor(tint.color(in: .light)).withAlphaComponent(0.7) }
-
-    /// Lines between boxes are grey: they belong to no branch.
-    static var grey: UIColor { UIColor(FolderTint.gray.color(in: .light)) }
 
     /// With round corners.
     static func path(_ points: [CGPoint]) -> CGPath {
@@ -174,7 +173,7 @@ struct MapArtist {
     private func draw(_ line: MapLine, in context: CGContext) {
         guard let curve = plan.curves[line.id] else { return }
         context.saveGState()
-        context.setStrokeColor(Self.grey.cgColor)
+        context.setStrokeColor(ink.grey.cgColor)
         context.setLineWidth(2)
         context.addPath(Self.arrows(curve, line.arrow))
         context.strokePath()
@@ -184,16 +183,16 @@ struct MapArtist {
         context.restoreGState()
         guard !line.words.isEmpty else { return }
         let size = Self.size(of: line.words)
-        Self.draw(line.words, in: CGRect(x: curve.middle.x - size.width / 2, y: curve.middle.y - size.height / 2, width: size.width, height: size.height), nil)
+        draw(line.words, in: CGRect(x: curve.middle.x - size.width / 2, y: curve.middle.y - size.height / 2, width: size.width, height: size.height), nil)
     }
 
     // MARK: Words on a line
 
-    private static func text(_ words: String) -> NSAttributedString {
+    private static func text(_ words: String, _ ink: MapInk = MapInk()) -> NSAttributedString {
         let style = NSMutableParagraphStyle()
         style.lineBreakMode = .byTruncatingTail
         return NSAttributedString(string: words, attributes: [
-            .font: UIFont.systemFont(ofSize: 16, weight: .medium), .foregroundColor: PaperTint.white.color(of: WordTint.black), .paragraphStyle: style,
+            .font: UIFont.systemFont(ofSize: 16, weight: .medium), .foregroundColor: ink.words, .paragraphStyle: style,
         ])
     }
 
@@ -203,9 +202,9 @@ struct MapArtist {
     }
 
     /// - Parameter edge: the colour of a branch. Other lines have none.
-    private static func draw(_ words: String, in place: CGRect, _ edge: UIColor?) {
-        let words = text(words), size = words.size(), shape = UIBezierPath(roundedRect: place, cornerRadius: place.height / 2)
-        UIColor.white.setFill()
+    private func draw(_ words: String, in place: CGRect, _ edge: UIColor?) {
+        let words = Self.text(words, ink), size = words.size(), shape = UIBezierPath(roundedRect: place, cornerRadius: place.height / 2)
+        ink.ground.setFill()
         shape.fill()
         if let edge {
             edge.setStroke()
@@ -221,7 +220,7 @@ struct MapArtist {
     // MARK: Frames and numbers
 
     private func drawFrame(_ frame: CGRect, _ tint: FolderTint) {
-        let color = UIColor(tint.color(in: .light)), shape = UIBezierPath(roundedRect: frame, cornerRadius: Self.frameCorner)
+        let color = ink.color(tint), shape = UIBezierPath(roundedRect: frame, cornerRadius: Self.frameCorner)
         color.withAlphaComponent(0.06).setFill()
         shape.fill()
         color.withAlphaComponent(0.5).setStroke()
@@ -231,10 +230,10 @@ struct MapArtist {
 
     private func drawCount(_ count: Int, at place: CGPoint, _ tint: FolderTint) {
         let words = NSAttributedString(string: count.formatted(), attributes: [
-            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .semibold), .foregroundColor: UIColor(tint.color(in: .light)),
+            .font: UIFont.monospacedDigitSystemFont(ofSize: 14, weight: .semibold), .foregroundColor: ink.color(tint),
         ])
         let size = words.size(), side = max(size.width + 12, 26)
-        UIColor.white.setFill()
+        ink.ground.setFill()
         UIBezierPath(
             roundedRect: CGRect(x: place.x - side / 2, y: place.y - 13, width: side, height: 26), cornerRadius: Self.wordsCorner
         ).fill()

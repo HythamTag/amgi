@@ -142,8 +142,6 @@ final class MapLineWords: UILabel {
         isAccessibilityElement = true
         accessibilityTraits = .button
         accessibilityIdentifier = "map.line"
-        backgroundColor = .white
-        textColor = PaperTint.white.color(of: WordTint.black)
         textAlignment = .center
         lineBreakMode = .byTruncatingTail
         layer.masksToBounds = true
@@ -160,7 +158,9 @@ final class MapLineWords: UILabel {
 
     /// - Parameter place: its middle counts, and it is never wider than that.
     ///   Without a width it is as wide as its words.
-    func show(_ words: String, edge: UIColor, at place: CGRect, scale: CGFloat) {
+    func show(_ words: String, edge: UIColor, at place: CGRect, scale: CGFloat, ink: MapInk) {
+        backgroundColor = ink.ground
+        textColor = ink.words
         let height = max(26 * scale, 14)
         if words != text || height != size {
             (text, size) = (words, height)
@@ -186,11 +186,11 @@ final class MapRoundButton: UIButton {
         bounds.insetBy(dx: min((bounds.width - reach) / 2, 0), dy: min((bounds.height - reach) / 2, 0)).contains(point)
     }
 
-    func show(_ title: String?, symbol: String?, color: UIColor, isFilled: Bool, height: CGFloat) {
+    func show(_ title: String?, symbol: String?, color: UIColor, isFilled: Bool, height: CGFloat, ink: MapInk = MapInk()) {
         var style = UIButton.Configuration.filled()
         style.cornerStyle = .capsule
         style.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: height * 0.2, bottom: 0, trailing: height * 0.2)
-        style.baseBackgroundColor = isFilled ? color : .white
+        style.baseBackgroundColor = isFilled ? color : ink.ground
         style.baseForegroundColor = isFilled ? .white : color
         style.background.strokeColor = color
         style.background.strokeWidth = 1

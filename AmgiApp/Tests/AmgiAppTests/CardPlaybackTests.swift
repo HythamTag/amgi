@@ -383,3 +383,52 @@ extension CardPlaybackTests {
 }
 
 private final class MP3Fixture: NSObject {}
+
+/// A picture of an equation is black: on a dark card it would not be seen.
+extension CardPlaybackTests {
+    @Test(arguments: [true, false])
+    func whitePicturesTurnOnADarkCard(isDark: Bool) async throws {
+        let directory = URL.temporaryDirectory.appending(path: "card-pictures-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 120, height: 60), format: format)
+        // Signs on nothing, and something else in every place.
+        try renderer.pngData { context in
+            UIColor.black.setFill()
+            for column in 0..<6 { context.fill(CGRect(x: 8 + column * 18, y: 15, width: 6, height: 30)) }
+        }.write(to: directory.appending(path: "an equation.png"))
+        try renderer.pngData { context in
+            for row in 0..<12 {
+                for column in 0..<24 {
+                    UIColor(red: CGFloat(column) / 24, green: 0.4 + CGFloat(row) / 24, blue: CGFloat((column * 7 + row * 3) % 20) / 20, alpha: 1).setFill()
+                    context.fill(CGRect(x: column * 5, y: row * 5, width: 5, height: 5))
+                }
+            }
+        }.write(to: directory.appending(path: "photo.png"))
+        try await withDependencies {
+            $0.mediaClient.folderURL = { directory }
+        } operation: {
+            let card = CardWebView(html: "<img src=\"an equation.png\"><img src=\"photo.png\">")
+            let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.overrideUserInterfaceStyle = isDark ? .dark : .light
+            window.rootViewController = UIHostingController(rootView: card)
+            window.isHidden = false
+            defer { window.isHidden = true }
+            @MainActor func find(_ view: UIView) -> WKWebView? { view as? WKWebView ?? view.subviews.lazy.compactMap(find).first }
+            var filters: [String] = []
+            _ = try await wait {
+                guard let root = window.rootViewController?.view, let web = find(root) else { return false }
+                filters = try await web.evaluateJavaScript(
+                    "Array.from(document.querySelectorAll('#qa img')).filter(i => i.naturalWidth > 0).map(i => getComputedStyle(i).filter)"
+                ) as? [String] ?? []
+                return filters.count == 2 && (!isDark || filters[0] != "none")
+            }
+            try #require(filters.count == 2, "\(filters)")
+            #expect((filters[0] == "none") != isDark, "\(filters)")
+            #expect(filters[1] == "none", "a photo stays what it is")
+        }
+    }
+}

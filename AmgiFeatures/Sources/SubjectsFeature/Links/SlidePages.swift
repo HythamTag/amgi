@@ -29,7 +29,7 @@ struct SlidePages: View {
         } else {
             DocumentPages(model: model, content: DocumentPages.Content(model: model, accent: palette.accent)) { _, _ in }
                 .id(PagesID(model: ObjectIdentifier(model), round: model.round))
-                .slideColour(of: model)
+                .pageColour(of: model)
         }
     }
 }

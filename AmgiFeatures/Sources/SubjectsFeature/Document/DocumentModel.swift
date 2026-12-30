@@ -178,8 +178,10 @@ final class DocumentModel: Identifiable {
 
     /// Its password is not known yet.
     private(set) var isLocked = false
-    /// Of printed pages, on the screen only.
-    var colour = SlideColour.shownNow
+    /// Of the pages, on the screen only.
+    var colour = PrintColour.white { didSet { if colour != oldValue { map?.paperChanged() } } }
+    /// What someone chose only for this document.
+    private(set) var ownColour: PageColour?
     /// Paper in front of the pages, to try something out.
     var draft: DraftPaper?
     /// How long someone works on it.
@@ -217,6 +219,8 @@ final class DocumentModel: Identifiable {
         self.index = index
         self.slides = slides
         layout = Self.layout(of: index, slides: slides)
+        ownColour = index.colour
+        colour = PageColour.shownNow(index.colour)
         if layout.pages.indices.contains(index.lastPage) {
             currentPage = index.lastPage
             target = PageTarget(id: 0, page: index.lastPage)
@@ -250,6 +254,8 @@ final class DocumentModel: Identifiable {
         var index = file.isNotebook ? folder.loadNotebook() : folder.loadIndex()
         index.makeRoom(forPrinted: slides.count)
         self.index = index
+        ownColour = index.colour
+        colour = PageColour.shownNow(index.colour)
         layout = Self.layout(of: index, slides: slides)
         round += 1
         show(page: min(currentPage, max(pageCount - 1, 0)))
@@ -322,6 +328,18 @@ final class DocumentModel: Identifiable {
     var currentSlide: Int { index.slide(at: currentPage) }
 
     func key(of page: Int) -> InkKey { index.key(of: page) }
+
+    /// Of all documents, before someone chose another one here. "Only this one"
+    /// gives it back to the others.
+    @ObservationIgnored var colourOfOthers: PageColour?
+
+    /// - Parameter new: `nil` for the one of all documents.
+    func setOwnColour(_ new: PageColour?) {
+        guard new != ownColour else { return }
+        ownColour = new
+        colour = PageColour.shownNow(new)
+        changeIndex { $0.colour = new }
+    }
 
     func look(of page: Int) -> PageLook {
         var look = index.look(of: page, size: layout.slides[page], document: file.url, folder: folder.url)
@@ -712,11 +730,14 @@ final class DocumentModel: Identifiable {
 
     func thumbnail(of page: Int, pixels: CGFloat) async -> UIImage? {
         guard layout.slides.indices.contains(page) else { return nil }
-        return await thumbnail(fullLook(of: page), paper: layout.paper(of: page), ink: inkData(of: page), pixels: pixels)
+        var look = fullLook(of: page)
+        look.colour = colour
+        return await thumbnail(look, paper: layout.paper(of: page), ink: inkData(of: page), pixels: pixels)
     }
 
     func thumbnail(of deleted: DeletedPage, pixels: CGFloat) async -> UIImage? {
-        let look = deleted.page.look(in: folder.url).with(deleted.items, in: folder.url)
+        var look = deleted.page.look(in: folder.url).with(deleted.items, in: folder.url)
+        look.colour = colour
         return await thumbnail(look, paper: CGRect(origin: .zero, size: look.size), ink: data(for: .sheet(deleted.id)), pixels: pixels)
     }
 

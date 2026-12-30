@@ -235,7 +235,7 @@ jobs:
           RESULT=0
           GROUP=0
           # What is worked on now comes first.
-          export NOW='SecondFile|Dots|Video|EquationPreview|FormulaWindow|BoxParts|Map|Board|StudyLecture|Subjects|Hands|Settings'
+          export NOW='Night|SlideColours|MapBox|SecondFile|Dots|Video|EquationPreview|FormulaWindow|BoxParts|Map|Board|StudyLecture|Subjects|Hands|Settings'
           TOURS=$(python3 scripts/tours.py "$PART")
           GROUPS_OF_TOURS=$(( ($(echo "$TOURS" | wc -l) + 11) / 12 ))
           while read -r -a names; do

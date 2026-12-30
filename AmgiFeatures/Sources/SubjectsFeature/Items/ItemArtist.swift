@@ -26,7 +26,9 @@ struct ItemArtist {
             fill(item.noteTint ?? .yellowNote, corner: 3, in: context)
             draw(text, in: context)
         case .formula(_, let file):
-            // The formula itself is black.
+            // The formula itself is black. Only the screen can give it another
+            // colour, a PDF can't.
+            if paper == .night { return drawLightFormula(file, in: context) }
             if paper.isDark { fill(.white, corner: Self.corner, in: context) }
             drawFormula(file, in: context)
         case .picture(let file, let source):
@@ -63,8 +65,21 @@ struct ItemArtist {
         context.drawPDFPage(page)
     }
 
+    /// Only where the formula is comes the colour.
+    private func drawLightFormula(_ file: String, in context: CGContext) {
+        let area = item.rect.insetBy(dx: -Self.corner, dy: -Self.corner)
+        context.beginTransparencyLayer(in: area, auxiliaryInfo: nil)
+        context.saveGState()
+        drawFormula(file, in: context)
+        context.restoreGState()
+        context.setBlendMode(.sourceIn)
+        context.setFillColor(paper.color(of: WordTint.black).cgColor)
+        context.fill(area)
+        context.endTransparencyLayer()
+    }
+
     private func drawPicture(_ file: String) {
-        guard let url = folder?.appending(path: file), let picture = ItemPictures.shared.picture(at: url) else { return drawMissing() }
+        guard let url = folder?.appending(path: file), let picture = ItemPictures.shared.picture(at: url, isNight: paper == .night) else { return drawMissing() }
         picture.draw(in: item.rect)
     }
 
@@ -95,10 +110,12 @@ final class ItemPictures: Sendable {
 
     private init() { pictures.totalCostLimit = 60_000_000 }
 
-    func picture(at url: URL) -> UIImage? {
-        if let picture = pictures.object(forKey: url as NSURL) { return picture }
-        guard let data = try? Data(contentsOf: url), let picture = UIImage(data: data) else { return nil }
-        pictures.setObject(picture, forKey: url as NSURL, cost: Int(picture.size.width * picture.size.height) * 4)
+    func picture(at url: URL, isNight: Bool = false) -> UIImage? {
+        let name = (isNight ? url.appending(queryItems: [URLQueryItem(name: "night", value: nil)]) : url) as NSURL
+        if let picture = pictures.object(forKey: name) { return picture }
+        guard let read = isNight ? picture(at: url) : (try? Data(contentsOf: url)).flatMap(UIImage.init(data:)) else { return nil }
+        let picture = isNight ? NightArtist.picture(read) : read
+        pictures.setObject(picture, forKey: name, cost: Int(picture.size.width * picture.size.height) * 4)
         return picture
     }
 }

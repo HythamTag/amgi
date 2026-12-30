@@ -25,12 +25,14 @@ struct WordMeaningView: View {
 
     @State private var cards: MapCards?
     @Environment(\.palette) private var palette
+    @Environment(\.pageColour) private var pageColour
 
     private static let width: CGFloat = 300
     private static let most: CGFloat = 360
 
     private var drawing: MapBoxDrawing {
         var look = MapBoxLook(title: link.box.title, parts: link.box.parts, tint: link.tint)
+        look.ink = MapInk(on: pageColour.tint)
         look.numbers = .init(cards: cards?.count ?? link.box.cards.count, known: cards?.known)
         return MapBoxDrawing(look, least: Self.width)
     }

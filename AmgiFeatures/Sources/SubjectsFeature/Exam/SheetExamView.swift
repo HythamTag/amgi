@@ -393,7 +393,7 @@ private struct ExamPaper: View {
             SlidePages(model: model)
         } else {
             DocumentPane(model: model, actions: actions, isRoomy: false, onStudy: nil) {}
-                .slideColour(of: model)
+                .pageColour(of: model)
         }
     }
 }

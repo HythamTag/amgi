@@ -8,6 +8,7 @@ import AppShared
 import Dependencies
 import Handwriting
 import SwiftUI
+import Theme
 
 extension FolderStore {
     /// A document or a notebook, ready to cover the screen.
@@ -103,6 +104,7 @@ private struct DocumentCover: ViewModifier {
             } })
             .onAppear { shown = model }
         }
+        .onChange(of: file == nil) { if file == nil { ThemeManager.shared.pageScheme = nil } }
         .onChange(of: rounds.count) {
             guard let left, left.round == rounds.ended else { return }
             self.left = nil
@@ -142,6 +144,8 @@ private struct OpenedFile: View {
         }
         .id(ObjectIdentifier(model))
         .sharedFiles { open($1, of: $0, over: model) }
+        // However it closed, the app is as light as someone wanted it.
+        .onDisappear { ThemeManager.shared.pageScheme = nil }
     }
 
     /// What another app gave lies on top. Closing it leads back.

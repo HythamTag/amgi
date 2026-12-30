@@ -33,18 +33,14 @@ final class PreviewView: UIView {
         super.init(frame: .zero)
         isUserInteractionEnabled = false
         accessibilityIdentifier = "preview"
-        // Ink is made for paper.
-        backgroundColor = PaperTint.white.color
         layer.cornerRadius = 14
         layer.cornerCurve = .continuous
         layer.borderWidth = 0.5
-        layer.borderColor = UIColor.black.withAlphaComponent(0.15).cgColor
         layer.shadowColor = UIColor.black.cgColor
         layer.shadowOpacity = 0.16
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 3)
         caption.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13), maximumPointSize: 18)
-        caption.textColor = UIColor.black.withAlphaComponent(0.6)
         caption.numberOfLines = 2
         addSubview(caption)
         for (line, isDashed) in [(unsure, true), (chosen, false)] {
@@ -64,13 +60,21 @@ final class PreviewView: UIView {
     /// - Parameters:
     ///   - area: of the writing, on the page.
     ///   - room: what is seen of the page.
-    func show(_ new: WritingPreview.Shown, area: CGRect, in room: CGRect, accent: UIColor) {
+    ///   - paper: of the page.
+    func show(_ new: WritingPreview.Shown, area: CGRect, in room: CGRect, accent: UIColor, paper: PaperTint) {
         let isSame = shown == new
+        let ink = MapInk(on: paper), black = ink.isNight ? ink.words : .black
+        // Ink is made for paper.
+        backgroundColor = ink.ground
+        layer.borderColor = black.withAlphaComponent(0.15).cgColor
+        caption.textColor = black.withAlphaComponent(0.6)
+        // The formulas are black, and see-through around them.
+        tintColor = black
         if !isSame {
             shown = new
             images.forEach { $0.removeFromSuperview() }
             images = new.rows.map { row in
-                let view = UIImageView(image: row.image)
+                let view = UIImageView(image: ink.isNight ? row.image.withRenderingMode(.alwaysTemplate) : row.image)
                 view.isAccessibilityElement = true
                 view.accessibilityIdentifier = "preview.formula"
                 view.accessibilityLabel = row.line.signs.filter(\.isVisible).map { TeXSigns.shown($0.text) }.joined(separator: " ")
@@ -79,7 +83,7 @@ final class PreviewView: UIView {
             }
         }
         chosen.strokeColor = accent.cgColor
-        showChoices(accent: accent)
+        showChoices(accent: accent, black: black)
         caption.text = words(new)
         caption.isHidden = caption.text == nil
         place(below: area, in: room, isSoft: isSame)
@@ -94,7 +98,7 @@ final class PreviewView: UIView {
         return preview.needsHint ? L("A wrong sign? Tap it.") : nil
     }
 
-    private func showChoices(accent: UIColor) {
+    private func showChoices(accent: UIColor, black: UIColor) {
         let new = preview.choices.count > 1 ? preview.choices : []
         if new != choices.map(\.text) {
             choices.forEach { $0.view.removeFromSuperview() }
@@ -105,7 +109,6 @@ final class PreviewView: UIView {
                 view.adjustsFontSizeToFitWidth = true
                 view.minimumScaleFactor = 0.5
                 view.textAlignment = .center
-                view.backgroundColor = UIColor.black.withAlphaComponent(0.06)
                 view.layer.cornerRadius = 9
                 view.layer.cornerCurve = .continuous
                 view.clipsToBounds = true
@@ -116,7 +119,8 @@ final class PreviewView: UIView {
             }
         }
         for (number, one) in choices.enumerated() {
-            one.view.textColor = number == 0 ? accent : .black
+            one.view.textColor = number == 0 ? accent : black
+            one.view.backgroundColor = black.withAlphaComponent(0.06)
             one.view.layer.borderWidth = number == 0 ? 1.5 : 0
             one.view.layer.borderColor = accent.cgColor
         }

@@ -1017,21 +1017,77 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
         shot("password-3-open", settle: 2)
         for (name, label) in [("warm", "Warm"), ("night", "Night")] {
-            tap(app.buttons["subjects.document.menu"].firstMatch)
-            tap(app.buttons["document.look"].firstMatch)
-            tap(app.buttons["Slide Colour"].firstMatch)
-            if name == "warm" { shot("colour-1-menu") }
-            tap(app.buttons[label].firstMatch)
+            pageColour(label, shows: name == "warm" ? "colour-1-menu" : nil)
             shot("colour-2-\(name)", settle: 2)
         }
+        // Only this one stays dark then.
         tap(app.buttons["subjects.document.menu"].firstMatch)
-        tap(app.buttons["document.look"].firstMatch)
-        tap(app.buttons["Slide Colour"].firstMatch)
-        tap(app.buttons["White"].firstMatch)
+        tap(app.buttons["document.colour"].firstMatch)
+        shot("colour-3-menu-at-night")
+        tap(app.descendants(matching: .any)["document.colour.own"].firstMatch)
+        tapFront("Close")
+        shot("colour-4-app-is-light", settle: 2)
+        openFile("Handout")
+        XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+        shot("colour-5-still-dark", settle: 2)
+        // The app is light, so the page is white again.
+        pageColour("Like the App")
+        shot("colour-6-like-the-app", settle: 2)
         tapFront("Close")
         // The app knows the password now.
         openFile("Handout")
         XCTAssertTrue(app.scrollViews["subjects.document"].firstMatch.waitForExistence(timeout: 15))
+    }
+
+    private func pageColour(_ label: String, shows picture: String? = nil) {
+        tap(app.buttons["subjects.document.menu"].firstMatch)
+        tap(app.buttons["document.colour"].firstMatch)
+        if let picture { shot(picture) }
+        tap(app.buttons[label].firstMatch)
+    }
+
+    /// Slides, own pages and a map at night while the app itself is light.
+    func testEverythingAtNight() {
+        // Only for this start, so that the other tours are as bright as before.
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-subjects.slideColour", "night"])
+        open("Reinforcement Learning")
+        shot("night-1-folder")
+        openFile("Policy Gradients")
+        let pages = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        write(on: pages, from: 0.62, to: 0.82)
+        shot("night-2-slides", settle: 2)
+        tapFront("Close")
+        openFile("Ideas for the exam")
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        write(on: pages, from: 0.1, to: 0.4)
+        tap(app.buttons["notebook.add"].firstMatch)
+        shot("night-3-board-add")
+        tap(app.buttons["subjects.add.note"].firstMatch)
+        let text = app.textViews["subjects.item.text"].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 10))
+        text.typeText("Words on a yellow note")
+        tap(app.buttons["subjects.item.done"].firstMatch)
+        shot("night-4-board", settle: 2)
+        tapFront("Close")
+        tap(app.buttons["subjects.add"].firstMatch)
+        tap(app.buttons["New Map…"].firstMatch)
+        let name = app.textFields["notebook.name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.tap()
+        name.typeText("Night\n")
+        XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        for word in ["Stars", "Moon"] {
+            newBox(word)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.85)).tap()
+        }
+        shot("night-5-map", settle: 2)
+        touch(box: "Moon")
+        tap(menuItem("Open"))
+        shot("night-6-box", settle: 2)
+        tap(app.buttons["map.box.done"].firstMatch)
+        tapFront("Close")
+        shot("night-7-folder-is-light", settle: 2)
     }
 
     /// Corrected slides came: what is different, and the writing goes along.

@@ -53,6 +53,15 @@ package final class CardAssetScheme: NSObject, WKURLSchemeHandler {
         // task is never resumed (WebKit answers that with an uncatchable
         // NSInternalInconsistencyException).
         let key = ObjectIdentifier(urlSchemeTask)
+        if url.query() == Self.paperQuestion {
+            tasks[key] = Task { [weak self] in
+                let stays = await Task.detached(priority: .userInitiated) { PictureColours.staysAtNight(fileURL) }.value
+                guard let self, tasks[key] != nil, !Task.isCancelled else { return }
+                tasks[key] = nil
+                respond(to: urlSchemeTask, url: url, statusCode: 200, mimeType: "image/svg+xml", data: Self.answer(isPaper: !stays))
+            }
+            return
+        }
         let mimeType = CardAssetPath.mimeType(for: fileURL)
         tasks[key] = Task { [weak self] in
             let data = try? await Task.detached(priority: .userInitiated) {
@@ -74,6 +83,15 @@ package final class CardAssetScheme: NSObject, WKURLSchemeHandler {
 }
 
 private extension CardAssetScheme {
+    /// Behind the name of a picture: is it words and lines on white paper?
+    static let paperQuestion = "paper"
+
+    /// A card may not look into a picture from the media folder, but it may
+    /// know how large one is. Two points wide means yes.
+    static func answer(isPaper: Bool) -> Data {
+        Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="\#(isPaper ? 2 : 1)" height="1"/>"#.utf8)
+    }
+
     func respond(
         to task: any WKURLSchemeTask,
         url: URL,

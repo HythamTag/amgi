@@ -28,6 +28,7 @@ struct DerivationPanel: View {
     var onPutOnMap: (() -> Void)?
 
     @Environment(\.palette) private var palette
+    @Environment(\.pageColour) private var pageColour
     @State private var formula: UIImage?
     @State private var test = Test.off
     @State private var attempt = PKDrawing()
@@ -252,7 +253,7 @@ struct DerivationPanel: View {
         }
             // The pens lie over the lower end.
             .padding(.bottom, WritingTools.barHeight)
-            .background(Color(uiColor: PaperTint.white.color))
+            .background(Color(uiColor: pageColour.tint.color))
             .onChange(of: pen.isReading) { _, isReading in
                 if !isReading { model.folder.save(pen.reading, of: derivation.id) }
             }
@@ -287,6 +288,7 @@ private struct InkPicture: View {
     let drawing: PKDrawing
 
     @Environment(\.palette) private var palette
+    @Environment(\.pageColour) private var pageColour
     @State private var picture: UIImage?
 
     var body: some View {
@@ -309,8 +311,8 @@ private struct InkPicture: View {
             }
             .padding(AmgiSpacing.md)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: .white), in: .rect(cornerRadius: AmgiRadius.inset))
+            .background(Color(uiColor: pageColour.tint.color), in: .rect(cornerRadius: AmgiRadius.inset))
         }
-        .onAppear { picture = drawing.picture() }
+        .task(id: pageColour) { picture = drawing.picture(isDark: pageColour.tint.isDark) }
     }
 }

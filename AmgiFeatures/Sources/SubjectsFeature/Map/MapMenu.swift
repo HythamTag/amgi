@@ -174,7 +174,7 @@ struct MapMenu {
         let tints = Set(map.chosen.map(map.map.tint)), now = tints.count == 1 ? tints.first : nil
         var elements: [UIMenuElement] = FolderTint.allCases.map { tint in
             let action = button(tint.label, "circle.fill") { map.setColour(tint) }
-            action.image = action.image?.withTintColor(MapArtist.line(tint), renderingMode: .alwaysOriginal)
+            action.image = action.image?.withTintColor(MapInk().line(tint), renderingMode: .alwaysOriginal)
             action.state = tint == now ? .on : .off
             return action
         }

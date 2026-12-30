@@ -37,7 +37,7 @@ final class MemoryMap: Identifiable {
         let folder = WritingFolder(url: model.folder.url.appending(path: Self.folderName, directoryHint: .isDirectory))
         if folder.loadIndex().map == nil { try Self.begin(map, of: model, in: folder) }
         mine = DocumentModel(file: model.file, folder: folder, subject: model.subject)
-        mine.colour = model.colour
+        mine.setOwnColour(model.ownColour)
         mine.setMode(.write)
     }
 
@@ -157,7 +157,6 @@ extension DocumentModel {
         }
         let model = DocumentModel(file: file, folder: WritingFolder(url: copy), subject: subject)
         model.keepsPlace = false
-        model.colour = colour
         model.setMode(.read)
         model.map?.isFixed = true
         return model

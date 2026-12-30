@@ -24,6 +24,11 @@ public struct PaperTint: Hashable, Sendable, Codable {
     public static let green = PaperTint(hex: "E6F4E8")
     public static let pink = PaperTint(hex: "FDEBEF")
     public static let black = PaperTint(hex: "1C1C1E")
+    /// How every paper looks on the screen at night. Nobody chooses it for a
+    /// page, so what has this colour is never a file or a print.
+    public static let night = PaperTint(hex: "1E1E1E")
+    /// A box on that paper. It has to stand out from it.
+    public static let nightBox = PaperTint(hex: "2C2C2E")
 
     public static let presets: [PaperTint] = [.white, .cream, .grey, .blue, .green, .pink, .black]
 
@@ -106,7 +111,8 @@ extension PaperTint {
     /// On dark paper black words are white, as black ink is.
     public func color(of words: WordTint) -> UIColor {
         let hex = switch words {
-        case .black: isDark ? "F2F2F4" : "1C1C1E"
+        // Pure white on black would be hard on the eyes.
+        case .black: self == .night ? "E3E3E3" : isDark ? "F2F2F4" : "1C1C1E"
         case .blue: isDark ? "7FB0FF" : "0B4DB3"
         case .red: isDark ? "FF8A80" : "C62019"
         case .green: isDark ? "6FCF8A" : "1E7A35"

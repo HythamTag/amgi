@@ -65,6 +65,28 @@ final class ThemeManagerTests {
         #expect(palette.background == expected.background)
     }
 
+    @Test func aDarkPageMakesOnlyTheWindowDark() {
+        let manager = ThemeManager(defaults: defaults)
+        manager.appearance = .light
+        manager.pageScheme = .dark
+        #expect(manager.windowScheme == .dark)
+        #expect(manager.appScheme == .light, "the look of the app is another choice")
+        #expect(manager.palette(for: .light).background == ThemeRegistry.shared.palette(id: manager.themeID, scheme: .dark).background)
+        // Closed, everything is as before.
+        manager.pageScheme = nil
+        #expect(manager.windowScheme == .light)
+        #expect(ThemeManager(defaults: defaults).pageScheme == nil)
+    }
+
+    @Test func withoutAChoiceTheAppIsAsTheIPad() {
+        let manager = ThemeManager(defaults: defaults)
+        manager.systemScheme = .dark
+        #expect(manager.windowScheme == nil)
+        #expect(manager.appScheme == .dark)
+        manager.pageScheme = .light
+        #expect(manager.appScheme == .dark)
+    }
+
     @Test func readsLegacyThemeKeyOnFirstUpgrade() {
         // Pre-populate the suite with only the legacy key
         defaults.set("muted", forKey: "theme.selection")

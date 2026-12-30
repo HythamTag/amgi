@@ -22,12 +22,14 @@ struct PaperCanvas: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PaperCanvasContainer {
         let view = PaperCanvasContainer(drawing: drawing, tools: tools, width: width, onChange: onChange)
+        view.colour = context.environment.pageColour
         view.paper = paper
         return view
     }
 
     func updateUIView(_ view: PaperCanvasContainer, context: Context) {
         view.onChange = onChange
+        view.colour = context.environment.pageColour
         view.paper = paper
     }
 }
@@ -38,6 +40,12 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
     var paper: Paper? {
         didSet { if paper != oldValue { showPaper() } }
     }
+    /// As the pages of the document that it lies beside.
+    var colour = PrintColour.white {
+        didSet { if colour != oldValue { showPaper() } }
+    }
+
+    private var tint: PaperTint { colour.shown(paper?.tint ?? .white) }
 
     /// Below the ink, as large as the screen: it scrolls with the paper.
     private let ground = UIView()
@@ -98,15 +106,16 @@ final class PaperCanvasContainer: UIView, PKCanvasViewDelegate {
     }
 
     private func showPaper() {
-        backgroundColor = paper?.tint.color ?? .white
-        canvas.isOnDarkPaper = paper?.tint.isDark == true
+        backgroundColor = tint.color
+        canvas.isOnDarkPaper = tint.isDark
         ground.isHidden = paper == nil
         placePaper()
         if tools.isActive(canvas) { tools.activate(canvas) }
     }
 
     private func placePaper() {
-        guard let paper, bounds.width > 0 else { return }
+        guard var paper, bounds.width > 0 else { return }
+        paper.tint = tint
         let seen = CGRect(origin: CGPoint(x: 0, y: canvas.contentOffset.y), size: bounds.size)
         ground.frame = bounds
         ground.bounds.origin = seen.origin

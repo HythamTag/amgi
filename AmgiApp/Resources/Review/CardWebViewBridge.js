@@ -118,6 +118,8 @@ __AMGI_BASE_TAG__
     }
     .nightMode .latex, .night_mode .latex { filter: invert(100%); }
     .nightMode img.drawing, .night_mode img.drawing { filter: invert(1) hue-rotate(180deg); }
+    /* As a page at night: #1E1E1E below words of #E0E0E0. */
+    .nightMode img.amgi-paper { filter: invert(.88) hue-rotate(180deg); }
     .nightMode .cloze:not([data-shape]) { color: #8fb8ff; }
     .night_mode .cloze:not([data-shape]) { color: #8fb8ff; }
     .nightMode a, .nightMode a:visited, .nightMode a:active { color: #8fb8ff; }
@@ -325,12 +327,39 @@ function amgiPreloadImage(img) {
         img.addEventListener('error', function() { resolve(); });
     });
 }
+
+// ===== Pictures at night =====
+// A picture of an equation is black on white, or black on nothing at all: the
+// first would blind in the dark, the second can't be seen there. The app looks
+// at the picture itself, so that photos stay what they are.
+var amgiPaperPictures = {};
+function amgiIsNight() { return document.documentElement.classList.contains('nightMode'); }
+function amgiAskForPaper(src) {
+    if (!amgiIsNight() || src in amgiPaperPictures || src.indexOf('amgi-asset://media/') !== 0) return Promise.resolve();
+    return new Promise(function(resolve) {
+        var answer = new Image();
+        answer.onload = function() { amgiPaperPictures[src] = answer.naturalWidth === 2; resolve(); };
+        answer.onerror = function() { amgiPaperPictures[src] = false; resolve(); };
+        answer.src = src.split(/[?#]/)[0] + '?paper';
+    });
+}
+function amgiTurnPictures(element) {
+    if (!amgiIsNight()) return;
+    Array.from(element.querySelectorAll('img[src]')).forEach(function(img) {
+        var src = img.src;
+        function turn() {
+            // A card can have its own way for the night.
+            if (amgiPaperPictures[src] && window.getComputedStyle(img).filter === 'none') img.classList.add('amgi-paper');
+        }
+        if (src in amgiPaperPictures) turn(); else amgiAskForPaper(src).then(turn);
+    });
+}
 function amgiPreloadImages(fragment) {
     return Array.from(fragment.querySelectorAll('img[src]')).map(function(existing) {
         try {
             var img = new Image();
             img.src = new URL(existing.getAttribute('src') || '', document.baseURI).toString();
-            return amgiPreloadImage(img);
+            return Promise.all([amgiPreloadImage(img), amgiAskForPaper(img.src)]);
         } catch(e) { return Promise.resolve(); }
     });
 }
@@ -616,6 +645,7 @@ async function amgiSetInnerHTML(element, html) {
     });
     element.innerHTML = html;
     amgiHoistDynamicHeadResources(element);
+    amgiTurnPictures(element);
     for (var script of Array.from(element.getElementsByTagName('script'))) {
         await amgiReplaceScript(script);
     }

@@ -97,7 +97,12 @@ struct DocumentView: View {
     }
 
     /// In parts: all of it at once is too much for the compiler.
-    var body: some View { withMessages(withSheets(screen)) }
+    var body: some View {
+        withMessages(withSheets(screen))
+            .pageColour(of: model)
+            .onChange(of: model.pageScheme) { ThemeManager.shared.pageScheme = model.pageScheme }
+            .onAppear { ThemeManager.shared.pageScheme = model.pageScheme }
+    }
 
     private var screen: some View {
         NavigationStack {
@@ -106,7 +111,6 @@ struct DocumentView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbar }
         }
-        .slideColour(of: model)
         .onChange(of: scenePhase) { _, phase in
             guard phase != .active else { return }
             finish()
@@ -510,6 +514,7 @@ struct DocumentView: View {
 
     private var menu: some View {
         Menu {
+            if !model.isLocked, model.pageCount > 0 { PageColourMenu(model: model) }
             if sizeClass == .compact {
                 modePicker
                 if hasPages {
@@ -658,7 +663,6 @@ struct DocumentView: View {
                 .accessibilityIdentifier("notebook.paper")
         }
         if model.document != nil {
-            SlideColourMenu()
             if model.maps != nil {
                 Toggle(isOn: $linksWords) { Label(L("Underline Words From My Maps"), systemImage: "link") }
                     .accessibilityIdentifier("subjects.wordLinks")

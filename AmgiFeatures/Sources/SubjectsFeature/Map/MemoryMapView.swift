@@ -57,6 +57,7 @@ private struct MemoryMapDrawing: View {
 
     var body: some View {
         DocumentPane(model: model, actions: actions, isRoomy: true, onStudy: nil) {}
+            .pageColour(of: model)
             .ignoresSafeArea(edges: .bottom)
             .askWindow(for: [model], tools: model.tools) { space in
                 CGSize(width: space.size.width, height: max(space.size.height - (model.hasPens ? model.tools.room : 0), 0))

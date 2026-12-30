@@ -12,6 +12,7 @@ import PencilKit
 @testable import SubjectsFeature
 import SwiftUI
 import Testing
+import Theme
 import UIKit
 
 /// How the app reads an equation, shown below it before it becomes type.
@@ -93,7 +94,7 @@ struct WritingPreviewTests {
         #expect(shown.rows[0].places.values.allSatisfy { $0.width > 1 && $0.height > 1 })
 
         let view = PreviewView(preview)
-        view.show(shown, area: shown.area, in: CGRect(x: 0, y: 0, width: 600, height: 400), accent: .systemBlue)
+        view.show(shown, area: shown.area, in: CGRect(x: 0, y: 0, width: 600, height: 400), accent: .systemBlue, paper: .white)
         preview.hit = { view.hit($0) }
         #expect(view.frame.minY == 150 && view.frame.width < 400)
         let place = try #require(shown.rows[0].places[2])

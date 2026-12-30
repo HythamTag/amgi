@@ -44,6 +44,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var id: UUID?
     /// The file that lay beside it last.
     var second: SubjectFile.ID?
+    /// On the screen, when it is not the one of all documents.
+    var colour: PageColour?
 
     init(
         derivations: [Derivation] = [], space: [Int: CGFloat] = [:], lastPage: Int = 0, covers: [Cover] = [],
@@ -77,6 +79,7 @@ struct WritingIndex: Codable, Equatable, Sendable {
         boardView = try? values.decode(BoardView.self, forKey: .boardView)
         id = try? values.decode(UUID.self, forKey: .id)
         second = try? values.decode(SubjectFile.ID.self, forKey: .second)
+        colour = try? values.decode(PageColour.self, forKey: .colour)
     }
 
     /// The PDFs, formulas and pictures that its pages show, also the deleted

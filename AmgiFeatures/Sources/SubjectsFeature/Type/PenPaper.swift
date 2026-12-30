@@ -51,6 +51,7 @@ struct PenPaper: View {
     var rows = 1
 
     @Environment(\.palette) private var palette
+    @Environment(\.pageColour) private var pageColour
 
     var body: some View {
         PaperBox(title: title) {
@@ -62,7 +63,7 @@ struct PenPaper: View {
                     if pen.isEmpty {
                         Text(hint)
                             .amgiFont(.body)
-                            .foregroundStyle(Color(uiColor: PaperTint.white.color(of: PaperInk.word)))
+                            .foregroundStyle(Color(uiColor: pageColour.tint.color(of: PaperInk.word)))
                             .padding(AmgiSpacing.md)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
