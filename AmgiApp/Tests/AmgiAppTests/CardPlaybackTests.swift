@@ -417,6 +417,8 @@ extension CardPlaybackTests {
             window.rootViewController = UIHostingController(rootView: card)
             window.isHidden = false
             defer { window.isHidden = true }
+            // The page is made here, where it finds the folder of this test.
+            window.layoutIfNeeded()
             @MainActor func find(_ view: UIView) -> WKWebView? { view as? WKWebView ?? view.subviews.lazy.compactMap(find).first }
             var filters: [String] = []
             _ = try await wait {

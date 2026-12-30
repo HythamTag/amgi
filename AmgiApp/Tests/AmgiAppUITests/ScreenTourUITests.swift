@@ -1433,7 +1433,8 @@ final class ScreenTourUITests: TourCase {
         let page = app.descendants(matching: .any)["video.page"].firstMatch
         if page.waitForExistence(timeout: 5) { page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         shot("videos-5-link", settle: 8)
-        tap(app.buttons["video.list"].firstMatch)
+        // The list may still be open from the last time.
+        if !app.buttons["video.startsNow"].firstMatch.exists { tap(app.buttons["video.list"].firstMatch) }
         tap(app.buttons["video.startsNow"].firstMatch)
         shot("videos-6-pages", settle: 1)
         tap(title)
@@ -1870,6 +1871,8 @@ final class ScreenTourUITests: TourCase {
         shot("parts-6-type", settle: 1)
         tap(app.buttons["subjects.document.menu"].firstMatch)
         shot("parts-7-menu", settle: 1)
+        // The last lines of a long menu come with a swipe.
+        if !app.buttons["document.problem"].firstMatch.waitForExistence(timeout: 2) { app.buttons["map.cards"].firstMatch.swipeUp() }
         tap(app.buttons["document.problem"].firstMatch)
         let words = app.descendants(matching: .any)["problem.words"].firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 8))
