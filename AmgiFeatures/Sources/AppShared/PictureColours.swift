@@ -4,7 +4,7 @@
 //
 
 package import CoreGraphics
-import Foundation
+package import Foundation
 import ImageIO
 
 /// The colours of a small picture, to tell words and lines on light paper from
