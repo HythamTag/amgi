@@ -263,7 +263,7 @@ final class MapPartGrip: UIControl {
         layer.borderColor = tintColor.cgColor
     }
 
-    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { bounds.insetBy(dx: -8, dy: -4).contains(point) }
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { bounds.insetBy(dx: -2, dy: -4).contains(point) }
 }
 
 extension MapModel {
@@ -282,7 +282,7 @@ extension MapModel {
                 box.parts.insert(one, at: min(max(place, 0), box.parts.count))
                 if let new = ink?.part { box.parts.append(new) }
             } }
-            fit([id])
+            pen.fit(id, on: self)
         case .onto(let other):
             guard let goal = map[other], other != id else { return }
             let ink = pen.takeIn(id), there = pen.takeIn(other), isClosed = map.isClosed(goal)
@@ -300,7 +300,7 @@ extension MapModel {
                     box.parts.append(one)
                 }
             }
-            fit([id, other])
+            for one in [id, other] { pen.fit(one, on: self) }
         case .out(let corner):
             let ink = pen.takeIn(id)
             var new = MapBox(title: "")
@@ -314,7 +314,7 @@ extension MapModel {
                 if map.isTidy { _ = map.add(new, under: id) } else { map.add(new, from: corner) }
             }
             chosen = [new.id]
-            fit([id])
+            pen.fit(id, on: self)
         }
     }
 }

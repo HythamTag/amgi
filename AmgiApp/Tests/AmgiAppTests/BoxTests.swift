@@ -127,7 +127,8 @@ struct BoxTests {
         let (first, _) = two(), before = try #require(map.plan.rects[first])
         map.add([words("Bias")], to: first)
         let small = try #require(map.plan.rects[first])
-        #expect(small.height < before.height && (small.width - before.width).magnitude < 1 && small.origin == before.origin)
+        #expect(small.height < before.height && small.width < before.width && (small.minX - before.minX).magnitude < 1)
+        #expect((small.minY - before.minY).magnitude < 1)
         map.add((0..<9).map { words("Line \($0)") }, to: first)
         #expect(try #require(map.plan.rects[first]).height > small.height + 100)
         // Until someone says how large it is.
@@ -135,6 +136,35 @@ struct BoxTests {
         map.resize(first, to: CGRect(origin: small.origin, size: room), room: room)
         map.fit([first])
         #expect((try #require(map.plan.rects[first]).height - 700).magnitude < 1)
+    }
+
+    /// As wide as what is in it too, and one button for that.
+    @Test func aBoxFitsItsContentInBothWays() throws {
+        let (first, second) = two()
+        map.add([words("Bias")], to: first)
+        let small = try #require(map.plan.rects[first])
+        #expect(small.width < 200 && !map.canFit([first]))
+        // Someone wants it larger: it stays so, and there is a way back.
+        let room = CGSize(width: 420, height: 300)
+        map.resize(first, to: CGRect(origin: small.origin, size: room), room: room)
+        map.fit([first], isDone: true)
+        #expect(abs((map.plan.rects[first]?.width ?? 0) - 420) < 1 && map.canFit([first]))
+        map.fitSize([first])
+        let after = try #require(map.plan.rects[first])
+        #expect(abs(after.width - small.width) < 1 && abs(after.height - small.height) < 1 && map.map[first]?.isSized != true)
+        // An empty one is as large as it was drawn: that is room to write.
+        #expect(!map.canFit([second]))
+        map.fitSize([second])
+        #expect(abs((map.plan.rects[second]?.width ?? 0) - 240) < 1)
+    }
+
+    /// At its left side the right one stays where it is, by hand.
+    @Test func aBoxGrowsToTheLeft() throws {
+        let (first, _) = two(), before = try #require(map.plan.rects[first])
+        let new = CGRect(x: before.minX - 80, y: before.minY, width: before.width + 80, height: before.height)
+        map.resize(first, to: new, room: new.size)
+        let after = try #require(map.plan.rects[first])
+        #expect(abs(after.maxX - before.maxX) < 1 && abs(after.minX - new.minX) < 1 && abs(after.minY - before.minY) < 1)
     }
 
     // MARK: Its parts

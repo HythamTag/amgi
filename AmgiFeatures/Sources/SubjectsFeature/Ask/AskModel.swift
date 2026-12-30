@@ -39,6 +39,8 @@ final class AskModel: Identifiable {
     /// What is being answered right now.
     private(set) var waiting: String?
     private(set) var problem: String?
+    /// What a service said, word for word.
+    private(set) var details: String?
     /// The question is in a chat outside of the app, and its answer comes with
     /// the clipboard.
     private(set) var handed: (question: String, chat: ChatApp)?
@@ -130,6 +132,7 @@ final class AskModel: Identifiable {
         last = (kind, question, ink)
         waiting = question
         problem = nil
+        details = nil
         handed = nil
         work = Task { await answer(kind, question, ink: ink) }
     }
@@ -145,7 +148,10 @@ final class AskModel: Identifiable {
         waiting = nil
     }
 
-    func tell(_ error: any Error) { problem = error.localizedDescription }
+    func tell(_ error: any Error) {
+        problem = error.localizedDescription
+        details = (error as? ServiceRefusal)?.details
+    }
 
     /// For tests: until the answer is there.
     func finish() async { await work?.value }
@@ -162,7 +168,7 @@ final class AskModel: Identifiable {
             // Whoever stopped it knows why there is no answer.
             guard !Task.isCancelled else { return }
             waiting = nil
-            problem = error.localizedDescription
+            tell(error)
         }
     }
 
@@ -200,10 +206,11 @@ final class AskModel: Identifiable {
             last = open
             needsHelper = false
             problem = nil
+            details = nil
             handed = (open.question, chat)
             return ChatPicture.data(ChatApp.words(of: asked), pictures: asked.pictures.compactMap(UIImage.init))
         } catch {
-            problem = error.localizedDescription
+            tell(error)
             return nil
         }
     }

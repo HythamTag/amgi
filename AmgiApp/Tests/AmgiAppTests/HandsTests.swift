@@ -26,8 +26,8 @@ struct HandsTests {
         subject = try files.create("Robots")
     }
 
-    private func hold(_ points: [CGPoint], isChosen: Bool = false, corners: [PageItem.Corner] = PageItem.Corner.allCases) -> Grip.Hold? {
-        .at(points, rect, isChosen: isChosen, corners: corners, screen: screen)
+    private func hold(_ points: [CGPoint], isChosen: Bool = false, sizes: [SizePoint] = SizePoint.allCases) -> Grip.Hold? {
+        .at(points, rect, isChosen: isChosen, points: sizes, screen: screen)
     }
 
     private func open(_ file: SubjectFile) -> DocumentModel { DocumentModel(file: file, folder: files.writing(on: file, of: subject)) }
@@ -67,10 +67,10 @@ struct HandsTests {
         #expect(grip.part == .whole)
         // At its corner only the size changes.
         let corner = CGPoint(x: 504, y: 303), other = try #require(hold([corner], isChosen: true))
-        #expect(other.corner == .bottomRight)
+        #expect(other.point == .bottomRight)
         var size = Grip(other, at: [corner])
         #expect(size.move(to: [CGPoint(x: 540, y: 330)]) == .start)
-        #expect(size.part == .corner(.bottomRight))
+        #expect(size.part == .point(.bottomRight))
         // Beside it the paper scrolls.
         let beside = CGPoint(x: 400, y: 330), near = try #require(hold([beside], isChosen: true))
         #expect(near.isBeside)
@@ -91,8 +91,8 @@ struct HandsTests {
         #expect(hold([CGPoint(x: 400, y: 250), CGPoint(x: 800, y: 600)]) == nil)
         // What covers the screen is no thing to pinch, unless it is chosen.
         let large = CGRect(x: 0, y: 0, width: 900, height: 600)
-        #expect(Grip.Hold.at(points, large, isChosen: false, corners: [], screen: screen) == nil)
-        #expect(Grip.Hold.at(points, large, isChosen: true, corners: [], screen: screen)?.takesTwo == true)
+        #expect(Grip.Hold.at(points, large, isChosen: false, points: [], screen: screen) == nil)
+        #expect(Grip.Hold.at(points, large, isChosen: true, points: [], screen: screen)?.takesTwo == true)
     }
 
     @Test func aSecondFingerHelpsTheFirst() throws {

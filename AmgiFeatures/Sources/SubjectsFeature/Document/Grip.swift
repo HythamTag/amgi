@@ -6,8 +6,8 @@
 import CoreGraphics
 import Foundation
 
-/// What one or two fingers on a thing mean. One moves it, a corner or two
-/// fingers change its size. Everything else is left to the paper, which scrolls
+/// What one or two fingers on a thing mean. One moves it, a point of its frame
+/// or two fingers change its size. Everything else is left to the paper, which scrolls
 /// and zooms.
 struct Grip: Equatable {
     /// The thing below the fingers.
@@ -16,14 +16,14 @@ struct Grip: Equatable {
         /// for a moment: paper is scrolled far more often than it is changed.
         var isChosen: Bool
         var canMove = true
-        var corner: PageItem.Corner?
+        var point: SizePoint?
         /// Both fingers of a pinch are on it.
         var takesTwo = false
         /// Beside it a second finger can come, and one alone scrolls.
         var isBeside = false
     }
 
-    enum Part: Equatable { case whole, corner(PageItem.Corner), both }
+    enum Part: Equatable { case whole, point(SizePoint), both }
     enum Step: Equatable { case wait, start, change, fail }
 
     /// `nil` until it is clear what the fingers want.
@@ -69,14 +69,14 @@ struct Grip: Equatable {
         let way = distance(now[0], first[0])
         guard hold.isChosen else { return way > Self.stillOnPaper ? .fail : .wait }
         guard way > Self.still else { return .wait }
-        guard !hold.isBeside, hold.corner != nil || hold.canMove else { return .fail }
-        part = hold.corner.map(Part.corner) ?? .whole
+        guard !hold.isBeside, hold.point != nil || hold.canMove else { return .fail }
+        part = hold.point.map(Part.point) ?? .whole
         return .start
     }
 
     /// The finger has been still for a moment.
     mutating func held() -> Step {
-        guard part == nil, now.count == 1, hold.canMove, hold.corner == nil, !hold.isChosen else { return part == nil ? .wait : .change }
+        guard part == nil, now.count == 1, hold.canMove, hold.point == nil, !hold.isChosen else { return part == nil ? .wait : .change }
         part = .whole
         return .start
     }
@@ -91,6 +91,10 @@ struct Grip: Equatable {
         let before = length(first)
         return part == .both && before > 1 ? max(length(now), 1) / before : 1
     }
+    /// How much further apart they are, on the screen.
+    var growth: CGFloat { part == .both ? length(now) - length(first) : 0 }
+    /// It stays as they began: nobody keeps two fingers level all the way.
+    func way(isStrict: Bool = false) -> PinchWay { PinchWay(first, isStrict: isStrict) }
     var hasMoved: Bool { hypot(move.width, move.height) > Self.still || abs(factor - 1) > 0.02 }
 
     private func length(_ points: [CGPoint]) -> CGFloat { points.count == 2 ? distance(points[0], points[1]) : 0 }
@@ -101,17 +105,18 @@ struct Grip: Equatable {
 }
 
 extension Grip.Hold {
-    /// How far beside its corners a chosen thing still takes a finger, and two
+    /// How far beside its points a chosen thing still takes a finger, and two
     /// of them. Small things would be hard to catch.
     private static let reach: CGFloat = 24, wide: CGFloat = 44, near: CGFloat = 12
 
     /// - Parameter rect: of the thing on the screen, as the points are.
-    /// - Parameter corners: those that change its size.
+    /// - Parameter points: those that change its size.
+    /// - Parameter frame: where the points are, when that is not around it.
     /// - Parameter screen: what covers half of it is no thing to pinch, or
     ///   nobody could zoom there.
     /// - Returns: `nil` when the fingers mean something else.
     static func at(
-        _ points: [CGPoint], _ rect: CGRect, isChosen: Bool, corners: [PageItem.Corner], canMove: Bool = true, screen: CGSize
+        _ points: [CGPoint], _ rect: CGRect, isChosen: Bool, points sizes: [SizePoint], frame: CGRect? = nil, canMove: Bool = true, screen: CGSize
     ) -> Self? {
         let isLarge = rect.width > screen.width / 2 && rect.height > screen.height / 2
         let around = rect.insetBy(dx: -(isChosen ? wide : near), dy: -(isChosen ? wide : near))
@@ -121,17 +126,20 @@ extension Grip.Hold {
         if isChosen {
             // The middle of a small thing still moves it.
             let core = rect.insetBy(dx: min(14, rect.width / 4), dy: min(14, rect.height / 4))
-            let near = corners.map { (corner: $0, distance: hypot($0.point(of: rect).x - point.x, $0.point(of: rect).y - point.y)) }
-                .min { $0.distance < $1.distance }
-            if let near, near.distance <= reach, !core.contains(point) { hold.corner = near.corner }
-            guard hold.corner == nil, !rect.contains(point) else { return hold }
+            if !core.contains(point) { hold.point = nearest(sizes, to: point, on: frame ?? SizePoint.frame(around: rect)) }
+            guard hold.point == nil, !rect.contains(point) else { return hold }
             hold.isBeside = true
             return around.contains(point) ? hold : nil
         }
         return rect.contains(point) ? hold : nil
     }
-}
 
-extension PageItem.Corner {
-    func point(of rect: CGRect) -> CGPoint { CGPoint(x: isLeft ? rect.minX : rect.maxX, y: isTop ? rect.minY : rect.maxY) }
+    private static func nearest(_ sizes: [SizePoint], to point: CGPoint, on frame: CGRect) -> SizePoint? {
+        var nearest: SizePoint?, least = reach
+        for size in sizes {
+            let place = size.point(of: frame), distance = hypot(place.x - point.x, place.y - point.y)
+            if distance <= least { (nearest, least) = (size, distance) }
+        }
+        return nearest
+    }
 }

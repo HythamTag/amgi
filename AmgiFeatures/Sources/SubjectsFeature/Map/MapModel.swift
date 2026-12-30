@@ -505,7 +505,7 @@ final class MapModel {
             if isClosed { $0.isClosed = false }
             $0.parts += [ink?.part].compactMap(\.self) + new
         } }
-        fit([id])
+        pen.fit(id, on: self)
         show([id])
     }
 
@@ -642,16 +642,52 @@ final class MapModel {
         }
     }
 
-    /// Again as large as what is in it.
+    /// Again as large as what is in it, in both ways. From now on it follows
+    /// that.
     func fitSize(_ ids: Set<UUID>) {
+        LastSteps.note("fitted \(ids.count) boxes to their content")
+        let rooms = ids.reduce(into: [UUID: Fitted]()) { $0[$1] = fitted($1) }
+        let isTidy = map.isTidy
         change { map in
-            for id in ids where map[id]?.isSized == true {
+            for (id, new) in rooms {
                 map.change(id) {
                     $0.isSized = nil
-                    if !$0.isBare { $0.room = nil }
+                    $0.room = new.room
+                    // For its ink it needs the room on a tidy map too.
+                    if isTidy, new.room != nil { $0.staysWritten = true }
                 }
             }
         }
+    }
+
+    /// Whether one of them has empty room, or a size that someone gave it.
+    func canFit(_ ids: Set<UUID>) -> Bool {
+        guard !isFixed else { return false }
+        return ids.contains { id in
+            guard let fitted = fitted(id), let box = map[id], let rect = plan.rects[id], var look = artist.boxes[id]?.look else { return false }
+            if box.isSized == true { return true }
+            (look.room, look.isSized) = (fitted.room, false)
+            let new = MapBoxDrawing(look).size.size
+            return new.width < rect.width - 4 || new.height < rect.height - 4
+        }
+    }
+
+    /// The room that a box keeps when it is as large as its content: `nil` for
+    /// one that finds its size alone.
+    private struct Fitted { var room: CGSize? }
+
+    /// - Returns: `nil` for a box without anything in it.
+    private func fitted(_ id: UUID) -> Fitted? {
+        guard let box = map[id], let rect = plan.rects[id], let drawing = artist.boxes[id] else { return nil }
+        let ink = id == map.middle.id ? .zero : contentRoom(in: rect), hasInk = ink.width > 0 && ink.height > 0
+        guard !box.isBare || hasInk else { return nil }
+        guard hasInk else {
+            // By hand it keeps following its content, and a name alone has its
+            // own shape.
+            return Fitted(room: map.isTidy || box.parts.isEmpty || id == map.middle.id ? nil : MapPen.least)
+        }
+        let width = max(ink.width, box.isBare ? 0 : drawing.needed, MapPen.least.width)
+        return Fitted(room: CGSize(width: width.rounded(.up), height: max(ink.height, MapPen.least.height).rounded(.up)))
     }
 
     /// Boxes are as high as what is in them, with their width and their upper
@@ -661,7 +697,9 @@ final class MapModel {
     ///   - drawn: how high they were before the writing in them asked for more.
     ///   - keepsInk: the writing stays as it is, so a tidy map needs room for it
     ///     too.
-    func fit(_ ids: Set<UUID>, drawn: [UUID: CGFloat] = [:], keepsInk: Bool = false) {
+    ///   - isDone: nobody writes in them now, so they are only as wide as what
+    ///     is in them. Before that the room beside it is for the next word.
+    func fit(_ ids: Set<UUID>, drawn: [UUID: CGFloat] = [:], keepsInk: Bool = false, isDone: Bool = false) {
         guard !isFixed, test == nil else { return }
         let rooms = ids.reduce(into: [UUID: CGSize]()) { rooms, id in
             guard let box = map[id], let rect = plan.rects[id], let drawing = artist.boxes[id], id != map.middle.id else { return }
@@ -671,10 +709,11 @@ final class MapModel {
                 return
             }
             guard let old = box.room, !map.isClosed(box) else { return }
-            let isFull = !box.parts.isEmpty || box.inside != nil, own = isFull && box.isSized != true ? MapPen.least.height : drawn[id] ?? old.height
+            let isFree = (!box.parts.isEmpty || box.inside != nil) && box.isSized != true, own = isFree ? MapPen.least.height : drawn[id] ?? old.height
             // Below its content only what is ink counts.
             let height = max(own, ink.height > drawing.end ? ink.height : 0).rounded(.up)
-            if abs(height - old.height) > 0.5 { rooms[id] = CGSize(width: old.width, height: height) }
+            let width = isFree && isDone ? min(max(drawing.needed, ink.width, MapPen.least.width).rounded(.up), old.width) : old.width
+            if abs(height - old.height) > 0.5 || abs(width - old.width) > 0.5 { rooms[id] = CGSize(width: width, height: height) }
         }
         guard !rooms.isEmpty else { return }
         let isTidy = map.isTidy

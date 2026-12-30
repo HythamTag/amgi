@@ -180,6 +180,7 @@ struct AskPanel: View {
                     .foregroundStyle(palette.danger)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("ask.problem")
+                if let details = model.details { RefusalDetails(details) }
                 HStack(spacing: AmgiSpacing.lg) {
                     Button(L("Try Again")) { model.tryAgain() }.accessibilityIdentifier("ask.again")
                     Button(L("Who Answers")) { showsHelpers = true }.accessibilityIdentifier("ask.who")

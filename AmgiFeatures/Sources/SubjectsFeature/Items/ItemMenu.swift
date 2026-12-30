@@ -35,6 +35,7 @@ struct ItemMenu {
 
     private var own: [UIMenuElement] {
         var elements = formulas
+        if let fit { elements.append(fit) }
         if let text = item.text {
             elements.append(UIMenu(title: L("Text"), image: UIImage(systemName: WritingSign.letters), children: LettersMenu.elements(for: text) { changed in
                 var new = item
@@ -48,6 +49,25 @@ struct ItemMenu {
             })
         }
         return elements
+    }
+
+    /// Of a picture or a formula, in its file.
+    private var ownSize: CGSize? {
+        switch item.content {
+        case .text, .note: nil
+        case .picture(let file, _): ItemPictures.shared.picture(at: model.folder.url.appending(path: file))?.size
+        case .formula(_, let file): model.folder.formulaSize(file)
+        }
+    }
+
+    /// Only where it changes something.
+    private var fit: UIAction? {
+        let new = item.fittedToContent(ownSize), old = item.rect.size
+        guard abs(new.rect.width - old.width) > 3 || abs(new.rect.height - old.height) > 3 else { return nil }
+        let title = item.hasShape ? L("Original Shape") : L("Fit to Content")
+        return UIAction(title: title, image: UIImage(systemName: "arrow.down.right.and.arrow.up.left")) { _ in
+            model.change(new, with: model.load(on: item))
+        }
     }
 
     /// Those among the words, each one with its picture.

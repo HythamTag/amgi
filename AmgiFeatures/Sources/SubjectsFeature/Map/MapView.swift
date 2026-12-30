@@ -80,8 +80,8 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     private var fieldBox: UUID?
     private var drag: Drag?
     private var sizing: Sizing?
-    /// At the corner of the only chosen box: it changes its size.
-    private let corner = UIView()
+    /// Around the only chosen box, with the points that change its size.
+    private let sizeFrame = SizeFrame(line: 1, corner: 10)
     /// At the parts of the only chosen box.
     private lazy var parts = MapPartHands(map: map, controls: controls)
     private lazy var menu = BesideMenu(for: self) { [weak self] in self?.menuArea } elements: { [weak self] in
@@ -101,7 +101,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         var guides: MapGuides?
     }
 
-    /// A box between two fingers, or at its corner.
+    /// A box between two fingers, or at one of its points.
     private struct Sizing {
         var id: UUID
         /// On the paper, as it was before.
@@ -146,18 +146,15 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         addNeighbour.addAction(UIAction { [weak self] _ in
             if let id = self?.map.one?.id { self?.map.addNeighbour(of: id) }
         }, for: .touchUpInside)
-        corner.isUserInteractionEnabled = false
-        corner.isHidden = true
-        corner.layer.borderWidth = 2
-        corner.layer.cornerRadius = ItemFrameView.handle / 2
-        controls.addSubview(corner)
+        sizeFrame.isHidden = true
+        controls.addSubview(sizeFrame)
         map.pen.onTap = { [weak self] in self?.tapped(on: $0, isPen: true) }
         map.pen.onHint = { [weak self] in self?.show(hint: $0) }
         map.onMenu = { [weak self] in self?.menu.show() }
         parts.picture = { [weak self] in self?.boxes[$0]?.picture(of: $1) }
         parts.onBegin = { [weak self] in
             self?.menu.hide()
-            for button in [self?.addChild, self?.addNeighbour, self?.corner] { button?.isHidden = true }
+            for button in [self?.addChild, self?.addNeighbour, self?.sizeFrame] { button?.isHidden = true }
         }
         parts.onEnd = { [weak self] in if let self, let shown { showHandles(shown) } }
     }
@@ -180,7 +177,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     /// Light or dark, as the paper. The boxes bring their own colours.
     private func colour(_ ink: MapInk) {
         rules.strokeColor = ink.rule.cgColor
-        corner.backgroundColor = ink.ground
+        sizeFrame.fill(ink.ground)
         parts.colour = ink.ground
         waiting.values.forEach { $0.color = ink.small }
         field.backgroundColor = ink.ground
@@ -526,37 +523,51 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         }
     }
 
-    /// "+" at the only chosen box: one for a box below it, one for a box
-    /// beside it.
+    /// Between a box and the line with its points. The small grips at its parts
+    /// need the room, and so does the button that folds.
+    private static let around: CGFloat = 10
+
+    private static func sizes(around box: CGRect) -> CGRect { SizePoint.frame(around: box.insetBy(dx: -around, dy: -around)) }
+
+    /// A box that is tiny on the screen has no room for the points.
+    private func canSize(_ id: UUID, _ shown: MapShown) -> Bool {
+        guard shown.chosen == [id], !map.isChoosing, !shown.isRead, let rect = shown.plan.rects[id] else { return false }
+        return rect.width * scale > 40 && rect.height * scale > 20
+    }
+
+    /// Around the only chosen box: the points that change its size, and "+",
+    /// one for a box below it and one for a box beside it.
     private func showHandles(_ new: MapShown) {
         let one = new.chosen.count == 1 ? new.chosen.first : nil
-        let isOn = one != nil && new.naming == nil && !new.isTest && !new.isFixed && new.connecting == nil && drag == nil && sizing == nil
-            && !map.isChoosing
+        let isOn = one != nil && new.naming == nil && !new.isTest && !new.isFixed && new.connecting == nil && drag == nil && !map.isChoosing
         guard isOn, let one, let rect = new.plan.rects[one], let head = new.boxes[one]?.size.head else {
             addChild.isHidden = true
             addNeighbour.isHidden = true
-            corner.isHidden = true
+            sizeFrame.isHidden = true
+            parts.show(nil)
+            return
+        }
+        let area = onScreen(sizing?.rect ?? rect), hasPoints = canSize(one, new), outer = hasPoints ? Self.sizes(around: area) : area
+        sizeFrame.isHidden = !hasPoints
+        sizeFrame.frame = outer
+        guard sizing == nil else {
+            addChild.isHidden = true
+            addNeighbour.isHidden = true
             parts.show(nil)
             return
         }
         if let drawing = new.boxes[one] {
-            // The corner that changes the size is on the other side.
             parts.show(MapPartHands.Ground(id: one, rect: rect, drawing: drawing, scale: scale, isOnRight: isLeft(one, new)))
         }
+        let away: CGFloat = hasPoints ? SizeFrame.point / 2 + 4 : 6
+        let fold = push(foldOf: one, new, area, outer, away: away)
         let side = min(max(28 * scale, 24), 34), isMiddle = new.boxes[one]?.look.isMiddle == true, isLeft = isLeft(one, new)
-        let away = side / 2 + 6, area = onScreen(rect)
-        if let place = sizer(of: one, new)?.point(of: area) {
-            corner.isHidden = false
-            corner.layer.borderColor = tintColor.cgColor
-            corner.bounds = CGRect(x: 0, y: 0, width: ItemFrameView.handle, height: ItemFrameView.handle)
-            corner.center = place
-        } else {
-            corner.isHidden = true
-        }
         // Below the button that folds, when there is one.
-        var place = CGPoint(x: isLeft ? area.minX - away : area.maxX + away, y: area.minY + min(head, rect.height) / 2 * scale)
-        if let fold = new.plan.folds[one], abs(onScreen(fold).x - place.x) < side + 8 { place.y += 13 * scale + side }
-        for (button, center) in [(addChild, place), (addNeighbour, CGPoint(x: area.midX, y: area.maxY + away))] {
+        var child = CGPoint(x: isLeft ? outer.minX - away - side / 2 : outer.maxX + away + side / 2, y: area.minY + min(head, rect.height) / 2 * scale)
+        if let fold, abs(fold.x - child.x) < side + 8, abs(fold.y - child.y) < side + 8 { child.y += 13 * scale + side }
+        var neighbour = CGPoint(x: area.midX, y: outer.maxY + away + side / 2)
+        if let fold, abs(fold.x - neighbour.x) < side, abs(fold.y - neighbour.y) < side + 8 { neighbour.x += 13 * scale + side }
+        for (button, center) in [(addChild, child), (addNeighbour, neighbour)] {
             button.show(nil, symbol: "plus", color: tintColor, isFilled: true, height: side)
             button.bounds = CGRect(x: 0, y: 0, width: side, height: side)
             button.center = center
@@ -564,6 +575,24 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             controls.bringSubviewToFront(button)
         }
         if isMiddle { addNeighbour.isHidden = true }
+    }
+
+    /// The button that folds makes way for the points as long as they are
+    /// there.
+    /// - Returns: where it is now.
+    private func push(foldOf id: UUID, _ new: MapShown, _ area: CGRect, _ outer: CGRect, away: CGFloat) -> CGPoint? {
+        guard let place = new.plan.folds[id], let button = folds[id] else { return nil }
+        var center = onScreen(place)
+        let half = CGSize(width: button.bounds.width / 2 + away, height: button.bounds.height / 2 + away)
+        if center.x > area.maxX {
+            center.x = max(center.x, outer.maxX + half.width)
+        } else if center.x < area.minX {
+            center.x = min(center.x, outer.minX - half.width)
+        } else if center.y > area.maxY {
+            center.y = max(center.y, outer.maxY + half.height)
+        }
+        button.center = center
+        return center
     }
 
     // MARK: Menu
@@ -729,20 +758,16 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         return id != middle && (shown.plan.rects[id]?.midX ?? 0) < (shown.plan.rects[middle]?.midX ?? 0)
     }
 
-    /// The corner that changes the size of a box: the one away from its branch.
-    /// A box that is small on the screen has no room for it.
-    private func sizer(of id: UUID, _ shown: MapShown) -> PageItem.Corner? {
-        guard shown.chosen == [id], !map.isChoosing, let rect = shown.plan.rects[id], rect.width * scale > 90, rect.height * scale > 26 else { return nil }
-        return map.map.isTidy && isLeft(id, shown) ? .bottomLeft : .bottomRight
-    }
-
     /// Which box one or two fingers hold. The points are on the screen.
     func hold(at points: [CGPoint], screen: CGSize) -> (id: UUID, hold: Grip.Hold)? {
         guard scale > 0, let shown, !shown.isFixed, !shown.isRead, !shown.isTest, shown.naming == nil, shown.connecting == nil else { return nil }
         func hold(_ id: UUID, isChosen: Bool) -> Grip.Hold? {
             guard let rect = shown.plan.rects[id] else { return nil }
-            let corners = sizer(of: id, shown).map { [$0] } ?? []
-            return .at(points, onScreen(rect), isChosen: isChosen, corners: corners, canMove: canDrag(id), screen: screen)
+            let area = onScreen(rect)
+            return .at(
+                points, area, isChosen: isChosen, points: canSize(id, shown) ? SizePoint.allCases : [], frame: Self.sizes(around: area),
+                canMove: canDrag(id), screen: screen
+            )
         }
         let chosen = shown.chosen.compactMap { id in hold(id, isChosen: true).map { (id: id, hold: $0) } }
         if let one = chosen.first(where: { !$0.hold.isBeside }) { return one }
@@ -856,29 +881,53 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
 
     // MARK: Changing the size
 
-    /// - Parameter isPinch: between two fingers, and not at its corner.
-    func beginSizing(_ id: UUID, isPinch: Bool) {
+    func beginSizing(_ id: UUID, _ grip: Grip) {
         guard let shown, let rect = shown.plan.rects[id], let drawing = shown.boxes[id] else { return }
         if !map.chosen.contains(id) { map.chosen = [id] }
         menu.hide()
-        let isMiddle = drawing.look.isMiddle, isTidy = map.map.isTidy
-        // The middle grows to all sides. On a tidy map the branch holds the
-        // others, and by hand they follow the fingers.
-        let anchor = isMiddle || (isPinch && !isTidy) ? CGPoint(x: 0.5, y: 0.5) : CGPoint(x: isTidy && isLeft(id, shown) ? 1 : 0, y: 0)
+        let isTidy = map.map.isTidy
+        var anchor = CGPoint.zero
+        if drawing.look.isMiddle {
+            // It grows to all sides.
+            anchor = CGPoint(x: 0.5, y: 0.5)
+        } else if case .point(let point) = grip.part {
+            // The other side stays where it is.
+            anchor = CGPoint(x: point.x < 0 ? 1 : 0, y: point.y < 0 ? 1 : 0)
+        } else {
+            // On a tidy map the branch holds it, and by hand it follows the
+            // fingers.
+            anchor = isTidy ? CGPoint(x: isLeft(id, shown) ? 1 : 0, y: 0) : CGPoint(x: 0.5, y: 0.5)
+        }
         sizing = Sizing(id: id, start: rect, least: map.inkRoom(in: rect), anchor: anchor, room: rect.size, rect: rect, drawing: drawing)
         if let view = boxes[id] { bringSubviewToFront(view) }
         showHandles(shown)
     }
 
+    /// Its upper left corner goes elsewhere, and what is written in it with
+    /// that.
+    var movesCorner: Bool { sizing.map { $0.anchor != .zero } ?? false }
+
+    /// How far, on the paper.
+    var cornerMove: CGAffineTransform {
+        guard let sizing else { return .identity }
+        return CGAffineTransform(translationX: sizing.rect.minX - sizing.start.minX, y: sizing.rect.minY - sizing.start.minY)
+    }
+
     func size(_ grip: Grip) {
         guard var sizing, scale > 0 else { return }
-        let start = sizing.start, sides: CGFloat = sizing.drawing.look.isMiddle ? 2 : 1
-        var size = CGSize(width: start.width * grip.factor, height: start.height * grip.factor), move = CGSize.zero
-        if case .corner(let corner) = grip.part {
-            size.width = start.width + grip.move.width / scale * sides * (corner.isLeft ? -1 : 1)
-            size.height = start.height + grip.move.height / scale * sides
-        } else if !map.map.isTidy, !sizing.drawing.look.isMiddle {
-            move = CGSize(width: grip.move.width / scale, height: grip.move.height / scale)
+        let start = sizing.start, isMiddle = sizing.drawing.look.isMiddle, sides: CGFloat = isMiddle ? 2 : 1
+        var size = start.size, move = CGSize.zero
+        if case .point(let point) = grip.part {
+            size.width += point.x * grip.move.width / scale * sides
+            size.height += point.y * grip.move.height / scale * sides
+        } else {
+            let more = grip.growth / scale
+            switch grip.way() {
+            case .wide: size.width += more
+            case .high: size.height += more
+            case .both: size = CGSize(width: start.width * grip.factor, height: start.height * grip.factor)
+            }
+            if !map.map.isTidy, !isMiddle { move = CGSize(width: grip.move.width / scale, height: grip.move.height / scale) }
         }
         size = CGSize(width: max(size.width, sizing.least.width).rounded(), height: max(size.height, sizing.least.height).rounded())
         guard size != sizing.room || move != .zero else { return }
@@ -892,6 +941,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         self.sizing = sizing
         boxes[sizing.id]?.show(sizing.drawing, scale: scale, atOnce: true)
         boxes[sizing.id]?.place(in: sizing.rect, scale: scale)
+        sizeFrame.frame = Self.sizes(around: onScreen(sizing.rect))
     }
 
     func endSizing(isDone: Bool) {

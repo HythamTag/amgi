@@ -506,7 +506,8 @@ struct MapBoxSheet: View {
     private func save() {
         // Empty words are nothing to see.
         box.parts.removeAll { if case .words(let text) = $0.content { text.isEmpty } else { false } }
-        let new = box
+        let new = box, isOther = map.map[new.id].map { $0.parts != new.parts || $0.title != new.title } ?? false
+        defer { if isOther { map.pen.fit(new.id, on: map) } }
         map.change { map in
             map.change(new.id) {
                 $0.title = new.title.trimmingCharacters(in: .whitespacesAndNewlines)

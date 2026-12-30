@@ -86,6 +86,8 @@ struct MapBoxDrawing: Equatable, Sendable {
     let name: CGFloat
     /// Where its content ends. Below that is room for more.
     let end: CGFloat
+    /// How wide it has to be for what is in it.
+    let needed: CGFloat
     /// Of its name, and of everything below it.
     private let nameSide: TextSide, partSide: TextSide
 
@@ -148,6 +150,7 @@ struct MapBoxDrawing: Equatable, Sendable {
         if look.inside != nil { width = max(width, Self.insideSize.width) }
         let shown = look.numbers.page.map { Self.words(page: $0).size().width + 34 }
         width = max(width, shown ?? 0)
+        needed = width.rounded(.up) + 2 * Self.side
         width = max(width, max(least, look.room == nil ? Self.narrowest : MapPen.least.width) - 2 * Self.side, wide).rounded(.up)
         let usualName = max(title.height + 20, Self.bar)
         if !hasBar {

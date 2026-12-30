@@ -72,6 +72,10 @@ struct AssistantTests {
         #expect(GeminiAssistant.problem(400, Data()) == .badAnswer)
         #expect(GeminiAssistant.problem(429, Data()) == .usedUp)
         #expect(GeminiAssistant.problem(200, Data()) == nil)
+        // NVIDIA has the model, but this account may not ask it.
+        let refused = Data(#"{"status":404,"title":"Not Found","detail":"Function 'x': Not found for account 'y'"}"#.utf8)
+        #expect(ServiceAssistant.problem(404, refused) == .notAllowed)
+        #expect(ServiceAssistant.problem(404, Data("404 page not found".utf8)) == .noModel)
     }
 
     // MARK: Who is asked
@@ -93,9 +97,9 @@ struct AssistantTests {
     @Test func theFirstChoiceIsAskedFirst() throws {
         let defaults = try #require(UserDefaults(suiteName: "assistant-order"))
         defaults.removePersistentDomain(forName: "assistant-order")
-        #expect(AssistantKind.order(defaults) { _ in true } == [.computer, .gemini, .groq, .openRouter, .own])
+        #expect(AssistantKind.order(defaults) { _ in true } == [.computer, .gemini, .groq, .openRouter, .nvidia, .own])
         defaults.set("gemini", forKey: AssistantKind.key)
-        #expect(AssistantKind.order(defaults) { _ in true } == [.gemini, .computer, .groq, .openRouter, .own])
+        #expect(AssistantKind.order(defaults) { _ in true } == [.gemini, .computer, .groq, .openRouter, .nvidia, .own])
         #expect(AssistantKind.order(defaults) { $0 == .computer } == [.computer])
     }
 
@@ -204,14 +208,65 @@ struct AssistantTests {
         PretendService.answers.setValue([(200, "I see no picture.")])
         await #expect(throws: AssistantError.cannotSee) { try await service.tryOut() }
         PretendService.answers.setValue([(404, "")])
-        await #expect(throws: AssistantError.noModel) { try await service.tryOut() }
+        #expect(await problem(of: service) == .noModel)
         // Too many people at once: it is asked once more, and not for ever.
         PretendService.answers.setValue([(503, ""), (200, "7")])
         try await service.tryOut()
         PretendService.answers.setValue([(503, ""), (503, ""), (200, "7")])
-        await #expect(throws: AssistantError.busy) { try await service.tryOut() }
+        #expect(await problem(of: service) == .busy)
         #expect(PretendService.answers.value.count == 1)
     }
+
+    private func problem(of service: ServiceAssistant) async -> AssistantError? {
+        do {
+            try await service.tryOut()
+            return nil
+        } catch {
+            return AssistantError.of(error)
+        }
+    }
+
+    /// NVIDIA closes some models for some keys, so the next one is asked, and
+    /// the one that answered is asked first from then on.
+    @Test func nvidiaFindsAModelThatAnswers() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [PretendService.self]
+        let link = ServiceLink(.nvidia, key: "k"), kept = LockIsolated<[String]>([])
+        #expect(link.isNVIDIA && link.address == "https://integrate.api.nvidia.com/v1" && link.model == ServiceLink.nvidiaModels.first)
+        let service = ServiceAssistant(kind: .nvidia, link: link, session: URLSession(configuration: configuration), pause: .zero) { new in
+            kept.withValue { $0.append(new.model) }
+        }
+        PretendService.answers.setValue([(404, ""), (200, "7")])
+        try await service.tryOut()
+        #expect(kept.value == [ServiceLink.nvidiaModels[1]])
+        // Too many people are there: another one helps, and nothing is changed.
+        PretendService.answers.setValue([(503, ""), (503, ""), (200, "7")])
+        try await service.tryOut()
+        #expect(kept.value.count == 1)
+        // The key is wrong for all of them.
+        PretendService.answers.setValue([(403, ""), (200, "7")])
+        #expect(await problem(of: service) == .wrongKey)
+        #expect(PretendService.answers.value.count == 1)
+        PretendService.answers.setValue(ServiceLink.nvidiaModels.map { _ in (404, "") })
+        #expect(await problem(of: service) == .noModel)
+    }
+
+    /// Its thoughts count too, and without this it stops in the middle.
+    @Test func nvidiaHasRoomToThink() throws {
+        let object = try body(.nvidia)
+        #expect(object["max_tokens"] as? Int == 16384 && object["model"] as? String == ServiceLink.nvidiaModels.first)
+        #expect(try body(.own)["max_tokens"] == nil)
+    }
+
+    @Test func aRefusalSaysItWordForWordAndNeverTheKey() throws {
+        let url = try #require(URL(string: "https://x.org/v1/chat/completions"))
+        let words = ServiceAssistant.details(404, Data("404 page\n not found for secret-1".utf8), from: url, key: "secret-1")
+        #expect(words == "404, x.org/v1/chat/completions: 404 page not found for …")
+        #expect(ServiceAssistant.details(500, Data(), from: url, key: "").hasSuffix(": –"))
+    }
+
+    @Test(arguments: ["nvidia/nemotron-3.5-vl", " nvidia/nemotron-3.5-vl\n", "nvidia/nemotron\u{2013}3.5\u{2011}vl\u{200B}", "nvidia/ nemotron-3.5-vl\u{FEFF}"])
+    func theNameOfAModelIsTidied(_ typed: String) { #expect(ServiceLink.tidiedModel(typed) == "nvidia/nemotron-3.5-vl") }
 
     @Test(arguments: [
         ("https://api.x.org/v1/", "https://api.x.org/v1"), (" api.x.org/v1/chat/completions ", "https://api.x.org/v1"),

@@ -47,13 +47,19 @@ extension PageItem {
 
     /// From where it was to where it is now, for all that lies on it.
     func way(from old: PageItem) -> CGAffineTransform {
-        let factor: CGFloat = switch (content, old.content) {
+        var size = CGSize(width: 1, height: 1)
+        switch (content, old.content) {
         // More room on a note does not make the writing larger. Larger letters
         // do.
-        case (.note(let new), .note(let old)), (.text(let new), .text(let old)): old.size > 0 ? new.size / old.size : 1
-        default: old.rect.width > 0 ? rect.width / old.rect.width : 1
+        case (.note(let new), .note(let old)), (.text(let new), .text(let old)):
+            if old.size > 0 { size = CGSize(width: new.size / old.size, height: new.size / old.size) }
+        default:
+            // A picture that is only wider now has everything on it wider too.
+            if old.rect.width > 0 { size.width = rect.width / old.rect.width }
+            size.height = old.rect.height > 0 ? rect.height / old.rect.height : size.width
         }
-        return CGAffineTransform(translationX: -old.rect.minX, y: -old.rect.minY).concatenating(CGAffineTransform(scaleX: factor, y: factor))
+        return CGAffineTransform(translationX: -old.rect.minX, y: -old.rect.minY)
+            .concatenating(CGAffineTransform(scaleX: size.width, y: size.height))
             .concatenating(CGAffineTransform(translationX: rect.minX, y: rect.minY))
     }
 }

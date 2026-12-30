@@ -37,6 +37,7 @@ struct MapMenu {
         if model.cards != nil { elements.append(button(L("New Card…"), "rectangle.stack.badge.plus") { map.wish = .card(box) }) }
         elements.append(button(L("Connect"), "point.topleft.down.to.point.bottomright.curvepath") { map.connecting = box.id })
         if let writing { elements.append(writing) }
+        if let fit { elements.append(fit) }
         elements.append(look([hasBranch || isMiddle ? shapes(of: box, isMiddle: isMiddle) : nil]))
         elements.append(more([about(box, isMiddle: isMiddle), hasBranch && !isMiddle ? branch(of: box) : [], others]))
         if !isMiddle { elements.append(delete) }
@@ -56,9 +57,6 @@ struct MapMenu {
         }
         if !isMiddle, map.map.rows(all: true).count > 2 {
             elements.append(button(L("Put Under Another Box…"), "arrow.turn.down.right") { map.putsUnder(box.id) })
-        }
-        if box.isSized == true {
-            elements.append(button(L("As Large as Its Content"), "arrow.down.right.and.arrow.up.left") { map.fitSize([box.id]) })
         }
         return elements
     }
@@ -90,6 +88,7 @@ struct MapMenu {
         }
         elements.append(button(L("Join Into One"), "square.on.square") { map.joinChosen() })
         if let writing { elements.append(writing) }
+        if let fit { elements.append(fit) }
         elements.append(look([]))
         elements.append(more([study.map { [$0] } ?? [], others]))
         elements.append(delete)
@@ -134,6 +133,13 @@ struct MapMenu {
         if map.pen.canBeType(ids) { return button(L("Turn Into Type"), WritingSign.type) { map.pen.turnIntoType(ids) } }
         guard map.pen.canBeWriting(ids) else { return nil }
         return button(L("Back to My Writing"), WritingSign.back) { map.pen.bringBackWriting(ids) }
+    }
+
+    /// Only where it changes something.
+    private var fit: UIAction? {
+        let ids = map.chosen
+        guard map.canFit(ids) else { return nil }
+        return button(L("Fit to Content"), "arrow.down.right.and.arrow.up.left") { map.fitSize(ids) }
     }
 
     // MARK: How they look

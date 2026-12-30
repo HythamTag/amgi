@@ -140,9 +140,10 @@ struct GoOnButton: View {
 
 /// Asks whether somebody is there, and says what is wrong if not.
 struct AssistantCheckRow: View {
-    private enum Check: Equatable { case none, running, good, bad(String) }
+    private enum Check: Equatable { case none, running, good, bad(String, String?) }
 
     let kind: AssistantKind
+    var onGood: () -> Void = {}
 
     @State private var check = Check.none
     @Environment(\.palette) private var palette
@@ -163,10 +164,11 @@ struct AssistantCheckRow: View {
             }
             .disabled(check == .running)
             .accessibilityIdentifier("assistant.try")
-            if case .bad(let problem) = check {
+            if case .bad(let problem, let details) = check {
                 Text(problem)
                     .amgiFont(.caption)
                     .foregroundStyle(palette.danger)
+                if let details { RefusalDetails(details) }
             }
         }
         .task { await tryIt() }
@@ -177,11 +179,29 @@ struct AssistantCheckRow: View {
         do {
             try await kind.assistant().tryOut()
             check = .good
+            onGood()
         } catch is CancellationError {
             check = .none
         } catch {
-            check = .bad(error.localizedDescription)
+            check = .bad(error.localizedDescription, (error as? ServiceRefusal)?.details)
         }
+    }
+}
+
+/// What a service said, word for word. It can be copied.
+package struct RefusalDetails: View {
+    private let words: String
+    @Environment(\.palette) private var palette
+
+    package init(_ words: String) { self.words = words }
+
+    package var body: some View {
+        Text(verbatim: words)
+            .amgiFont(.caption)
+            .foregroundStyle(palette.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+            .accessibilityIdentifier("service.details")
     }
 }
 

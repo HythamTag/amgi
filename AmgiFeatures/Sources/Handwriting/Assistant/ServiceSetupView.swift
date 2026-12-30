@@ -18,6 +18,10 @@ package struct ServiceSetupView: View {
     @State private var problem: String?
     @State private var left: Int?
     @State private var confirmsRemoval = false
+    /// What the service says that it has.
+    @State private var models: [String] = []
+    /// Everything that is saved is tried at once.
+    @State private var saves = 0
     @Environment(\.palette) private var palette
 
     /// - Parameter isAsked: somebody waits for an answer.
@@ -55,6 +59,9 @@ package struct ServiceSetupView: View {
             case .openRouter:
                 LabeledContent(L("Who Answers"), value: L("A free model that can see pictures"))
                 LabeledContent(L("Price"), value: L("Free, about 50 questions each day"))
+            case .nvidia:
+                LabeledContent(L("Who Answers"), value: L("A free model that can see pictures"))
+                LabeledContent(L("Price"), value: L("Free for trying it out"))
             default:
                 LabeledContent(L("Who Answers"), value: L("Any service that talks like ChatGPT’s"))
             }
@@ -69,6 +76,7 @@ package struct ServiceSetupView: View {
         return switch kind {
         case .groq: sent + " " + L("Groq promises not to learn from them. It is in the USA.")
         case .openRouter: sent + " " + L("OpenRouter gives them to another company each time.")
+        case .nvidia: sent + " " + L("NVIDIA may learn from them. It is in the USA.")
         default: L("For example a model on a computer at home, or a service that you pay. The piece you mark and your question go to its address.")
         }
     }
@@ -77,6 +85,7 @@ package struct ServiceSetupView: View {
         switch kind {
         case .groq: URL(string: "https://console.groq.com/keys")
         case .openRouter: URL(string: "https://openrouter.ai/settings/keys")
+        case .nvidia: URL(string: "https://build.nvidia.com/settings/api-keys")
         default: nil
         }
     }
@@ -126,33 +135,69 @@ package struct ServiceSetupView: View {
             return
         }
         link.address = address
-        link.model = link.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        link.model = ServiceLink.tidiedModel(link.model)
         link.key = link.key.trimmingCharacters(in: .whitespacesAndNewlines)
-        isSetUp = ServiceLink.save(link, for: kind)
+        isSetUp = ServiceLink.save(link, for: place)
+        saves += 1
         problem = isSetUp ? nil : L("The key could not be saved. Try it once more.")
     }
 
     // MARK: Ready
 
+    /// NVIDIA has a place of its own, also when someone types its address.
+    private var place: AssistantKind { kind == .own && link.isNVIDIA ? .nvidia : kind }
+
+    private var modelRow: some View {
+        LabeledContent(L("Model")) {
+            typed(L("Model"), $link.model)
+                .multilineTextAlignment(.trailing)
+                .submitLabel(.done)
+                .onSubmit(save)
+        }
+    }
+
+    /// Nobody has to type a name that has to be right to the letter.
+    private var modelMenu: some View {
+        Menu(L("Choose From Its List")) {
+            ForEach(models, id: \.self) { name in
+                Button {
+                    link.model = name
+                    save()
+                } label: {
+                    if name == link.model { Label(name, systemImage: "checkmark") } else { Text(verbatim: name) }
+                }
+            }
+        }
+        .accessibilityIdentifier("service.models")
+    }
+
+    private func loadModels() async {
+        if place == .nvidia {
+            models = ServiceLink.nvidiaModels
+        } else if place == .own {
+            models = (try? await ServiceAssistant(kind: place, link: link).models()) ?? []
+        }
+    }
+
     private var readySection: some View {
         Section {
-            AssistantCheckRow(kind: kind)
+            AssistantCheckRow(kind: place) {
+                // Another model may have answered.
+                if let new = ServiceLink.saved(place) { link = new }
+            }
+            .id(saves)
             if let left { LabeledContent(L("Left Today"), value: "\(left)") }
             if kind == .openRouter {
                 Toggle(L("Only models that keep nothing"), isOn: $link.keepsNothing)
                     .accessibilityIdentifier("service.keepsNothing")
             }
             // Services change their models now and then.
-            LabeledContent(L("Model")) {
-                typed(L("Model"), $link.model)
-                    .multilineTextAlignment(.trailing)
-                    .submitLabel(.done)
-                    .onSubmit(save)
-            }
+            modelRow
+            if !models.isEmpty { modelMenu }
             Button(L("Remove the Key…"), role: .destructive) { confirmsRemoval = true }
                 .confirmationDialog(L("Remove the key?"), isPresented: $confirmsRemoval, titleVisibility: .visible) {
                     Button(L("Remove"), role: .destructive) {
-                        ServiceLink.save(nil, for: kind)
+                        ServiceLink.save(nil, for: place)
                         link = ServiceLink(kind)
                         isSetUp = false
                     }
@@ -170,5 +215,6 @@ package struct ServiceSetupView: View {
         .groupedRows()
         .onChange(of: link.keepsNothing) { save() }
         .task { left = await ServiceAssistant(kind: kind, link: link).left() }
+        .task { await loadModels() }
     }
 }

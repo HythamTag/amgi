@@ -37,7 +37,7 @@ package struct AssistantSettingsList: View {
                         switch kind {
                         case .computer: ComputerSetupView(isAsked: isInSheet)
                         case .gemini: GeminiSetupView(isAsked: isInSheet)
-                        case .groq, .openRouter, .own: ServiceSetupView(kind, isAsked: isInSheet)
+                        case .groq, .openRouter, .nvidia, .own: ServiceSetupView(kind, isAsked: isInSheet)
                         }
                     } label: {
                         LabeledContent {
@@ -81,7 +81,7 @@ package struct AssistantSettingsList: View {
     private func hint(of kind: AssistantKind) -> String {
         switch kind {
         case .computer, .own: L("Not set up")
-        case .gemini, .groq, .openRouter: L("Free key")
+        case .gemini, .groq, .openRouter, .nvidia: L("Free key")
         }
     }
 

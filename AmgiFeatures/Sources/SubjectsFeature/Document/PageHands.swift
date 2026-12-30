@@ -112,7 +112,7 @@ final class PageHands: NSObject {
         if let held {
             // Another finger can only help the first one.
             switch held {
-            case .item, .picked: return item.flatMap { .at(points, page.onScreen($0.now.rect), isChosen: true, corners: [], screen: screen) }
+            case .item, .picked: return item.flatMap { .at(points, page.onScreen($0.now.rect), isChosen: true, points: [], screen: screen) }
             case .box, .paper: return nil
             }
         }
@@ -121,7 +121,7 @@ final class PageHands: NSObject {
         if let framed, !framed.hold.isBeside { return take(framed.thing, framed.hold) }
         // The highest one.
         for item in all.reversed() where item.id != model.chosenItem {
-            if let hold = Grip.Hold.at(points, page.onScreen(item.rect), isChosen: false, corners: [], screen: screen) { return take(.item(item.id), hold) }
+            if let hold = Grip.Hold.at(points, page.onScreen(item.rect), isChosen: false, points: [], screen: screen) { return take(.item(item.id), hold) }
         }
         if let one = map?.hold(at: points, screen: screen) { return take(.box(one.id), one.hold) }
         // Writing or an empty spot: which one is asked only when the finger
@@ -143,7 +143,7 @@ final class PageHands: NSObject {
         } else {
             return nil
         }
-        return Grip.Hold.at(points, page.onScreen(rect), isChosen: true, corners: PageItem.Corner.allCases, screen: page.screen).map { (thing, $0) }
+        return Grip.Hold.at(points, page.onScreen(rect), isChosen: true, points: SizePoint.allCases, screen: page.screen).map { (thing, $0) }
     }
 
     /// Printed words are selected one by one, by another gesture. Everything
@@ -217,8 +217,10 @@ final class PageHands: NSObject {
                 map?.begin(id, at: grip.start, now: grip.place)
                 page.pickUp(model.map?.beside(map?.carried ?? []) ?? ItemLoad(), boxes: map?.carried ?? [])
             } else {
-                map?.beginSizing(id, isPinch: grip.part == .both)
+                map?.beginSizing(id, grip)
                 page.hideOutline()
+                // What is written in it goes along with its upper left corner.
+                if map?.movesCorner == true { page.pickUp(model.map?.beside([id]) ?? ItemLoad()) }
             }
         }
         if grip.part == .whole { startScrolling() }
@@ -250,6 +252,7 @@ final class PageHands: NSObject {
                 page.carry(CGAffineTransform(translationX: grip.move.width / page.scale, y: grip.move.height / page.scale))
             } else {
                 map?.size(grip)
+                if let map, map.movesCorner { page.carry(map.cornerMove) }
             }
         case .paper:
             guard var area, grip.hasMoved || area.rect != nil else { return }
@@ -270,12 +273,11 @@ final class PageHands: NSObject {
             page.reaches(beyond: target != nil)
             let move = CGSize(width: grip.move.width / page.scale, height: grip.move.height / page.scale), paper = page.paper
             switch grip.part {
-            case .corner(let corner):
-                item.now = item.start.resized(corner, by: move, on: paper).fitted()
-                // Words can need another height than the finger wants: the lower
-                // edge stays where it is.
-                if corner.isTop, item.now.text != nil { item.now.rect.origin.y = max(item.start.rect.maxY - item.now.rect.height, paper.minY) }
-            case .both: item.now = item.start.scaled(by: grip.factor, moved: move, on: paper)
+            case .point(let point): item.now = item.start.resized(from: point, by: move, on: paper)
+            case .both:
+                let way = grip.way(isStrict: item.start.hasShape)
+                item.now = way == .both ? item.start.scaled(by: grip.factor, moved: move, on: paper)
+                    : item.start.stretched(way, by: grip.growth / page.scale, moved: move, on: paper)
             case .whole, nil: item.now = item.start.moved(by: move, on: target == nil ? paper : .infinite)
             }
             guard item.now != self.item?.now else { return }
@@ -287,7 +289,8 @@ final class PageHands: NSObject {
             if held == .picked {
                 page.moveFrame(to: item.now.rect)
             } else {
-                let isDrawnAgain = if case .corner = grip.part { item.now.text != nil } else { false }
+                // Words that got other lines are drawn anew.
+                let isDrawnAgain = grip.part != .whole && item.now.text != nil
                 page.show(held: item.now, from: item.old, isDrawnAgain: isDrawnAgain)
             }
             page.carry(item.now.way(from: item.old))

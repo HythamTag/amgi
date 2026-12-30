@@ -284,9 +284,10 @@ final class MapPenModel {
         left = .now
         turnLoose()
         turnOpen(all: true)
-        guard let before = active else { return }
+        guard let before = active else { return narrow() }
         active = nil
         turn([before])
+        narrow()
     }
 
     // MARK: While someone draws
@@ -493,7 +494,7 @@ final class MapPenModel {
         case .ink: map.turn(all, left: left) { _ in }
         case .part(let new):
             map.turn(all, left: left) { $0.change(new.id) { $0 = new } }
-            map.fit([new.id])
+            fit(new.id, on: map)
         case .things:
             guard let model, model.crossOut(line.stroke, scribble, [], on: model.key(of: 0)) else { return false }
         case .words(let ids): map.turn(all, left: left) { for id in ids { $0.name(line: id, nil) } }
@@ -685,6 +686,7 @@ final class MapPenModel {
             guard await tools.rests() else { return }
             self?.model?.questions.penRests()
             self?.turnAll(but: self?.active)
+            self?.narrow()
             guard self?.active != nil || self?.hasLoose == true || self?.open.isEmpty == false || self?.map?.isCrowded == true || self?.drawn.isEmpty == false
             else { return }
             // Someone may only think, and the box would move under the pen.
@@ -778,7 +780,25 @@ final class MapPenModel {
         let heights = drawn.mapValues(\.height)
         drawn = drawn.filter { id, _ in map.map[id] != nil && hasWriting(in: id) }
         map.fit(Set(heights.keys), drawn: heights, keepsInk: !types)
+        narrow()
         map.makeWay()
+    }
+
+    /// Boxes that have something new in them. Each one is only as wide as that
+    /// when the pen went elsewhere: beside a formula someone may go on writing.
+    private var wide: Set<UUID> = []
+
+    /// What is in a box is type now, or some of it went away.
+    func fit(_ id: UUID, drawn: [UUID: CGFloat] = [:], on map: MapModel) {
+        map.fit([id], drawn: drawn, isDone: active != id)
+        if active == id { wide.insert(id) } else { wide.remove(id) }
+    }
+
+    private func narrow() {
+        guard let map, !wide.isEmpty else { return }
+        let done = wide.filter { $0 != active }
+        wide.subtract(done)
+        if !done.isEmpty { map.fit(done, isDone: true) }
     }
 
     /// What was left as it was written when the map was closed.
@@ -1398,7 +1418,7 @@ final class MapPenModel {
             box.parts.replaceSubrange(place...place, with: parts)
             if let room { box.room = room == .zero ? nil : room }
         } }
-        now.fit([one.box])
+        fit(one.box, on: now)
         for row in found.rows where !row.made.guesses.isEmpty { ask(about: row.made, row.lines, in: one.box, of: now) }
     }
 
@@ -1465,7 +1485,7 @@ final class MapPenModel {
             box.parts = box.parts.flatMap { new[$0.id] ?? [$0] }
             box.keepsWriting = nil
         } }
-        map.fit([id])
+        fit(id, on: map)
         for (made, row) in asks { ask(about: made, row, in: id, of: map) }
     }
 
@@ -1594,7 +1614,7 @@ final class MapPenModel {
         let marks = Set(used.map(Mark.init))
         turned.formUnion(marks)
         map.turn(used, left: Self.without(marks)) { $0.change(id) { $0 = box } }
-        map.fit([id], drawn: drawn.mapValues(\.height))
+        fit(id, drawn: drawn.mapValues(\.height), on: map)
         tails[id] = box.parts.last.flatMap { part in made.last.map { Tail(part: part.id, isFull: $0.isFull(in: job.room)) } }
     }
 

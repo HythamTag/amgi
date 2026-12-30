@@ -118,7 +118,10 @@ extension PageItem {
     func applying(_ way: CGAffineTransform) -> PageItem {
         var new = self
         new.rect = rect.applying(way)
-        if way.a != 1, let text { new.text?.size = min(max(text.size * way.a, Self.letters.lowerBound), Self.letters.upperBound) }
+        // Only wider or only higher, letters stay as they are.
+        if way.a != 1, abs(way.a - way.d) < 0.001, let text {
+            new.text?.size = min(max(text.size * way.a, Self.letters.lowerBound), Self.letters.upperBound)
+        }
         return new.fitted()
     }
 }

@@ -52,13 +52,6 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         var origin: CGPoint
     }
 
-    enum Corner: CaseIterable, Sendable {
-        case topLeft, topRight, bottomLeft, bottomRight
-
-        var isLeft: Bool { self == .topLeft || self == .bottomLeft }
-        var isTop: Bool { self == .topLeft || self == .topRight }
-    }
-
     let id: UUID
     /// Counted from zero.
     var page: Int
@@ -118,11 +111,21 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         return CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + Self.captionHeight)
     }
 
-    /// Words flow into the new width. All others keep their shape.
-    private var keepsShape: Bool {
+    /// It looks right only in one shape.
+    var hasShape: Bool {
         switch content {
         case .text, .note: false
         case .formula, .picture: true
+        }
+    }
+
+    /// A corner keeps the shape of a picture, and typed words are as high as
+    /// their letters. A sticky note is paper: it takes every size.
+    private func growsAsOne(from point: SizePoint) -> Bool {
+        switch content {
+        case .note: false
+        case .text: point.y != 0
+        case .formula, .picture: point.isCorner
         }
     }
 
@@ -143,51 +146,88 @@ struct PageItem: Codable, Identifiable, Hashable, Sendable {
         return new
     }
 
-    /// The opposite corner stays where it is.
-    func resized(_ corner: Corner, by move: CGSize, on page: CGRect) -> PageItem {
+    /// At one of the points around it. The other side stays where it is.
+    func resized(from point: SizePoint, by move: CGSize, on page: CGRect) -> PageItem {
+        guard rect.width > 0, rect.height > 0 else { return self }
+        let wanted = CGSize(width: rect.width + point.x * move.width, height: rect.height + point.y * move.height)
         let room = CGSize(
-            width: corner.isLeft ? rect.maxX - page.minX : page.maxX - rect.minX,
-            height: corner.isTop ? rect.maxY - page.minY : page.maxY - rect.minY
+            width: point.x < 0 ? rect.maxX - page.minX : page.maxX - rect.minX,
+            height: point.y < 0 ? rect.maxY - page.minY : page.maxY - rect.minY
         )
-        var size = CGSize(
-            width: rect.width + (corner.isLeft ? -move.width : move.width),
-            height: rect.height + (corner.isTop ? -move.height : move.height)
-        )
-        if keepsShape, rect.width > 0, rect.height > 0 {
-            // The larger of both ways counts, so that it follows the finger.
-            var factor = max(size.width / rect.width, size.height / rect.height)
-            factor = max(factor, min(Self.smallest / max(rect.width, rect.height), 1))
-            factor = min(factor, room.width / rect.width, room.height / rect.height)
-            size = CGSize(width: rect.width * factor, height: rect.height * factor)
-        } else {
-            size.width = min(max(size.width, Self.smallest * 2), max(room.width, Self.smallest * 2))
-            size.height = min(max(size.height, Self.smallest), max(room.height, Self.smallest))
-        }
         var new = self
-        new.rect = CGRect(
-            x: corner.isLeft ? rect.maxX - size.width : rect.minX, y: corner.isTop ? rect.maxY - size.height : rect.minY,
-            width: size.width, height: size.height
+        if growsAsOne(from: point) {
+            // The larger of both ways counts, so that it follows the finger.
+            let wide = wanted.width / rect.width, high = wanted.height / rect.height
+            new = grown(by: point.x == 0 ? high : point.y == 0 ? wide : max(wide, high), within: room)
+        } else {
+            let least = CGSize(width: min(hasShape ? Self.smallest : Self.smallest * 2, rect.width), height: min(Self.smallest, rect.height))
+            if point.x != 0 { new.rect.size.width = max(min(wanted.width, room.width), least.width) }
+            if point.y != 0 { new.rect.size.height = max(min(wanted.height, room.height), least.height) }
+        }
+        // Words can need another height than the finger wants.
+        new = new.fitted()
+        new.rect.origin = CGPoint(
+            x: point.x < 0 ? rect.maxX - new.rect.width : rect.minX,
+            y: point.y < 0 ? max(rect.maxY - new.rect.height, page.minY) : rect.minY
         )
         return new
     }
 
-    /// Between two fingers: all of it becomes larger or smaller, with its
-    /// letters.
+    /// Between two fingers that lie across: all of it becomes larger or
+    /// smaller, with its letters.
     /// - Parameter move: of its middle.
     func scaled(by factor: CGFloat, moved move: CGSize = .zero, on page: CGRect) -> PageItem {
+        grown(by: factor, within: page.size).around(rect, moved: move, on: page)
+    }
+
+    /// Between two fingers beside each other or one above the other.
+    /// - Parameter more: how much further apart they are now.
+    func stretched(_ way: PinchWay, by more: CGFloat, moved move: CGSize = .zero, on page: CGRect) -> PageItem {
+        // As wide or as high as the page, wherever it is on it.
+        let room = CGRect(origin: rect.origin, size: page.size)
+        let new = resized(from: way == .wide ? .right : .bottom, by: CGSize(width: more, height: more), on: room)
+        return new.around(rect, moved: move, on: page)
+    }
+
+    /// With its middle where that of another place is.
+    private func around(_ old: CGRect, moved move: CGSize, on page: CGRect) -> PageItem {
+        var new = self
+        new.rect.origin = CGPoint(x: old.midX + move.width - rect.width / 2, y: old.midY + move.height - rect.height / 2)
+        new.rect = Self.inside(new.rect, of: page)
+        return new
+    }
+
+    private func grown(by factor: CGFloat, within room: CGSize) -> PageItem {
         guard rect.width > 0, rect.height > 0 else { return self }
-        var least = min(Self.smallest / max(rect.width, rect.height), 1), most = min(page.width / rect.width, page.height / rect.height)
+        var least = min(Self.smallest / max(rect.width, rect.height), 1), most = min(room.width / rect.width, room.height / rect.height)
         if let size = text?.size, size > 0 {
             least = max(least, Self.letters.lowerBound / size)
             most = min(most, Self.letters.upperBound / size)
         }
-        let factor = min(max(factor, least), max(most, least)), size = CGSize(width: rect.width * factor, height: rect.height * factor)
+        let factor = min(max(factor, least), max(most, least))
         var new = self
-        if let text { new.text?.size = text.size * factor }
-        new.rect = Self.inside(
-            CGRect(x: rect.midX + move.width - size.width / 2, y: rect.midY + move.height - size.height / 2, width: size.width, height: size.height),
-            of: page
-        )
+        new.rect.size = CGSize(width: rect.width * factor, height: rect.height * factor)
+        guard let text else { return new }
+        new.text?.size = text.size * factor
+        guard case .text = content, let words = new.text else { return new }
+        // The empty edge stays as it is, so that the lines break where they did.
+        var width = wordsWidth * factor
+        if text.width <= wordsWidth { width = max(width, words.width) }
+        new.rect.size.width = width + 2 * Self.padding
+        return new.fitted()
+    }
+
+    /// No larger than what is in it: words without empty room beside them, and
+    /// a picture in its own shape again.
+    /// - Parameter own: how large the picture or the formula is in its file.
+    func fittedToContent(_ own: CGSize?) -> PageItem {
+        var new = self
+        if let text {
+            new.rect.size = CGSize(width: max(min(text.width, wordsWidth) + 2 * Self.padding, min(Self.smallest * 2, rect.width)), height: 0)
+            return new.fitted()
+        }
+        guard let own, own.width > 0, own.height > 0 else { return self }
+        new.rect.size.height = rect.width * own.height / own.width
         return new
     }
 

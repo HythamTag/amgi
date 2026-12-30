@@ -71,7 +71,7 @@ package struct AssistantQuestion: Equatable, Sendable {
 
 /// Who can answer. The first one is asked first.
 package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
-    case computer, gemini, groq, openRouter, own
+    case computer, gemini, groq, openRouter, nvidia, own
 
     package static let key = "assistant.choice"
 
@@ -83,6 +83,7 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
         case .gemini: "Gemini"
         case .groq: "Groq"
         case .openRouter: "OpenRouter"
+        case .nvidia: "NVIDIA"
         case .own: L("Another Service")
         }
     }
@@ -93,6 +94,7 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
         case .gemini: "sparkles"
         case .groq: "bolt"
         case .openRouter: "arrow.triangle.branch"
+        case .nvidia: "cpu"
         case .own: "server.rack"
         }
     }
@@ -101,7 +103,7 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .computer: ComputerLink.saved != nil
         case .gemini: GeminiKey.value != nil
-        case .groq, .openRouter, .own: ServiceLink.saved(self) != nil
+        case .groq, .openRouter, .nvidia, .own: ServiceLink.saved(self) != nil
         }
     }
 
@@ -113,7 +115,7 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
         case .gemini:
             guard let key = GeminiKey.value else { throw AssistantError.notSetUp }
             return GeminiAssistant(key: key)
-        case .groq, .openRouter, .own:
+        case .groq, .openRouter, .nvidia, .own:
             guard let link = ServiceLink.saved(self) else { throw AssistantError.notSetUp }
             return ServiceAssistant(kind: self, link: link)
         }
@@ -127,7 +129,10 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
 }
 
 package enum AssistantError: LocalizedError, Equatable {
-    case notSetUp, notThere, wrongKey, clock, signedOut, usedUp, noProgram, tooSlow, noInternet, away, noModel, busy, cannotSee, badAnswer
+    case notSetUp, notThere, wrongKey, clock, signedOut, usedUp, noProgram, tooSlow, noInternet, away, noModel, notAllowed, busy, cannotSee, badAnswer
+
+    /// Also when a service said it in its own words.
+    package static func of(_ error: any Error) -> AssistantError? { error as? AssistantError ?? (error as? ServiceRefusal)?.problem }
 
     /// The words of the helper on the computer.
     init(problem: String) {
@@ -163,10 +168,25 @@ package enum AssistantError: LocalizedError, Equatable {
         case .noInternet: L("There is no internet right now.")
         case .away: L("The service does not answer right now.")
         case .noModel: L("The service has no such model for your key. Choose another one in Who Answers.")
+        case .notAllowed: L("The key is right, but your account may not use this model. Choose another one in Who Answers, or ask the service to allow it.")
         case .busy: L("Too many people ask this model right now. Try it again, or choose another model in Who Answers.")
         case .cannotSee: L("It answers, but it can't see pictures. Choose a model that can.")
         case .badAnswer: L("The answer could not be read. Try it once more.")
         }
+    }
+}
+
+/// A service said no. What it said is for someone who wants to know exactly.
+package struct ServiceRefusal: LocalizedError, Equatable {
+    package let problem: AssistantError
+    /// The number and the words, as they came.
+    package let details: String
+
+    package var errorDescription: String? { problem.errorDescription }
+
+    package init(_ problem: AssistantError, details: String) {
+        self.problem = problem
+        self.details = details
     }
 }
 
@@ -222,10 +242,10 @@ package enum AssistantDesk {
                 throw CancellationError()
             } catch {
                 forget(found.kind)
-                if error as? AssistantError == .usedUp { resting.withLock { $0[found.kind] = .now } }
+                if AssistantError.of(error) == .usedUp { resting.withLock { $0[found.kind] = .now } }
                 problem = problem ?? error
                 // Whoever waited two minutes does not wait two more.
-                if error as? AssistantError == .tooSlow { break }
+                if AssistantError.of(error) == .tooSlow { break }
             }
         }
         throw problem ?? AssistantError.notSetUp

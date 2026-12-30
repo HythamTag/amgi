@@ -663,7 +663,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private func carry(_ view: UIView, by way: CGAffineTransform) {
         guard scale > 0 else { return }
         let old = view.center, new = CGPoint(x: old.x / scale, y: old.y / scale).applying(way)
-        view.transform = CGAffineTransform(scaleX: way.a, y: way.a)
+        view.transform = CGAffineTransform(scaleX: way.a, y: way.d)
             .concatenating(CGAffineTransform(translationX: new.x * scale - old.x, y: new.y * scale - old.y))
     }
 
