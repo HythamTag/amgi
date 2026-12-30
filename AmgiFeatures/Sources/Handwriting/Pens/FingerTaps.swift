@@ -122,6 +122,9 @@ final class FingerTapRecognizer: UIGestureRecognizer {
 }
 
 package extension UITouch {
+    /// Still on the screen.
+    var isDown: Bool { phase != .ended && phase != .cancelled }
+
     /// The side of a hand is larger than a finger.
     var isPalm: Bool { type == .direct && majorRadius > 45 }
 }

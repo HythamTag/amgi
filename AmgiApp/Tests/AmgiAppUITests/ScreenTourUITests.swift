@@ -2390,6 +2390,61 @@ final class ScreenTourUITests: TourCase {
         shot("hands-8-everything", settle: 1)
     }
 
+    /// Every menu around the paper, closed by a finger that already moves the
+    /// paper. After that the paper still moves, and nothing had to help: that
+    /// help is off here, or it would hide who holds the paper.
+    func testPaperAfterMenus() {
+        launch(.landscapeLeft, .light, extra: ["-paper.staysStuck", "<true/>"])
+        open("Reinforcement Learning")
+        openFile("Policy Gradients")
+        let paper = app.scrollViews["subjects.document"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 15))
+        func swipe(_ from: Double, _ to: Double, x: Double = 0.3) {
+            paper.coordinate(withNormalizedOffset: CGVector(dx: x, dy: from))
+                .press(forDuration: 0.02, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: x, dy: to)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        /// Where the pages are on the screen.
+        func places() -> [String: CGFloat] {
+            let pages = app.scrollViews.matching(NSPredicate(format: "identifier BEGINSWITH 'subjects.page.'")).allElementsBoundByIndex
+            return Dictionary(pages.map { ($0.identifier, $0.frame.minY) }) { first, _ in first }
+        }
+        func moves(_ from: Double, _ to: Double) -> Bool {
+            let before = places()
+            XCTAssertFalse(before.isEmpty, "No page on the screen")
+            swipe(from, to)
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.2))
+            return places().contains { page in before[page.key].map { abs($0 - page.value) > 30 } ?? true }
+        }
+        XCTAssertTrue(moves(0.75, 0.35), "The paper moves before any menu")
+        func look(_ name: String, _ button: XCUIElement) {
+            guard button.waitForExistence(timeout: 8), button.isHittable else { return XCTFail("No menu: \(name)") }
+            for round in 1...3 {
+                button.tap()
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.9))
+                if round == 1 { shot("menus-\(name)", settle: 0) }
+                swipe(0.7, 0.45)
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.8))
+                let down = moves(0.75, 0.35), up = moves(0.35, 0.75)
+                print("PAPER after \(name) \(round): \(down) \(up)")
+                XCTAssertTrue(down || up, "The paper is stuck after the menu \(name), round \(round)")
+            }
+        }
+        look("page", app.buttons["document.page"].firstMatch)
+        look("more", app.buttons["subjects.document.menu"].firstMatch)
+        look("add", app.buttons["notebook.add"].firstMatch)
+        look("pens", app.buttons["pens.more"].firstMatch)
+        tap(app.buttons["subjects.video"].firstMatch)
+        XCTAssertTrue(app.descendants(matching: .any)["video.panel"].firstMatch.waitForExistence(timeout: 15))
+        look("video", app.buttons["video.menu"].firstMatch)
+        tap(app.buttons["video.close"].firstMatch)
+        openPageMenu("subjects.second")
+        let files = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'second.file.'"))
+        XCTAssertTrue(files.firstMatch.waitForExistence(timeout: 10))
+        tap(files.firstMatch)
+        look("second", app.buttons["second.place"].firstMatch)
+        tap(app.buttons["second.close"].firstMatch)
+    }
+
     /// The pens of the app: another one, another colour, the eraser, and the
     /// same bar on a card.
     func testPens() {

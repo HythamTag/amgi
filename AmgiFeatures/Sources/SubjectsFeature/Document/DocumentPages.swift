@@ -125,6 +125,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         scrollView.pinchGestureRecognizer?.allowedTouchTypes = Self.hands
         scrollView.addSubview(paper)
         addSubview(scrollView)
+        addGestureRecognizer(HandCare(for: scrollView))
         formulaPicker.isHidden = true
         formulaPicker.onPick = { [weak self] in self?.picked($0) }
         addSubview(formulaPicker)

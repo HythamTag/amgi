@@ -128,7 +128,8 @@ final class PenTrail: NSObject {
     /// When it happened, and not when someone had time to look.
     private static func date(of touch: UITouch) -> Date { Date.now.addingTimeInterval(touch.timestamp - ProcessInfo.processInfo.systemUptime) }
 
-    /// It never recognizes anything, and nobody can stop it.
+    /// It never recognizes anything, and nobody can stop it. When the last
+    /// touch is up it gives up: one that goes on waiting can hold up others.
     private final class Recognizer: UIGestureRecognizer {
         weak var trail: PenTrail?
         private var touch: UITouch?
@@ -153,9 +154,21 @@ final class PenTrail: NSObject {
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
             touchesMoved(touches, with: event)
             finish(touches, isLine: true)
+            rest(event)
         }
 
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(touches, isLine: false) }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+            finish(touches, isLine: false)
+            rest(event)
+        }
+
+        /// The hand can lie there for longer than the pencil, and the next line
+        /// comes meanwhile.
+        private func rest(_ event: UIEvent) {
+            let touches: Set<UITouch> = event.touches(for: self) ?? []
+            if touches.contains(where: \.isDown) { return }
+            if state == .possible { state = .failed }
+        }
 
         private func finish(_ touches: Set<UITouch>, isLine: Bool) {
             guard let touch, touches.contains(touch), let canvas = view as? PKCanvasView else { return }

@@ -33,7 +33,11 @@ final class GripRecognizer: UIGestureRecognizer {
             // The hand that lies on the paper means nothing.
             if fingers.count == 2 || MapView.isPalm(touch) { ignore(touch, for: event) } else { fingers.append(touch) }
         }
-        guard fingers.count > before.count else { return }
+        guard fingers.count > before.count else {
+            // Without a finger nothing would ever end it.
+            if fingers.isEmpty { state = .failed }
+            return
+        }
         let places = places, hold = find?(places)
         if var new = grip {
             guard let step = new.add(places, hold) else {
