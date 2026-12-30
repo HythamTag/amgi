@@ -1193,7 +1193,7 @@ final class ScreenTourUITests: TourCase {
             XCTFail("Nothing to move between the two files")
         }
         // It lies at any side: chosen in its menu, or carried there by its bar.
-        let panel = app.descendants(matching: .any)["second.panel"].firstMatch, screen = app.windows.firstMatch.frame
+        let panel = app.descendants(matching: .any)["second.panel"].firstMatch, screen = app.frame
         let place = app.buttons["second.place"].firstMatch
         for (number, side) in ["Left", "Top", "Bottom"].enumerated() {
             tap(place)
@@ -1273,7 +1273,7 @@ final class ScreenTourUITests: TourCase {
         open("Reinforcement Learning")
         openFile("Policy Gradients")
         tap(app.buttons["subjects.video"].firstMatch)
-        let window = app.descendants(matching: .any)["video.panel"].firstMatch, screen = app.windows.firstMatch.frame
+        let window = app.descendants(matching: .any)["video.panel"].firstMatch, screen = app.frame
         XCTAssertTrue(window.waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["video.mark"].firstMatch.waitForExistence(timeout: 15))
         let small = window.frame.width
@@ -2372,6 +2372,19 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["pens.undo"].firstMatch)
         shot("pens-6-undone", settle: 1)
         tap(app.buttons["pens.redo"].firstMatch)
+        // The thinnest and the thickest line of the ball pen, one right after
+        // the other, and the page still moves.
+        tap(app.buttons["pens.0"].firstMatch)
+        for (number, place) in [0.0, 1].enumerated() {
+            tap(app.buttons["pens.0"].firstMatch)
+            let slider = app.sliders["pens.width"].firstMatch
+            XCTAssertTrue(slider.waitForExistence(timeout: 5))
+            slider.adjust(toNormalizedSliderPosition: place)
+            if number == 0 { shot("pens-6b-thinnest", settle: 1) }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
+            for step in 0..<3 { line(0.66 + Double(number * 3 + step) * 0.02) }
+        }
+        shot("pens-6c-thin-and-thick", settle: 1)
         tap(app.buttons["pens.eraser"].firstMatch)
         tap(app.buttons["pens.eraser"].firstMatch)
         shot("pens-7-eraser", settle: 1)

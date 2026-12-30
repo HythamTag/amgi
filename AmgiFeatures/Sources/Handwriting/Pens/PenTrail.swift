@@ -33,6 +33,8 @@ final class PenTrail: NSObject {
     var onEnd: ((PKCanvasView, Line?) -> Void)?
     /// It was not the end after all.
     var onGoesOn: ((PKCanvasView, Line) -> Void)?
+    /// The pen came down, whatever is in the hand.
+    var onDown: ((PKCanvasView, UITouch) -> Void)?
 
     private var line = Line()
     /// Where and when the last line ended, on the screen.
@@ -133,10 +135,12 @@ final class PenTrail: NSObject {
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             guard let canvas = view as? PKCanvasView else { return }
+            let pencil = touches.first { $0.type == .pencil }
+            if let down = pencil ?? touches.first, down.type == .pencil || canvas.drawingPolicy == .anyInput { trail?.onDown?(canvas, down) }
             if touch != nil {
                 // A hand beside the pencil changes nothing, a second finger does.
                 if touch?.type != .pencil { stop(on: canvas) }
-            } else if let first = touches.first, touches.count == 1, trail?.began(first, event, on: canvas) == true {
+            } else if let first = pencil ?? (touches.count == 1 ? touches.first : nil), trail?.began(first, event, on: canvas) == true {
                 touch = first
             }
         }

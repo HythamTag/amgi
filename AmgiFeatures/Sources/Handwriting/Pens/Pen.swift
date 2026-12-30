@@ -26,16 +26,21 @@ package struct Pen: Codable, Hashable, Identifiable, Sendable {
             }
         }
 
-        /// From the thinnest to the thickest line.
-        package var widths: ClosedRange<Double> {
-            switch self {
-            case .ball, .fine: 1...12
-            case .fountain: 2...14
-            case .pencil: 2...16
-            case .marker: 8...48
-            case .brush: 6...40
+        /// From the thinnest to the thickest line. The thinnest is as thin as
+        /// PencilKit can draw it.
+        package var widths: ClosedRange<Double> { Self.widths[self] ?? 1...12 }
+
+        private static let widths: [Self: ClosedRange<Double>] = Dictionary(uniqueKeysWithValues: allCases.map { kind in
+            let most: Double = switch kind {
+            case .ball, .fine: 12
+            case .fountain: 14
+            case .pencil: 16
+            case .marker: 48
+            case .brush: 40
             }
-        }
+            let valid = kind.ink.validWidthRange, least = Double(valid.lowerBound)
+            return (kind, least...max(min(most, Double(valid.upperBound)), least))
+        })
 
         package var usualWidth: Double {
             switch self {

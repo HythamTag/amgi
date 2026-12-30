@@ -14,11 +14,13 @@ struct PenOptions: View {
     let onDone: () -> Void
 
     @Environment(\.palette) private var palette
+    /// While the slider moves.
+    @State private var width: Double?
 
     var body: some View {
         if let pen = box.pen(id) {
             VStack(spacing: AmgiSpacing.lg) {
-                PenLine(pen: pen)
+                PenLine(pen: pen, width: width ?? pen.width)
                     .frame(height: 56)
                     .frame(maxWidth: .infinity)
                     .background(Color(uiColor: PaperTint.white.color), in: .rect(cornerRadius: AmgiRadius.small))
@@ -95,8 +97,8 @@ struct PenOptions: View {
 
     private func thickness(_ pen: Pen) -> some View {
         HStack(spacing: AmgiSpacing.md) {
-            Circle().frame(width: 5, height: 5)
-            Slider(value: Binding(get: { pen.width }, set: { new in change(pen) { $0.width = new } }), in: pen.kind.widths)
+            Circle().frame(width: 3, height: 3)
+            SizeSlider(size: pen.width, sizes: pen.kind.widths, moving: $width) { new in change(pen) { $0.width = new } }
                 .accessibilityLabel(L("Thickness"))
                 .accessibilityIdentifier("pens.width")
             Circle().frame(width: 18, height: 18)
@@ -142,9 +144,48 @@ struct PenOptions: View {
     private func colour(_ hex: String) -> Color { Color(uiColor: UIColor(amgiHex: hex) ?? .black) }
 }
 
+/// A slider swings on for a moment after the finger is up. Only the picture
+/// beside it follows all of that. The paper gets the new size when the finger
+/// goes up, and once more when the slider rests.
+private struct SizeSlider: View {
+    let size: Double
+    let sizes: ClosedRange<Double>
+    @Binding var moving: Double?
+    let onChange: (Double) -> Void
+
+    var body: some View {
+        Slider(value: Binding(get: { place(of: moving ?? size) }, set: { moving = size(at: $0) }), in: 0...1) { isMoving in
+            if !isMoving { settle() }
+        }
+        .accessibilityValue(size.formatted(.number.precision(.fractionLength(0...1))))
+        .task(id: moving) {
+            guard moving != nil, (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+            settle()
+            moving = nil
+        }
+        .onDisappear(perform: settle)
+    }
+
+    private func settle() {
+        if let moving, moving != size { onChange(moving) }
+    }
+
+    /// Between thin lines a small step is seen, between thick ones it is not.
+    private func place(of size: Double) -> Double {
+        let size = min(max(size, sizes.lowerBound), sizes.upperBound)
+        return log(size / sizes.lowerBound) / log(sizes.upperBound / sizes.lowerBound)
+    }
+
+    private func size(at place: Double) -> Double {
+        let size = sizes.lowerBound * pow(sizes.upperBound / sizes.lowerBound, place)
+        return min(max((size * 20).rounded() / 20, sizes.lowerBound), sizes.upperBound)
+    }
+}
+
 /// How the pen writes.
 private struct PenLine: View {
     let pen: Pen
+    let width: Double
 
     var body: some View {
         Canvas { context, size in
@@ -157,7 +198,7 @@ private struct PenLine: View {
             context.opacity = pen.kind == .marker ? 0.6 : 1
             context.stroke(
                 line, with: .color(Color(uiColor: pen.uiColor)),
-                style: StrokeStyle(lineWidth: min(pen.width, 34), lineCap: pen.kind == .marker ? .square : .round, lineJoin: .round)
+                style: StrokeStyle(lineWidth: min(width, 34), lineCap: pen.kind == .marker ? .square : .round, lineJoin: .round)
             )
         }
         .accessibilityHidden(true)
@@ -168,6 +209,7 @@ struct EraserOptions: View {
     let box: PenBox
 
     @Environment(\.palette) private var palette
+    @State private var width: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: AmgiSpacing.lg) {
@@ -181,8 +223,9 @@ struct EraserOptions: View {
             if !box.eraser.takesLines {
                 HStack(spacing: AmgiSpacing.md) {
                     Circle().strokeBorder(palette.textSecondary, lineWidth: 1.5).frame(width: 10, height: 10)
-                    Slider(value: value(\.width), in: Eraser.widths)
+                    SizeSlider(size: box.eraser.width, sizes: Eraser.widths, moving: $width) { value(\.width).wrappedValue = $0 }
                         .accessibilityLabel(L("Size"))
+                        .accessibilityIdentifier("pens.eraser.width")
                     Circle().strokeBorder(palette.textSecondary, lineWidth: 1.5).frame(width: 24, height: 24)
                 }
                 .foregroundStyle(palette.textSecondary)

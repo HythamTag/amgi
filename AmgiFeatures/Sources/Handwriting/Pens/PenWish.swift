@@ -101,6 +101,9 @@ final class PenWishes {
     var isJoining: Bool { !joins.isEmpty }
 
     private let trail = PenTrail()
+    let care = PenCare()
+    /// The last line on each paper, and what it was drawn with.
+    private var lastLines: [ObjectIdentifier: (line: PenTrail.Line, tool: PKInkingTool)] = [:]
     private var joins: [ObjectIdentifier: Cut] = [:]
     private var lastEnd = Date.distantPast
     private static let still: TimeInterval = 0.1
@@ -129,6 +132,10 @@ final class PenWishes {
         trail.onMove = { [weak self] in self?.moved(on: $0, $1) }
         trail.onEnd = { [weak self] in self?.ended(on: $0, $1) }
         trail.onGoesOn = { [weak self] in self?.goesOn(on: $0, $1) }
+        trail.onDown = { [weak self] canvas, touch in
+            self?.care.began(on: canvas) { touch.phase == .ended || touch.phase == .cancelled }
+        }
+        care.onFree = { [weak self] in self?.bringBack(on: $0) }
     }
 
     func watch(_ canvas: PKCanvasView) { trail.watch(canvas) }
@@ -240,11 +247,13 @@ final class PenWishes {
 
     func ended(on canvas: PKCanvasView, _ line: PenTrail.Line?) {
         lastEnd = .now
+        lastLines[ObjectIdentifier(canvas)] = nil
         let paper = canvas as? any TakesPenWishes
         if let line, line.isEraser { return rub(on: canvas, line, isEnd: true) }
         paper?.onTrail?(nil)
         paper?.onErase?(nil, true)
         guard let line, let tool = canvas.tool as? PKInkingTool else { return drop() }
+        lastLines[ObjectIdentifier(canvas)] = (line, tool)
         var found = Candidate(line: line, shape: line.isHeld ? shape : nil)
         if tool.inkType != .marker, line.isTap {
             found.isTap = true
@@ -274,6 +283,22 @@ final class PenWishes {
         }
     }
 
+    /// PencilKit lost this line together with its end. Nobody should have to
+    /// write it a second time.
+    private func bringBack(on canvas: PKCanvasView) {
+        guard let last = lastLines.removeValue(forKey: ObjectIdentifier(canvas)), let stroke = last.line.stroke(with: last.tool) else { return }
+        Task { [weak self, weak canvas] in
+            for _ in 0..<200 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard let self, let canvas else { return }
+                if isWriting() { continue }
+                // It came after all.
+                if canvas.drawing.strokes.contains(where: last.line.isSame) { return }
+                return canvas.replace(with: PKDrawing(strokes: canvas.drawing.strokes + [stroke]))
+            }
+        }
+    }
+
     /// `nil` for usual writing.
     func wish(of stroke: PKStroke, among ink: [PKStroke]) -> PenWish? {
         guard let found = candidates.last(where: { $0.line.isSame(stroke) }) else { return nil }
@@ -300,6 +325,18 @@ private extension PenTrail.Line {
     var isTap: Bool {
         guard pieces == 1, end.timeIntervalSince(start) < 0.3, let first = points.first else { return false }
         return points.allSatisfy { hypot($0.x - first.x, $0.y - first.y) * scale <= 6 }
+    }
+
+    /// The line as ink, without how hard the pen was pressed.
+    func stroke(with tool: PKInkingTool) -> PKStroke? {
+        guard !points.isEmpty else { return nil }
+        let step = max(end.timeIntervalSince(start), 0) / Double(points.count)
+        return PKStroke(ink: PKInk(tool.inkType, color: tool.color), path: PKStrokePath(controlPoints: points.enumerated().map { number, place in
+            PKStrokePoint(
+                location: place, timeOffset: Double(number) * step, size: CGSize(width: tool.width, height: tool.width), opacity: 1, force: 1,
+                azimuth: 0, altitude: .pi / 2
+            )
+        }, creationDate: start))
     }
 
     /// PencilKit draws the line a little smoother, and counts its time on its

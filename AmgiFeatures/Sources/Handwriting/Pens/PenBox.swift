@@ -33,6 +33,10 @@ package final class PenBox {
     @ObservationIgnored private let canvases = NSHashTable<PKCanvasView>.weakObjects()
     /// The paper that is written on. Only it shows the ruler.
     @ObservationIgnored private weak var active: PKCanvasView?
+    /// Someone writes, and has another pen in the hand already.
+    @ObservationIgnored private var waiting: Task<Void, Never>?
+    /// The tests have no pencil, so they have their own answer.
+    @ObservationIgnored var isInLine: (PKCanvasView) -> Bool = { $0.isInLine }
 
     private struct Content: Codable {
         var pens: [Pen]
@@ -151,21 +155,36 @@ package final class PenBox {
 
     package func attach(_ canvas: PKCanvasView) {
         canvases.add(canvas)
-        canvas.tool = tool
+        if isInLine(canvas) { handOut() } else { canvas.tool = tool }
     }
 
     package func activate(_ canvas: PKCanvasView) {
         guard canvas !== active else { return }
-        active?.isRulerActive = false
+        if active?.isRulerActive == true { active?.isRulerActive = false }
         active = canvas
-        canvas.isRulerActive = hasRuler
+        if canvas.isRulerActive != hasRuler { canvas.isRulerActive = hasRuler }
     }
 
     private func changed() {
-        let tool = tool
-        for canvas in canvases.allObjects { canvas.tool = tool }
+        handOut()
         save()
     }
+
+    /// Every paper gets what is in the hand. One that is written on gets it
+    /// after the line: with a new pen in the middle of it, PencilKit doesn't
+    /// find the end of the line any more.
+    private func handOut() {
+        let tool = tool
+        for canvas in canvases.allObjects where !isInLine(canvas) { canvas.tool = tool }
+        guard waiting == nil, isAnyInLine else { return }
+        waiting = Task { [weak self] in
+            repeat { try? await Task.sleep(for: .milliseconds(30)) } while self?.isAnyInLine == true
+            self?.waiting = nil
+            self?.handOut()
+        }
+    }
+
+    private var isAnyInLine: Bool { canvases.allObjects.contains(where: isInLine) }
 
     private func save() {
         let content = Content(pens: pens, held: lastPen, eraser: eraser, isSmall: isSmall)
