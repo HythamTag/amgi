@@ -172,8 +172,8 @@ struct AssistantTests {
         let both = #"{"output":[{"type":"reasoning","summary":[]},{"type":"message","content":[{"type":"output_text","text":"It is 3."}]}]}"#
         #expect(words(both) == "It is 3.")
         #expect(words("{}") == nil && words("no") == nil)
-        #expect([200, 401, 402, 429, 404, 502, 400].map(ServiceAssistant.problem) == [nil, .wrongKey, .usedUp, .usedUp, .noModel, .away, .badAnswer])
-        #expect([410, 503].map(ServiceAssistant.problem) == [.noModel, .busy])
+        #expect([200, 401, 402, 429, 404, 502, 400].map { ServiceAssistant.problem($0) } == [nil, .wrongKey, .usedUp, .usedUp, .noModel, .away, .badAnswer])
+        #expect([410, 503].map { ServiceAssistant.problem($0) } == [.noModel, .busy])
     }
 
     /// A service that says what it was told to, one after the other.

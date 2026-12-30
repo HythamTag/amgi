@@ -154,12 +154,12 @@ struct ServiceAssistant: Assistant {
     }
 
     func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer {
-        guard kind == .nvidia else { return try await answer(question, by: link.model) }
+        guard kind == .nvidia else { return try await answer(question, by: link.model, patience: 120) }
         // It has a few free ones, and closes some of them for some keys.
         var first: (any Error)?
         for model in [link.model] + ServiceLink.nvidiaModels.filter({ $0 != link.model }) {
             do {
-                let answer = try await answer(question, by: model)
+                let answer = try await answer(question, by: model, patience: first == nil ? 120 : 45)
                 if let first, AssistantError.of(first) != .busy {
                     var new = link
                     new.model = model
@@ -174,15 +174,15 @@ struct ServiceAssistant: Assistant {
         throw first ?? AssistantError.noModel
     }
 
-    private func answer(_ question: AssistantQuestion, by model: String) async throws -> AssistantAnswer {
+    private func answer(_ question: AssistantQuestion, by model: String, patience: TimeInterval) async throws -> AssistantAnswer {
         let place = kind == .openRouter ? "responses" : "chat/completions", body = try body(for: question, by: model)
         let data: Data
         do {
-            data = try await load(place, body: body, patience: 120)
+            data = try await load(place, body: body, patience: patience)
         } catch let error where AssistantError.of(error) == .busy {
             // Often there is a place a moment later.
             try await Task.sleep(for: pause)
-            data = try await load(place, body: body, patience: 120)
+            data = try await load(place, body: body, patience: patience)
         }
         guard let words = Self.words(in: data), !words.isEmpty else { throw AssistantError.badAnswer }
         return AssistantAnswer(text: words, who: kind == .own ? link.model : kind.name)

@@ -169,7 +169,7 @@ package enum AssistantError: LocalizedError, Equatable {
         case .away: L("The service does not answer right now.")
         case .noModel: L("The service has no such model for your key. Choose another one in Who Answers.")
         case .notAllowed: L("The key is right, but your account may not use this model. Choose another one in Who Answers, or ask the service to allow it.")
-        case .busy: L("Too many people ask this model right now. Try it again, or choose another model in Who Answers.")
+        case .busy: L("This model can't answer right now. Try it again later, or choose another one in Who Answers.")
         case .cannotSee: L("It answers, but it can't see pictures. Choose a model that can.")
         case .badAnswer: L("The answer could not be read. Try it once more.")
         }
