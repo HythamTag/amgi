@@ -105,7 +105,8 @@ struct LectureVideos: Sendable {
             for url in files(in: place.url) where seen.insert(url.path).inserted {
                 let type = url.pathExtension.lowercased(), name = url.deletingPathExtension().lastPathComponent
                 if captionTypes.contains(type) {
-                    captions[name] = captions[name] ?? url
+                    let stem = url.deletingPathExtension().standardizedFileURL.path
+                    if captions[stem] == nil || type == "srt" { captions[stem] = url }
                 } else if types.contains(type) {
                     let folders = url.deletingLastPathComponent().pathComponents.dropFirst(depth)
                     all.append(Found(
@@ -117,8 +118,14 @@ struct LectureVideos: Sendable {
                 }
             }
         }
+        // A shared subtitle folder can still supply an unambiguous match.
+        let byName = Dictionary(grouping: captions.values) { $0.deletingPathExtension().lastPathComponent }
+        let videosByName = Dictionary(grouping: all) { $0.video.name }
         return all.map { one in
-            let video = LectureVideo(url: one.video.url, captions: captions[one.video.name], title: one.video.title)
+            let url = one.video.url, name = one.video.name
+            let nearby = captions[url.deletingPathExtension().standardizedFileURL.path]
+            let elsewhere = videosByName[name]?.count == 1 && byName[name]?.count == 1 ? byName[name]?.first : nil
+            let video = LectureVideo(url: url, captions: nearby ?? elsewhere, title: one.video.title)
             return Found(video: video, isOfSubject: one.isOfSubject, number: one.number, words: one.words)
         }
     }

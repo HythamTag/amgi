@@ -75,6 +75,8 @@ struct DocumentView: View {
     @AppStorage(FileSide.tallKey) private var tallSide = FileSide.bottom
     @AppStorage(VideoLook.share) private var videoShare = VideoLook.half
     @AppStorage(VideoLook.list) private var hasVideoList = false
+    @AppStorage(VideoLook.captions) private var showsVideoCaptions = false
+    @ScaledMetric(relativeTo: .footnote) private var videoCaptionHeight: CGFloat = 48
     @AppStorage(VideoDock.key) private var videoDock = VideoDock.window
     @State private var hidesVideo = false
 
@@ -214,10 +216,16 @@ struct DocumentView: View {
     /// And none for a small window.
     private func fixedDock(in size: CGSize) -> VideoDock? { sizeClass == .compact ? size.width > size.height ? .right : .bottom : nil }
 
+    private var captionHeight: CGFloat {
+        showsVideoCaptions && video?.captions.hasCues == true && video?.problem == nil ? videoCaptionHeight : 0
+    }
+
     /// What the video takes away from the pages.
     private func videoRoom(in size: CGSize) -> EdgeInsets {
         guard showsVideo, !hidesVideo else { return EdgeInsets() }
-        return (fixedDock(in: size) ?? videoDock).room(of: videoShare, in: size, isBare: !hasVideoList && video?.video != nil)
+        return (fixedDock(in: size) ?? videoDock).room(
+            of: videoShare, in: size, isBare: !hasVideoList && video?.video != nil, captionHeight: captionHeight
+        )
     }
 
     @ViewBuilder
@@ -228,7 +236,8 @@ struct DocumentView: View {
                 VideoWindow(
                     video: video, room: freeRoom(in: space), whole: self.space, origin: space.frame(in: .global).origin,
                     // The bar of the iPad is there too, and no keyboard.
-                    keys: below > 100 ? below : 0, fixed: fixedDock(in: self.space), isHidden: $hidesVideo,
+                    keys: below > 100 ? below : 0, fixed: fixedDock(in: self.space),
+                    captionHeight: captionHeight, showsCaptions: $showsVideoCaptions, isHidden: $hidesVideo,
                     onCard: { makeCard(from: $0) }, onClose: closeVideo
                 )
             }

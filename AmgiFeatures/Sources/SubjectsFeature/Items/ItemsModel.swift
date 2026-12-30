@@ -431,6 +431,7 @@ extension DocumentModel {
 
 /// An item whose words are being changed.
 struct TypingState: Equatable {
+    let id = UUID()
     var item: UUID
     var key: InkKey
     /// What was on the page before.

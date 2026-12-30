@@ -24,9 +24,6 @@ struct VideoPanel: View {
         /// `nil` where nobody can move it.
         let onHand: ((WindowHand) -> Void)?
         let onHide: (() -> Void)?
-
-        /// Too small for all buttons.
-        var isNarrow: Bool { width < 330 }
     }
 
     private enum Part: CaseIterable {
@@ -43,6 +40,8 @@ struct VideoPanel: View {
 
     @Bindable var model: LectureVideoModel
     let window: Window
+    let captionHeight: CGFloat
+    @Binding var showsCaptions: Bool
     let onCard: (LectureVideoModel.Moment) -> Void
     let onClose: () -> Void
 
@@ -62,12 +61,10 @@ struct VideoPanel: View {
             header
             if model.video != nil {
                 let layout = window.isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-                // Without a list all of the room is for the picture.
+                // Use the available height when the picture is docked.
                 let isFree = window.isDocked && (window.isWide || !wantsList)
                 layout {
-                    screen.aspectRatio(16 / 9, contentMode: .fit)
-                        .frame(maxWidth: .infinity, maxHeight: isFree ? .infinity : nil)
-                        .background(isFree ? Color.black : .clear)
+                    player(fillsHeight: isFree)
                     if wantsList {
                         content.dynamicTypeSize(shownSize).frame(width: window.isWide ? max(window.width * 0.36, 300) : nil)
                     }
@@ -94,6 +91,30 @@ struct VideoPanel: View {
 
     private func isWriting() -> Bool { model.document.tools.isWriting }
 
+    private func player(fillsHeight: Bool) -> some View {
+        VStack(spacing: 0) {
+            screen.aspectRatio(16 / 9, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil)
+                .background(fillsHeight ? Color.black : .clear)
+            if captionHeight > 0 { captionStrip }
+        }
+    }
+
+    private var captionStrip: some View {
+        Text(verbatim: model.subtitle ?? "")
+            .amgiFont(.captionBold)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
+            .foregroundStyle(.white)
+            .padding(.horizontal, AmgiSpacing.md)
+            .frame(maxWidth: .infinity)
+            .frame(height: captionHeight)
+            .background(Color.black.opacity(0.9))
+            .accessibilityIdentifier("video.subtitle")
+            .accessibilityHidden(model.subtitle == nil)
+    }
+
     /// What plays, or why it doesn't.
     @ViewBuilder
     private var screen: some View {
@@ -113,12 +134,15 @@ struct VideoPanel: View {
 
     // MARK: Header
 
+    private var hasRoomForActions: Bool { window.width >= (model.captions.hasCues ? 370 : 330) }
+
     private var header: some View {
         HStack(spacing: 0) {
             title
             Spacer(minLength: AmgiSpacing.xs)
             if model.video != nil {
-                if !window.isNarrow { ForEach(Action.allCases, id: \.self) { button($0) } }
+                if hasRoomForActions { ForEach(Action.allCases, id: \.self) { button($0) } }
+                if model.captions.hasCues { captionsButton }
                 listButton
             }
             menu
@@ -228,9 +252,18 @@ struct VideoPanel: View {
         .accessibilityIdentifier("video.list")
     }
 
+    private var captionsButton: some View {
+        Button { showsCaptions.toggle() } label: {
+            Label(showsCaptions ? L("Hide Subtitles") : L("Show Subtitles"), systemImage: showsCaptions ? "captions.bubble.fill" : "captions.bubble")
+                .headerSpot()
+                .background { if showsCaptions { Circle().fill(palette.accentSoft).frame(width: 32, height: 32) } }
+        }
+        .accessibilityIdentifier("video.captions")
+    }
+
     private var menu: some View {
         Menu {
-            if window.isNarrow, model.video != nil { Section { ForEach(Action.allCases, id: \.self) { button($0) } } }
+            if !hasRoomForActions, model.video != nil { Section { ForEach(Action.allCases, id: \.self) { button($0) } } }
             if let onHide = window.onHide {
                 Section {
                     Picker(selection: $dock) {

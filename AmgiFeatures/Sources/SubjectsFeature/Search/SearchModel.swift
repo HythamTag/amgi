@@ -244,7 +244,7 @@ private extension [SearchDocument] {
                 let own = LectureVideos(for: one.file.name, in: pile, notes: one.writing.loadVideo()).videos
                 let new = own.filter { used.insert($0.id).inserted }.compactMap { video -> SearchDocument.Spoken? in
                     guard let file = video.captions, let data = try? Data(contentsOf: file) else { return nil }
-                    let lines = Captions(String(decoding: data, as: UTF8.self)).lines
+                    let lines = Captions(data).lines
                     return .init(video: video.name, lines: lines.map { .init(text: SearchText($0.text), time: $0.start) })
                 }
                 if !new.isEmpty { all[one.id] = new }

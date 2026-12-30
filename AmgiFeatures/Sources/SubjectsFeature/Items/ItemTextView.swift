@@ -12,9 +12,9 @@ import UIKit.UIGestureRecognizerSubclass
 /// keyboard.
 final class ItemTextView: UITextView, UITextViewDelegate {
     var onChange: ((TypedText) -> Void)?
+    /// Done, Escape or touching the editor with the pencil.
     var onEnd: (() -> Void)?
-    /// The pencil touched it. It always writes, so nobody types any more.
-    var onPen: (() -> Void)?
+    var onFocusLost: (() -> Void)?
     /// The pencil is close: its line belongs to the paper below.
     var letsPass = false
     /// Asks for a new formula, or for another one instead of an old one.
@@ -54,7 +54,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    @objc private func penCame() { onPen?() }
+    @objc private func penCame() { onEnd?() }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { !letsPass && super.point(inside: point, with: event) }
 
@@ -120,7 +120,9 @@ final class ItemTextView: UITextView, UITextViewDelegate {
 
     @objc private func toggleBold() { toggle(isBold: true) }
     @objc private func toggleItalic() { toggle(isBold: false) }
-    @objc private func end() { resignFirstResponder() }
+    @objc private func end() {
+        if let onEnd { onEnd() } else { resignFirstResponder() }
+    }
 
     private func draw(_ new: TypedText, cursor: Int) {
         value = new
@@ -252,7 +254,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
 
     func textViewDidChangeSelection(_ textView: UITextView) { updateBar() }
 
-    func textViewDidEndEditing(_ textView: UITextView) { onEnd?() }
+    func textViewDidEndEditing(_ textView: UITextView) { onFocusLost?() }
 }
 
 /// The groups of buttons float above the keyboard. Between them the page can

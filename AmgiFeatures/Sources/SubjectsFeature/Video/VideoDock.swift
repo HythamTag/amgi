@@ -23,22 +23,22 @@ enum VideoDock: String, CaseIterable, Identifiable, Sendable {
     var symbol: String { side?.symbol ?? "pip" }
     var isAcross: Bool { side?.isAcross == true }
 
-    /// Without its list the video needs no more height than its picture.
-    private func high(in size: CGSize, isBare: Bool) -> CGFloat {
-        isBare ? VideoPlace.header + size.width * 9 / 16 + (self == .bottom ? Self.foot : 0) : .infinity
+    /// Above and below the slides, a bare player fits the picture and captions.
+    private func high(in size: CGSize, isBare: Bool, captionHeight: CGFloat) -> CGFloat {
+        isBare ? VideoPlace.header + size.width * 9 / 16 + captionHeight + (self == .bottom ? Self.foot : 0) : .infinity
     }
 
     /// What it takes away from the slides.
     /// - Parameters:
     ///   - share: of the slides.
     ///   - isBare: without its list.
-    func room(of share: Double, in size: CGSize, isBare: Bool) -> EdgeInsets {
-        side?.room(of: share, in: size, high: high(in: size, isBare: isBare)) ?? EdgeInsets()
+    func room(of share: Double, in size: CGSize, isBare: Bool, captionHeight: CGFloat = 0) -> EdgeInsets {
+        side?.room(of: share, in: size, high: high(in: size, isBare: isBare, captionHeight: captionHeight)) ?? EdgeInsets()
     }
 
     /// Its own place.
-    func rect(of share: Double, in size: CGSize, isBare: Bool) -> CGRect {
-        side?.rect(of: share, in: size, high: high(in: size, isBare: isBare)) ?? .zero
+    func rect(of share: Double, in size: CGSize, isBare: Bool, captionHeight: CGFloat = 0) -> CGRect {
+        side?.rect(of: share, in: size, high: high(in: size, isBare: isBare, captionHeight: captionHeight)) ?? .zero
     }
 
     /// The line between it and the slides, from the left or from the top.

@@ -16,14 +16,47 @@ struct Captions: Equatable, Sendable {
     }
 
     let lines: [Line]
+    private let cues: [Line]
+    private let cueEnds: [Double]
 
-    init(lines: [Line]) { self.lines = lines }
+    var hasCues: Bool { !cues.isEmpty }
 
-    /// Subtitles cut a sentence into pieces of a few words. Here they are
-    /// sentences again, so that they can be read and found.
-    init(_ file: String) {
+    init(_ data: Data) {
+        let hasUTF16Marker = data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF])
+        let utf16 = hasUTF16Marker ? String(data: data, encoding: .utf16) : nil
+        self.init(utf16 ?? String(decoding: data, as: UTF8.self))
+    }
+
+    init(_ file: String = "") {
+        let cues = Self.pieces(of: file)
+        self.cues = cues
+        var latestEnd = -Double.infinity
+        cueEnds = cues.map {
+            latestEnd = max(latestEnd, $0.end)
+            return latestEnd
+        }
+        lines = Self.sentences(from: cues)
+    }
+
+    /// Keep the last spoken sentence selected in the transcript between cues.
+    func index(at time: Double) -> Int? { Self.index(at: time, in: lines) }
+
+    /// Playback uses the original cue timing and clears the strip in gaps.
+    func cue(at time: Double) -> String? {
+        guard var index = Self.index(at: time, in: cues) else { return nil }
+        while cueEnds[index] > time {
+            let cue = cues[index]
+            if time < cue.end { return cue.text }
+            if index == 0 { break }
+            index -= 1
+        }
+        return nil
+    }
+
+    /// Join short cues into readable, searchable sentences for the transcript.
+    private static func sentences(from cues: [Line]) -> [Line] {
         var lines: [Line] = []
-        for piece in Self.pieces(of: file) {
+        for piece in cues {
             guard var last = lines.last else {
                 lines.append(piece)
                 continue
@@ -39,15 +72,14 @@ struct Captions: Equatable, Sendable {
                 lines[lines.count - 1] = last
             }
         }
-        self.lines = lines.enumerated().map { number, line in
+        return lines.enumerated().map { number, line in
             var line = line
             line.id = number
             return line
         }
     }
 
-    /// The line that is said at that second, or the last one before.
-    func index(at time: Double) -> Int? {
+    private static func index(at time: Double, in lines: [Line]) -> Int? {
         var low = 0, high = lines.count
         while low < high {
             let middle = (low + high) / 2
@@ -98,7 +130,9 @@ struct Captions: Equatable, Sendable {
         guard let arrow = row.range(of: "-->"), let start = seconds(row[..<arrow.lowerBound]) else { return nil }
         // VTT puts the place on screen behind the time.
         let rest = row[arrow.upperBound...].split(whereSeparator: \.isWhitespace).first
-        return (start, rest.flatMap { seconds($0) } ?? start + 3)
+        let end = rest == nil ? start + 3 : rest.flatMap { seconds($0) }
+        guard let end, end.isFinite, end > start else { return nil }
+        return (start, end)
     }
 
     /// "00:24:10,500", "24:10.500"
@@ -107,9 +141,9 @@ struct Captions: Equatable, Sendable {
         guard (2...3).contains(parts.count) else { return nil }
         var sum = 0.0
         for part in parts {
-            guard let value = Double(part) else { return nil }
+            guard let value = Double(part), value.isFinite, value >= 0 else { return nil }
             sum = sum * 60 + value
         }
-        return sum
+        return sum.isFinite ? sum : nil
     }
 }

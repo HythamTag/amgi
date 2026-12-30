@@ -5,7 +5,7 @@
 
 import AppCore
 import OSLog
-import PencilKit
+package import PencilKit
 package import UIKit
 
 /// A view that takes keys as shortcuts, but no letters.
@@ -75,6 +75,13 @@ extension UIWindow {
 }
 
 extension UIView {
+    /// A delayed tap from PencilKit can take the keyboard from an editor
+    /// that opened from the same tap. Check after UIKit has moved focus.
+    package func resumeEditing(afterFocusMovedTo canvas: PKCanvasView) -> Bool {
+        guard let window, window.isKeyWindow, canvas.window === window, canvas.holdsKeyboard else { return false }
+        return becomeFirstResponder()
+    }
+
     /// Takes it off the screen. Whoever types in it loses the keyboard a moment
     /// later: in the middle of an update of the screen the whole app would stop.
     package func leaveQuietly() {

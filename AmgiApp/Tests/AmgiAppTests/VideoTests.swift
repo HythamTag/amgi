@@ -38,6 +38,22 @@ struct VideoTests {
         #expect(found.others.map(\.name) == ["06 - Actor Critic", "Lecture_05 - Tactile Sensors"])
     }
 
+    @Test func equalVideoNamesDoNotShareSubtitlesAcrossFolders() throws {
+        try put(
+            "Week 1/recording.mp4", "Week 1/recording.srt",
+            "Week 2/recording.mp4", "Week 2/recording.vtt",
+            "Week 3/recording.mp4"
+        )
+        let pile = VideoPile(in: [.init(url: root)])
+        let found = LectureVideos(in: pile).others
+        let first = try #require(found.first { $0.url.deletingLastPathComponent().lastPathComponent == "Week 1" })
+        let second = try #require(found.first { $0.url.deletingLastPathComponent().lastPathComponent == "Week 2" })
+        let third = try #require(found.first { $0.url.deletingLastPathComponent().lastPathComponent == "Week 3" })
+        #expect(first.captions == first.url.deletingPathExtension().appendingPathExtension("srt"))
+        #expect(second.captions == second.url.deletingPathExtension().appendingPathExtension("vtt"))
+        #expect(third.captions == nil)
+    }
+
     /// Three parts are only easy to choose from when each says what it is about.
     @Test func aPartSaysWhatItIsAbout() throws {
         let name = "08 - Neural Networks"
@@ -135,6 +151,45 @@ struct VideoTests {
         #expect(captions.words(around: 2) == "Here comes the log trick.")
     }
 
+    @Test func playbackSubtitlesKeepTheirOwnTiming() {
+        let captions = Captions("""
+        WEBVTT
+
+        00:01.000 --> 00:04.000
+        Here comes
+
+        00:02.000 --> 00:03.000 align:center
+        the log trick.
+
+        00:06.000 --> 00:07.000
+        Next slide.
+        """)
+        #expect(captions.hasCues)
+        #expect(captions.cue(at: 0.9) == nil)
+        #expect(captions.cue(at: 1) == "Here comes")
+        #expect(captions.cue(at: 2) == "the log trick.")
+        #expect(captions.cue(at: 3) == "Here comes")
+        #expect(captions.cue(at: 4) == nil)
+        #expect(captions.index(at: 4) == 0)
+        #expect(captions.cue(at: 6) == "Next slide.")
+        #expect(captions.cue(at: 7) == nil)
+    }
+
+    @Test func aUTF16SubtitleFileSkipsAnInvalidCue() throws {
+        let file = """
+        1
+        00:00:NaN --> 00:00:03,000
+        Invalid cue.
+
+        2
+        00:00:01,000 --> 00:00:02,000
+        Café.
+        """
+        let captions = Captions(try #require(file.data(using: .utf16)))
+        #expect(captions.lines.map(\.text) == ["Café."])
+        #expect(captions.cue(at: 1) == "Café.")
+    }
+
     // MARK: Pages in the video
 
     /// The recording is made by `make_video.sh`: page 1 from the start, page 2
@@ -184,6 +239,11 @@ struct VideoTests {
         await model.load()
         #expect(model.video?.name == "Policy Gradients")
         #expect(model.captions.lines.count == 7)
+        model.seek(to: 0.5)
+        #expect(model.subtitle == "Welcome back. Today we talk")
+        model.seek(to: 8)
+        #expect(model.subtitle == nil)
+        #expect(model.line == 0)
         #expect(model.start(of: 1)?.time == 8)
         model.jump(to: 9)
         #expect(document.target?.page == 1)

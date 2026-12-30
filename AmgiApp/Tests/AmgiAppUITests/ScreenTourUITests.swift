@@ -1330,6 +1330,18 @@ final class ScreenTourUITests: TourCase {
         shot("video-2d-list", settle: 3)
         let line = app.buttons.containing(NSPredicate(format: "label CONTAINS 'log trick'")).firstMatch
         tap(line)
+        let captions = app.buttons["video.captions"].firstMatch
+        let subtitle = app.staticTexts["video.subtitle"].firstMatch
+        tap(captions)
+        XCTAssertTrue(subtitle.waitForExistence(timeout: 5))
+        XCTAssertEqual(subtitle.label, "Here comes the log trick.")
+        XCTAssertTrue(app.textFields["video.search"].firstMatch.exists)
+        tap(app.buttons["video.list"].firstMatch)
+        XCTAssertTrue(subtitle.exists)
+        XCTAssertFalse(app.textFields["video.search"].firstMatch.exists)
+        tap(captions)
+        XCTAssertFalse(subtitle.exists)
+        tap(app.buttons["video.list"].firstMatch)
         shot("video-3-jumped", settle: 3)
         tap(app.buttons["video.mark"].firstMatch)
         tap(app.buttons["Pages"].firstMatch)

@@ -15,7 +15,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     let number: Int
     /// Tells pages of a notebook apart when their numbers change.
     let key: InkKey
-    let canvas = PaperCanvasView(frame: .zero)
+    let canvas: PaperCanvasView
     var isWriting: Bool { model.tools.isWriting(on: canvas) }
     private(set) var showsInk = false
     /// A line that is cancelled has no end for PencilKit, but it has one here.
@@ -105,7 +105,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// The lasso is in the hand, so the pencil chooses and does not write.
     private(set) var hasLasso = false
     private var textView: ItemTextView?
-    private var typedItem: UUID?
+    private var shownTyping: TypingState?
+    private var typedItem: UUID? { shownTyping?.item }
     /// What was just touched shows its menu at once.
     var opensMenu = false
     /// All of its paper, also what lies beside the slide.
@@ -127,7 +128,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
         key = model.key(of: number)
         look = model.look(of: number)
         boardPaper = model.isBoard ? BoardPaperView() : nil
-        mapView = model.map.map { MapView(model: model, map: $0) }
+        let pageCanvas = PaperCanvasView(frame: .zero)
+        canvas = pageCanvas
+        mapView = model.map.map { MapView(model: model, map: $0, canvas: pageCanvas) }
         super.init(frame: .zero)
         clipsToBounds = true
         farInk.isHidden = true
@@ -549,7 +552,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
             }
         }
         frameItem(list.first { $0.id == chosen }, accent: accent)
-        typeIn(list.first { $0.id == typing?.item }, accent: accent)
+        let item = list.first { $0.id == typing?.item }
+        typeIn(item, typing: item == nil ? nil : typing, accent: accent)
     }
 
     private func layoutItems() {
@@ -599,7 +603,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
         !isWriting && model.map?.pen.isResting != false && Date.now.timeIntervalSince(lastPen) > 0.5
     }
 
-    func isTyping(at touch: UITouch) -> Bool { textView.map { touch.view?.isDescendant(of: $0) == true } ?? false }
+    func isTyping(at touch: UITouch) -> Bool {
+        if let textView, touch.view?.isDescendant(of: textView) == true { return true }
+        return mapView?.isTyping(at: touch) == true
+    }
 
     /// At once, and not only when the model has told everyone.
     func frame(_ item: PageItem) {
@@ -890,37 +897,51 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
     }
 
-    private func typeIn(_ item: PageItem?, accent: UIColor) {
-        if let old = textView, typedItem != item?.id {
+    private func typeIn(_ item: PageItem?, typing: TypingState?, accent: UIColor) {
+        if let old = textView, shownTyping?.id != typing?.id {
             // Without a field of the page it does not end the new typing.
             textView = nil
             model.undoTyping = nil
             old.leaveQuietly()
         }
-        typedItem = item?.id
-        guard let item, let text = item.text else { return }
+        shownTyping = typing
+        guard let typing, let item, let text = item.text else { return }
         if textView == nil {
             let paper = TypedLook(
                 scale: scale, colour: item.wordColour(on: look.tint), width: item.wordsWidth, folder: model.folder.url,
                 pixels: max(traitCollection.displayScale, 1)
             )
-            let view = ItemTextView(text, look: paper, cursor: model.typing?.start)
+            let view = ItemTextView(text, look: paper, cursor: typing.start)
             if let note = item.noteTint { view.backgroundColor = note.color }
-            view.onChange = { [weak self] in self?.model.typed($0) }
-            view.onPen = { [weak self] in self?.model.endTyping() }
-            view.onEnd = { [weak self, weak view] in
-                if let view, self?.textView === view { self?.model.endTyping() }
+            let id = typing.id, itemID = item.id
+            view.onChange = { [weak self] words in
+                guard let self, model.typing?.id == id else { return }
+                model.typed(words)
+            }
+            view.onEnd = { [weak self] in
+                guard let self, model.typing?.id == id else { return }
+                model.endTyping()
+            }
+            view.onFocusLost = { [weak self, weak view] in
+                Task {
+                    guard let self, let view, self.textView === view, self.model.typing?.id == id, !view.isFirstResponder else { return }
+                    if !view.resumeEditing(afterFocusMovedTo: self.canvas) { self.model.endTyping() }
+                }
             }
             view.onFormula = { [weak self] old, place in
-                guard let model = self?.model, let item = model.item(model.typing?.item) else { return }
+                guard let model = self?.model, model.typing?.id == id, let item = model.item(itemID) else { return }
                 model.wish = .formulaInWords(item, place, old: old)
             }
             addSubview(view)
             textView = view
-            model.undoTyping = { [weak view] isRedo in if isRedo { view?.redoTyping() } else { view?.undoTyping() } }
-            Task { [weak self] in
+            model.undoTyping = { [weak self, weak view] isRedo in
+                guard self?.model.typing?.id == id else { return }
+                if isRedo { view?.redoTyping() } else { view?.undoTyping() }
+            }
+            Task { [weak self, weak view] in
+                guard let view else { return }
                 await view.window?.menuIsGone()
-                if self?.textView === view, view.window != nil { view.becomeFirstResponder() }
+                if self?.textView === view, self?.model.typing?.id == id, view.window != nil { view.becomeFirstResponder() }
             }
         }
         textView?.tintColor = accent
@@ -1105,6 +1126,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     func canvasViewDidBeginUsingTool(_ canvasView: PKCanvasView) {
         model.comesToFront()
         model.endTyping()
+        model.map?.endNaming()
         model.stopChoosing()
         model.leaveAsked()
         model.tools.began(on: canvas)

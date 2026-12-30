@@ -38,6 +38,9 @@ struct VideoDockTests {
         #expect(bare.height == VideoPlace.header + 576 && full.height > bare.height + 200)
         // At the lower edge the bar of the iPad needs room too.
         #expect(VideoDock.bottom.rect(of: 0.3, in: size, isBare: true).height == bare.height + 20)
+        let withCaptions = VideoDock.top.rect(of: 0.3, in: size, isBare: true, captionHeight: 48)
+        #expect(withCaptions.height == bare.height + 48)
+        #expect(VideoDock.top.room(of: 0.3, in: size, isBare: true, captionHeight: 48).top == withCaptions.height)
     }
 
     /// The line goes where the finger puts it.

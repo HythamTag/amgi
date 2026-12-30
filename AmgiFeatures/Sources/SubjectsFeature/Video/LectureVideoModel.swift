@@ -37,8 +37,9 @@ final class LectureVideoModel: Identifiable {
     var showsList = false
     /// Someone types what they look for in the words.
     var isSearching = false
-    private(set) var captions = Captions(lines: [])
-    /// What is said now.
+    private(set) var captions = Captions()
+    /// The active subtitle and the sentence highlighted in the transcript.
+    private(set) var subtitle: String?
     private(set) var line: Int?
     /// The page on screen in the video.
     private(set) var shownPage: Int?
@@ -48,13 +49,13 @@ final class LectureVideoModel: Identifiable {
     private(set) var notes: VideoNotes
     var error: String?
 
-    /// Seconds from the start. The views only see when a line or a page
-    /// changes, not every half second.
+    /// Seconds from the start. The views update when a cue, line or page changes.
     @ObservationIgnored private(set) var time = 0.0
     @ObservationIgnored let player = AVPlayer()
     @ObservationIgnored private var folders: OpenVideoFolders?
     @ObservationIgnored private var pile = VideoPile()
     @ObservationIgnored private var watch: Any?
+    @ObservationIgnored private var opening = UUID()
     @ObservationIgnored private var search: Task<Void, Never>?
     /// The page the video showed at the last look.
     @ObservationIgnored private var lastPage: Int?
@@ -232,12 +233,16 @@ final class LectureVideoModel: Identifiable {
         save()
         search?.cancel()
         progress = nil
+        if let watch { player.removeTimeObserver(watch) }
+        watch = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
         web?.close()
         web = nil
         video = nil
-        captions = Captions(lines: [])
+        captions = Captions()
+        subtitle = nil
+        line = nil
         isPlaying = false
     }
 
@@ -248,12 +253,16 @@ final class LectureVideoModel: Identifiable {
         hasEnded = false
         lastPage = nil
         notes.last = new.name
-        captions = if let file = new.captions { await Self.read(file) } else { Captions(lines: []) }
+        let start = start ?? notes.videos[new.name]?.start ?? 0
+        time = start
+        let request = UUID()
+        opening = request
+        let captions = if let file = new.captions { await Self.read(file) } else { Captions() }
         // It can have got its real name meanwhile.
-        guard video?.id == new.id else { return }
+        guard opening == request, video?.id == new.id else { return }
+        self.captions = captions
         // A video is heard also when the iPad is set to silent.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        let start = start ?? notes.videos[new.name]?.start ?? 0
         if new.site == .film { show(film: new, at: start) } else { show(page: new, at: start) }
     }
 
@@ -267,20 +276,20 @@ final class LectureVideoModel: Identifiable {
         let item = AVPlayerItem(url: new.url)
         player.replaceCurrentItem(with: item)
         seek(to: start)
-        if watch == nil {
-            watch = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.tick(time.seconds, length: self.player.currentItem?.duration.seconds ?? 0, isPlaying: self.player.rate > 0)
-                }
+        let itemID = ObjectIdentifier(item)
+        let interval = CMTime(seconds: captions.hasCues ? 0.1 : 0.5, preferredTimescale: 600)
+        watch = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            MainActor.assumeIsolated {
+                guard let self, let current = self.player.currentItem, ObjectIdentifier(current) == itemID else { return }
+                self.tick(time.seconds, length: current.duration.seconds, isPlaying: self.player.rate > 0)
             }
         }
         if new.isLink {
             // Nobody looks through a whole video on the internet for pages.
             Task { [weak self] in
                 for _ in 0..<80 where item.status == .unknown { try? await Task.sleep(for: .milliseconds(250)) }
-                guard item.status != .readyToPlay, self?.video?.id == new.id else { return }
-                self?.problem = (item.error as? URLError)?.code == .notConnectedToInternet ? .noInternet : .gone
+                guard let self, self.player.currentItem === item, item.status != .readyToPlay else { return }
+                self.problem = (item.error as? URLError)?.code == .notConnectedToInternet ? .noInternet : .gone
             }
         } else if notes.videos[new.name]?.slides == nil || notes.videos[new.name]?.pageCount != document.printedCount {
             findSlides()
@@ -304,13 +313,15 @@ final class LectureVideoModel: Identifiable {
 
     @concurrent
     private static func read(_ url: URL) async -> Captions {
-        guard let data = try? Data(contentsOf: url) else { return Captions(lines: []) }
-        return Captions(String(decoding: data, as: UTF8.self))
+        guard let data = try? Data(contentsOf: url) else { return Captions() }
+        return Captions(data)
     }
 
     private func place(at seconds: Double) {
         time = seconds
+        let cue = captions.cue(at: seconds)
         let newLine = captions.index(at: seconds), newPage = slides.page(at: seconds)
+        if cue != subtitle { subtitle = cue }
         if newLine != line { line = newLine }
         if newPage != shownPage { shownPage = newPage }
     }
@@ -465,8 +476,6 @@ final class LectureVideoModel: Identifiable {
     /// Before the panel goes away.
     func close() {
         stop()
-        if let watch { player.removeTimeObserver(watch) }
-        watch = nil
         folders = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }

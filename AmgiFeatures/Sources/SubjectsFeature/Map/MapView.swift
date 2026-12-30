@@ -52,6 +52,7 @@ extension MapModel {
 final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     private let model: DocumentModel
     private let map: MapModel
+    private weak var canvas: PKCanvasView?
     private var shown: MapShown?
     private var scale: CGFloat = 0
     private var visible: CGRect?
@@ -115,9 +116,10 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
         var drawing: MapBoxDrawing
     }
 
-    init(model: DocumentModel, map: MapModel) {
+    init(model: DocumentModel, map: MapModel, canvas: PKCanvasView? = nil) {
         self.model = model
         self.map = map
+        self.canvas = canvas
         super.init(frame: .zero)
         inputAssistantItem.leadingBarButtonGroups = []
         inputAssistantItem.trailingBarButtonGroups = []
@@ -679,13 +681,20 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
     /// Where someone types, in the coordinates of the page on screen.
     var typingFrame: CGRect? { fieldBox == nil ? nil : field.frame }
 
+    func isTyping(at touch: UITouch) -> Bool { fieldBox != nil && touch.view?.isDescendant(of: field) == true }
+
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
         map.endNaming()
         return false
     }
 
     func textFieldDidEndEditing(_ textField: UITextField) {
-        if fieldBox != nil { map.endNaming() }
+        guard let naming = map.naming, naming.box == fieldBox else { return }
+        Task { [weak self] in
+            guard let self, map.naming == naming, fieldBox == naming.box, !field.isFirstResponder else { return }
+            if let canvas, field.resumeEditing(afterFocusMovedTo: canvas) { return }
+            map.endNaming()
+        }
     }
 
     // MARK: Touches

@@ -66,6 +66,67 @@ struct OwnPageTests {
 
     private func names(_ model: DocumentModel) -> [String] { model.layout.order.map { model.index.name(of: $0) } }
 
+    @Test func aReplacedEditorCannotChangeOrEndAnEdit() throws {
+        let model = try lecture()
+        model.addText(at: PageSpot(page: 0, point: CGPoint(x: 240, y: 120)))
+        model.typed(TypedText(plain: "Original text"))
+        let item = try #require(model.items(on: 0).first)
+        let page = PageView(number: 0, model: model)
+        page.place(at: .zero, paper: model.layout.paper(of: 0), slide: model.layout.slides[0], scale: 1)
+        page.show(items: [item], chosen: nil, typing: model.typing, accent: .systemBlue)
+        let old = try #require(page.subviews.compactMap { $0 as? ItemTextView }.first)
+
+        model.type(in: item)
+        old.onChange?(TypedText(plain: "From the old session"))
+        old.onEnd?()
+        #expect(model.item(item.id)?.text?.plain == "Original text")
+        #expect(model.typing?.item == item.id)
+        page.show(items: [item], chosen: nil, typing: model.typing, accent: .systemBlue)
+        let current = try #require(page.subviews.compactMap { $0 as? ItemTextView }.first)
+        #expect(current !== old)
+    }
+
+    @Test func anExistingTextBoxKeepsEditingWhenTheCanvasTakesFocus() async throws {
+        let model = try lecture()
+        model.addText(at: PageSpot(page: 0, point: CGPoint(x: 240, y: 120)))
+        model.typed(TypedText(plain: "An existing answer"))
+        model.endTyping()
+        let item = try #require(model.items(on: 0).first)
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene), page = PageView(number: 0, model: model)
+        window.addSubview(page)
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let slide = model.layout.slides[0]
+        page.place(at: .zero, paper: model.layout.paper(of: 0), slide: slide, scale: 1)
+
+        model.type(in: item)
+        page.show(items: [item], chosen: nil, typing: model.typing, accent: .systemBlue)
+        let editor = try #require(page.subviews.compactMap { $0 as? ItemTextView }.first)
+        for _ in 0..<20 where !editor.isFirstResponder { try await Task.sleep(for: .milliseconds(20)) }
+        try #require(editor.isFirstResponder)
+        let selection = NSRange(location: 3, length: 5)
+        editor.selectedRange = selection
+
+        // Simulate the focus handoff to a subview owned by PencilKit.
+        let canvasInput = UITextField(frame: CGRect(x: 0, y: 0, width: 100, height: 32))
+        page.canvas.addSubview(canvasInput)
+        try #require(canvasInput.becomeFirstResponder())
+        for _ in 0..<20 where !editor.isFirstResponder { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(editor.isFirstResponder)
+        #expect(editor.selectedRange == selection)
+        #expect(model.typing?.item == item.id)
+
+        // Moving to a real field outside the drawing canvas still ends the edit.
+        let otherInput = UITextField(frame: canvasInput.frame)
+        window.addSubview(otherInput)
+        try #require(otherInput.becomeFirstResponder())
+        for _ in 0..<20 where model.typing != nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.typing == nil)
+        #expect(otherInput.isFirstResponder)
+    }
+
     /// The height where something is written on a page.
     private func written(_ model: DocumentModel, _ page: Int) -> CGFloat? {
         let ink = model.drawing(for: model.key(of: page))
