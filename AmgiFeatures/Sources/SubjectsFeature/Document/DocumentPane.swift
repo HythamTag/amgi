@@ -110,12 +110,14 @@ struct DocumentPane: View {
             ) { tint in
                 actions.colour(piece, tint)
             } onChoose: { actions.choose($0, for: piece) }
+                .letsGoAtOnce()
         }
         .popover(item: $model.openWord, attachmentAnchor: .rect(.rect(wordFrame))) { word in
             if let maps = model.maps {
                 WordMeaningView(link: word, folder: maps.folder(of: word.map).url, canStudy: onStudy != nil) {
                     actions.choose($0, for: word, maps, onStudy)
                 }
+                .letsGoAtOnce()
             }
         }
         .overlay { if model.piece != nil || model.openWord != nil { PanelShade(onTouch: closeMenus) } }

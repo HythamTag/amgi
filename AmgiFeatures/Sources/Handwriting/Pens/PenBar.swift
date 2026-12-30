@@ -12,8 +12,6 @@ import UI
 /// answer, eraser and lasso, what can be added, whether writing becomes type,
 /// and how the pens write. The same bar on every paper of the app.
 package struct PenBar<New: View, More: View>: View {
-    private enum Options: Hashable { case pen(Pen.ID), eraser }
-
     private let tools: WritingTools
     private let asks: Binding<Bool>?
     private let types: Binding<Bool>?
@@ -23,7 +21,11 @@ package struct PenBar<New: View, More: View>: View {
     private let new: New
     private let more: More
 
-    @State private var options: Options?
+    @State private var options: PenPanel?
+    /// The panel closes with the first touch beside it.
+    @State private var touches = TouchElsewhere()
+    /// Above the bar.
+    @State private var room = CGFloat.infinity
     /// For a moment, so that nobody wonders what two fingers did.
     @State private var glow: HistoryTap?
     @AppStorage(PencilTap.key) private var pencilTap = PencilTap.standard
@@ -65,8 +67,12 @@ package struct PenBar<New: View, More: View>: View {
                 }
             }
         }
+        .background { TouchPlace(touches) }
+        .overlayPreferenceValue(PenPlaces.self) { places in
+            GeometryReader { space in panel(places, in: space) }
+                .animation(AmgiMotion.quick, value: options)
+        }
         .padding(.horizontal, AmgiSpacing.sm)
-        .closesPanel(options != nil) { options = nil }
         .animation(AmgiMotion.quick, value: box.held)
         .animation(AmgiMotion.quick, value: isAsking)
         .animation(AmgiMotion.quick, value: glow)
@@ -149,11 +155,11 @@ package struct PenBar<New: View, More: View>: View {
         HStack(spacing: 0) {
             ForEach(Array(box.pens.enumerated()), id: \.element.id) { index, pen in
                 standing(.pen(pen.kind), colour: shown(pen), name: pen.name, isHeld: !isAsking && box.held == .pen(pen.id)) {
-                    if !isAsking, box.held == .pen(pen.id) { options = .pen(pen.id) } else { hold(.pen(pen.id)) }
+                    if !isAsking, box.held == .pen(pen.id) { open(.pen(pen.id)) } else { hold(.pen(pen.id)) }
                 }
                 .accessibilityHint(box.held == .pen(pen.id) ? L("Colour and thickness") : "")
                 .accessibilityIdentifier("pens.\(index)")
-                .popover(isPresented: shows(.pen(pen.id)), arrowEdge: .bottom) { PenOptions(box: box, id: pen.id) { options = nil } }
+                .anchorPreference(key: PenPlaces.self, value: .bounds) { [.pen(pen.id): $0] }
             }
             if let asks {
                 standing(.answer, name: L("AI Pen"), isHeld: isAsking) { asks.wrappedValue.toggle() }
@@ -180,11 +186,11 @@ package struct PenBar<New: View, More: View>: View {
     private var eraser: some View {
         let isHeld = !isAsking && box.held == .eraser
         return tool(L("Eraser"), isHeld ? "eraser.fill" : "eraser", isHeld: isHeld) {
-            if isHeld { options = .eraser } else { hold(.eraser) }
+            if isHeld { open(.eraser) } else { hold(.eraser) }
         }
         .accessibilityHint(isHeld ? L("What it takes away") : "")
         .accessibilityIdentifier("pens.eraser")
-        .popover(isPresented: shows(.eraser), arrowEdge: .bottom) { EraserOptions(box: box) }
+        .anchorPreference(key: PenPlaces.self, value: .bounds) { [.eraser: $0] }
     }
 
     /// Blue: writing becomes type by itself. Without the colour it stays as it
@@ -230,6 +236,57 @@ package struct PenBar<New: View, More: View>: View {
             .accessibilityAddTraits(isHeld ? .isSelected : [])
     }
 
+    // MARK: The panel of a pen
+
+    /// Above its pen, but never wider than the bar. It is a part of the bar and
+    /// no window of its own: those keep the pencil from the paper long after
+    /// they are gone.
+    private func panel(_ places: [PenPanel: Anchor<CGRect>], in space: GeometryProxy) -> some View {
+        Color.clear.overlay(alignment: .topLeading) {
+            if let options {
+                let middle = places[options].map { space[$0].midX } ?? space.size.width / 2
+                let last = space.size.width - PenBarSize.panel
+                let left = last > 0 ? min(max(middle - PenBarSize.panel / 2, 0), last) : last / 2
+                content(options)
+                    .background { TouchPlace(touches) { self.options = nil } }
+                    .background {
+                        let shape = RoundedRectangle(cornerRadius: AmgiRadius.card, style: .continuous)
+                        shape.fill(palette.surfaceElevated).amgiChromeShadow(shape, radius: 18, y: 6, opacity: 0.2)
+                    }
+                    .alignmentGuide(.top) { $0[.bottom] + AmgiSpacing.md }
+                    .alignmentGuide(.leading) { _ in -left }
+                    .accessibilityAction(.escape) { self.options = nil }
+                    // It comes softly, and it is gone at once.
+                    .transition(.asymmetric(insertion: .opacity, removal: .identity))
+            }
+        }
+    }
+
+    /// Where there is little room, it scrolls.
+    @ViewBuilder
+    private func content(_ options: PenPanel) -> some View {
+        let height = room - AmgiSpacing.lg
+        if height < (options == .eraser ? 210 : 430) {
+            ScrollView { parts(options) }.frame(width: PenBarSize.panel, height: max(height, 150))
+        } else {
+            parts(options).fixedSize()
+        }
+    }
+
+    @ViewBuilder
+    private func parts(_ options: PenPanel) -> some View {
+        switch options {
+        case let .pen(id): PenOptions(box: box, id: id) { self.options = nil }.id(id)
+        case .eraser: EraserOptions(box: box)
+        }
+    }
+
+    private func open(_ new: PenPanel) {
+        guard options != new else { return options = nil }
+        room = touches.roomAbove
+        options = new
+    }
+
     // MARK: Actions
 
     private func light(_ tap: HistoryTap?) {
@@ -242,21 +299,13 @@ package struct PenBar<New: View, More: View>: View {
 
     private func hold(_ new: PenBox.Held) {
         asks?.wrappedValue = false
+        options = nil
         box.hold(new)
-    }
-
-    private func shows(_ one: Options) -> Binding<Bool> {
-        Binding(get: { options == one }, set: { if !$0, options == one { options = nil } })
     }
 
     private func addPen() {
         asks?.wrappedValue = false
-        let pen = box.add()
-        Task {
-            // The menu has to be gone first.
-            try? await Task.sleep(for: .milliseconds(400))
-            options = .pen(pen.id)
-        }
+        open(.pen(box.add().id))
     }
 
     private func shown(_ pen: Pen) -> Color { Color(uiColor: pen.shown(onDark: tools.isOnDarkPaper)) }
@@ -277,7 +326,7 @@ package struct PenBar<New: View, More: View>: View {
         switch action {
         case .switchEraser: hold(box.held == .eraser ? .pen(box.pen.id) : .eraser)
         case .switchPrevious: box.switchBack()
-        case .showColorPalette, .showInkAttributes: options = options == nil ? .pen(box.pen.id) : nil
+        case .showColorPalette, .showInkAttributes: if options == nil { open(.pen(box.pen.id)) } else { options = nil }
         case .showContextualPalette: if onHide == nil { box.setSmall(!box.isSmall) }
         default: break
         }
@@ -306,7 +355,21 @@ extension View {
     }
 }
 
+/// What the panel above the bar is about.
+private enum PenPanel: Hashable { case pen(Pen.ID), eraser }
+
+/// Where in the bar each of them stands.
+private struct PenPlaces: PreferenceKey {
+    static var defaultValue: [PenPanel: Anchor<CGRect>] { [:] }
+
+    static func reduce(value: inout [PenPanel: Anchor<CGRect>], nextValue: () -> [PenPanel: Anchor<CGRect>]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
 private enum PenBarSize {
+    /// How wide the panel is.
+    static let panel: CGFloat = 344
     static let height: CGFloat = 58
     static let pen: CGFloat = 40
     /// How far down a pen stands, and the one in the hand.

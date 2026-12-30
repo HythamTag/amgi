@@ -21,14 +21,3 @@ package struct PanelShade: View {
             .accessibilityHidden(true)
     }
 }
-
-package extension View {
-    /// For a bar whose buttons open small windows: everything around the bar
-    /// closes them, and the bar itself can still be used.
-    func closesPanel(_ isOpen: Bool, onTouch: @escaping () -> Void) -> some View {
-        background {
-            // Larger than any screen, wherever the bar is.
-            if isOpen { PanelShade(onTouch: onTouch).frame(width: 6000, height: 6000) }
-        }
-    }
-}

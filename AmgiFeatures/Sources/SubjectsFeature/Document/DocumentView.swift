@@ -357,20 +357,20 @@ struct DocumentView: View {
             if hasPages, sizeClass != .compact {
                 Menu { pageMenu } label: { BarLabel(L("Page"), systemImage: "doc") }
                     .accessibilityIdentifier("document.page")
-                    .popover(item: $paperPage) { paperPanel($0) }
+                    .popover(item: $paperPage) { paperPanel($0).letsGoAtOnce() }
             }
             if let cards = model.cards, sizeClass != .compact {
                 Button { showCards() } label: { cardsLabel(cards) }
                     .accessibilityIdentifier("subjects.cards")
-                    .popover(item: $cardsPage) { pageCards(cards, page: $0.id) }
+                    .popover(item: $cardsPage) { pageCards(cards, page: $0.id).letsGoAtOnce() }
             }
             menu
-                .popover(item: hasPages && sizeClass != .compact ? .constant(nil) : $paperPage) { paperPanel($0) }
+                .popover(item: hasPages && sizeClass != .compact ? .constant(nil) : $paperPage) { paperPanel($0).letsGoAtOnce() }
                 .popover(item: $mapPanel) { panel in
                     if let map = model.map {
                         switch panel {
-                        case .shape: MapShapePanel(map: map)
-                        case .look: MapLookPanel(map: map)
+                        case .shape: MapShapePanel(map: map).letsGoAtOnce()
+                        case .look: MapLookPanel(map: map).letsGoAtOnce()
                         }
                     }
                 }

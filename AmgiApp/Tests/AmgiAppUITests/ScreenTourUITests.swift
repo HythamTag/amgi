@@ -2409,7 +2409,7 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(app.buttons["pens.0"].firstMatch.waitForExistence(timeout: 10))
         shot("pens-1-bar", settle: 2)
         func line(_ y: Double) {
-            paper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: y))
+            paper.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: y))
                 .press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: y + 0.03)))
         }
         for pen in 0..<5 {
@@ -2426,8 +2426,9 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["pens.colour.8435C7"].firstMatch)
         app.sliders["pens.width"].firstMatch.adjust(toNormalizedSliderPosition: 0.7)
         shot("pens-4-changed", settle: 1)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
+        // The first line is on the paper, and it closes the panel.
         line(0.6)
+        XCTAssertFalse(app.sliders["pens.width"].firstMatch.exists)
         shot("pens-5-fountain", settle: 1)
         tap(app.buttons["pens.undo"].firstMatch)
         shot("pens-6-undone", settle: 1)
@@ -2441,7 +2442,6 @@ final class ScreenTourUITests: TourCase {
             XCTAssertTrue(slider.waitForExistence(timeout: 5))
             slider.adjust(toNormalizedSliderPosition: place)
             if number == 0 { shot("pens-6b-thinnest", settle: 1) }
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
             for step in 0..<3 { line(0.66 + Double(number * 3 + step) * 0.02) }
         }
         shot("pens-6c-thin-and-thick", settle: 1)
@@ -2450,7 +2450,6 @@ final class ScreenTourUITests: TourCase {
         shot("pens-7-eraser", settle: 1)
         tap(app.buttons["Only Where I Touch"].firstMatch)
         shot("pens-8-eraser-part", settle: 1)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5)).tap()
         let across = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
         across.press(forDuration: 0.05, thenDragTo: paper.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)))
         shot("pens-9-erased", settle: 1)

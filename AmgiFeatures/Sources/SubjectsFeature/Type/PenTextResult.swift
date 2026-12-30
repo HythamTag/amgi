@@ -3,6 +3,7 @@
 //  SubjectsFeature
 //
 
+import AppShared
 import Foundation
 import Handwriting
 import SwiftUI
@@ -65,6 +66,7 @@ struct PenTextResult: View {
             )) { maker.touched = $0 }
             .popover(item: Binding(get: { maker.touched }, set: { maker.touched = $0 }), attachmentAnchor: .rect(.rect(maker.touched?.rect ?? .zero))) { touched in
                 SignPicker(model: maker, touched: touched) { editFormula(touched.line, in: maker) }
+                    .letsGoAtOnce()
             }
             .accessibilityIdentifier("pen.typed")
             beside(maker)

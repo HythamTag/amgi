@@ -3,6 +3,7 @@
 //  Handwriting
 //
 
+import AppShared
 package import SwiftUI
 import Theme
 
@@ -65,6 +66,7 @@ package struct KnownFormulaButton: View {
                 .padding(AmgiSpacing.lg)
                 .frame(minWidth: 320, idealWidth: 420)
                 .presentationCompactAdaptation(.popover)
+                .letsGoAtOnce()
             }
     }
 }
