@@ -1,0 +1,137 @@
+[
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "1E795413-2C17-41D4-BCB9-09B65CD87D68.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-7-menu_0_6FECF380-9EB3-43B1-AC82-42DE710E88CA.png",
+        "timestamp" : 1798638652.419
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "A2F9BC0D-7F9F-4EDD-9670-7D74B64ECA64.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-6-slides_0_48FB7F35-ABED-4B50-BDFA-0A1AEFA4618A.png",
+        "timestamp" : 1798638645.497
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "AC1DBA79-BBD4-4A52-AA2C-7F95B35AEF52.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-5-folder_0_96A32E79-4E64-45D7-A8A7-FB77770D7E77.png",
+        "timestamp" : 1798638630.929
+      }
+    ],
+    "testIdentifier" : "PhoneTourUITests/testFolderAndSlides()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/PhoneTourUITests/testFolderAndSlides"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "5C17A2E9-F96C-47A1-A032-98E91142EF28.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-4-settings_0_6F374675-0145-4338-AE0E-B0EC9F794216.png",
+        "timestamp" : 1798638718.786
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "CEF13D75-D164-4AE1-A57F-F8E4DC014C36.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-3-all cards_0_E155048B-DE11-4D35-829F-E51BD900452F.png",
+        "timestamp" : 1798638708.671
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "27EF68A8-02DE-4A25-863A-11072B84B9BD.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-3-decks_0_17290873-268D-49C9-802C-29E09092CDD1.png",
+        "timestamp" : 1798638697.616
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "E0D88160-D222-4238-8720-070458BA4A26.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-3-progress_0_A773FBEC-6D73-44EB-A8F2-83E523F73B3D.png",
+        "timestamp" : 1798638686.978
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "885643FE-AFDA-4D2D-B0E5-3DC2D60D2DE7.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-3-plan_0_25C55519-E641-476E-9B97-4DB82450F284.png",
+        "timestamp" : 1798638676.133
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "65691746-7DE7-4156-83E8-5A93C75B70C0.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-2-home-below_0_D64FE3EE-96EE-4498-AD27-F0152CA3F8BE.png",
+        "timestamp" : 1798638670.211
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "9E547987-2FF1-42D6-B1A6-0E45FD64E8A2.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-1-home_0_C9789306-5759-42EB-9E53-339E77FECCA5.png",
+        "timestamp" : 1798638666.911
+      }
+    ],
+    "testIdentifier" : "PhoneTourUITests/testPlaces()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/PhoneTourUITests/testPlaces"
+  },
+  {
+    "attachments" : [
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "0FD59275-8D6D-4630-AB17-4C060A15FD35.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-10-answer_0_EB73EE9B-C984-4D12-833C-1E1F062FF309.png",
+        "timestamp" : 1798638766.221
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "0905A557-1C4F-4890-8C15-9F9E16F37604.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-9-question_0_8EDDE066-C2CB-4568-A2E5-6C057C24FF49.png",
+        "timestamp" : 1798638761.617
+      },
+      {
+        "configurationName" : "Test Scheme Action",
+        "deviceId" : "8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F",
+        "deviceName" : "iPhone 17 Pro",
+        "exportedFileName" : "350D05F7-0481-4CE8-B662-B90640DD16F8.png",
+        "isAssociatedWithFailure" : false,
+        "suggestedHumanReadableName" : "phone-8-deck_0_09EB9C2E-0900-497C-AE1A-5EC360CCA3D3.png",
+        "timestamp" : 1798638754.484
+      }
+    ],
+    "testIdentifier" : "PhoneTourUITests/testStudy()",
+    "testIdentifierURL" : "test://com.apple.xcode/AmgiApp/AmgiAppUITests/PhoneTourUITests/testStudy"
+  }
+]
