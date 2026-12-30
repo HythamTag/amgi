@@ -67,29 +67,47 @@ struct PenPanelTests {
         func updateUIView(_ view: UIView, context: Context) {}
     }
 
-    /// It once grew down from the bar, below the edge of the screen.
-    @Test(arguments: [(40.0, 100.0), (300, 230), (590, 360), (nil, 230)])
-    func thePanelStandsAboveTheBar(_ middle: Double?, _ left: Double) async throws {
-        let bar = UIView(), panel = UIView()
-        let root = UIHostingController(rootView: Color.white.overlay(alignment: .topLeading) {
+    /// A bar with a panel, as the pen bar has it.
+    private struct BarScreen: View {
+        let bar: UIView
+        let panel: UIView
+        let middle: CGFloat?
+
+        var body: some View {
+            Color.white
+                .overlay(alignment: .topLeading) { row }
+                .ignoresSafeArea()
+        }
+
+        private var row: some View {
             Probe(view: bar)
-                .overlay {
-                    GeometryReader { _ in
-                        AboveBar(middle: middle.map { CGFloat($0) }) {
-                            if bar.tag == 0 { Probe(view: panel).frame(width: 340, height: 420).transition(.opacity) }
-                        }
-                    }
-                }
+                .overlay { GeometryReader { _ in above } }
                 .frame(width: 600, height: 58)
                 .offset(x: 100, y: 700)
-        }.ignoresSafeArea())
-        let window = try window(root)
+        }
+
+        private var above: some View {
+            AboveBar(middle: middle) { Probe(view: panel).frame(width: 340, height: 420) }
+        }
+    }
+
+    private func place(over middle: CGFloat?) async throws -> (panel: CGRect, bar: CGRect) {
+        let bar = UIView(), panel = UIView()
+        let window = try window(UIHostingController(rootView: BarScreen(bar: bar, panel: panel, middle: middle)))
         defer { window.isHidden = true }
         try await Task.sleep(for: .milliseconds(300))
-        let there = panel.convert(panel.bounds, to: nil), below = bar.convert(bar.bounds, to: nil)
-        #expect(there.size == CGSize(width: 340, height: 420) && below.width == 600)
-        #expect(there.maxY < below.minY && there.maxY > below.minY - 40)
-        #expect(abs(there.minX - left) < 1, "\(there)")
+        return (panel.convert(panel.bounds, to: nil), bar.convert(bar.bounds, to: nil))
+    }
+
+    /// It once grew down from the bar, below the edge of the screen.
+    @Test func thePanelStandsAboveTheBar() async throws {
+        let middles: [CGFloat?] = [40, 300, 590, nil], lefts: [CGFloat] = [0, 130, 260, 130]
+        for (middle, left) in zip(middles, lefts) {
+            let there = try await place(over: middle)
+            #expect(there.panel.width == 340 && there.panel.height == 420 && there.bar.width == 600)
+            #expect(there.panel.maxY < there.bar.minY && there.panel.maxY > there.bar.minY - 40)
+            #expect(abs(there.panel.minX - there.bar.minX - left) < 1)
+        }
     }
 
     @Test func onlyATouchBesideThePanelAndItsBarCounts() throws {
