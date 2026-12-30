@@ -1215,6 +1215,10 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["toast.undo"].firstMatch)
         XCTAssertTrue(own.waitForExistence(timeout: 10))
         shot("ownpage-7-back", settle: 2)
+        // The tours after this one want to see the slides.
+        tap(app.buttons["document.page"].firstMatch)
+        tap(app.buttons["page.delete"].firstMatch)
+        XCTAssertTrue(own.waitForNonExistence(timeout: 10))
     }
 
     func testSecondFile() {
@@ -1421,8 +1425,8 @@ final class ScreenTourUITests: TourCase {
         tap(app.alerts.buttons["Rename"].firstMatch)
         XCTAssertTrue(app.buttons["video.row.First Lecture"].firstMatch.waitForExistence(timeout: 5))
         shot("videos-4-renamed", settle: 2)
-        // Above the keyboard.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.3)).tap()
+        // Above the keyboard, and beside the list wherever the window is.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)).tap()
         XCTAssertTrue(link.waitForNonExistence(timeout: 5))
         XCTAssertTrue(title.label.contains("First Lecture"))
         // On a Mac far away YouTube may ask who is watching. A picture tells.
@@ -2478,6 +2482,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["pens.1"].firstMatch)
         XCTAssertTrue(app.buttons["pens.kind.fountain"].firstMatch.waitForExistence(timeout: 5))
         shot("pens-3-options", settle: 1)
+        XCTAssertTrue(app.frame.contains(app.buttons["pens.kind.fountain"].firstMatch.frame), "The panel lies below the screen")
         tap(app.buttons["pens.kind.fountain"].firstMatch)
         tap(app.buttons["pens.colour.8435C7"].firstMatch)
         app.sliders["pens.width"].firstMatch.adjust(toNormalizedSliderPosition: 0.7)

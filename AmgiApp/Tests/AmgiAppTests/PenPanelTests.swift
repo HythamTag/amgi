@@ -2,6 +2,7 @@ import SwiftUI
 import Testing
 import UIKit
 @testable import AppShared
+@testable import Handwriting
 
 /// Right after a small window over the paper closes, the pencil writes.
 @MainActor
@@ -58,6 +59,37 @@ struct PenPanelTests {
         let plain = try await wait(letsGo: false), ours = try await wait(letsGo: true)
         print("POPOVER HOLDS THE PAPER", plain, "WITH US", ours)
         #expect(ours < .milliseconds(250))
+    }
+
+    private struct Probe: UIViewRepresentable {
+        let view: UIView
+        func makeUIView(context: Context) -> UIView { view }
+        func updateUIView(_ view: UIView, context: Context) {}
+    }
+
+    /// It once grew down from the bar, below the edge of the screen.
+    @Test(arguments: [(40.0, 100.0), (300, 230), (590, 360), (nil, 230)])
+    func thePanelStandsAboveTheBar(_ middle: Double?, _ left: Double) async throws {
+        let bar = UIView(), panel = UIView()
+        let root = UIHostingController(rootView: Color.white.overlay(alignment: .topLeading) {
+            Probe(view: bar)
+                .overlay {
+                    GeometryReader { _ in
+                        AboveBar(middle: middle.map { CGFloat($0) }) {
+                            if bar.tag == 0 { Probe(view: panel).frame(width: 340, height: 420).transition(.opacity) }
+                        }
+                    }
+                }
+                .frame(width: 600, height: 58)
+                .offset(x: 100, y: 700)
+        }.ignoresSafeArea())
+        let window = try window(root)
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        let there = panel.convert(panel.bounds, to: nil), below = bar.convert(bar.bounds, to: nil)
+        #expect(there.size == CGSize(width: 340, height: 420) && below.width == 600)
+        #expect(there.maxY < below.minY && there.maxY > below.minY - 40)
+        #expect(abs(there.minX - left) < 1, "\(there)")
     }
 
     @Test func onlyATouchBesideThePanelAndItsBarCounts() throws {

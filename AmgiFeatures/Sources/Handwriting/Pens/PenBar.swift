@@ -242,19 +242,14 @@ package struct PenBar<New: View, More: View>: View {
     /// no window of its own: those keep the pencil from the paper long after
     /// they are gone.
     private func panel(_ places: [PenPanel: Anchor<CGRect>], in space: GeometryProxy) -> some View {
-        Color.clear.overlay(alignment: .topLeading) {
+        AboveBar(middle: options.flatMap { places[$0] }.map { space[$0].midX }) {
             if let options {
-                let middle = places[options].map { space[$0].midX } ?? space.size.width / 2
-                let last = space.size.width - PenBarSize.panel
-                let left = last > 0 ? min(max(middle - PenBarSize.panel / 2, 0), last) : last / 2
                 content(options)
                     .background { TouchPlace(touches) { self.options = nil } }
                     .background {
                         let shape = RoundedRectangle(cornerRadius: AmgiRadius.card, style: .continuous)
                         shape.fill(palette.surfaceElevated).amgiChromeShadow(shape, radius: 18, y: 6, opacity: 0.2)
                     }
-                    .alignmentGuide(.top) { $0[.bottom] + AmgiSpacing.md }
-                    .alignmentGuide(.leading) { _ in -left }
                     .accessibilityAction(.escape) { self.options = nil }
                     // It comes softly, and it is gone at once.
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
@@ -351,6 +346,23 @@ extension View {
     package func penBar(_ tools: WritingTools, isShown: Bool = true) -> some View {
         safeAreaInset(edge: .bottom, spacing: 0) {
             if isShown { PenBar(tools: tools).padding(.vertical, AmgiSpacing.sm) }
+        }
+    }
+}
+
+/// Puts what is in it above the bar and over the middle of its pen, and never
+/// beside the bar.
+struct AboveBar: Layout {
+    /// Of the pen, from the left end of the bar.
+    let middle: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews {
+            let width = view.sizeThatFits(.unspecified).width, last = bounds.width - width
+            let left = last > 0 ? min(max((middle ?? bounds.width / 2) - width / 2, 0), last) : last / 2
+            view.place(at: CGPoint(x: bounds.minX + left, y: bounds.minY - AmgiSpacing.md), anchor: .bottomLeading, proposal: .unspecified)
         }
     }
 }
