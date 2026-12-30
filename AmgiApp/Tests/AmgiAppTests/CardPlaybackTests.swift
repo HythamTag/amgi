@@ -200,8 +200,13 @@ struct CardPlaybackTests {
         try #require(try await wait {
             try await web.evaluateJavaScript("window.runs === 1 && getComputedStyle(document.body).paddingBottom === '136px'") as? Bool == true
         })
-        // A slow computer has not laid out the long card yet.
-        _ = try await wait { (try await web.evaluateJavaScript("window.scrollTo(0, 250); window.scrollY") as? Double ?? 0) > 0 }
+        // The front can still reset the scroll position after its script and
+        // padding are in the DOM. Wait for the card's queued render to finish.
+        _ = try await web.callAsyncJavaScript("await window.__amgiUpdateQueue; return true;",
+                                             arguments: [:], in: nil, contentWorld: .page)
+        try #require(try await wait {
+            (try await web.evaluateJavaScript("window.scrollTo(0, 250); window.scrollY") as? Double ?? 0) > 0
+        })
         let offset = try #require(try await web.evaluateJavaScript("window.scrollY") as? Double)
         try #require(offset > 0)
         for (inset, expected) in [(20, 96), (180, 196), (0, 96)] {
@@ -210,7 +215,8 @@ struct CardPlaybackTests {
                 try await web.evaluateJavaScript("getComputedStyle(document.body).paddingBottom === '\(expected)px'") as? Bool == true
             })
             #expect(try await web.evaluateJavaScript("window.runs") as? Int == 1)
-            #expect(try await web.evaluateJavaScript("window.scrollY") as? Double == offset)
+            let actual = try await web.evaluateJavaScript("window.scrollY") as? Double
+            #expect(actual == offset)
         }
     }
 

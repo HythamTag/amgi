@@ -1133,8 +1133,15 @@ final class ScreenTourUITests: TourCase {
         openFile("Policy Gradients")
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
-        // The tour before may have left it on another page. Later a finger writes.
-        for _ in 0..<3 { pages.swipeDown(velocity: .fast) }
+        // Earlier tours may leave the lecture on another page. A finger can
+        // draw in Write mode, so use the page picker to start on page one.
+        openPageMenu("subjects.pages")
+        tap(app.buttons["pages.page.1"].firstMatch)
+        let first = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Page 1 of '")).firstMatch
+        guard first.waitForExistence(timeout: 10) else {
+            XCTFail("The notes tour must start on page one")
+            return
+        }
         tap(app.segmentedControls["subjects.mode"].firstMatch.buttons.element(boundBy: 1))
         tap(app.buttons["document.page"].firstMatch)
         shot("space-1-menu")
@@ -1164,7 +1171,10 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["page.space.below"].firstMatch)
         shot("space-6-everywhere", settle: 2)
         let below = app.descendants(matching: .any)["space.below.0"].firstMatch
-        XCTAssertTrue(below.waitForExistence(timeout: 10))
+        guard below.waitForExistence(timeout: 10) else {
+            XCTFail("The space below page one did not appear")
+            return
+        }
         if below.frame.midY > app.frame.height * 0.8 { pages.swipeUp(velocity: .slow) }
         let low = below.frame.midY
         below.coordinate(withNormalizedOffset: middle)

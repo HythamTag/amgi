@@ -106,11 +106,11 @@ struct VideoPanel: View {
             .multilineTextAlignment(.center)
             .lineLimit(2)
             .minimumScaleFactor(0.85)
-            .foregroundStyle(.white)
+            .foregroundStyle(palette.textPrimary)
             .padding(.horizontal, AmgiSpacing.md)
             .frame(maxWidth: .infinity)
             .frame(height: captionHeight)
-            .background(Color.black.opacity(0.9))
+            .background(palette.surfaceElevated)
             .accessibilityIdentifier("video.subtitle")
             .accessibilityHidden(model.subtitle == nil)
     }
