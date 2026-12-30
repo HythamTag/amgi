@@ -169,6 +169,48 @@ struct AssistantTests {
         #expect(words(both) == "It is 3.")
         #expect(words("{}") == nil && words("no") == nil)
         #expect([200, 401, 402, 429, 404, 502, 400].map(ServiceAssistant.problem) == [nil, .wrongKey, .usedUp, .usedUp, .noModel, .away, .badAnswer])
+        #expect([410, 503].map(ServiceAssistant.problem) == [.noModel, .busy])
+    }
+
+    /// A service that says what it was told to, one after the other.
+    private final class PretendService: URLProtocol {
+        static let answers = LockIsolated<[(status: Int, words: String)]>([])
+
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func stopLoading() {}
+
+        override func startLoading() {
+            let next = Self.answers.withValue { $0.isEmpty ? (status: 500, words: "") : $0.removeFirst() }
+            guard let url = request.url, let head = HTTPURLResponse(url: url, statusCode: next.status, httpVersion: nil, headerFields: nil) else { return }
+            client?.urlProtocol(self, didReceive: head, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(#"{"choices":[{"message":{"content":"\#(next.words)"}}]}"#.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    @Test func tryItAsksARealQuestion() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [PretendService.self]
+        var link = ServiceLink(.own, key: "k")
+        link.address = "https://service.invalid/v1"
+        link.model = "mine"
+        let service = ServiceAssistant(kind: .own, link: link, session: URLSession(configuration: configuration), pause: .zero)
+        let picture = try #require(UIImage(data: ServiceAssistant.seven))
+        #expect(picture.size.width == 64 && picture.size.height == 64)
+
+        PretendService.answers.setValue([(200, "It is 7.")])
+        try await service.tryOut()
+        PretendService.answers.setValue([(200, "I see no picture.")])
+        await #expect(throws: AssistantError.cannotSee) { try await service.tryOut() }
+        PretendService.answers.setValue([(404, "")])
+        await #expect(throws: AssistantError.noModel) { try await service.tryOut() }
+        // Too many people at once: it is asked once more, and not for ever.
+        PretendService.answers.setValue([(503, ""), (200, "7")])
+        try await service.tryOut()
+        PretendService.answers.setValue([(503, ""), (503, ""), (200, "7")])
+        await #expect(throws: AssistantError.busy) { try await service.tryOut() }
+        #expect(PretendService.answers.value.count == 1)
     }
 
     @Test(arguments: [

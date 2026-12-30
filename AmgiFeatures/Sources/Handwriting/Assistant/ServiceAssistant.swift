@@ -75,8 +75,24 @@ struct ServiceAssistant: Assistant {
     let kind: AssistantKind
     let link: ServiceLink
     var session = URLSession.shared
+    var pause = Duration.seconds(2)
 
     func check() async throws { _ = try await load(kind == .openRouter ? "key" : "models", patience: 8) }
+
+    /// Some services show their models to anybody, so only an answer says that
+    /// the key and the model are right.
+    func tryOut() async throws {
+        guard kind == .own else { return try await check() }
+        let seen = try await answer(AssistantQuestion(.own, words: "Which digit is in the picture? Answer with this digit only.", pictures: [Self.seven]))
+        guard seen.text.contains("7") || seen.text.localizedCaseInsensitiveContains("seven") else { throw AssistantError.cannotSee }
+    }
+
+    /// A small picture of a 7.
+    static let seven = Data(base64Encoded: """
+        iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAAAAACPAi4CAAAAkklEQVR42u3W0QrAIAgF0Bz7/1++e96W6TJvMOwx6HKUkgQtto5WARXwi4DzuSHmEUQFsr8H
+        Eg3A0hIEn+nY1sQugCnoA4gCBcATaACaQAWwBDqAJBgAXAGy6DViNmBUAKWJYwBBYADyBRYgXWACsgU2IFngAOQKPIBUgQvw/ifeJpBE7wFgAcweIDwPKqAC
+        POsCRW4bfhCpdUEAAAAASUVORK5CYII=
+        """, options: .ignoreUnknownCharacters) ?? Data()
 
     /// How many free questions are left today. Only OpenRouter tells it.
     func left() async -> Int? {
@@ -90,7 +106,15 @@ struct ServiceAssistant: Assistant {
     }
 
     func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer {
-        let data = try await load(kind == .openRouter ? "responses" : "chat/completions", body: body(for: question), patience: 120)
+        let place = kind == .openRouter ? "responses" : "chat/completions", body = try body(for: question)
+        let data: Data
+        do {
+            data = try await load(place, body: body, patience: 120)
+        } catch AssistantError.busy {
+            // Often there is a place a moment later.
+            try await Task.sleep(for: pause)
+            data = try await load(place, body: body, patience: 120)
+        }
         guard let words = Self.words(in: data), !words.isEmpty else { throw AssistantError.badAnswer }
         return AssistantAnswer(text: words, who: kind == .own ? link.model : kind.name)
     }
@@ -196,8 +220,8 @@ struct ServiceAssistant: Assistant {
         case 200..<300: nil
         case 401, 403: .wrongKey
         case 402, 429: .usedUp
-        // No such model, or none that follows the rules.
-        case 404, 503: .noModel
+        case 404, 410: .noModel
+        case 503: .busy
         case 408, 504: .tooSlow
         case 500...: .away
         default: .badAnswer
@@ -215,7 +239,10 @@ struct ServiceAssistant: Assistant {
         }
         do {
             let (data, answer) = try await session.data(for: request)
-            if let problem = Self.problem((answer as? HTTPURLResponse)?.statusCode ?? 0) { throw problem }
+            if let problem = Self.problem((answer as? HTTPURLResponse)?.statusCode ?? 0) {
+                // There it means that none of them follows the rules.
+                throw kind == .openRouter && problem == .busy ? AssistantError.noModel : problem
+            }
             return data
         } catch let error as URLError {
             switch error.code {

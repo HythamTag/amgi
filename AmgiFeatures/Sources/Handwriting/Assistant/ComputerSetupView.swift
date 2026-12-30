@@ -175,7 +175,7 @@ struct AssistantCheckRow: View {
     private func tryIt() async {
         check = .running
         do {
-            try await kind.assistant().check()
+            try await kind.assistant().tryOut()
             check = .good
         } catch is CancellationError {
             check = .none

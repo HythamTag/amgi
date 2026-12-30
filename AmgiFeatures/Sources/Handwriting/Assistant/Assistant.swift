@@ -12,9 +12,15 @@ import Theme
 package protocol Assistant: Sendable {
     /// Only whether it is there. Quick, and it costs nothing.
     func check() async throws
+    /// Someone wants to know whether it works.
+    func tryOut() async throws
     func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer
     /// The LaTeX of each picture. Empty where nothing was found.
     func read(_ pictures: [Data]) async throws -> [String]
+}
+
+package extension Assistant {
+    func tryOut() async throws { try await check() }
 }
 
 package struct AssistantAnswer: Equatable, Sendable {
@@ -121,7 +127,7 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
 }
 
 package enum AssistantError: LocalizedError, Equatable {
-    case notSetUp, notThere, wrongKey, clock, signedOut, usedUp, noProgram, tooSlow, noInternet, away, noModel, badAnswer
+    case notSetUp, notThere, wrongKey, clock, signedOut, usedUp, noProgram, tooSlow, noInternet, away, noModel, busy, cannotSee, badAnswer
 
     /// The words of the helper on the computer.
     init(problem: String) {
@@ -156,7 +162,9 @@ package enum AssistantError: LocalizedError, Equatable {
         case .tooSlow: L("The answer took too long. Try a smaller piece.")
         case .noInternet: L("There is no internet right now.")
         case .away: L("The service does not answer right now.")
-        case .noModel: L("The service has no such model right now. Try it later, or change it in Who Answers.")
+        case .noModel: L("The service has no such model for your key. Choose another one in Who Answers.")
+        case .busy: L("Too many people ask this model right now. Try it again, or choose another model in Who Answers.")
+        case .cannotSee: L("It answers, but it can't see pictures. Choose a model that can.")
         case .badAnswer: L("The answer could not be read. Try it once more.")
         }
     }
