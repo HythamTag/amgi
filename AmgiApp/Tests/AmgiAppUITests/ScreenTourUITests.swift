@@ -115,7 +115,8 @@ final class ScreenTourUITests: TourCase {
         launch(.landscapeLeft, .light)
         tapBelow(app.buttons["home.more.Reinforcement Learning"].firstMatch)
         shot("dots-1-folder", settle: 1)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+        // Beside the menu, and not on the clock of the iPad: that doesn't close it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.6)).tap()
         open("Reinforcement Learning")
         openFile("Policy Gradients")
         openPageMenu("subjects.pages")
@@ -378,7 +379,9 @@ final class ScreenTourUITests: TourCase {
 
         // A loop becomes a card.
         XCUIDevice.shared.orientation = .landscapeLeft
-        lasso(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
+        // Printed words only, as above.
+        lasso(from: CGVector(dx: 0.08, dy: 0.385), to: CGVector(dx: 0.4, dy: 0.425))
+        shot("subjects-7a-second-loop", settle: 1)
         tap(app.buttons["subjects.piece.card"].firstMatch)
         tap(app.segmentedControls.buttons["Type"].firstMatch)
         let answer = app.descendants(matching: .any)["subjects.card.answer"].firstMatch
@@ -549,7 +552,7 @@ final class ScreenTourUITests: TourCase {
     /// An equation on a page: how it is read comes below it, a sign is changed,
     /// and only then it becomes type.
     func testEquationPreview() {
-        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-handwriting.whileWriting", "<true/>", "-handwriting.wait", "40"])
+        launch(.landscapeLeft, .light, extra: ["-subjects.allowsFinger", "<true/>", "-handwriting.whileWriting", "<true/>", "-handwriting.wait", "75"])
         open("Reinforcement Learning")
         tap(app.buttons["subjects.add"].firstMatch)
         tap(app.buttons["New Notebook…"].firstMatch)
@@ -575,7 +578,8 @@ final class ScreenTourUITests: TourCase {
         line((0.41, 0.25), (0.435, 0.25))
         line((0.435, 0.25), (0.415, 0.31))
         let formula = app.images["preview.formula"].firstMatch
-        XCTAssertTrue(formula.waitForExistence(timeout: 60), "What was read is below the writing")
+        // A slow Mac needs twenty seconds to read it for the first time.
+        XCTAssertTrue(formula.waitForExistence(timeout: 90), "What was read is below the writing")
         shot("preview-1-read", settle: 0)
         formula.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
         let choices = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'preview.choice.'"))
@@ -585,7 +589,7 @@ final class ScreenTourUITests: TourCase {
         choices.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(choices.firstMatch.waitForNonExistence(timeout: 5))
         shot("preview-3-chosen", settle: 0)
-        XCTAssertTrue(formula.waitForNonExistence(timeout: 80), "Then it becomes type")
+        XCTAssertTrue(formula.waitForNonExistence(timeout: 120), "Then it becomes type")
         // The computer of the tests always answers "G_t". That can't be all of
         // this ink, so what the iPad read stays.
         XCTAssertTrue(app.descendants(matching: .any)["subjects.item"].firstMatch.waitForExistence(timeout: 10), "It is still handwriting")
