@@ -39,6 +39,8 @@ struct WritingPreviewTests {
         #expect(before[0].signs.map(\.text) == ["Q", "+", "V", "=", "\\gamma", "x"])
         let learned = fixes.applied(to: [line(["V", "=", "\\gamma", "x", "+", "y"], 0..<12)])
         #expect(learned[0].signs.map(\.text) == ["V", "=", "\\gamma", "x", "+", "y"], "The reader has it right by now, and the y is another one")
+        let unsure = fixes.applied(to: [line(["V", "=", "\\gamma", "x"], 0..<8, unsure: [2])])
+        #expect(unsure[0].signs[2].text == "\\gamma" && !unsure[0].isUnsure, "Nobody is asked twice about the same sign")
         let other = fixes.applied(to: [line(["V", "=", "y", "x"], 100..<108)])
         #expect(other[0].signs.map(\.text) == ["V", "=", "y", "x"], "Another line is not changed")
     }

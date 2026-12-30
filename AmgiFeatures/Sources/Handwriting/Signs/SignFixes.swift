@@ -14,6 +14,13 @@ package struct SignFixes: Sendable {
         var before: [String]
         var place: Int
         var sign: ReadSign
+
+        /// The same, for a reader that sees the chosen sign.
+        var read: Self {
+            var new = self
+            new.before[place] = sign.text
+            return new
+        }
     }
 
     private var all: [Fix] = []
@@ -42,7 +49,10 @@ package struct SignFixes: Sendable {
             let strokes = Set(line.strokes)
             // Most of its writing is still there.
             for fix in all where fix.strokes.count(where: strokes.contains) * 2 > fix.strokes.count {
-                if let place = Self.place(of: fix, in: line.signs.map(\.text)) { line.signs[place] = fix.sign }
+                let signs = line.signs.map(\.text)
+                // The reader learned from it, so it can read the chosen sign by
+                // itself now. It is still not sure, but someone was.
+                if let place = Self.place(of: fix, in: signs) ?? Self.place(of: fix.read, in: signs) { line.signs[place] = fix.sign }
             }
             return line
         }

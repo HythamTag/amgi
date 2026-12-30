@@ -393,8 +393,9 @@ final class ScreenTourUITests: TourCase {
         tap(add)
         shot("subjects-7c-card-added", settle: 0.5)
 
-        // A cover hides only in Test.
-        lasso(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.6, dy: 0.45))
+        // A cover hides only in Test. Printed words again: with writing in it,
+        // the loop takes the writing.
+        lasso(from: CGVector(dx: 0.08, dy: 0.385), to: CGVector(dx: 0.4, dy: 0.425))
         tap(app.buttons["subjects.piece.cover"].firstMatch)
         tap(app.segmentedControls.buttons["Test"].firstMatch)
         shot("subjects-7d-covered", settle: 4)
