@@ -181,6 +181,31 @@ struct OwnPageTests {
         #expect(model.index.space.isEmpty)
     }
 
+    /// The file keeps them, and nobody sees them until they come back.
+    @Test func pagesOfThePDFCanBeHidden() throws {
+        let model = try lecture(pages: 5), last = 4
+        model.addPage(after: 1)
+        let own = try #require(model.index.own?.numbers.first)
+        model.pageBecameCurrent(1)
+        #expect(model.canHide([1]) && !model.canHide([own]) && !model.canHide([]))
+        #expect(model.canHide(Set(0...last)))
+        model.setHidden([1, last], true)
+        #expect(!model.layout.order.contains(1) && !model.layout.order.contains(last) && model.layout.order.contains(own))
+        #expect(model.allPages.contains(1) && model.printedCount == last + 1)
+        // Someone who was there is on the next one, and so is a link to it.
+        #expect(model.currentPage == own && model.index.lastPage == own)
+        model.show(page: last)
+        #expect(model.target?.page != last)
+        #expect(model.layout.pages[2].minY > model.layout.pages[0].maxY)
+        #expect(model.makeExport().pages.count == model.layout.order.count)
+        // It is written down, and files from before have none.
+        let again = try JSONDecoder().decode(WritingIndex.self, from: JSONEncoder().encode(model.index))
+        #expect(again.hidden == [1, last])
+        #expect(try JSONDecoder().decode(WritingIndex.self, from: Data(#"{"lastPage":3}"#.utf8)).hidden.isEmpty)
+        model.setHidden([1, last], false)
+        #expect(model.layout.order == model.allPages && model.index.hidden.isEmpty)
+    }
+
     @Test func paperBesideTheSlidesGoesOnBesideIt() async throws {
         let model = try lecture()
         model.addPage(after: 0)

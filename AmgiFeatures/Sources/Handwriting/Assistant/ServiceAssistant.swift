@@ -122,7 +122,14 @@ struct ServiceAssistant: Assistant {
     /// the key and the model are right.
     func tryOut() async throws {
         guard kind == .own || kind == .nvidia else { return try await check() }
-        let seen = try await answer(AssistantQuestion(.own, words: "Which digit is in the picture? Answer with this digit only.", pictures: [Self.seven]))
+        let question = AssistantQuestion(.own, words: "Which digit is in the picture? Answer with this digit only.", pictures: [Self.seven])
+        let seen: AssistantAnswer
+        do {
+            // Somebody looks at a wheel meanwhile.
+            seen = try await answer(question, patience: kind == .nvidia ? 30 : 120)
+        } catch AssistantError.tooSlow {
+            throw AssistantError.away
+        }
         guard seen.text.contains("7") || seen.text.localizedCaseInsensitiveContains("seven") else { throw AssistantError.cannotSee }
     }
 
@@ -153,13 +160,15 @@ struct ServiceAssistant: Assistant {
         return try JSONDecoder().decode(Found.self, from: try await load("models", patience: 15)).data.map(\.id).sorted()
     }
 
-    func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer {
-        guard kind == .nvidia else { return try await answer(question, by: link.model, patience: 120) }
+    func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer { try await answer(question, patience: 120) }
+
+    private func answer(_ question: AssistantQuestion, patience: TimeInterval) async throws -> AssistantAnswer {
+        guard kind == .nvidia else { return try await answer(question, by: link.model, patience: patience) }
         // It has a few free ones, and closes some of them for some keys.
         var first: (any Error)?
         for model in [link.model] + ServiceLink.nvidiaModels.filter({ $0 != link.model }) {
             do {
-                let answer = try await answer(question, by: model, patience: first == nil ? 120 : 45)
+                let answer = try await answer(question, by: model, patience: first == nil ? patience : min(patience, 20))
                 if let first, AssistantError.of(first) != .busy {
                     var new = link
                     new.model = model
@@ -167,6 +176,7 @@ struct ServiceAssistant: Assistant {
                 }
                 return answer
             } catch {
+                // Not `checkDown`: all of them wait for the same check.
                 guard let problem = AssistantError.of(error), [.noModel, .notAllowed, .busy].contains(problem) else { throw first ?? error }
                 first = first ?? error
             }
@@ -291,8 +301,10 @@ struct ServiceAssistant: Assistant {
 
     /// - Parameter answer: some services say there what is wrong.
     static func problem(_ status: Int, _ answer: Data = Data()) -> AssistantError? {
+        let words = String(decoding: answer.prefix(2000), as: UTF8.self)
         // NVIDIA knows the model, but not everyone may ask it.
-        if status == 404, String(decoding: answer.prefix(2000), as: UTF8.self).contains("for account") { return .notAllowed }
+        if status == 404, words.contains("for account") { return .notAllowed }
+        if status == 503, words.contains("safety screening") { return .checkDown }
         return switch status {
         case 200..<300: nil
         case 401, 403: .wrongKey

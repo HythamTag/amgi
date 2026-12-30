@@ -70,6 +70,7 @@ extension WritingIndex {
         new.lastPage = pages[lastPage] ?? 0
         if let own { new.own = own.moved(all ?? pages, first: own.places.isEmpty ? own.first : pages[own.first] ?? own.first) }
         new.bookmarks = Set(bookmarks.compactMap { pages[$0] })
+        new.hidden = Set(hidden.compactMap { (all ?? pages)[$0] })
         new.derivations = derivations.compactMap { one in
             pages[one.page].map { Derivation(id: one.id, title: one.title, page: $0, rect: one.rect, created: one.created) }
         }
@@ -259,6 +260,7 @@ extension SubjectFiles {
             if index.own == nil { index.own = own } else { index.own?.append(own) }
         }
         index.bookmarks.formUnion(moved.bookmarks)
+        index.hidden.formUnion(moved.hidden)
         index.derivations += moved.derivations
         index.covers += moved.covers
         index.highlights += moved.highlights

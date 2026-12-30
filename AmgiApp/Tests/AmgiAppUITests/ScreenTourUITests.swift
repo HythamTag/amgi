@@ -1133,6 +1133,8 @@ final class ScreenTourUITests: TourCase {
         openFile("Policy Gradients")
         let pages = app.scrollViews["subjects.document"].firstMatch
         XCTAssertTrue(pages.waitForExistence(timeout: 15))
+        // The tour before may have left it on another page. Later a finger writes.
+        for _ in 0..<3 { pages.swipeDown(velocity: .fast) }
         tap(app.segmentedControls["subjects.mode"].firstMatch.buttons.element(boundBy: 1))
         tap(app.buttons["document.page"].firstMatch)
         shot("space-1-menu")
@@ -1147,7 +1149,8 @@ final class ScreenTourUITests: TourCase {
         right.coordinate(withNormalizedOffset: middle)
             .press(forDuration: 0.1, thenDragTo: right.coordinate(withNormalizedOffset: middle).withOffset(CGVector(dx: -160, dy: 0)))
         shot("space-4-wider", settle: 2)
-        XCTAssertEqual(right.frame.midX, before - 160, accuracy: 30)
+        // It goes in steps, so it ends up to half a step from the finger.
+        XCTAssertEqual(right.frame.midX, before - 160, accuracy: 70)
         // Not narrower than the writing, however far someone pulls.
         right.coordinate(withNormalizedOffset: middle)
             .press(forDuration: 0.1, thenDragTo: pages.coordinate(withNormalizedOffset: CGVector(dx: 0.995, dy: 0.45)))
@@ -1219,6 +1222,20 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["document.page"].firstMatch)
         tap(app.buttons["page.delete"].firstMatch)
         XCTAssertTrue(own.waitForNonExistence(timeout: 10))
+        // A page of the PDF can only be hidden. In the overview it is pale, and
+        // a tap brings it back.
+        tap(app.buttons["document.page"].firstMatch)
+        shot("ownpage-8-hide", settle: 1)
+        tap(app.buttons["page.hide"].firstMatch)
+        shot("ownpage-9-hidden", settle: 2)
+        openPageMenu("subjects.pages")
+        let pale = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Hidden'")).firstMatch
+        XCTAssertTrue(pale.waitForExistence(timeout: 10))
+        shot("ownpage-10-pale", settle: 2)
+        pale.tap()
+        XCTAssertTrue(pale.waitForNonExistence(timeout: 5))
+        shot("ownpage-11-back", settle: 1)
+        tapLast("Close")
     }
 
     func testSecondFile() {

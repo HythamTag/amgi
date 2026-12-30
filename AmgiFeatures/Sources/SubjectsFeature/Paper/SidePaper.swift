@@ -16,8 +16,10 @@ struct SidePaper: Codable, Hashable, Sendable {
     /// What someone gets first: half as wide as a slide.
     static let usual = PaperLayout.pageWidth / 2
     static let largest = PaperLayout.pageWidth * 2
-    /// On less than that nobody can write.
-    static let smallest: CGFloat = 150
+    /// From one width to the next. With free widths nobody ever gets both sides
+    /// alike.
+    static let step = PaperLayout.pageWidth / 8
+    static let smallest = step
 
     var isEmpty: Bool { left == 0 && right == 0 }
 
@@ -46,14 +48,8 @@ struct SidePaper: Codable, Hashable, Sendable {
         return edge / (PaperLayout.screenWidth + left + right)
     }
 
-    /// Nothing at all, or enough to write on. Quarters of a slide are easy to
-    /// hit.
-    static func near(_ width: CGFloat) -> CGFloat {
-        guard width > smallest * 0.6 else { return 0 }
-        let quarter = PaperLayout.pageWidth / 4, round = (width / quarter).rounded() * quarter
-        let near = (width - round).magnitude < 24 ? round : width.rounded()
-        return min(max(near, smallest), largest)
-    }
+    /// The nearest step.
+    static func near(_ width: CGFloat) -> CGFloat { min(max((width / step).rounded() * step, 0), largest) }
 
     /// Never narrower than what is written there.
     func atLeast(_ used: SidePaper) -> SidePaper { SidePaper(left: max(left, used.left), right: max(right, used.right)) }
@@ -67,4 +63,22 @@ struct SidePaper: Codable, Hashable, Sendable {
             right: rect.maxX > PaperLayout.pageWidth ? (rect.maxX - PaperLayout.pageWidth + room).rounded(.up) : 0
         )
     }
+}
+
+/// What stands beside the slides already, and the page on which it reaches the
+/// farthest. "Why does it not become narrower?" has an answer then.
+struct SideNeed: Sendable {
+    private(set) var paper = SidePaper()
+    private(set) var pages: [SidePaper.Side: Int] = [:]
+
+    mutating func add(_ rect: CGRect, on page: Int) {
+        let new = SidePaper.needed(for: rect)
+        for side in SidePaper.Side.allCases where new[side] > paper[side] {
+            paper[side] = new[side]
+            pages[side] = page
+        }
+    }
+
+    /// Up to the next step, so that both sides can still be alike.
+    func least(_ side: SidePaper.Side) -> CGFloat { (paper[side] / SidePaper.step).rounded(.up) * SidePaper.step }
 }

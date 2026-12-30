@@ -490,7 +490,10 @@ struct DocumentView: View {
     private var pageMenu: some View {
         let active = active
         if !active.isBoard {
-            PageMenu(model: active, onPaper: { paperPage = PaperPage(id: active.currentPage) }, onSource: { choose($0, isForPicture: false) }) {
+            PageMenu(
+                model: active, onPaper: { paperPage = PaperPage(id: active.currentPage) }, onSource: { choose($0, isForPicture: false) },
+                onHide: { hidePage(of: active) }, onNeeded: { message.say(L("Page \(active.index.name(of: $0)) needs this space")) }
+            ) {
                 let gone = active.deletePages([active.currentPage])
                 message.say(L("\(gone.count) pages deleted")) { active.restorePages(gone) }
             }
@@ -510,6 +513,12 @@ struct DocumentView: View {
             Text("Test", bundle: .module).tag(DocumentMode.test)
         }
         .accessibilityIdentifier("subjects.mode")
+    }
+
+    private func hidePage(of model: DocumentModel) {
+        let page = model.currentPage
+        model.setHidden([page], true)
+        message.say(L("Page \(model.index.name(of: page)) is hidden")) { model.setHidden([page], false) }
     }
 
     private var menu: some View {
@@ -541,13 +550,11 @@ struct DocumentView: View {
                 if model.canHaveSecond, sizeClass != .compact { secondButton }
             }
             if let map = model.map { cardItems(map) }
-            Section(L("Study Help")) { helpers }
+            Section { helpers }
             Section {
                 Menu(L("How It Looks"), systemImage: "paintpalette") { lookItems }
                     .accessibilityIdentifier("document.look")
                 saveItems
-            }
-            Section {
                 Button(L("Something's Wrong…"), systemImage: "exclamationmark.bubble", action: report)
                     .accessibilityIdentifier("document.problem")
             }
@@ -595,7 +602,7 @@ struct DocumentView: View {
                 }
             }
             if model.cards != nil {
-                Button(L("New Cards From This Map…"), systemImage: "rectangle.stack.badge.plus") { map.cardsWish = .init() }
+                Button(L("New Cards…"), systemImage: "rectangle.stack.badge.plus") { map.cardsWish = .init() }
                     .accessibilityIdentifier("map.cards")
             }
             if let about = map.map.about {

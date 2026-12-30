@@ -12,6 +12,9 @@ struct PageMenu: View {
     let model: DocumentModel
     let onPaper: () -> Void
     let onSource: (PageSource) -> Void
+    let onHide: () -> Void
+    /// This page needs the space that someone wanted to take away.
+    let onNeeded: (Int) -> Void
     let onDelete: () -> Void
 
     private var page: Int { model.currentPage }
@@ -63,6 +66,11 @@ struct PageMenu: View {
                 Button(L("Delete This Page"), systemImage: "trash", role: .destructive, action: onDelete)
                     .accessibilityIdentifier("page.delete")
             }
+        } else if model.canHide([page]) {
+            Section {
+                Button(L("Hide This Page"), systemImage: "eye.slash", action: onHide)
+                    .accessibilityIdentifier("page.hide")
+            }
         }
     }
 
@@ -70,7 +78,7 @@ struct PageMenu: View {
         Toggle(isOn: Binding(get: { model.side[side] > 0 }, set: { isOn in
             var new = model.side
             new[side] = isOn ? SidePaper.usual : 0
-            Task { await model.setSide(new) }
+            Task { if let page = await model.setSide(new) { onNeeded(page) } }
         })) { Label(title, systemImage: symbol) }
             .accessibilityIdentifier(id)
     }

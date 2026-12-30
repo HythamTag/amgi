@@ -247,6 +247,10 @@ struct AssistantTests {
         PretendService.answers.setValue([(403, ""), (200, "7")])
         #expect(await problem(of: service) == .wrongKey)
         #expect(PretendService.answers.value.count == 1)
+        // It checks no pictures at all: nobody waits for the other models.
+        PretendService.answers.setValue([(503, "content safety screening is temporarily unavailable"), (200, "7")])
+        #expect(await problem(of: service) == .checkDown)
+        #expect(PretendService.answers.value.count == 1)
         PretendService.answers.setValue(ServiceLink.nvidiaModels.map { _ in (404, "") })
         #expect(await problem(of: service) == .noModel)
     }

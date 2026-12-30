@@ -27,8 +27,12 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
         var line: CGRect
         /// The extra paper there would be.
         var paper: CGRect
+        /// How large it would be, or why it can't be smaller.
+        var words: String?
     }
 
+    /// Someone took hold of a handle.
+    var onBegin: ((PaperEdge) -> Void)?
     var ghost: ((PaperEdge, CGPoint) -> Ghost?)?
     var onEnd: ((PaperEdge, CGPoint) -> Void)?
     /// One step without a finger, for people who use VoiceOver.
@@ -40,7 +44,7 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
     private weak var screen: UIView?
     private var grips: [PaperEdge: GripView] = [:]
     private let pull = EdgePull()
-    private let line = UIView(), paper = UIView()
+    private let line = UIView(), paper = UIView(), sign = UILabel()
     private let tick = UISelectionFeedbackGenerator()
     private var held: PaperEdge?
     /// Where the finger came down. When a pull begins, the finger can be far
@@ -58,7 +62,11 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
         pull.delegate = self
         pull.addTarget(self, action: #selector(pulled))
         screen.addGestureRecognizer(pull)
-        for view in [paper, line] {
+        sign.font = .preferredFont(forTextStyle: .headline)
+        sign.textColor = .white
+        sign.textAlignment = .center
+        sign.clipsToBounds = true
+        for view in [paper, line, sign] {
             view.isUserInteractionEnabled = false
             view.isHidden = true
             screen.addSubview(view)
@@ -68,6 +76,7 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
     func colour(_ accent: UIColor) {
         line.backgroundColor = accent
         paper.backgroundColor = accent.withAlphaComponent(0.1)
+        sign.backgroundColor = accent
         for grip in grips.values { grip.colour(accent, isHeld: false) }
     }
 
@@ -110,6 +119,7 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
         case .began:
             guard let (edge, start) = below, let grip = grips[edge] else { return }
             held = edge
+            onBegin?(edge)
             away = CGSize(width: grip.center.x - start.x, height: grip.center.y - start.y)
             grip.colour(line.backgroundColor ?? .tintColor, isHeld: true)
             tick.prepare()
@@ -142,6 +152,22 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
         paper.isHidden = false
         grip.center = edge.isUpright ? CGPoint(x: new.line.midX, y: grip.center.y) : CGPoint(x: grip.center.x, y: new.line.midY)
         screen?.bringSubviewToFront(grip)
+        say(new.words, at: grip)
+    }
+
+    /// Above the handle, where no finger covers it.
+    private func say(_ words: String?, at grip: UIView) {
+        sign.isHidden = words == nil
+        guard let words, let screen else { return }
+        if sign.text != words {
+            sign.text = words
+            let size = sign.intrinsicContentSize
+            sign.bounds.size = CGSize(width: size.width + 32, height: size.height + 16)
+            sign.layer.cornerRadius = sign.bounds.height / 2
+        }
+        let half = sign.bounds.width / 2 + 8
+        sign.center = CGPoint(x: min(max(grip.center.x, half), max(screen.bounds.width - half, half)), y: grip.center.y - 90)
+        screen.bringSubviewToFront(sign)
     }
 
     private func letGo() {
@@ -150,6 +176,7 @@ final class PaperGrips: NSObject, UIGestureRecognizerDelegate {
         last = nil
         line.isHidden = true
         paper.isHidden = true
+        sign.isHidden = true
     }
 
     // MARK: UIGestureRecognizerDelegate

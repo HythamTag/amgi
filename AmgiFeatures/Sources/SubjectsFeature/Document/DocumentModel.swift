@@ -222,8 +222,8 @@ final class DocumentModel: Identifiable {
         ownColour = index.colour
         colour = PageColour.shownNow(index.colour)
         if layout.pages.indices.contains(index.lastPage) {
-            currentPage = index.lastPage
-            target = PageTarget(id: 0, page: index.lastPage)
+            currentPage = shownPage(index.lastPage)
+            target = PageTarget(id: 0, page: currentPage)
         }
         preview.tools = tools
         preview.onChange = { [weak self] page in
@@ -309,11 +309,14 @@ final class DocumentModel: Identifiable {
         if let notebook = index.notebook, notebook.isBoard { return PaperLayout(board: notebook.pages[0].size) }
         let side = index.side ?? SidePaper()
         if let pages = index.notebook?.pages { return PaperLayout(slides: pages.map(\.size), space: index.space, side: side) }
-        guard let own = index.own, !slides.isEmpty else { return PaperLayout(slides: slides, space: index.space, side: side) }
+        let all = allPages(of: index, printed: slides.count), shown = all.filter { !index.hidden.contains($0) }
+        // In a file that became shorter perhaps only hidden pages are left.
+        let order = shown.isEmpty ? all : shown
+        guard let own = index.own, !slides.isEmpty else { return PaperLayout(slides: slides, space: index.space, side: side, order: order) }
         let nothing = CGSize(width: PaperLayout.pageWidth, height: 0)
         let missing = Array(repeating: nothing, count: max(own.first - slides.count, 0))
         return PaperLayout(
-            slides: slides + missing + own.places.map { $0.page?.size ?? nothing }, space: index.space, side: side, order: own.order(with: slides.count)
+            slides: slides + missing + own.places.map { $0.page?.size ?? nothing }, space: index.space, side: side, order: order
         )
     }
 
@@ -493,9 +496,12 @@ final class DocumentModel: Identifiable {
     }
 
     /// An own page that was deleted is gone, but the one in front of it is not.
+    /// After a hidden one comes the next.
     private func shownPage(_ page: Int) -> Int {
         let page = min(max(page, 0), max(pageCount - 1, 0))
-        return layout.order.contains(page) ? page : min(index.slide(at: page), max(printedCount - 1, 0))
+        if layout.order.contains(page) { return page }
+        let near = index.place(of: isHidden(page) ? page : min(index.slide(at: page), max(printedCount - 1, 0)))
+        return layout.order.first { index.place(of: $0) >= near } ?? layout.order.last ?? 0
     }
 
     func show(page: Int, rect: CGRect? = nil) {
@@ -800,34 +806,70 @@ final class DocumentModel: Identifiable {
 
     /// Paper beside all pages. It never becomes narrower than what is written
     /// there.
-    func setSide(_ wished: SidePaper) async {
-        guard !isNotebook else { return }
-        let isNarrower = wished.left < side.left || wished.right < side.right
-        let new = isNarrower ? wished.atLeast(await usedSide()) : wished
-        guard new != side else { return }
-        changePages { $0.side = new.isEmpty ? nil : new }
-    }
-
-    private func usedSide() async -> SidePaper {
-        let rects = index.items.map(\.shownRect) + index.covers.map(\.rect) + index.derivations.map(\.rect)
-        var used = rects.reduce(SidePaper()) { $0.atLeast(.needed(for: $1)) }, closed: [InkKey] = []
-        for key in layout.order.map(key) {
-            guard let drawing = ink[key] else {
-                closed.append(key)
-                continue
+    /// - Returns: the page that needs more than was wished for.
+    @discardableResult
+    func setSide(_ wished: SidePaper) async -> Int? {
+        guard !isNotebook else { return nil }
+        let old = side
+        var new = wished, keeper: Int?
+        if wished.left < old.left || wished.right < old.right {
+            let need = await sideNeed()
+            for edge in SidePaper.Side.allCases where wished[edge] < old[edge] && wished[edge] < need.least(edge) {
+                new[edge] = need.least(edge)
+                keeper = need.pages[edge]
             }
-            if !drawing.strokes.isEmpty { used = used.atLeast(.needed(for: drawing.bounds)) }
         }
-        return used.atLeast(await Self.usedSide(by: closed, in: folder))
+        if new != side { changePages { $0.side = new.isEmpty ? nil : new } }
+        return keeper
     }
 
-    /// Of the pages that nobody opened since the document came.
-    @concurrent
-    private static func usedSide(by keys: [InkKey], in folder: WritingFolder) async -> SidePaper {
-        keys.reduce(SidePaper()) { used, key in
-            guard let data = folder.ink(key), let drawing = try? PKDrawing(data: data), !drawing.strokes.isEmpty else { return used }
-            return used.atLeast(.needed(for: drawing.bounds))
+    /// Everything beside the slides, also on the hidden ones.
+    func sideNeed() async -> SideNeed {
+        var need = SideNeed(), closed: [Int: InkKey] = [:]
+        for item in index.items { need.add(item.shownRect, on: item.page) }
+        for cover in index.covers { need.add(cover.rect, on: cover.page) }
+        for derivation in index.derivations { need.add(derivation.rect, on: derivation.page) }
+        for page in allPages {
+            let key = self.key(of: page)
+            if let drawing = ink[key] {
+                if !drawing.strokes.isEmpty { need.add(drawing.bounds, on: page) }
+            } else {
+                closed[page] = key
+            }
         }
+        return await Self.sideNeed(need, with: closed, in: folder)
+    }
+
+    /// Also of the pages that nobody opened since the document came.
+    @concurrent
+    private static func sideNeed(_ known: SideNeed, with closed: [Int: InkKey], in folder: WritingFolder) async -> SideNeed {
+        closed.reduce(into: known) { need, one in
+            guard let data = folder.ink(one.value), let drawing = try? PKDrawing(data: data), !drawing.strokes.isEmpty else { return }
+            need.add(drawing.bounds, on: one.key)
+        }
+    }
+
+    // MARK: Hidden pages
+
+    /// As someone reads them, with the hidden ones.
+    var allPages: [Int] { Self.allPages(of: index, printed: printedCount) }
+
+    private static func allPages(of index: WritingIndex, printed: Int) -> [Int] {
+        (index.notebook == nil ? index.own?.order(with: printed) : nil) ?? Array(0..<printed)
+    }
+
+    func isHidden(_ page: Int) -> Bool { index.hidden.contains(page) }
+
+    /// A page of the file itself can't be deleted: the file stays as it is. One
+    /// page is always there.
+    func canHide(_ pages: Set<Int>) -> Bool {
+        !isNotebook && !isLocked && !pages.isEmpty && pages.allSatisfy { index.sheet(of: $0) == nil }
+            && layout.order.contains { !pages.contains($0) }
+    }
+
+    func setHidden(_ pages: Set<Int>, _ isHidden: Bool) {
+        changePages { if isHidden { $0.hidden.formUnion(pages) } else { $0.hidden.subtract(pages) } }
+        if keepsPlace, index.lastPage != currentPage { changeIndex { $0.lastPage = currentPage } }
     }
 
     /// It is longer than a slide or a sheet, so its lower end can be pulled.

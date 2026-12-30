@@ -10,7 +10,8 @@ import UI
 import UIKit
 
 /// All pages as small pictures. Own ones can be copied and deleted here, and
-/// in a notebook also moved.
+/// in a notebook also moved. Those of a PDF can be hidden: they stay in their
+/// place, but pale, and a tap brings them back.
 struct PagesGrid: View {
     let model: DocumentModel
     var onlyBookmarks = false
@@ -20,12 +21,14 @@ struct PagesGrid: View {
     @State private var isSelecting = false
     @State private var selection: Set<Int> = []
     @State private var deleted: Set<UUID> = []
+    /// The pages that were hidden last.
+    @State private var hidden: Set<Int> = []
     @State private var message: String?
     @State private var shared: SharedFile?
     @State private var error: String?
 
     private var shown: [Int] {
-        model.layout.order.filter { !onlyBookmarks || model.index.bookmarks.contains($0) }
+        model.allPages.filter { !onlyBookmarks || model.index.bookmarks.contains($0) }
     }
 
     var body: some View {
@@ -34,7 +37,7 @@ struct PagesGrid: View {
         }
         .toolbar { toolbar }
         .overlay(alignment: .bottom) {
-            FeedbackToast(feedback: message, onUndo: deleted.isEmpty ? nil : { undoDelete() }, onDismiss: { message = nil })
+            FeedbackToast(feedback: message, onUndo: deleted.isEmpty && hidden.isEmpty ? nil : { undo() }, onDismiss: { message = nil })
         }
         .animation(AmgiMotion.momentum, value: message)
         .task(id: message) {
@@ -81,6 +84,7 @@ struct PagesGrid: View {
                 model: model, page: page, isCurrent: !isSelecting && page == model.currentPage,
                 isSelected: isSelecting ? selection.contains(page) : nil
             )
+            .opacity(model.isHidden(page) ? 0.35 : 1)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("pages.page.\(page + 1)")
@@ -104,7 +108,7 @@ struct PagesGrid: View {
     }
 
     private func tap(_ page: Int) {
-        guard isSelecting else { return onOpen(page) }
+        guard isSelecting else { return model.isHidden(page) ? hide([page], false) : onOpen(page) }
         if selection.remove(page) == nil { selection.insert(page) }
     }
 
@@ -116,6 +120,15 @@ struct PagesGrid: View {
                 model.toggleBookmark(page)
             }
         }
+        if model.isHidden(page) {
+            Button(L("Show Again"), systemImage: "eye") { hide([page], false) }
+        } else {
+            shownMenu(for: page)
+        }
+    }
+
+    @ViewBuilder
+    private func shownMenu(for page: Int) -> some View {
         let isOwn = model.index.sheet(of: page) != nil
         Section {
             Button(L("New Page Behind It"), systemImage: "plus") { model.addPage(after: page) }
@@ -134,6 +147,10 @@ struct PagesGrid: View {
         Section {
             Button(L("Save as a PDF…"), systemImage: "square.and.arrow.up") { Task { await share([page]) } }
             if isOwn { Button(L("Delete"), systemImage: "trash", role: .destructive) { delete([page]) } }
+            if model.canHide([page]) {
+                Button(L("Hide"), systemImage: "eye.slash") { hide([page], true) }
+                    .accessibilityIdentifier("pages.hideOne")
+            }
         }
     }
 
@@ -169,6 +186,11 @@ struct PagesGrid: View {
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }
+            if !model.index.hidden.isEmpty {
+                Text("Pale pages are hidden. Tap one to show it again.", bundle: .module)
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.textSecondary)
+            }
             let deleted = model.index.deletedPages
             if !deleted.isEmpty {
                 NavigationLink {
@@ -198,7 +220,8 @@ struct PagesGrid: View {
         if isSelecting {
             ToolbarItemGroup(placement: .bottomBar) {
                 Button(L("Save as a PDF…"), systemImage: "square.and.arrow.up") { Task { await share(selection) } }
-                    .disabled(selection.isEmpty)
+                    // What is hidden is in no PDF that is saved.
+                    .disabled(selection.subtracting(model.index.hidden).isEmpty)
                 Spacer()
                 Text("\(selection.count) selected", bundle: .module)
                     .amgiFont(.caption)
@@ -217,11 +240,33 @@ struct PagesGrid: View {
                     Button(L("Delete"), systemImage: "trash", role: .destructive) { delete(selection) }
                         .disabled(!isOwn)
                 }
+                if !model.isNotebook { hideButton }
             }
         }
     }
 
+    private var hideButton: some View {
+        let isBack = !selection.isEmpty && selection.isSubset(of: model.index.hidden)
+        return Button(isBack ? L("Show Again") : L("Hide"), systemImage: isBack ? "eye" : "eye.slash") { hide(selection, !isBack) }
+            .disabled(!isBack && !model.canHide(selection))
+            .accessibilityIdentifier("pages.hide")
+    }
+
     // MARK: Changes
+
+    private func hide(_ pages: Set<Int>, _ isHidden: Bool) {
+        let new = isHidden ? pages.subtracting(model.index.hidden) : pages
+        model.setHidden(new, isHidden)
+        deleted = []
+        hidden = isHidden ? new : []
+        selection = []
+        if new.count == 1, let page = new.first {
+            let name = model.index.name(of: page)
+            message = isHidden ? L("Page \(name) is hidden") : L("Page \(name) is back")
+        } else {
+            message = isHidden ? L("The pages are hidden") : L("The pages are back")
+        }
+    }
 
     /// Pulled forward a page lands before the one it is dropped on, pulled
     /// backward behind it: in both cases it takes its place.
@@ -237,13 +282,16 @@ struct PagesGrid: View {
 
     private func delete(_ pages: Set<Int>) {
         deleted = model.deletePages(pages)
+        hidden = []
         selection = []
         message = L("\(pages.count) pages deleted")
     }
 
-    private func undoDelete() {
-        model.restorePages(deleted)
+    private func undo() {
+        if !deleted.isEmpty { model.restorePages(deleted) }
+        if !hidden.isEmpty { model.setHidden(hidden, false) }
         deleted = []
+        hidden = []
         message = nil
     }
 
@@ -297,6 +345,7 @@ private struct PageThumbnail: View {
     private var label: String {
         var parts = [L("Page \(model.index.name(of: page))")]
         if isBookmarked { parts.append(L("Bookmark")) }
+        if model.isHidden(page) { parts.append(L("Hidden")) }
         if derivations > 0 { parts.append(L("\(derivations) side pages")) }
         return parts.joined(separator: ", ")
     }
@@ -339,6 +388,7 @@ private struct PageThumbnail: View {
             HStack(spacing: AmgiSpacing.xs) {
                 Text(verbatim: model.index.name(of: page))
                     .amgiFont(isCurrent ? .captionBold : .caption, .monospacedDigits)
+                if model.isHidden(page) { Image(systemName: "eye.slash").amgiFont(.caption) }
                 if isBookmarked {
                     Image(systemName: "bookmark.fill")
                         .amgiFont(.caption)

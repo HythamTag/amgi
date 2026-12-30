@@ -7,6 +7,7 @@ import AppShared
 import Handwriting
 import PencilKit
 import SwiftUI
+import Theme
 import UIKit
 
 /// The pages of a document or notebook, one below the other.
@@ -93,6 +94,8 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     private var shownTarget: PageTarget?
     private var isSettling = false
     private var shownBox: Set<UUID> = []
+    /// While someone pulls an edge of the paper beside the slides.
+    private var need: SideNeed?
     /// Paper that came to the left and above on a map.
     private var added: CGSize
 
@@ -130,6 +133,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         formulaPicker.onPick = { [weak self] in self?.picked($0) }
         addSubview(formulaPicker)
         grips.isWriting = { [weak self] in self?.isWriting ?? true }
+        grips.onBegin = { [weak self] in self?.askForNeed(at: $0) }
         grips.ghost = { [weak self] in self?.ghost(of: $0, at: $1) }
         grips.onEnd = { [weak self] in self?.pulled($0, to: $1) }
         grips.onCancel = { [weak self] in self?.showGrips() }
@@ -253,10 +257,10 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     }
 
     /// New paper waits until the pencil is up. A page of a notebook that came
-    /// to another place gets a new view there.
+    /// to another place gets a new view there, and a hidden one has none.
     private func updateLayout() {
         guard !isWriting else { return }
-        let moved = pages.filter { !content.layout.pages.indices.contains($0) || model.key(of: $0) != $1.key }
+        let moved = pages.filter { !content.layout.pages.indices.contains($0) || model.key(of: $0) != $1.key || content.index.hidden.contains($0) }
         for (number, page) in moved {
             page.stopLoading()
             page.leaveQuietly()
@@ -496,14 +500,33 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         (place.y + scrollView.contentOffset.y) / (scale * scrollView.zoomScale) - layout.pages[page].minY
     }
 
+    /// What is written beside the slides is read from the files, so it comes a
+    /// moment later.
+    private func askForNeed(at edge: PaperEdge) {
+        need = nil
+        guard case .side = edge else { return }
+        Task { need = await model.sideNeed() }
+    }
+
+    private func widths(_ side: SidePaper.Side, at place: CGPoint) -> (new: SidePaper, words: String) {
+        var new = layout.side.pulled(side, to: place.x / bounds.width)
+        if let need, need.least(side) > new[side], let page = need.pages[side] {
+            new[side] = need.least(side)
+            return (new, L("Page \(model.index.name(of: page)) needs this space"))
+        }
+        let size = Int((new[side] / SidePaper.step).rounded())
+        guard size > 0 else { return (new, L("No Space")) }
+        return (new, new.left == new.right ? L("Size \(size), the same on both sides") : L("Size \(size)"))
+    }
+
     private func ghost(of edge: PaperEdge, at place: CGPoint) -> PaperGrips.Ghost? {
         switch edge {
         case .side(let side):
             guard bounds.width > 0 else { return nil }
-            let new = layout.side.pulled(side, to: place.x / bounds.width), x = new.place(of: side) * bounds.width
+            let (new, words) = widths(side, at: place), x = new.place(of: side) * bounds.width
             let paper = side == .left ? CGRect(x: 0, y: 0, width: x, height: bounds.height)
                 : CGRect(x: x, y: 0, width: bounds.width - x, height: bounds.height)
-            return PaperGrips.Ghost(line: CGRect(x: x - 1, y: 0, width: 2, height: bounds.height), paper: paper)
+            return PaperGrips.Ghost(line: CGRect(x: x - 1, y: 0, width: 2, height: bounds.height), paper: paper, words: words)
         case .below(let number):
             guard layout.pages.indices.contains(number) else { return nil }
             let now = scale * scrollView.zoomScale, offset = scrollView.contentOffset
@@ -522,7 +545,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         switch edge {
         case .side(let side):
             guard bounds.width > 0 else { return }
-            let new = layout.side.pulled(side, to: place.x / bounds.width)
+            let new = widths(side, at: place).new
             Task {
                 await model.setSide(new)
                 showGrips()
@@ -535,11 +558,11 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
     }
 
     private func stepped(_ edge: PaperEdge, isMore: Bool) {
-        let step: CGFloat = isMore ? 250 : -250
+        let step: CGFloat = isMore ? 250 : -250, small = isMore ? SidePaper.step : -SidePaper.step
         switch edge {
         case .side(let side):
             var new = layout.side
-            new[side] = SidePaper.near(new[side] + step)
+            new[side] = SidePaper.near(new[side] + small)
             Task { [model, new] in await model.setSide(new) }
         case .below(let page):
             guard layout.pages.indices.contains(page) else { return }

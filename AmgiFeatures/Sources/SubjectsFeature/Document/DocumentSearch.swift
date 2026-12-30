@@ -39,7 +39,7 @@ extension DocumentModel {
                 id: 0, page: own.page, rect: rect, text: own.label ?? query.piece(of: text.shown), box: own.box, derivation: own.derivation
             )
         }
-        let all = own + (document?.places(of: query) ?? [])
+        let all = (own + (document?.places(of: query) ?? [])).filter { !isHidden($0.page) }
         return all.enumerated()
             .sorted {
                 let first = index.place(of: $0.element.page), second = index.place(of: $1.element.page)

@@ -187,15 +187,16 @@ struct SubjectsTests {
         for side in SidePaper.Side.allCases {
             #expect(start.pulled(side, to: start.place(of: side)) == start)
             let new = start.pulled(side, to: side == .left ? 0.4 : 0.6)
-            #expect((new.place(of: side) - (side == .left ? 0.4 : 0.6)).magnitude < 0.01)
+            #expect((new.place(of: side) - (side == .left ? 0.4 : 0.6)).magnitude < 0.05)
             #expect(new[side] > start[side])
+            #expect(new[side].truncatingRemainder(dividingBy: SidePaper.step) == 0)
         }
         // Pulled to the edge of the screen it is gone, and a narrow strip is
         // of no use to anybody.
         #expect(start.pulled(.right, to: 1).right == 0)
         #expect(start.pulled(.left, to: 0).left == 0)
         #expect(SidePaper.near(120) == SidePaper.smallest)
-        #expect(SidePaper.near(488) == 500)
+        #expect(SidePaper.near(488) == 500 && SidePaper.near(599) == 625 && SidePaper.near(40) == 0)
         #expect(SidePaper.near(9000) == SidePaper.largest)
     }
 
@@ -348,9 +349,13 @@ struct SubjectsTests {
         let later = DocumentModel(file: model.file, folder: place.files.writing(on: model.file, of: subject), tools: try tools())
         #expect(later.side == model.side)
         #expect(later.drawing(for: .page(2)).bounds.minX < -290)
+        let need = await later.sideNeed()
+        #expect(need.pages == [.left: 2, .right: 4])
+        // The next step that has room for it, and the page says why.
+        let keeper = await later.setSide(SidePaper(left: 500, right: 0))
+        #expect(keeper == 4 && later.side == SidePaper(left: 500, right: 500))
         await later.setSide(SidePaper())
-        #expect(later.side.left > 300 && later.side.left < 340)
-        #expect(later.side.right > 400 && later.side.right < 440)
+        #expect(later.side == SidePaper(left: 375, right: 500))
         later.record(PKDrawing(), for: .page(2))
         later.record(PKDrawing(), for: .page(4))
         await later.setSide(SidePaper())

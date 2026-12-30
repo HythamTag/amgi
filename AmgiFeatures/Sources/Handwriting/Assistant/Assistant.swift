@@ -129,7 +129,7 @@ package enum AssistantKind: String, CaseIterable, Identifiable, Sendable {
 }
 
 package enum AssistantError: LocalizedError, Equatable {
-    case notSetUp, notThere, wrongKey, clock, signedOut, usedUp, noProgram, tooSlow, noInternet, away, noModel, notAllowed, busy, cannotSee, badAnswer
+    case notSetUp, notThere, wrongKey, clock, signedOut, usedUp, noProgram, tooSlow, noInternet, away, noModel, notAllowed, busy, checkDown, cannotSee, badAnswer
 
     /// Also when a service said it in its own words.
     package static func of(_ error: any Error) -> AssistantError? { error as? AssistantError ?? (error as? ServiceRefusal)?.problem }
@@ -170,6 +170,7 @@ package enum AssistantError: LocalizedError, Equatable {
         case .noModel: L("The service has no such model for your key. Choose another one in Who Answers.")
         case .notAllowed: L("The key is right, but your account may not use this model. Choose another one in Who Answers, or ask the service to allow it.")
         case .busy: L("This model can't answer right now. Try it again later, or choose another one in Who Answers.")
+        case .checkDown: L("The service can't check pictures right now, so it reads none. Try it again later, or choose another service in Who Answers.")
         case .cannotSee: L("It answers, but it can't see pictures. Choose a model that can.")
         case .badAnswer: L("The answer could not be read. Try it once more.")
         }

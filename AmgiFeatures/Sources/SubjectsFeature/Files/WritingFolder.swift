@@ -29,6 +29,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var lastPage = 0
     var covers: [Cover] = []
     var bookmarks: Set<Int> = []
+    /// Printed pages that someone doesn't want to see. They stay in the file.
+    var hidden: Set<Int> = []
     var highlights: [Highlight] = []
     /// Typed words, formulas and pictures, from the lowest to the highest.
     var items: [PageItem] = []
@@ -70,6 +72,7 @@ struct WritingIndex: Codable, Equatable, Sendable {
         lastPage = try values.decodeIfPresent(Int.self, forKey: .lastPage) ?? 0
         covers = try values.decodeIfPresent([Cover].self, forKey: .covers) ?? []
         bookmarks = try values.decodeIfPresent(Set<Int>.self, forKey: .bookmarks) ?? []
+        hidden = try values.decodeIfPresent(Set<Int>.self, forKey: .hidden) ?? []
         highlights = try values.decodeIfPresent(Readable<Highlight>.self, forKey: .highlights)?.elements ?? []
         items = try values.decodeIfPresent(Readable<PageItem>.self, forKey: .items)?.elements ?? []
         notebook = try values.decodeIfPresent(Notebook.self, forKey: .notebook)
