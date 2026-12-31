@@ -23,7 +23,9 @@ workflows:
           rustup toolchain install nightly --component rust-src
 
       - name: Build Rust XCFramework
-        script: ./scripts/build-xcframework.sh
+        script: |
+          source "$HOME/.cargo/env"
+          ./scripts/build-xcframework.sh
 
       - name: Generate Swift protobuf sources
         script: ./scripts/generate-protos.sh
