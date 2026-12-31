@@ -43,3 +43,37 @@ workflows:
             -scheme AmgiApp \
             -destination 'generic/platform=iOS Simulator' \
             ARCHS=arm64
+
+      - name: Test AmgiApp on iOS Simulator
+        script: |
+          set -euo pipefail
+          RESULT_BUNDLE="$TMPDIR/AmgiAppTests-$$.xcresult"
+          SIMULATOR_INFO="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          device = next((item for runtime in devices.values() for item in runtime
+                         if item["name"] == "iPhone 17 Pro"), None)
+          if device:
+              print(device["udid"], device["state"])
+          ')"
+          if [ -z "$SIMULATOR_INFO" ]; then
+            echo "iPhone 17 Pro simulator not found" >&2
+            exit 1
+          fi
+          read -r SIMULATOR_ID SIMULATOR_STATE <<< "$SIMULATOR_INFO"
+          if [ "$SIMULATOR_STATE" != "Booted" ]; then
+            xcrun simctl boot "$SIMULATOR_ID"
+          fi
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcodebuild test \
+            -workspace AmgiApp/AmgiApp.xcworkspace \
+            -scheme AmgiApp \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -resultBundlePath "$RESULT_BUNDLE" \
+            ARCHS=arm64
+          python3 scripts/check-test-result.py "$RESULT_BUNDLE" \
+            AmgiAppUITests AmgiAppTests ReaderTests AnkiKitTests \
+            AnkiProtoBridgeTests AmgiCardWebTests AnkiServicesTests \
+            AnkiClientsTests AnkiSyncTests AppCoreTests StatsFeatureTests \
+            BrowseFeatureTests DecksFeatureTests SyncFeatureTests \
+            WidgetFeatureTests AppSharedTests ThemeTests UITests
