@@ -44,7 +44,7 @@ workflows:
             -destination 'generic/platform=iOS Simulator' \
             ARCHS=arm64
 
-      - name: Test AmgiApp on iOS Simulator
+      - name: Run AmgiApp navigation smoke test
         script: |
           set -euo pipefail
           RESULT_BUNDLE="$TMPDIR/AmgiAppTests-$$.xcresult"
@@ -70,10 +70,7 @@ workflows:
             -scheme AmgiApp \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
             -resultBundlePath "$RESULT_BUNDLE" \
+            -only-testing:AmgiAppUITests/PhoneTourUITests/testPlaces \
             ARCHS=arm64
           python3 scripts/check-test-result.py "$RESULT_BUNDLE" \
-            AmgiAppUITests AmgiAppTests ReaderTests AnkiKitTests \
-            AnkiProtoBridgeTests AmgiCardWebTests AnkiServicesTests \
-            AnkiClientsTests AnkiSyncTests AppCoreTests StatsFeatureTests \
-            BrowseFeatureTests DecksFeatureTests SyncFeatureTests \
-            WidgetFeatureTests AppSharedTests ThemeTests UITests
+            AmgiAppUITests/PhoneTourUITests

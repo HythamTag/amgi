@@ -85,8 +85,10 @@ incremental.
 
 The `ios-app-build` workflow in `codemagic.yaml` initializes the Anki submodule,
 builds the Rust XCFramework, generates the Swift protobuf sources and Tuist
-workspace, compiles `AmgiApp` for the iOS Simulator and runs all scheme test
-targets on iPhone 17 Pro. Start it on the branch containing the code to build.
+workspace, compiles `AmgiApp` for the iOS Simulator and runs the fixture-independent
+phone navigation smoke test on iPhone 17 Pro. The broader screen tours require
+their demo database to be provisioned on the simulator. Start it on the branch
+containing the code to build.
 The simulator XCFramework slice is arm64-only, so the workflow sets
 `ARCHS=arm64` to match it. It does not archive or sign an IPA.
 
