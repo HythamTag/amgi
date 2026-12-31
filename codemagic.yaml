@@ -41,4 +41,5 @@ workflows:
           xcodebuild build \
             -workspace AmgiApp/AmgiApp.xcworkspace \
             -scheme AmgiApp \
-            -destination 'generic/platform=iOS Simulator'
+            -destination 'generic/platform=iOS Simulator' \
+            ARCHS=arm64
