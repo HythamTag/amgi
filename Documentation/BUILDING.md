@@ -81,6 +81,14 @@ Step 1 cross-compiles for iOS device, iOS simulator and watchOS simulator, then
 packages the three slices. The first run takes several minutes; later runs are
 incremental.
 
+## Codemagic iOS simulator build
+
+The `ios-app-build` workflow in `codemagic.yaml` initializes the Anki submodule,
+builds the Rust XCFramework, generates the Swift protobuf sources and Tuist
+workspace, then compiles `AmgiApp` for the iOS Simulator. Start it on the branch
+containing the code to build. It compiles the app but does not run tests, archive,
+or sign an IPA.
+
 ### When to re-run which
 
 - **`build-xcframework.sh`** — only after changing `anki-bridge-rs/` or moving

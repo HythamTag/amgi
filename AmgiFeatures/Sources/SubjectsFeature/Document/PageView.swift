@@ -9,6 +9,62 @@ import PencilKit
 import Theme
 import UIKit
 
+private final class WritingGuidesView: UIView {
+    private let guide = CAShapeLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        backgroundColor = .clear
+        guide.fillColor = nil
+        guide.strokeColor = UIColor.secondaryLabel.withAlphaComponent(0.35).cgColor
+        guide.lineWidth = 1.25
+        guide.lineDashPattern = [4, 3]
+        guide.lineCap = .round
+        guide.opacity = 0
+        layer.addSublayer(guide)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guide.frame = bounds
+    }
+
+    func show(_ points: [CGPoint], scale: CGFloat) {
+        guard let minX = points.map(\.x).min(),
+              let maxX = points.map(\.x).max(),
+              let minY = points.map(\.y).min(),
+              let maxY = points.map(\.y).max()
+        else { return hide() }
+
+        let characterHeight = max(maxY - minY, 20 * max(scale, 0.1))
+        let left = max(bounds.minX, minX - characterHeight)
+        let right = min(bounds.maxX, maxX + characterHeight * 2)
+        guard right > left else { return hide() }
+
+        let path = CGMutablePath()
+        for y in [maxY, maxY - characterHeight * 0.55] {
+            path.move(to: CGPoint(x: left, y: y))
+            path.addLine(to: CGPoint(x: right, y: y))
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        guide.path = path
+        guide.opacity = 1
+        CATransaction.commit()
+    }
+
+    func hide() {
+        guard guide.opacity > 0 else { return }
+        UIView.animate(withDuration: 0.16, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.guide.opacity = 0
+        }
+    }
+}
+
 /// One page: the slide or paper, extra paper below it, the ink and the marks
 /// of its derivations.
 final class PageView: UIView, PKCanvasViewDelegate {
@@ -58,6 +114,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private let edges = [UIView(), UIView(), UIView()]
     /// Over the words that someone selects.
     private let selection = CAShapeLayer()
+    private let writingGuides = WritingGuidesView()
     private var selectionStart: CGPoint?
     private var selected: [CGRect] = []
     private let tap = StillTap()
@@ -121,6 +178,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private var shown: (look: PageLook, pixels: CGFloat)?
     private var slideTask: Task<Void, Never>?
     private var detailTask: Task<Void, Never>?
+    private lazy var pencilGuard = PencilGuard(paper: canvas)
 
     init(number: Int, model: DocumentModel) {
         self.number = number
@@ -149,6 +207,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         canvas.accessibilityIdentifier = "subjects.page.\(number + 1)"
         canvas.accessibilityLabel = L("Page \(model.index.name(of: number))")
         addSubview(canvas)
+        insertSubview(writingGuides, aboveSubview: canvas)
         if let mapView { addSubview(mapView.controls) }
         canvas.delegate = self
         canvas.onWish = { [weak self] in
@@ -160,9 +219,13 @@ final class PageView: UIView, PKCanvasViewDelegate {
             rub(rubber?.moved(by: canvas.toPage), isEnd: isEnd)
         }
         canvas.onScratch = { [weak self] in self?.doomed(by: $0, $1) ?? [] }
-        if let pen = model.map?.pen {
+        let mapPen = model.map?.pen
+        canvas.onTrail = { [weak self, weak mapPen] points in
+            mapPen?.trail(points)
+            self?.showWritingGuides(points)
+        }
+        if mapPen != nil {
             canvas.hasBoxes = true
-            canvas.onTrail = { [weak pen] in pen?.trail($0) }
         }
         canvas.set(shift: model.layout.side.left)
         canvas.load(model.drawing(for: key))
@@ -229,6 +292,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         if scale != self.scale { dropDetail() }
         self.frame = frame
         bounds.origin = CGPoint(x: paper.minX * scale, y: paper.minY * scale)
+        writingGuides.frame = bounds
         self.paper = paper
         self.slide = slide
         self.scale = scale
@@ -342,7 +406,28 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// The scale of the screen is known only now.
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil { loadSlide() }
+        if window != nil {
+            pencilGuard.hold()
+            loadSlide()
+        } else {
+            pencilGuard.release()
+            hideWritingGuides()
+        }
+    }
+
+    private func showWritingGuides(_ points: [CGPoint]?) {
+        guard mapView == nil, let points, !points.isEmpty else { return hideWritingGuides() }
+        let visible = points.suffix(24).map { point in
+            canvas.convert(
+                CGPoint(x: point.x * canvas.zoomScale, y: point.y * canvas.zoomScale),
+                to: writingGuides
+            )
+        }
+        writingGuides.show(visible, scale: scale)
+    }
+
+    private func hideWritingGuides() {
+        writingGuides.hide()
     }
 
     // MARK: Pictures

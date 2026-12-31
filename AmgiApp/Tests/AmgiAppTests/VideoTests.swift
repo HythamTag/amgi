@@ -175,6 +175,35 @@ struct VideoTests {
         #expect(captions.cue(at: 7) == nil)
     }
 
+    @Test func playbackSubtitlesHighlightOneWordAtATime() {
+        let captions = Captions("""
+        WEBVTT
+
+        00:00.000 --> 00:04.000
+        Here comes the log trick
+        """)
+        #expect(captions.word(at: 0.5)?.word == "Here")
+        #expect(captions.word(at: 1.2)?.word == "comes")
+        #expect(captions.word(at: 2.2)?.word == "the")
+        #expect(captions.word(at: 3.5)?.word == "trick")
+        #expect(captions.word(at: 4)?.word == nil)
+    }
+
+    @Test func playbackSubtitlesUseInlineWordTimingsWhenAvailable() {
+        let captions = Captions("""
+        WEBVTT
+
+        00:00.000 --> 00:04.000
+        <00:00:00.500>Here <00:00:01.250>comes <00:00:02.500>the <00:00:03.250>log trick
+        """)
+        #expect(captions.cue(at: 0.6) == "Here comes the log trick")
+        #expect(captions.word(at: 0.6)?.word == "Here")
+        #expect(captions.word(at: 1.3)?.word == "comes")
+        #expect(captions.word(at: 2.6)?.word == "the")
+        #expect(captions.word(at: 3.3)?.word == "log")
+        #expect(captions.word(at: 3.8)?.word == "trick")
+    }
+
     @Test func aUTF16SubtitleFileSkipsAnInvalidCue() throws {
         let file = """
         1

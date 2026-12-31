@@ -50,6 +50,7 @@ struct VideoPanel: View {
     @State private var choosesVideo = false
     /// A moment ago the time was marked.
     @State private var hasMarked = false
+    @State private var isFullScreen = false
     @AppStorage(VideoLook.list) private var wantsList = false
     @AppStorage(VideoDock.key) private var dock = VideoDock.window
     @AppStorage(VideoLook.letters) private var letters = 0
@@ -86,6 +87,11 @@ struct VideoPanel: View {
         .sheet(isPresented: $choosesVideo) {
             VideoChoice(videos: model.found.others) { videos in Task { await model.choose(videos) } }
         }
+        .fullScreenCover(isPresented: $isFullScreen) {
+            FullScreenVideoPlayer(model: model) {
+                isFullScreen = false
+            }
+        }
         .subjectError($model.error)
     }
 
@@ -101,12 +107,20 @@ struct VideoPanel: View {
     }
 
     private var captionStrip: some View {
-        Text(verbatim: model.subtitle ?? "")
-            .amgiFont(.captionBold)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .minimumScaleFactor(0.85)
-            .foregroundStyle(palette.textPrimary)
+        Group {
+            if let word = model.subtitleWord {
+                Text(verbatim: word.before)
+                    + Text(verbatim: word.word).foregroundStyle(palette.accent)
+                    + Text(verbatim: word.after)
+            } else {
+                Text(verbatim: model.subtitle ?? "")
+            }
+        }
+        .amgiFont(.captionBold)
+        .multilineTextAlignment(.center)
+        .lineLimit(2)
+        .minimumScaleFactor(0.85)
+        .foregroundStyle(palette.textPrimary)
             .padding(.horizontal, AmgiSpacing.md)
             .frame(maxWidth: .infinity)
             .frame(height: captionHeight)
@@ -141,7 +155,7 @@ struct VideoPanel: View {
             title
             Spacer(minLength: AmgiSpacing.xs)
             if model.video != nil {
-                if hasRoomForActions { ForEach(Action.allCases, id: \.self) { button($0) } }
+                if hasRoomForActions { ForEach(availableActions, id: \.self) { button($0) } }
                 if model.captions.hasCues { captionsButton }
                 listButton
             }
@@ -216,7 +230,11 @@ struct VideoPanel: View {
 
     /// What people do again and again while they watch.
     private enum Action: CaseIterable {
-        case card, mark
+        case card, mark, fullScreen
+    }
+
+    private var availableActions: [Action] {
+        Action.allCases.filter { $0 != .fullScreen || model.problem == nil }
     }
 
     private func button(_ action: Action) -> some View {
@@ -224,9 +242,10 @@ struct VideoPanel: View {
             switch action {
             case .card: Label(L("New Card…"), systemImage: "rectangle.stack.badge.plus").headerSpot()
             case .mark: Label(L("Mark the Time"), systemImage: hasMarked ? "flag.fill" : "flag").headerSpot()
+            case .fullScreen: Label(L("Full Screen"), systemImage: "arrow.up.left.and.arrow.down.right").headerSpot()
             }
         }
-        .accessibilityIdentifier(action == .card ? "video.card" : "video.mark")
+            .accessibilityIdentifier(action == .card ? "video.card" : action == .mark ? "video.mark" : "video.fullScreen")
     }
 
     private func perform(_ action: Action) {
@@ -241,6 +260,8 @@ struct VideoPanel: View {
                 try? await Task.sleep(for: .seconds(1.2))
                 hasMarked = false
             }
+        case .fullScreen:
+            isFullScreen = true
         }
     }
 
@@ -263,7 +284,7 @@ struct VideoPanel: View {
 
     private var menu: some View {
         Menu {
-            if !hasRoomForActions, model.video != nil { Section { ForEach(Action.allCases, id: \.self) { button($0) } } }
+            if !hasRoomForActions, model.video != nil { Section { ForEach(availableActions, id: \.self) { button($0) } } }
             if let onHide = window.onHide {
                 Section {
                     Picker(selection: $dock) {
@@ -675,5 +696,37 @@ private struct VideoPlayerView: UIViewControllerRepresentable {
         if controller.player !== player { controller.player = player }
         context.coordinator.isWriting = isWriting
         context.coordinator.onHand = onHand
+    }
+}
+
+private struct FullScreenVideoPlayer: View {
+    let model: LectureVideoModel
+    let onClose: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Group {
+                if let problem = model.problem {
+                    ContentUnavailableView(problem.text, systemImage: "play.slash")
+                } else if let web = model.web {
+                    WebVideoView(video: web)
+                        .id(ObjectIdentifier(web))
+                } else {
+                    VideoPlayerView(player: model.player, isWriting: { false }, onHand: nil)
+                }
+            }
+            .ignoresSafeArea()
+            Button(L("Exit Full Screen"), systemImage: "xmark") {
+                onClose()
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
+            .foregroundStyle(palette.textPrimary)
+            .padding(AmgiSpacing.lg)
+            .accessibilityIdentifier("video.exitFullScreen")
+        }
+        .statusBarHidden(true)
+        .background(.black)
     }
 }

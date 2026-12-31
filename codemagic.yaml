@@ -1,0 +1,42 @@
+workflows:
+  ios-app-build:
+    name: Amgi iOS Simulator Build
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    environment:
+      xcode: latest
+
+    scripts:
+      - name: Initialize submodules
+        script: git submodule update --init --recursive
+
+      - name: Install build dependencies
+        script: |
+          brew install protobuf swift-protobuf mise
+
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          fi
+          source "$HOME/.cargo/env"
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          rustup toolchain install nightly --component rust-src
+
+      - name: Build Rust XCFramework
+        script: ./scripts/build-xcframework.sh
+
+      - name: Generate Swift protobuf sources
+        script: ./scripts/generate-protos.sh
+
+      - name: Generate Xcode workspace
+        script: |
+          mise install
+          mise exec -- tuist install
+          mise exec -- tuist generate --path AmgiApp --no-open
+
+      - name: Build AmgiApp for iOS Simulator
+        script: |
+          xcodebuild build \
+            -workspace AmgiApp/AmgiApp.xcworkspace \
+            -scheme AmgiApp \
+            -destination 'generic/platform=iOS Simulator'

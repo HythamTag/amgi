@@ -338,6 +338,23 @@ struct AssistantTests {
         #expect(AnswerText("It costs $5 or $6.").forCard == "It costs $5 or $6.")
         #expect(AnswerText("\n---\n").isEmpty)
     }
+
+    @Test func richAnswersKeepTablesAndSafeSVG() {
+        let table = AnswerText("| Name | Empty | Value |\n| --- | --- | --- |\n| Alpha | | One |\n| Beta | Two | Three |")
+        #expect(table.html.contains("<table>"))
+        #expect(table.html.contains("<th>Name</th>"))
+        #expect(table.html.contains("<td></td>"))
+        let colored = AnswerText(#"Keep <span style="color:#ff8800">this</span> visible."#)
+        #expect(colored.html.contains(#"<span style="color:#ff8800">this</span>"#))
+        let svg = AnswerText(#"<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" /></svg>"#)
+        #expect(svg.html.contains("<svg"))
+        #expect(svg.html.contains("<circle"))
+        let unsafe = AnswerText(#"<svg onload="alert(1)"><script>alert(1)</script><foreignObject><p>unsafe</p></foreignObject><image href="https://example.com/image.svg"/><circle r="4" /></svg>"#)
+        #expect(!unsafe.html.contains("onload"))
+        #expect(!unsafe.html.contains("<script"))
+        #expect(!unsafe.html.contains("https://"))
+        #expect(unsafe.html.contains("<circle"))
+    }
 }
 
 /// The sheet with questions about a piece.

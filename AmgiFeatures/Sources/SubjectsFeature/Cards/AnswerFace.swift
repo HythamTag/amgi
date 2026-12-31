@@ -14,9 +14,12 @@ struct AnswerFace: View {
 
     /// Of the page behind it, so that it does not look like a card.
     private static let look = """
-        .card { font: 17px/1.5 -apple-system, sans-serif; text-align: left; max-width: 640px; margin: 0 auto; padding: 4px 8px; }
+        .card { font: 17px/1.5 -apple-system, sans-serif; text-align: start; direction: auto; unicode-bidi: plaintext; max-width: 640px; margin: 0 auto; padding: 4px 8px; }
         .question { font-weight: 600; }
-        p, li { margin: 0.5em 0; }
+        p, li { margin: 0.5em 0; direction: auto; unicode-bidi: plaintext; }
+        table { width: 100%; border-collapse: collapse; direction: auto; margin: 0.75em 0; }
+        th, td { border: 1px solid rgba(128, 128, 128, 0.35); padding: 6px 8px; text-align: start; }
+        svg { max-width: 100%; height: auto; }
         hr { border: 0; border-top: 1px solid rgba(128, 128, 128, 0.4); margin: 1.2em 0; }
         """
 

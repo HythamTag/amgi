@@ -79,6 +79,7 @@ struct DocumentView: View {
     @ScaledMetric(relativeTo: .footnote) private var videoCaptionHeight: CGFloat = 48
     @AppStorage(VideoDock.key) private var videoDock = VideoDock.window
     @State private var hidesVideo = false
+    @State private var isDistractionFree = false
 
     @Environment(\.palette) private var palette
     @Environment(\.scenePhase) private var scenePhase
@@ -101,6 +102,19 @@ struct DocumentView: View {
     /// In parts: all of it at once is too much for the compiler.
     var body: some View {
         withMessages(withSheets(screen))
+            .overlay(alignment: .topTrailing) {
+                if isDistractionFree {
+                    Button(L("Exit Full Screen"), systemImage: "arrow.down.right.and.arrow.up.left") {
+                        isDistractionFree = false
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderedProminent)
+                    .padding(AmgiSpacing.md)
+                    .accessibilityIdentifier("document.exitFullScreen")
+                }
+            }
+            .toolbar(isDistractionFree ? .hidden : .visible, for: .navigationBar)
+            .statusBarHidden(isDistractionFree)
             .pageColour(of: model)
             .onChange(of: model.pageScheme) { ThemeManager.shared.pageScheme = model.pageScheme }
             .onAppear { ThemeManager.shared.pageScheme = model.pageScheme }
@@ -248,14 +262,16 @@ struct DocumentView: View {
     /// The pens lie at the lower edge of the screen, and a window ends above
     /// them.
     private func freeRoom(in space: GeometryProxy) -> CGSize {
-        let pens = model.showsPens ? max(model.tools.room - space.safeAreaInsets.bottom, 0) : 0
+        let pens = model.showsPens && !isDistractionFree
+            ? max(model.tools.room - space.safeAreaInsets.bottom, 0)
+            : 0
         return CGSize(width: space.size.width, height: max(space.size.height - pens, 0))
     }
 
     /// Not while someone types: the keyboard needs the room.
     @ViewBuilder
     private var pens: some View {
-        if model.showsPens {
+        if model.showsPens && !isDistractionFree {
             if model.mode == .write {
                 let front = model.front
                 PenBar(
@@ -532,6 +548,14 @@ struct DocumentView: View {
 
     private var menu: some View {
         Menu {
+            Button(
+                isDistractionFree ? L("Exit Full Screen") : L("Full Screen"),
+                systemImage: isDistractionFree ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+            ) {
+                closePanels()
+                isDistractionFree.toggle()
+            }
+            .accessibilityIdentifier("document.fullScreen")
             if !model.isLocked, model.pageCount > 0 { PageColourMenu(model: model) }
             if sizeClass == .compact {
                 modePicker

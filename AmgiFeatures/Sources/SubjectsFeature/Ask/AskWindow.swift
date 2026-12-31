@@ -7,6 +7,30 @@ import SwiftUI
 import Theme
 import UI
 
+private enum AskDock: String, CaseIterable, Identifiable {
+    case window, left, right, top, bottom
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .window: L("Small Window")
+        case .left: L("Dock Left")
+        case .right: L("Dock Right")
+        case .top: L("Dock Above")
+        case .bottom: L("Dock Below")
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .window: "pip"
+        case .left: "rectangle.leadinghalf.inset.filled"
+        case .right: "rectangle.trailinghalf.inset.filled"
+        case .top: "rectangle.topthird.inset.filled"
+        case .bottom: "rectangle.bottomthird.inset.filled"
+        }
+    }
+}
+
 /// The questions and answers about a loop, in a small window beside it. The
 /// page stays in sight, and the pens go on writing on it.
 struct AskWindow: View {
@@ -26,10 +50,26 @@ struct AskWindow: View {
     /// The room without a keyboard.
     @State private var whole = CGSize.zero
     @AppStorage("ask.size") private var factor = 1.0
+    @AppStorage("ask.dock") private var dockName = AskDock.window.rawValue
+    @AppStorage(VideoDock.key) private var videoDockName = VideoDock.window.rawValue
     @Environment(\.palette) private var palette
 
     private static let shape = RoundedRectangle(cornerRadius: AmgiRadius.control)
     private static let size = CGSize(width: 400, height: 500)
+    private var dock: AskDock { AskDock(rawValue: dockName) ?? .window }
+    private var effectiveDock: AskDock {
+        let video = VideoDock(rawValue: videoDockName) ?? .window
+        switch dock {
+        case .left where video == .left: return .right
+        case .right where video == .right: return .left
+        case .top where video == .top: return .bottom
+        case .bottom where video == .bottom: return .top
+        default: return dock
+        }
+    }
+    private var dockBinding: Binding<AskDock> {
+        Binding(get: { dock }, set: { dockName = $0.rawValue })
+    }
 
     /// Nothing to read yet, so it is only as high as it has to be.
     private var isSmall: Bool { model.turns.isEmpty }
@@ -37,6 +77,24 @@ struct AskWindow: View {
     var body: some View {
         let rect = rect
         AskPanel(model: model, document: document, onHand: hand) { document.asked = nil }
+            .overlay(alignment: .bottomTrailing) {
+                Menu {
+                    Picker(L("Place"), selection: dockBinding) {
+                        ForEach(AskDock.allCases) { place in
+                            Label(place.title, systemImage: place.symbol).tag(place)
+                        }
+                    }
+                    Button(L("Smaller"), systemImage: "minus.magnifyingglass") { factor = min(max(factor / 1.15, 0.8), 2) }
+                    Button(L("Larger"), systemImage: "plus.magnifyingglass") { factor = min(max(factor * 1.15, 0.8), 2) }
+                } label: {
+                    Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(palette.accent)
+                .accessibilityLabel(L("Ask Panel Settings"))
+                .padding(.bottom, 8)
+                .padding(.trailing, 8)
+            }
             .frame(width: rect.width, height: isSmall ? nil : rect.height)
             .fixedSize(horizontal: false, vertical: isSmall)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if isSmall { small = $0 } }
@@ -70,7 +128,22 @@ struct AskWindow: View {
     }
 
     private var rect: CGRect {
-        AskPlace.kept(beginning.offsetBy(dx: moved.width + pulled.width, dy: moved.height + pulled.height), in: room)
+        let docked: CGRect
+        switch effectiveDock {
+        case .window:
+            docked = beginning.offsetBy(dx: moved.width + pulled.width, dy: moved.height + pulled.height)
+        case .left:
+            docked = CGRect(x: 12, y: 12, width: min(beginning.width, room.width * 0.38), height: room.height - 24)
+        case .right:
+            let width = min(beginning.width, room.width * 0.38)
+            docked = CGRect(x: room.width - width - 12, y: 12, width: width, height: room.height - 24)
+        case .top:
+            docked = CGRect(x: 12, y: 12, width: room.width - 24, height: min(beginning.height, room.height * 0.45))
+        case .bottom:
+            let height = min(beginning.height, room.height * 0.45)
+            docked = CGRect(x: 12, y: room.height - height - 12, width: room.width - 24, height: height)
+        }
+        return AskPlace.kept(docked, in: room)
     }
 
     private func hand(_ hand: WindowHand) {

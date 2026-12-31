@@ -11,12 +11,13 @@ package import UIKit
 @MainActor
 package final class PencilGuard: NSObject {
     private struct Taken {
-        weak var gesture: UIPanGestureRecognizer?
+        weak var gesture: UIGestureRecognizer?
         let types: [NSNumber]
     }
 
     private weak var paper: UIView?
     private var taken: [Taken] = []
+    private var held = Set<ObjectIdentifier>()
     private static let pencil = NSNumber(value: UITouch.TouchType.pencil.rawValue)
 
     package init(paper: UIView) {
@@ -30,7 +31,12 @@ package final class PencilGuard: NSObject {
     package func hold() {
         var place = paper?.superview
         while let view = place {
-            for case let gesture as UIPanGestureRecognizer in view.gestureRecognizers ?? [] where gesture.allowedTouchTypes.contains(Self.pencil) {
+            for gesture in view.gestureRecognizers ?? [] {
+                guard gesture is UIPanGestureRecognizer || gesture is UIPinchGestureRecognizer,
+                      gesture.allowedTouchTypes.contains(Self.pencil)
+                else { continue }
+                let id = ObjectIdentifier(gesture)
+                guard held.insert(id).inserted else { continue }
                 taken.append(Taken(gesture: gesture, types: gesture.allowedTouchTypes))
                 gesture.allowedTouchTypes = gesture.allowedTouchTypes.filter { $0 != Self.pencil }
             }
@@ -42,6 +48,7 @@ package final class PencilGuard: NSObject {
     package func release() {
         for one in taken { one.gesture?.allowedTouchTypes = one.types }
         taken = []
+        held = []
     }
 }
 

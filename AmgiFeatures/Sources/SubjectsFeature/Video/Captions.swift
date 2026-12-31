@@ -15,8 +15,25 @@ struct Captions: Equatable, Sendable {
         var text: String
     }
 
+    struct WordHighlight: Equatable, Sendable {
+        let before: String
+        let word: String
+        let after: String
+    }
+
+    private struct WordTiming: Equatable, Sendable {
+        let start: Double
+        let end: Double
+    }
+
+    private struct TimedCue {
+        let line: Line
+        let words: [WordTiming]
+    }
+
     let lines: [Line]
     private let cues: [Line]
+    private let wordTimings: [[WordTiming]]
     private let cueEnds: [Double]
 
     var hasCues: Bool { !cues.isEmpty }
@@ -28,8 +45,10 @@ struct Captions: Equatable, Sendable {
     }
 
     init(_ file: String = "") {
-        let cues = Self.pieces(of: file)
+        let parsed = Self.pieces(of: file)
+        let cues = parsed.map(\.line)
         self.cues = cues
+        wordTimings = parsed.map(\.words)
         var latestEnd = -Double.infinity
         cueEnds = cues.map {
             latestEnd = max(latestEnd, $0.end)
@@ -49,6 +68,51 @@ struct Captions: Equatable, Sendable {
             if time < cue.end { return cue.text }
             if index == 0 { break }
             index -= 1
+        }
+        return nil
+    }
+
+    /// Divides an SRT/VTT cue evenly between its words. SRT and VTT usually
+    /// provide cue timing, not per-word timing, so this gives the subtitle
+    /// strip stable Apple-Podcasts-style movement without changing cue timing.
+    func word(at time: Double) -> WordHighlight? {
+        guard var index = Self.index(at: time, in: cues) else { return nil }
+        while cueEnds[index] > time {
+            let cue = cues[index]
+            guard time >= cue.start, time < cue.end else {
+                if index == 0 { break }
+                index -= 1
+                continue
+            }
+            let words = cue.text.split(whereSeparator: \.isWhitespace).map(String.init)
+            guard !words.isEmpty else { return nil }
+            var ranges: [Range<String.Index>] = []
+            var lower = cue.text.startIndex
+            while lower < cue.text.endIndex {
+                while lower < cue.text.endIndex, cue.text[lower].isWhitespace { lower = cue.text.index(after: lower) }
+                guard lower < cue.text.endIndex else { break }
+                var upper = lower
+                while upper < cue.text.endIndex, !cue.text[upper].isWhitespace { upper = cue.text.index(after: upper) }
+                ranges.append(lower..<upper)
+                lower = upper
+            }
+            let exact = wordTimings[index]
+            let wordIndex: Int
+            if exact.count == ranges.count,
+               let timed = exact.firstIndex(where: { time >= $0.start && time < $0.end }) {
+                wordIndex = timed
+            } else {
+                let progress = max(0, min(1, (time - cue.start) / max(cue.end - cue.start, 0.001)))
+                wordIndex = min(words.count - 1, Int(progress * Double(words.count)))
+            }
+            guard ranges.indices.contains(wordIndex) else { return nil }
+            let range = ranges[wordIndex]
+            let lowerOffset = cue.text.distance(from: cue.text.startIndex, to: range.lowerBound)
+            let upperOffset = cue.text.distance(from: cue.text.startIndex, to: range.upperBound)
+            let before = String(cue.text.prefix(lowerOffset))
+            let foundWord = String(cue.text[range])
+            let after = String(cue.text.suffix(cue.text.count - upperOffset))
+            return WordHighlight(before: before, word: foundWord, after: after)
         }
         return nil
     }
@@ -102,15 +166,18 @@ struct Captions: Equatable, Sendable {
 
     // MARK: Reading
 
-    private static func pieces(of file: String) -> [Line] {
+    private static func pieces(of file: String) -> [TimedCue] {
         let rows = file.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .split(separator: "\n", omittingEmptySubsequences: false)
-        var pieces: [Line] = [], open: Line?
+        var pieces: [TimedCue] = [], open: Line?, rawText = ""
         func close() {
             guard var line = open else { return }
-            line.text = line.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            if !line.text.isEmpty { pieces.append(line) }
+            line.text = Self.plainText(rawText).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if !line.text.isEmpty {
+                pieces.append(TimedCue(line: line, words: Self.wordTimings(in: rawText, cue: line)))
+            }
             open = nil
+            rawText = ""
         }
         for row in rows {
             if let (start, end) = times(row) {
@@ -119,11 +186,48 @@ struct Captions: Equatable, Sendable {
             } else if row.allSatisfy(\.isWhitespace) {
                 close()
             } else if open != nil {
-                open?.text += " " + row.replacing(/<[^>]*>|\{\\[^}]*\}/, with: "")
+                rawText += " " + row
             }
         }
         close()
-        return pieces.sorted { $0.start < $1.start }
+        return pieces.sorted { $0.line.start < $1.line.start }
+    }
+
+    private static func plainText(_ text: String) -> String {
+        text.replacing(/<[^>]*>|\{\\[^}]*\}/, with: "")
+    }
+
+    /// WebVTT permits inline timestamps to synchronize individual words.
+    /// Other files keep the cue-level timing and use the even-word fallback.
+    private static func wordTimings(in text: String, cue: Line) -> [WordTiming] {
+        let markers = Array(text.matches(of: /<((?:\d{2}:)?\d{2}:\d{2}\.\d{3})>/))
+        guard !markers.isEmpty else { return [] }
+
+        var words: [WordTiming] = []
+        for (index, marker) in markers.enumerated() {
+            guard let start = seconds(Substring(marker.output.1)), start >= cue.start, start < cue.end else { return [] }
+            let end: Double
+            let textEnd: String.Index
+            if markers.indices.contains(index + 1) {
+                let next = markers[index + 1]
+                guard let nextStart = seconds(Substring(next.output.1)), nextStart > start else { return [] }
+                end = min(nextStart, cue.end)
+                textEnd = next.range.lowerBound
+            } else {
+                end = cue.end
+                textEnd = text.endIndex
+            }
+            guard end > start else { continue }
+            let segment = plainText(String(text[marker.range.upperBound..<textEnd]))
+            let segmentWords = segment.split(whereSeparator: \.isWhitespace)
+            guard !segmentWords.isEmpty else { continue }
+            let duration = (end - start) / Double(segmentWords.count)
+            words += segmentWords.indices.map { offset in
+                let wordStart = start + duration * Double(offset)
+                return WordTiming(start: wordStart, end: offset == segmentWords.count - 1 ? end : wordStart + duration)
+            }
+        }
+        return words.count == plainText(text).split(whereSeparator: \.isWhitespace).count ? words : []
     }
 
     private static func times(_ row: Substring) -> (Double, Double)? {

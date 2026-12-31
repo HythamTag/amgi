@@ -40,6 +40,7 @@ final class LectureVideoModel: Identifiable {
     private(set) var captions = Captions()
     /// The active subtitle and the sentence highlighted in the transcript.
     private(set) var subtitle: String?
+    private(set) var subtitleWord: Captions.WordHighlight?
     private(set) var line: Int?
     /// The page on screen in the video.
     private(set) var shownPage: Int?
@@ -242,6 +243,7 @@ final class LectureVideoModel: Identifiable {
         video = nil
         captions = Captions()
         subtitle = nil
+        subtitleWord = nil
         line = nil
         isPlaying = false
     }
@@ -320,8 +322,10 @@ final class LectureVideoModel: Identifiable {
     private func place(at seconds: Double) {
         time = seconds
         let cue = captions.cue(at: seconds)
+        let word = captions.word(at: seconds)
         let newLine = captions.index(at: seconds), newPage = slides.page(at: seconds)
         if cue != subtitle { subtitle = cue }
+        if word != subtitleWord { subtitleWord = word }
         if newLine != line { line = newLine }
         if newPage != shownPage { shownPage = newPage }
     }
