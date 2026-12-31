@@ -31,7 +31,7 @@ package struct Scribble: Sendable {
         let points = line.points
         guard scale > 0, points.count > 8, max(line.bounds.width, line.bounds.height) * scale >= 24 else { return nil }
         // Most of the way goes along one direction, there and back.
-        var along = 0.0, across = 0.0, length = 0.0
+        var along: CGFloat = 0, across: CGFloat = 0, length: CGFloat = 0
         for (a, b) in zip(points, points.dropFirst()) {
             let x = b.x - a.x, y = b.y - a.y
             along += x * x - y * y
