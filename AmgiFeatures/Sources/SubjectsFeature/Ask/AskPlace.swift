@@ -8,7 +8,7 @@ import CoreGraphics
 /// Where the window with an answer opens: beside the loop, and over it only
 /// where there is no other room.
 struct AskPlace: Equatable {
-    static let margin: CGFloat = 12
+    static let margin = WindowPlace.margin
     private static let gap: CGFloat = 14
     /// Less is no room for an answer.
     private static let least: CGFloat = 320
@@ -42,6 +42,15 @@ struct AskPlace: Equatable {
             }
         }
         rect = Self.kept(CGRect(origin: corner, size: size), in: room)
+    }
+
+    /// Keep a usable answer area and leave space for the document when the video is open too.
+    static func dockShare(_ share: Double, on dock: VideoDock, in room: CGSize) -> Double {
+        let span = dock.isAcross ? room.width : room.height
+        guard span > 0 else { return FileShare.near(share) }
+        let minimum: CGFloat = dock.isAcross ? 280 : 320
+        let mostForPage = 1 - min(Double(minimum / span), 0.65)
+        return FileShare.near(min(share, mostForPage))
     }
 
     /// All of it can be seen.

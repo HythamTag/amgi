@@ -1355,7 +1355,7 @@ final class ScreenTourUITests: TourCase {
     func testAskPanelBesideVideo() {
         launch(.landscapeLeft, .light, extra: [
             "-video.dock", "right", "-video.showsList", "<false/>",
-            "-ask.dock", "left", "-ask.size", "0.8",
+            "-ask.size", "0.8",
         ])
         open("Reinforcement Learning")
         openFile("Policy Gradients")
@@ -1363,18 +1363,65 @@ final class ScreenTourUITests: TourCase {
 
         let video = app.descendants(matching: .any)["video.panel"].firstMatch
         let ask = app.descendants(matching: .any)["ask.panel"].firstMatch
+        let divider = app.descendants(matching: .any)["ask.handle"].firstMatch
         XCTAssertTrue(video.waitForExistence(timeout: 15))
         loop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.52))
         XCTAssertTrue(ask.waitForExistence(timeout: 10))
-        XCTAssertTrue(ask.frame.maxX <= video.frame.minX)
         let language = app.descendants(matching: .any)["ask.language"].firstMatch
         XCTAssertTrue(language.exists && language.isHittable)
 
-        let width = ask.frame.width
+        let screen = app.frame
+        let isDockedLeft = {
+            divider.exists && ask.frame.minX < screen.minX + screen.width * 0.1 &&
+                ask.frame.height > ask.frame.width && ask.frame.maxX <= video.frame.minX
+        }
         tap(app.buttons["Ask Panel Settings"].firstMatch)
-        tap(app.buttons["Larger"].firstMatch)
+        tap(menuItem("Left"))
+        wait("The AI panel docked left", until: isDockedLeft)
+
+        tap(app.buttons["Ask Panel Settings"].firstMatch)
+        tap(menuItem("Smaller"))
+        tap(app.buttons["Ask Panel Settings"].firstMatch)
+        let width = ask.frame.width
+        tap(menuItem("Larger"))
         wait("The AI panel resized") { ask.frame.width > width + 15 }
         XCTAssertTrue(ask.frame.maxX <= video.frame.minX, "Resizing must stay beside the video")
+
+        let beforeDivider = ask.frame.width
+        let grip = divider.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(CGVector(dx: 65, dy: 0)))
+        wait("The docked AI panel resized with the divider") { ask.frame.width > beforeDivider + 25 }
+        XCTAssertTrue(ask.frame.maxX <= video.frame.minX)
+        let dockedWidth = ask.frame.width
+        let moveTo = CGVector(dx: 0.4, dy: 0.5)
+        let moveTarget = CGPoint(x: app.frame.minX + app.frame.width * moveTo.dx, y: app.frame.minY + app.frame.height * moveTo.dy)
+        ask.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.05))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: moveTo))
+        wait("The AI panel moved with the drag") {
+            ask.frame.width < dockedWidth - 20 &&
+                abs(ask.frame.midX - moveTarget.x) < 30 &&
+                abs(ask.frame.minY - (moveTarget.y - 24)) < 30
+        }
+        let resize = app.descendants(matching: .any)["ask.size"].firstMatch
+        XCTAssertTrue(resize.waitForExistence(timeout: 5) && resize.isHittable)
+        let widthBeforeResize = ask.frame.width, knob = resize.frame
+        let point = CGPoint(
+            x: knob.midX + (knob.midX < ask.frame.midX ? -60 : 60),
+            y: knob.midY + (knob.midY < ask.frame.midY ? -60 : 60)
+        )
+        let destination = app.coordinate(withNormalizedOffset: CGVector(
+            dx: (point.x - app.frame.minX) / app.frame.width,
+            dy: (point.y - app.frame.minY) / app.frame.height
+        ))
+        resize.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: destination)
+        wait("The floating AI panel resized") { ask.frame.width > widthBeforeResize + 20 }
+        let floatingWidth = ask.frame.width
+        ask.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.05))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5)))
+        wait("The AI panel docked again") { isDockedLeft() && ask.frame.width > floatingWidth + 20 }
+        XCTAssertTrue(ask.frame.maxX <= video.frame.minX)
+
         shot("ask-panel-beside-video", settle: 0)
         tap(app.buttons["ask.close"].firstMatch)
         XCTAssertTrue(ask.waitForNonExistence(timeout: 10))

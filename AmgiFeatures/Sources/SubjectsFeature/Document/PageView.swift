@@ -15,6 +15,17 @@ enum WritingGuide {
     static func nearest(to baseline: CGFloat) -> CGFloat {
         (baseline / spacing).rounded() * spacing
     }
+
+    static func areas(in paper: CGRect, outside printed: CGRect) -> [CGRect] {
+        let print = paper.intersection(printed)
+        guard !print.isNull, !print.isEmpty else { return [paper] }
+        return [
+            CGRect(x: paper.minX, y: paper.minY, width: paper.width, height: print.minY - paper.minY),
+            CGRect(x: paper.minX, y: print.minY, width: print.minX - paper.minX, height: print.height),
+            CGRect(x: print.maxX, y: print.minY, width: paper.maxX - print.maxX, height: print.height),
+            CGRect(x: paper.minX, y: print.maxY, width: paper.width, height: paper.maxY - print.maxY),
+        ].filter { !$0.isEmpty }
+    }
 }
 
 private final class WritingGuidesView: UIView {
@@ -35,21 +46,37 @@ private final class WritingGuidesView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func show(in area: CGRect, scale: CGFloat, isDark: Bool) {
-        guard scale > 0, !area.isEmpty else { return hide() }
+    func show(in areas: [CGRect], scale: CGFloat, isDark: Bool) {
         let spacing = WritingGuide.spacing * scale
-        guard spacing >= 6 else { return hide() }
+        guard spacing >= 6, !areas.isEmpty else { return hide() }
         let path = CGMutablePath()
-        let first = (area.minY / spacing).rounded(.up) * spacing
-        for y in stride(from: first, to: area.maxY, by: spacing) {
-            path.move(to: CGPoint(x: area.minX, y: y))
-            path.addLine(to: CGPoint(x: area.maxX, y: y))
+        for area in areas where !area.isEmpty {
+            let first = (area.minY / spacing).rounded(.up) * spacing
+            for y in stride(from: first, to: area.maxY, by: spacing) {
+                path.move(to: CGPoint(x: area.minX, y: y))
+                path.addLine(to: CGPoint(x: area.maxX, y: y))
+            }
         }
+        show(path, isDark: isDark, opacity: 0.16)
+    }
+
+    func showLive(at point: CGPoint, scale: CGFloat, isDark: Bool) {
+        let reach = min(max(72 * scale, 44), 100)
+        let left = max(bounds.minX, point.x - reach)
+        let right = min(bounds.maxX, point.x + reach)
+        guard left < right, bounds.minY <= point.y, point.y <= bounds.maxY else { return hide() }
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: left, y: point.y))
+        path.addLine(to: CGPoint(x: right, y: point.y))
+        show(path, isDark: isDark, opacity: 0.42)
+    }
+
+    private func show(_ path: CGPath, isDark: Bool, opacity: CGFloat) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         guide.frame = bounds
         guide.path = path
-        guide.strokeColor = (isDark ? UIColor.white : UIColor.black).withAlphaComponent(0.18).cgColor
+        guide.strokeColor = (isDark ? UIColor.white : UIColor.black).withAlphaComponent(opacity).cgColor
         guide.opacity = 1
         CATransaction.commit()
     }
@@ -70,6 +97,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private(set) var showsInk = false
     /// A line that is cancelled has no end for PencilKit, but it has one here.
     private var stroke: Task<Void, Never>?
+    private var firstStrokeInWriting: Int?
     /// What was on the paper when other ink came during a line.
     private var before: PKDrawing?
     /// Until the eraser is lifted: what was there when it came down.
@@ -410,7 +438,22 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     func showWritingGuides() {
         guard mapView == nil, model.mode == .write, model.index.showsWritingGuides == true else { return writingGuides.hide() }
-        writingGuides.show(in: bounds.offsetBy(dx: -bounds.minX, dy: 0), scale: scale, isDark: look.tint.isDark)
+        let paper = writingGuides.bounds
+        let areas: [CGRect]
+        if case .pdf = look.base {
+            let slide = writingGuides.convert(onScreen(CGRect(origin: .zero, size: slide)), from: self)
+            areas = WritingGuide.areas(in: paper, outside: slide)
+        } else {
+            areas = [paper]
+        }
+        writingGuides.show(in: areas, scale: scale, isDark: look.tint.isDark)
+    }
+
+    private func showLiveWritingGuide(for stroke: PKStroke) {
+        guard stroke.ink.inkType != .marker else { return }
+        let bounds = stroke.renderBounds
+        let point = CGPoint(x: bounds.midX * scale, y: WritingGuide.nearest(to: bounds.maxY) * scale)
+        writingGuides.showLive(at: writingGuides.convert(point, from: self), scale: scale, isDark: look.tint.isDark)
     }
 
     // MARK: Pictures
@@ -1199,6 +1242,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         model.stopChoosing()
         model.leaveAsked()
         model.tools.began(on: canvas)
+        firstStrokeInWriting = canvas.ink.strokes.count
         model.preview.penCameDown()
         model.map?.pen.touched()
         lastPen = .now
@@ -1219,6 +1263,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     private func wrote() {
         model.tools.ended()
+        firstStrokeInWriting = nil
+        showWritingGuides()
         model.preview.penWentUp()
         model.map?.pen.touched()
         lastPen = .now
@@ -1300,7 +1346,12 @@ final class PageView: UIView, PKCanvasViewDelegate {
         // Ink that a finger carries is not on the canvas, but it is not gone.
         guard !isLoading, carried?.ink == nil else { return }
         if before != nil { showLateInk() }
-        model.record(canvas.ink, for: key)
+        let ink = canvas.ink
+        model.record(ink, for: key)
+        if model.index.showsWritingGuides == true, isWriting, let start = firstStrokeInWriting,
+           ink.strokes.count > start, let latest = ink.strokes.last {
+            showLiveWritingGuide(for: latest)
+        }
         model.map?.pen.inkChanged()
         loadFarInk(after: 2.5)
     }

@@ -78,6 +78,8 @@ struct DocumentView: View {
     @AppStorage(VideoLook.captions) private var showsVideoCaptions = false
     @ScaledMetric(relativeTo: .footnote) private var videoCaptionHeight: CGFloat = 48
     @AppStorage(VideoDock.key) private var videoDock = VideoDock.window
+    @AppStorage(AskWindow.dockKey) private var askDock = VideoDock.window
+    @AppStorage(AskWindow.shareKey) private var askShare = VideoLook.half
     @State private var hidesVideo = false
     @State private var isDistractionFree = false
 
@@ -159,7 +161,7 @@ struct DocumentView: View {
             ContentUnavailableView(L("This PDF can't be opened"), systemImage: "doc.questionmark")
         } else {
             GeometryReader { space in
-                let room = videoRoom(in: space.size)
+                let room = pageRoom(in: space)
                 files(in: room.rest(of: space.size)).padding(room)
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { space = $0 }
@@ -167,10 +169,13 @@ struct DocumentView: View {
             .accessibilityHidden(styled != nil && model.second == nil)
             // Outside, because its lines have to stay above the keyboard.
             .overlay {
-                if let map = styled {
-                    MapStyleView(model: model, map: map, onStudy: onStudy.map { start in { model.study(map.cards(in: $0), start) } })
-                        .padding(secondRoom(in: videoRoom(in: space).rest(of: space)))
-                        .padding(videoRoom(in: space))
+                GeometryReader { proxy in
+                    if let map = styled {
+                        let room = pageRoom(in: proxy)
+                        MapStyleView(model: model, map: map, onStudy: onStudy.map { start in { model.study(map.cards(in: $0), start) } })
+                            .padding(secondRoom(in: room.rest(of: proxy.size)))
+                            .padding(room)
+                    }
                 }
             }
             // Outside too: the keyboard pushes it up when someone searches.
@@ -195,7 +200,8 @@ struct DocumentView: View {
             size: size, hasSecond: model.second != nil, name: L("Room for the Two Files"), handleID: "second.handle", share: $share,
             side: secondSide(in: size), onSide: { put(second: $0, in: size) }
         ) {
-            paper(isRoomy: size.width > size.height && videoRoom(in: space) == EdgeInsets() && model.second == nil)
+            let hasDockedAsk = askDock != .window && (model.asked != nil || model.second?.asked != nil)
+            paper(isRoomy: size.width > size.height && videoRoom(in: space) == EdgeInsets() && !hasDockedAsk && model.second == nil)
         } second: { place in
             if let second = model.second { panel(of: second, at: place) }
         }
@@ -240,6 +246,17 @@ struct DocumentView: View {
         return (fixedDock(in: size) ?? videoDock).room(
             of: videoShare, in: size, isBare: !hasVideoList && video?.video != nil, captionHeight: captionHeight
         )
+    }
+
+    private func pageRoom(in space: GeometryProxy) -> EdgeInsets {
+        videoRoom(in: space.size).adding(askDockRoom(in: space))
+    }
+
+    private func askDockRoom(in proxy: GeometryProxy) -> EdgeInsets {
+        guard sizeClass != .compact, (model.asked != nil || model.second?.asked != nil), askDock != .window else { return EdgeInsets() }
+        let room = askRoom(in: proxy).size
+        let share = AskPlace.dockShare(askShare, on: askDock, in: room)
+        return askDock.room(of: share, in: room, isBare: false)
     }
 
     @ViewBuilder
@@ -937,4 +954,8 @@ struct DocumentView: View {
 
 private extension EdgeInsets {
     func rest(of size: CGSize) -> CGSize { CGSize(width: size.width - leading - trailing, height: size.height - top - bottom) }
+
+    func adding(_ other: EdgeInsets) -> EdgeInsets {
+        EdgeInsets(top: top + other.top, leading: leading + other.leading, bottom: bottom + other.bottom, trailing: trailing + other.trailing)
+    }
 }

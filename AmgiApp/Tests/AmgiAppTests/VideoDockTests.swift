@@ -58,7 +58,7 @@ struct VideoDockTests {
     @Test func aPushOverAnEdgeCounts() {
         let room = CGSize(width: 1366, height: 860), window = VideoPlace().rect(in: room, showsList: false)
         func dock(_ x: CGFloat, _ y: CGFloat, finger: CGPoint = CGPoint(x: 600, y: 400)) -> VideoDock? {
-            VideoPlace.dock(of: window.offsetBy(dx: x, dy: y), finger: finger, in: room)
+            WindowPlace.dock(of: window.offsetBy(dx: x, dy: y), finger: finger, in: room)
         }
         let left = VideoPlace.margin - window.minX, top = VideoPlace.margin - window.minY
         #expect(dock(0, 0) == nil && dock(left - 60, top - 30) == nil && dock(left + 400, top + 200) == nil)

@@ -14,10 +14,16 @@ import UniformTypeIdentifiers
 /// Questions about what was looped with the AI pen, and the answers. Nothing
 /// is asked before a tap, and nothing else is in it.
 struct AskPanel: View {
+    struct WindowOptions {
+        let dock: Binding<VideoDock>
+        let changeSize: (CGFloat) -> Void
+    }
+
     @Bindable var model: AskModel
     let document: DocumentModel
     /// `nil` in a sheet, which nobody moves.
     var onHand: ((WindowHand) -> Void)?
+    var windowOptions: WindowOptions?
     let onClose: () -> Void
 
     @State private var formulas = FormulaPage()
@@ -37,7 +43,7 @@ struct AskPanel: View {
         VStack(spacing: 0) {
             header
             if !model.turns.isEmpty {
-                AnswerFace(html: model.html)
+                AnswerFace(html: model.html, isConversation: true)
                     .environment(\.onCardShown) { isShown = true }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay { if !isShown { ProgressView() } }
@@ -88,7 +94,7 @@ struct AskPanel: View {
             .foregroundStyle(palette.accent)
             .accessibilityLabel(L("Answer Language"))
             .accessibilityIdentifier("ask.language")
-            if let last = model.turns.last, !model.isWorking { more(last) }
+            if windowOptions != nil || (!model.turns.isEmpty && !model.isWorking) { more }
             PanelCloseButton(L("Close"), action: onClose)
                 .accessibilityIdentifier("ask.close")
         }
@@ -106,14 +112,30 @@ struct AskPanel: View {
         }
     }
 
-    private func more(_ last: AskModel.Turn) -> some View {
+    private var more: some View {
         Menu {
-            Button(L("Copy"), systemImage: "doc.on.doc") {
-                UIPasteboard.general.string = last.answer.forCard
-                hasCopied = true
+            if let windowOptions {
+                Section {
+                    Picker(L("Place"), selection: windowOptions.dock) {
+                        ForEach(VideoDock.allCases) { place in
+                            Label(place.label, systemImage: place.symbol).tag(place)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    Button(L("Smaller"), systemImage: "minus.magnifyingglass") { windowOptions.changeSize(1 / 1.15) }
+                    Button(L("Larger"), systemImage: "plus.magnifyingglass") { windowOptions.changeSize(1.15) }
+                }
             }
-            if model.canKeep(last.question) {
-                Button(L("Keep This Question"), systemImage: "bookmark") { model.keep(last.question) }
+            if let last = model.turns.last, !model.isWorking {
+                Section {
+                    Button(L("Copy"), systemImage: "doc.on.doc") {
+                        UIPasteboard.general.string = last.answer.forCard
+                        hasCopied = true
+                    }
+                    if model.canKeep(last.question) {
+                        Button(L("Keep This Question"), systemImage: "bookmark") { model.keep(last.question) }
+                    }
+                }
             }
             Button(L("Who Answers"), systemImage: "person.wave.2") { showsHelpers = true }
         } label: {
@@ -121,7 +143,7 @@ struct AskPanel: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(palette.accent)
-        .accessibilityLabel(L("More"))
+        .accessibilityLabel(windowOptions == nil ? L("More") : L("Ask Panel Settings"))
         .accessibilityIdentifier("ask.more")
     }
 

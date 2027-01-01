@@ -378,6 +378,17 @@ struct PickTests {
         #expect(!page.hasLasso && page.canvas.isUserInteractionEnabled)
     }
 
+    @Test func guidesLeaveThePrintedSlideClear() {
+        let print = CGRect(x: 0, y: 0, width: 1000, height: 560)
+        let paper = CGRect(x: -200, y: 0, width: 1350, height: 850)
+        #expect(WritingGuide.areas(in: print, outside: print).isEmpty)
+        #expect(WritingGuide.areas(in: paper, outside: print) == [
+            CGRect(x: -200, y: 0, width: 200, height: 560),
+            CGRect(x: 1000, y: 0, width: 150, height: 560),
+            CGRect(x: -200, y: 560, width: 1350, height: 290),
+        ])
+    }
+
     @Test func inTheHandTheInkIsSafe() throws {
         let words = write(), count = rects.count
         model.pick(load(words.hello), on: 0)

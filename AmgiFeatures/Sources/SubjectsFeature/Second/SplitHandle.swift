@@ -19,6 +19,7 @@ struct SplitHandle: View {
     /// Read aloud, such as "Room for the Two Files".
     let name: String
     let id: String
+    var increasesTowardStart = false
     /// Where the line stops when it is pulled to a place.
     let settled: (CGFloat) -> CGFloat
     let onMove: (CGFloat) -> Void
@@ -37,7 +38,7 @@ struct SplitHandle: View {
             Capsule()
                 .fill(moved == 0 ? palette.textTertiary : palette.accent)
                 .frame(width: isWide ? 5 : 44, height: isWide ? 44 : 5)
-                .padding(AmgiSpacing.sm)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
                 .gesture(
                     DragGesture(minimumDistance: 2, coordinateSpace: .global)
@@ -49,7 +50,10 @@ struct SplitHandle: View {
         .accessibilityElement()
         .accessibilityLabel(name)
         .accessibilityValue(Text(share, format: .percent.precision(.fractionLength(0))))
-        .accessibilityAdjustableAction { onMove(self.place + length * ($0 == .increment ? 0.1 : -0.1)) }
+        .accessibilityAdjustableAction { direction in
+            let positive = (direction == .increment) != increasesTowardStart
+            onMove(self.place + length * (positive ? 0.1 : -0.1))
+        }
         .accessibilityIdentifier(id)
     }
 

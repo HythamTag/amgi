@@ -55,4 +55,32 @@ struct AskPlaceTests {
         let small = AskPlace.kept(CGRect(x: 1200, y: 600, width: 400, height: 500), in: CGSize(width: 1376, height: 420))
         #expect(small == CGRect(x: 964, y: 12, width: 400, height: 396))
     }
+
+    @Test func resizingADockedPanelLeavesEnoughRoomToRead() {
+        let besideVideo = CGSize(width: 640, height: 900)
+        #expect(AskPlace.dockShare(0.7, on: .left, in: besideVideo) == 0.5625)
+        #expect(AskPlace.dockShare(0.4, on: .right, in: besideVideo) == 0.4)
+        #expect(AskPlace.dockShare(0.7, on: .bottom, in: besideVideo) < 0.67)
+        let narrow = CGSize(width: 350, height: 900)
+        #expect(AskPlace.dockShare(0.7, on: .right, in: narrow) == 0.35)
+    }
+
+    @Test func aFloatingPanelKeepsItsOppositeCornerWhenResized() {
+        let place = WindowPlace(x: 0.2, y: 0.3, width: 360, height: 440), old = place.rect(in: room)
+        let resized = place.resized(by: CGSize(width: 100, height: 80), at: place.corner, in: room, minimum: CGSize(width: 320, height: 320))
+        let new = resized.rect(in: room)
+        #expect((new.minX - old.minX).magnitude < 0.1 && (new.minY - old.minY).magnitude < 0.1)
+
+        let smaller = place.resized(by: CGSize(width: -1000, height: -1000), at: place.corner, in: room, minimum: CGSize(width: 320, height: 320))
+        #expect(smaller.rect(in: room).size == CGSize(width: 320, height: 320))
+    }
+
+    @Test func aFloatingPanelMovesAndDocksLikeTheVideoWindow() {
+        let place = WindowPlace(x: 0.1, y: 0.4, width: 360, height: 440)
+        let moved = place.moved(by: CGSize(width: -100, height: 0), in: room).settled(in: room)
+        #expect(moved.x == 0)
+
+        let window = place.rect(in: room).offsetBy(dx: -100, dy: 0)
+        #expect(WindowPlace.dock(of: window, finger: CGPoint(x: 10, y: 300), in: room) == .left)
+    }
 }

@@ -80,7 +80,7 @@ struct VideoWindow: View {
     /// Keep the saved size for the picture and reserve separate room for captions.
     private var pictureRoom: CGSize { CGSize(width: room.width, height: max(0, room.height - captionHeight)) }
     /// Where it lies down when the hand lets go.
-    private var target: VideoDock? { carried.flatMap { VideoPlace.dock(of: $0.rect, finger: $0.finger, in: room) } }
+    private var target: VideoDock? { carried.flatMap { WindowPlace.dock(of: $0.rect, finger: $0.finger, in: room) } }
 
     /// What moves softly. What follows a finger does not.
     private struct Calm: Equatable {
@@ -180,7 +180,7 @@ struct VideoWindow: View {
             let end = pushed(by: way, finger)
             carried = nil
             guard let end else { return }
-            let edge = VideoPlace.dock(of: end.rect, finger: end.finger, in: room)
+            let edge = WindowPlace.dock(of: end.rect, finger: end.finger, in: room)
             if edge == nil { settle(place.at(end.rect.origin, in: pictureRoom, showsList: showsList)) }
             chosen = edge ?? .window
             knows = true
@@ -211,7 +211,8 @@ struct VideoWindow: View {
 
     private func handle(at rect: CGRect) -> some View {
         SplitHandle(
-            size: whole, isWide: dock.isAcross, place: dock.line(of: rect), share: FileShare.near(share), name: L("Room for the Video"), id: "video.handle",
+            size: whole, isWide: dock.isAcross, place: dock.line(of: rect), share: 1 - FileShare.near(share), name: L("Room for the Video"), id: "video.handle",
+            increasesTowardStart: dock == .right || dock == .bottom,
             settled: { dock.line(of: docked(at: dock, share: dock.share(at: $0, in: whole))) },
             onMove: { share = dock.share(at: $0, in: whole) }
         )
