@@ -147,6 +147,33 @@ struct VideoTests {
         again.close()
     }
 
+    @Test func anOpenVideoRefreshesItsSubtitlesWithoutReplacingThePlayerItem() async throws {
+        let folder = root.appending(path: "RL")
+        try put("RL/Policy Gradients.mp4")
+        let fixture = try #require(TestFiles.url("Policy Gradients", "pdf"))
+        try FileManager.default.copyItem(at: fixture, to: folder.appending(path: "Policy Gradients.pdf"))
+        let files = SubjectFiles(root: root), subject = Subject(url: folder)
+        let file = try #require(files.contents(of: subject).documents.first)
+        let document = DocumentModel(file: file, folder: files.writing(on: file, of: subject), subject: subject.id)
+        document.subjectFolder = subject.url
+        let model = LectureVideoModel(document: document)
+        defer { model.close() }
+
+        await model.load()
+        let item = try #require(model.player.currentItem)
+        #expect(!model.captions.hasCues)
+        let subtitleFile = folder.appending(path: "Policy Gradients.srt")
+        try Data("1\n00:00:00,000 --> 00:01:00,000\nNew subtitles.\n".utf8).write(to: subtitleFile)
+
+        await model.load()
+        #expect(model.player.currentItem === item)
+        #expect(model.subtitle == "New subtitles.")
+        try FileManager.default.removeItem(at: subtitleFile)
+        await model.load()
+        #expect(model.player.currentItem === item)
+        #expect(model.subtitle == nil)
+    }
+
     // MARK: What was said
 
     @Test func subtitlesBecomeSentences() {

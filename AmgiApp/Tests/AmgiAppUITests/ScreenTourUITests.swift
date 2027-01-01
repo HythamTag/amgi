@@ -1309,6 +1309,78 @@ final class ScreenTourUITests: TourCase {
         shot("second-10-closed", settle: 2)
     }
 
+    func testLectureFullscreenAndRightTranscript() {
+        launch(.landscapeLeft, .light, extra: [
+            "-video.dock", "bottom", "-video.showsList", "<true/>",
+            "-video.showsCaptions", "<false/>", "-video.transcriptOnRight", "<true/>",
+        ])
+        open("Reinforcement Learning")
+        openFile("Policy Gradients")
+        tap(app.buttons["subjects.video"].firstMatch)
+
+        let panel = app.descendants(matching: .any)["video.panel"].firstMatch
+        let search = app.textFields["video.search"].firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 15))
+        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        XCTAssertGreaterThan(search.frame.midX, panel.frame.midX, "Transcript should be on the right")
+
+        let line = app.buttons.containing(NSPredicate(format: "label CONTAINS 'log trick'")).firstMatch
+        tap(line)
+        tap(app.buttons["video.captions"].firstMatch)
+        let subtitle = app.staticTexts["video.subtitle"].firstMatch
+        wait("The selected subtitle is visible") { subtitle.exists && subtitle.label.contains("log trick") }
+        shot("lecture-transcript-and-captions", settle: 0)
+
+        tap(app.buttons["video.fullScreen"].firstMatch)
+        let exitVideo = app.buttons["video.exitFullScreen"].firstMatch
+        XCTAssertTrue(exitVideo.waitForExistence(timeout: 10))
+        wait("The subtitle is still visible in fullscreen") { subtitle.exists && subtitle.label.contains("log trick") }
+        shot("lecture-fullscreen-captions", settle: 0)
+        tap(exitVideo)
+        XCTAssertTrue(exitVideo.waitForNonExistence(timeout: 10))
+        wait("The same subtitle is visible after exiting fullscreen") { subtitle.exists && subtitle.label.contains("log trick") }
+        tap(app.buttons["video.close"].firstMatch)
+
+        let menu = app.buttons["subjects.document.menu"].firstMatch
+        tap(menu)
+        tap(app.buttons["document.fullScreen"].firstMatch)
+        let exitDocument = app.buttons["document.exitFullScreen"].firstMatch
+        XCTAssertTrue(exitDocument.waitForExistence(timeout: 10))
+        XCTAssertFalse(menu.exists && menu.isHittable)
+        shot("document-fullscreen", settle: 0)
+        tap(exitDocument)
+        wait("The document menu is back") { menu.exists && menu.isHittable }
+    }
+
+    func testAskPanelBesideVideo() {
+        launch(.landscapeLeft, .light, extra: [
+            "-video.dock", "right", "-video.showsList", "<false/>",
+            "-ask.dock", "left", "-ask.size", "0.8",
+        ])
+        open("Reinforcement Learning")
+        openFile("Policy Gradients")
+        tap(app.buttons["subjects.video"].firstMatch)
+
+        let video = app.descendants(matching: .any)["video.panel"].firstMatch
+        let ask = app.descendants(matching: .any)["ask.panel"].firstMatch
+        XCTAssertTrue(video.waitForExistence(timeout: 15))
+        loop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.52))
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(ask.frame.maxX, video.frame.minX)
+        let language = app.descendants(matching: .any)["ask.language"].firstMatch
+        XCTAssertTrue(language.exists && language.isHittable)
+
+        let width = ask.frame.width
+        tap(app.buttons["Ask Panel Settings"].firstMatch)
+        tap(app.buttons["Larger"].firstMatch)
+        wait("The AI panel resized") { ask.frame.width > width + 15 }
+        XCTAssertLessThanOrEqual(ask.frame.maxX, video.frame.minX, "Resizing must stay beside the video")
+        shot("ask-panel-beside-video", settle: 0)
+        tap(app.buttons["ask.close"].firstMatch)
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(video.exists)
+    }
+
     func testLectureVideo() {
         launch(.landscapeLeft, .light)
         open("Reinforcement Learning")

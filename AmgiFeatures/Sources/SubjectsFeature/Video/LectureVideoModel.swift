@@ -57,6 +57,7 @@ final class LectureVideoModel: Identifiable {
     @ObservationIgnored private var pile = VideoPile()
     @ObservationIgnored private var watch: Any?
     @ObservationIgnored private var opening = UUID()
+    @ObservationIgnored private var loading = UUID()
     @ObservationIgnored private var search: Task<Void, Never>?
     /// The page the video showed at the last look.
     @ObservationIgnored private var lastPage: Int?
@@ -72,14 +73,21 @@ final class LectureVideoModel: Identifiable {
     // MARK: Finding videos
 
     func load() async {
+        let request = UUID()
+        loading = request
         isLooking = true
-        defer { isLooking = false }
+        defer { if loading == request { isLooking = false } }
         let folders = VideoFolders().open()
+        let newPile = await VideoPile.around(document, folders: folders.urls)
+        guard loading == request, !Task.isCancelled else { return }
         self.folders = folders
-        pile = await .around(document, folders: folders.urls)
+        pile = newPile
         arrange()
         Task { await findNames() }
-        if let video, found.videos.contains(where: { $0.id == video.id }) { return }
+        if let video, self.found.videos.contains(where: { $0.id == video.id }) {
+            await refreshCaptions(for: video)
+            return
+        }
         if let start = document.startsVideo {
             document.startsVideo = nil
             showsList = start.isAdding && !found.videos.isEmpty
@@ -257,15 +265,22 @@ final class LectureVideoModel: Identifiable {
         notes.last = new.name
         let start = start ?? notes.videos[new.name]?.start ?? 0
         time = start
-        let request = UUID()
-        opening = request
-        let captions = if let file = new.captions { await Self.read(file) } else { Captions() }
-        // It can have got its real name meanwhile.
-        guard opening == request, video?.id == new.id else { return }
-        self.captions = captions
+        opening = UUID()
         // A video is heard also when the iPad is set to silent.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         if new.site == .film { show(film: new, at: start) } else { show(page: new, at: start) }
+        await refreshCaptions(for: new)
+    }
+
+    private func refreshCaptions(for video: LectureVideo) async {
+        let request = opening
+        let read = if let file = video.captions { await Self.read(file) } else { Captions() }
+        guard !Task.isCancelled, opening == request, self.video?.id == video.id,
+              self.video?.captions == video.captions, captions != read
+        else { return }
+        captions = read
+        place(at: time)
+        if let item = player.currentItem { watchPlayback(of: item) }
     }
 
     /// Once more, after there was no internet.
@@ -278,14 +293,7 @@ final class LectureVideoModel: Identifiable {
         let item = AVPlayerItem(url: new.url)
         player.replaceCurrentItem(with: item)
         seek(to: start)
-        let itemID = ObjectIdentifier(item)
-        let interval = CMTime(seconds: captions.hasCues ? 0.1 : 0.5, preferredTimescale: 600)
-        watch = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            MainActor.assumeIsolated {
-                guard let self, let current = self.player.currentItem, ObjectIdentifier(current) == itemID else { return }
-                self.tick(time.seconds, length: current.duration.seconds, isPlaying: self.player.rate > 0)
-            }
-        }
+        watchPlayback(of: item)
         if new.isLink {
             // Nobody looks through a whole video on the internet for pages.
             Task { [weak self] in
@@ -295,6 +303,18 @@ final class LectureVideoModel: Identifiable {
             }
         } else if notes.videos[new.name]?.slides == nil || notes.videos[new.name]?.pageCount != document.printedCount {
             findSlides()
+        }
+    }
+
+    private func watchPlayback(of item: AVPlayerItem) {
+        if let watch { player.removeTimeObserver(watch) }
+        let itemID = ObjectIdentifier(item)
+        let interval = CMTime(seconds: captions.hasCues ? 0.1 : 0.5, preferredTimescale: 600)
+        watch = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            MainActor.assumeIsolated {
+                guard let self, let current = self.player.currentItem, ObjectIdentifier(current) == itemID else { return }
+                self.tick(time.seconds, length: current.duration.seconds, isPlaying: self.player.rate > 0)
+            }
         }
     }
 
@@ -479,6 +499,8 @@ final class LectureVideoModel: Identifiable {
 
     /// Before the panel goes away.
     func close() {
+        loading = UUID()
+        isLooking = false
         stop()
         folders = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
