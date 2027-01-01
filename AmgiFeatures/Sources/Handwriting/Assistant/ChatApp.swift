@@ -32,6 +32,6 @@ package enum ChatApp: String, CaseIterable, Identifiable, Sendable {
 
     /// What is printed above the piece.
     package static func words(of question: AssistantQuestion) -> String {
-        AssistantWords.text(of: question) + "\n" + L("Use simple English and short sentences.")
+        AssistantWords.text(of: question)
     }
 }

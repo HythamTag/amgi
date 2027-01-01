@@ -66,6 +66,7 @@ final class WritingPreview {
     @ObservationIgnored var hit: ((CGPoint) -> Hit?)?
     @ObservationIgnored private var since = Date.distantPast
     @ObservationIgnored private var asked = 0
+    @ObservationIgnored private var dismissed: [Int: Set<Set<PKStroke.Mark>>] = [:]
     @ObservationIgnored private var penCame = Date.distantPast
     @ObservationIgnored private var leaving: Task<Void, Never>?
     /// A finger that also draws leaves a dot, and that comes as a second touch.
@@ -114,6 +115,7 @@ final class WritingPreview {
         let isUnsure = lines.contains { $0.isUnsure || $0.missesInk }, formulas = KnownFormulaStore.shared.formulas
         // When it looks like formulas of the cards, those are the question.
         guard isOn, !lines.isEmpty, !isUnsure || lines.allSatisfy({ $0.guesses(among: formulas).isEmpty }) else { return hide() }
+        guard !keepsInk(marks, on: page) else { return }
         if let shown, shown.page == page, shown.marks == marks, shown.rows.map(\.line.signs) == lines.map(\.signs) { return }
         asked += 1
         let mine = asked
@@ -144,6 +146,15 @@ final class WritingPreview {
         leaving?.cancel()
         if open != nil { open = nil }
         if shown != nil { shown = nil }
+    }
+
+    func dismiss() {
+        if let shown { dismissed[shown.page, default: []].insert(shown.marks) }
+        hide()
+    }
+
+    func keepsInk(_ marks: Set<PKStroke.Mark>, on page: Int) -> Bool {
+        dismissed[page]?.contains(marks) == true
     }
 
     /// This writing is type now.

@@ -59,7 +59,7 @@ package struct FingerTaps<ID: Hashable> {
 /// Hears that tap on a paper. It never holds up a line, a scroll or a tap with
 /// one finger.
 final class FingerTapRecognizer: UIGestureRecognizer {
-    /// Asked with the first finger.
+    /// Checked throughout the tap, since the Pencil can land after the fingers.
     var isPossible: (() -> Bool)?
     /// How many fingers it was.
     private(set) var fingers = 0
@@ -78,19 +78,25 @@ final class FingerTapRecognizer: UIGestureRecognizer {
     @objc private func tapped() { if state == .recognized { onTap(fingers) } }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-        if taps.count == 0, isPossible?() == false { return fail() }
+        guard accepts(touches, with: event) else { return fail() }
         for touch in touches { take(taps.down(ObjectIdentifier(touch), at: touch.location(in: nil), time: touch.timestamp)) }
-        // A pencil or the hand that writes is there too.
-        let all = (event.allTouches ?? []).filter { $0.phase != .ended && $0.phase != .cancelled }
-        if all.count > taps.count || all.contains(where: { $0.type == .pencil || $0.isPalm }) { fail() }
+        if (event.allTouches ?? []).count(where: \.isDown) > taps.count { fail() }
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-        for touch in touches { take(touch.isPalm ? .no : taps.move(ObjectIdentifier(touch), to: touch.location(in: nil))) }
+        guard accepts(touches, with: event) else { return fail() }
+        for touch in touches { take(taps.move(ObjectIdentifier(touch), to: touch.location(in: nil))) }
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard accepts(touches, with: event) else { return fail() }
         for touch in touches { take(taps.up(ObjectIdentifier(touch), at: touch.location(in: nil), time: touch.timestamp)) }
+    }
+
+    private func accepts(_ touches: Set<UITouch>, with event: UIEvent) -> Bool {
+        guard state == .possible, isPossible?() != false else { return false }
+        let current = (event.allTouches ?? []).filter(\.isDown)
+        return !touches.union(current).contains { $0.type == .pencil || $0.isPalm }
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { fail() }

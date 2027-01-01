@@ -56,11 +56,18 @@ package struct WritingReader: Sendable {
             let parts = await RowPart.split(words, strokes: strokes, languages: settings.languages.codes)
             for (number, part) in parts.enumerated() {
                 let own = part.strokes.map { strokes[$0] }
-                var text = part.kind == .words ? part.words : ""
-                if part.kind == .words, let better = await StrokeWords.read(own, languages: settings.languages.codes) {
-                    text = OwnWords.agreed(better, seen: text, names: names)
+                var line = ReadLine(strokes: own, kind: part.kind, isBeside: number > 0)
+                if part.kind == .words {
+                    line.words = part.words
+                    line.wordConfidence = words.sureness
+                    if let better = await StrokeWords.read(own, languages: settings.languages.codes) {
+                        line.words = OwnWords.agreed(better, seen: part.words, names: names)
+                        let seen = part.words.lowercased().filter { $0.isLetter || $0.isNumber }
+                        let read = line.words.lowercased().filter { $0.isLetter || $0.isNumber }
+                        if seen != read { line.wordConfidence = 0 }
+                    }
                 }
-                lines.append(ReadLine(strokes: own, kind: part.kind, words: text, isBeside: number > 0))
+                lines.append(line)
             }
         }
         return lines

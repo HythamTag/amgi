@@ -80,6 +80,14 @@ struct AskPanel: View {
                 .accessibilityAddTraits(.isHeader)
                 .allowsHitTesting(false)
             Spacer(minLength: AmgiSpacing.xs)
+            Menu {
+                Toggle(L("Answer in Arabic"), isOn: $model.answersInArabic)
+            } label: {
+                Image(systemName: "globe").frame(width: 44, height: 44).contentShape(.rect)
+            }
+            .foregroundStyle(palette.accent)
+            .accessibilityLabel(L("Answer Language"))
+            .accessibilityIdentifier("ask.language")
             if let last = model.turns.last, !model.isWorking { more(last) }
             PanelCloseButton(L("Close"), action: onClose)
                 .accessibilityIdentifier("ask.close")

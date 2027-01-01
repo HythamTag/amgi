@@ -93,7 +93,7 @@ package final class WritingTools {
     /// Between the first touch and the first line.
     private static let patience: TimeInterval = 0.35
     /// After a line, before a tap counts.
-    private static let pauseForTaps: TimeInterval = 0.4
+    private static let pauseForTaps: TimeInterval = 0.65
 
     /// What the bar covers at the lower edge.
     package var room: CGFloat { isInUse ? Self.barHeight : 0 }
@@ -217,7 +217,7 @@ package final class WritingTools {
         let taps = FingerTapRecognizer { [weak self] in self?.tapped(with: $0) }
         taps.isPossible = { [weak self] in
             guard let self, defaults.object(forKey: Keys.tapsUndo) as? Bool ?? true else { return false }
-            return !isWriting && rest.sinceLine(at: .now) > Self.pauseForTaps && isPossible()
+            return !isWriting && rest.quiet(at: .now) > Self.pauseForTaps && isPossible()
         }
         paper.addGestureRecognizer(taps)
     }

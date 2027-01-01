@@ -11,6 +11,7 @@ import Foundation
 package enum CleanShape: Equatable, Sendable {
     /// Two points are one straight line.
     case path([CGPoint])
+    case arrow(tail: CGPoint, tip: CGPoint, left: CGPoint, right: CGPoint)
     case closed([CGPoint])
     /// `turn` is the angle of its `width`.
     case ellipse(center: CGPoint, width: CGFloat, height: CGFloat, turn: CGFloat)
@@ -23,7 +24,9 @@ package enum CleanShape: Equatable, Sendable {
         // Whoever rests at the end of a letter still writes.
         guard points.count > 8, size * scale >= 48, let first = points.first, let last = points.last else { return nil }
         let length = Self.length(points)
-        if let straight = Self.straight(points, length) {
+        if let arrow = Self.arrow(points, size: size) {
+            self = arrow
+        } else if let straight = Self.straight(points, length) {
             self = straight
         } else if Self.distance(first, last) <= max(length * 0.14, min(18 / scale, length * 0.25)) {
             guard let shape = Self.round(points, size) else { return nil }
@@ -41,6 +44,36 @@ package enum CleanShape: Equatable, Sendable {
         let away = distance(first, last)
         guard away > 0, length <= away * 1.12, points.allSatisfy({ distance($0, from: first, to: last) <= away * 0.06 }) else { return nil }
         return .path(levelled([first, last]))
+    }
+
+    /// One stroke that follows the shaft and doubles back at the tip for the second wing.
+    private static func arrow(_ points: [CGPoint], size: CGFloat) -> CleanShape? {
+        let corners = corners(of: points, within: size * 0.035)
+        guard corners.count == 5, isClose(points, to: corners, size * 0.035) else { return nil }
+        return arrow(corners) ?? arrow(Array(corners.reversed()))
+    }
+
+    private static func arrow(_ corners: [CGPoint]) -> CleanShape? {
+        let tail = corners[0], tip = Self.middle(of: [corners[1], corners[3]])
+        let shaft = distance(tail, tip)
+        guard shaft > 0, distance(corners[1], corners[3]) <= shaft * 0.1 else { return nil }
+        let x = (tip.x - tail.x) / shaft, y = (tip.y - tail.y) / shaft
+        func wing(_ point: CGPoint) -> (back: CGFloat, side: CGFloat) {
+            let dx = point.x - tip.x, dy = point.y - tip.y
+            return (-dx * x - dy * y, -dx * y + dy * x)
+        }
+        let one = wing(corners[2]), two = wing(corners[4])
+        guard one.side * two.side < 0,
+              [one, two].allSatisfy({ (shaft * 0.08...shaft * 0.5).contains($0.back) && (0.25...1.8).contains(abs($0.side) / $0.back) })
+        else { return nil }
+        let clean = levelled([tail, tip])
+        let start = clean[0], end = clean[1], length = distance(start, end)
+        let dx = (end.x - start.x) / length, dy = (end.y - start.y) / length
+        let back = (one.back + two.back) / 2, side = (abs(one.side) + abs(two.side)) / 2
+        let center = CGPoint(x: end.x - back * dx, y: end.y - back * dy)
+        return .arrow(tail: start, tip: end,
+                      left: CGPoint(x: center.x - side * dy, y: center.y + side * dx),
+                      right: CGPoint(x: center.x + side * dy, y: center.y - side * dx))
     }
 
     /// Straight pieces with corners between them, such as two axes.
@@ -180,6 +213,8 @@ package enum CleanShape: Equatable, Sendable {
     package var pieces: [[CGPoint]] {
         switch self {
         case .path(let corners): return zip(corners, corners.dropFirst()).map(Self.side)
+        case .arrow(let tail, let tip, let left, let right):
+            return [Self.side(tail, tip), Self.side(tip, left), Self.side(left, tip), Self.side(tip, right)]
         case .closed(let corners): return zip(corners, corners.dropFirst() + corners.prefix(1)).map(Self.side)
         case .ellipse(let center, let width, let height, let turn):
             return [(0...72).map { step in

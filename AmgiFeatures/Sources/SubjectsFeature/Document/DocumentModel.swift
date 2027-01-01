@@ -167,6 +167,7 @@ final class DocumentModel: Identifiable {
 
     func setLiveType(_ isOn: Bool) {
         if let liveType { liveType.turnsNew = isOn } else if isOn { liveType = LiveType(model: self) }
+        if !isOn { preview.hide() }
     }
 
     /// Shows ink that did not come from the pen.

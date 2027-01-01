@@ -9,6 +9,14 @@ import PencilKit
 import Theme
 import UIKit
 
+enum WritingGuide {
+    static let spacing: CGFloat = 28
+
+    static func nearest(to baseline: CGFloat) -> CGFloat {
+        (baseline / spacing).rounded() * spacing
+    }
+}
+
 private final class WritingGuidesView: UIView {
     private let guide = CAShapeLayer()
 
@@ -17,7 +25,6 @@ private final class WritingGuidesView: UIView {
         isUserInteractionEnabled = false
         backgroundColor = .clear
         guide.fillColor = nil
-        guide.strokeColor = UIColor.secondaryLabel.withAlphaComponent(0.35).cgColor
         guide.lineWidth = 1.25
         guide.lineDashPattern = [4, 3]
         guide.lineCap = .round
@@ -28,40 +35,27 @@ private final class WritingGuidesView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        guide.frame = bounds
-    }
-
-    func show(_ points: [CGPoint], scale: CGFloat) {
-        guard let minX = points.map(\.x).min(),
-              let maxX = points.map(\.x).max(),
-              let minY = points.map(\.y).min(),
-              let maxY = points.map(\.y).max()
-        else { return hide() }
-
-        let characterHeight = max(maxY - minY, 20 * max(scale, 0.1))
-        let left = max(bounds.minX, minX - characterHeight)
-        let right = min(bounds.maxX, maxX + characterHeight * 2)
-        guard right > left else { return hide() }
-
+    func show(in area: CGRect, scale: CGFloat, isDark: Bool) {
+        guard scale > 0, !area.isEmpty else { return hide() }
+        let spacing = WritingGuide.spacing * scale
+        guard spacing >= 6 else { return hide() }
         let path = CGMutablePath()
-        for y in [maxY, maxY - characterHeight * 0.55] {
-            path.move(to: CGPoint(x: left, y: y))
-            path.addLine(to: CGPoint(x: right, y: y))
+        let first = (area.minY / spacing).rounded(.up) * spacing
+        for y in stride(from: first, to: area.maxY, by: spacing) {
+            path.move(to: CGPoint(x: area.minX, y: y))
+            path.addLine(to: CGPoint(x: area.maxX, y: y))
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        guide.frame = bounds
         guide.path = path
+        guide.strokeColor = (isDark ? UIColor.white : UIColor.black).withAlphaComponent(0.18).cgColor
         guide.opacity = 1
         CATransaction.commit()
     }
 
     func hide() {
-        guard guide.opacity > 0 else { return }
-        UIView.animate(withDuration: 0.16, delay: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
-            self.guide.opacity = 0
-        }
+        guide.opacity = 0
     }
 }
 
@@ -220,10 +214,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         canvas.onScratch = { [weak self] in self?.doomed(by: $0, $1) ?? [] }
         let mapPen = model.map?.pen
-        canvas.onTrail = { [weak self, weak mapPen] points in
-            mapPen?.trail(points)
-            self?.showWritingGuides(points)
-        }
+        canvas.onTrail = { [weak mapPen] points in mapPen?.trail(points) }
         if mapPen != nil {
             canvas.hasBoxes = true
         }
@@ -296,6 +287,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         self.paper = paper
         self.slide = slide
         self.scale = scale
+        showWritingGuides()
         slideView.frame = onScreen(CGRect(x: -look.side.left, y: 0, width: slide.width + look.side.left + look.side.right, height: slide.height))
         layoutEdges()
         // The zoom of a canvas without a size would be lost.
@@ -408,26 +400,17 @@ final class PageView: UIView, PKCanvasViewDelegate {
         super.didMoveToWindow()
         if window != nil {
             pencilGuard.hold()
+            showWritingGuides()
             loadSlide()
         } else {
             pencilGuard.release()
-            hideWritingGuides()
+            writingGuides.hide()
         }
     }
 
-    private func showWritingGuides(_ points: [CGPoint]?) {
-        guard mapView == nil, let points, !points.isEmpty else { return hideWritingGuides() }
-        let visible = points.suffix(24).map { point in
-            canvas.convert(
-                CGPoint(x: point.x * canvas.zoomScale, y: point.y * canvas.zoomScale),
-                to: writingGuides
-            )
-        }
-        writingGuides.show(visible, scale: scale)
-    }
-
-    private func hideWritingGuides() {
-        writingGuides.hide()
+    func showWritingGuides() {
+        guard mapView == nil, model.mode == .write, model.index.showsWritingGuides == true else { return writingGuides.hide() }
+        writingGuides.show(in: bounds.offsetBy(dx: -bounds.minX, dy: 0), scale: scale, isDark: look.tint.isDark)
     }
 
     // MARK: Pictures
@@ -1168,7 +1151,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         guard let new, new.shown.page == number, scale > 0 else {
             guard let old = previewView else { return }
             previewView = nil
-            model.preview.hit = nil
+            if model.preview.shown == nil { model.preview.hit = nil }
             UIView.animate(withDuration: 0.12) { old.alpha = 0 } completion: { _ in old.removeFromSuperview() }
             return
         }
@@ -1186,9 +1169,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
         UIView.animate(withDuration: 0.15) { view.alpha = 1 }
     }
 
-    /// The small preview takes no touches, and nothing below it should.
+    /// Formula taps go to the canvas. The dismiss control takes its own taps.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let previewView, previewView.frame.contains(point), canvas.isUserInteractionEnabled else { return super.hitTest(point, with: event) }
+        if let close = previewView.hitTest(convert(point, to: previewView), with: event) { return close }
         return canvas.hitTest(convert(point, to: canvas), with: event) ?? super.hitTest(point, with: event)
     }
 

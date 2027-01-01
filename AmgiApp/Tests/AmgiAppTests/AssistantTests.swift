@@ -334,16 +334,22 @@ struct AssistantTests {
     @Test func anAnswerBecomesACard() {
         let answer = AnswerText("**So:** $G_t$ grows.\n\n- one\n2. two\n$$\na<b\n$$.")
         #expect(answer.forCard == "So: \\(G_t\\) grows.\n• one\n2. two\n\\[a<b\\]")
-        #expect(answer.html == "<p>So: \\(G_t\\) grows.</p><ul><li>one</li></ul><ol><li value=\"2\">two</li></ol><p>\\[a&lt;b\\]</p>")
+        #expect(answer.html == "<p dir=\"auto\">So: \\(G_t\\) grows.</p><ul><li dir=\"auto\">one</li></ul><ol><li dir=\"auto\" value=\"2\">two</li></ol><p dir=\"auto\">\\[a&lt;b\\]</p>")
         #expect(AnswerText("It costs $5 or $6.").forCard == "It costs $5 or $6.")
         #expect(AnswerText("\n---\n").isEmpty)
     }
 
     @Test func richAnswersKeepTablesAndSafeSVG() {
         let table = AnswerText("| Name | Empty | Value |\n| --- | --- | --- |\n| Alpha | | One |\n| Beta | Two | Three |")
-        #expect(table.html.contains("<table>"))
-        #expect(table.html.contains("<th>Name</th>"))
-        #expect(table.html.contains("<td></td>"))
+        #expect(table.html.contains("<table dir=\"auto\">"))
+        #expect(table.html.contains("<th dir=\"auto\">Name</th>"))
+        #expect(table.html.contains("<td dir=\"auto\"></td>"))
+        let arabic = AnswerText("المعادلة\n| المثال | القيمة |\n| --- | --- |\n| السرعة | $v=|x|$ |")
+        #expect(arabic.html.contains("<p dir=\"auto\">المعادلة</p>"))
+        #expect(arabic.html.contains("<td dir=\"auto\">\\(v=|x|\\)</td>"))
+        let diagram = AnswerText("<svg viewBox=\"0 0 10 10\">\n<circle cx=\"5\" cy=\"5\" r=\"4\" />\n</svg>")
+        #expect(diagram.html.contains("<circle"))
+        #expect(diagram.html.contains("</svg>"))
         let colored = AnswerText(#"Keep <span style="color:#ff8800">this</span> visible."#)
         #expect(colored.html.contains(#"<span style="color:#ff8800">this</span>"#))
         let svg = AnswerText(#"<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" /></svg>"#)
@@ -391,7 +397,7 @@ struct AskModelTests {
         await model.finish()
         #expect(seen.value.last?.words == "Why?" && seen.value.last?.earlier.map(\.answer) == ["It is $x$."])
         #expect(model.words.isEmpty && model.turns.count == 2)
-        #expect(model.html.contains("<p class=\"question\">Why?</p>"))
+        #expect(model.html.contains("<p class=\"question\" dir=\"auto\">Why?</p>"))
     }
 
     @Test func aQuestionThatWasBegunIsKept() {

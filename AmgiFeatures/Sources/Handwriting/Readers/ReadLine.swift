@@ -15,6 +15,8 @@ package struct ReadLine: Identifiable, Equatable, Sendable {
     package var kind: LineKind
     /// The line as words.
     package var words: String
+    /// Reliability of the automatic reading, when the word reader reports it.
+    package var wordConfidence: Double?
     /// The line as a formula.
     package var signs: [ReadSign]
     /// The signs before someone changed them.

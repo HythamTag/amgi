@@ -48,6 +48,9 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var second: SubjectFile.ID?
     /// On the screen, when it is not the one of all documents.
     var colour: PageColour?
+    /// A document can override the existing app-wide setting.
+    var turnsWritingIntoType: Bool?
+    var showsWritingGuides: Bool?
 
     init(
         derivations: [Derivation] = [], space: [Int: CGFloat] = [:], lastPage: Int = 0, covers: [Cover] = [],
@@ -83,6 +86,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
         id = try? values.decode(UUID.self, forKey: .id)
         second = try? values.decode(SubjectFile.ID.self, forKey: .second)
         colour = try? values.decode(PageColour.self, forKey: .colour)
+        turnsWritingIntoType = try values.decodeIfPresent(Bool.self, forKey: .turnsWritingIntoType)
+        showsWritingGuides = try values.decodeIfPresent(Bool.self, forKey: .showsWritingGuides)
     }
 
     /// The PDFs, formulas and pictures that its pages show, also the deleted

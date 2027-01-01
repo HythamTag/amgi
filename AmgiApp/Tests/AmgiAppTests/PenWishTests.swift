@@ -90,6 +90,18 @@ struct PenWishTests {
         #expect(canvas.drawing.strokes.last?.path.count == circle.count)
     }
 
+    @Test func aSingleStrokeArrowKeepsItsTipAndBothWings() throws {
+        let tail = CGPoint(x: 0, y: 0), tip = CGPoint(x: 100, y: 0)
+        let corners = [tail, tip, CGPoint(x: 78, y: -15), tip, CGPoint(x: 80, y: 13)]
+        let shape = try #require(CleanShape(points(corners)))
+        guard case .arrow(let start, let end, let one, let two) = shape else {
+            Issue.record("Expected an arrow")
+            return
+        }
+        #expect(start.x < 5 && end.x > 95 && abs(start.y - end.y) < 1)
+        #expect(one.y * two.y < 0)
+    }
+
     @Test func aPenThatStandsStillMakesACleanCircle() async throws {
         try await draw(circle)
         let rough = try #require(canvas.drawing.strokes.first)

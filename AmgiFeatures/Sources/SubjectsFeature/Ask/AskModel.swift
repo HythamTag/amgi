@@ -45,6 +45,10 @@ final class AskModel: Identifiable {
     /// the clipboard.
     private(set) var handed: (question: String, chat: ChatApp)?
     var words = ""
+    var answersInArabic: Bool {
+        didSet { defaults.set(answersInArabic, forKey: Self.arabicKey) }
+    }
+    private static let arabicKey = "assistant.answersInArabic"
     var side: CardMakerModel.AnswerKind
     private(set) var pen = PenText()
     /// My own questions, to ask them again with one tap.
@@ -77,6 +81,7 @@ final class AskModel: Identifiable {
         self.order = order
         self.reply = reply
         loadPicture = picture
+        answersInArabic = defaults.object(forKey: Self.arabicKey) as? Bool ?? (Locale.preferredLanguages.first?.hasPrefix("ar") == true)
         side = CardMakerModel.lastKind
         kept = defaults.stringArray(forKey: Self.questionsKey) ?? []
     }
@@ -187,7 +192,9 @@ final class AskModel: Identifiable {
             words = "The last picture is my question in my own handwriting. Answer it. The other picture is what it is about."
         }
         let earlier = turns.map { AssistantQuestion.Turn(question: $0.question, answer: $0.words) }
-        return AssistantQuestion(kind, words: words, pictures: pictures, topic: topic, earlier: earlier)
+        var request = AssistantQuestion(kind, words: words, pictures: pictures, topic: topic, earlier: earlier)
+        if answersInArabic { request.instructions = "Answer in Arabic. Keep equations and their variables as written." }
+        return request
     }
 
     // MARK: In a chat outside of the app
@@ -262,7 +269,7 @@ final class AskModel: Identifiable {
     /// the end, below its question.
     var html: String {
         turns.map { turn in
-            (turn.question.isEmpty ? "" : "<p class=\"question\">\(AnswerText.escaped(turn.question))</p>") + turn.answer.html
+            (turn.question.isEmpty ? "" : "<p class=\"question\" dir=\"auto\">\(AnswerText.escaped(turn.question))</p>") + turn.answer.html
         }.joined(separator: "<hr>")
     }
 }

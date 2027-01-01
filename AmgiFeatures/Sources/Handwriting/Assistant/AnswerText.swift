@@ -36,6 +36,9 @@ package struct AnswerText: Equatable, Sendable {
                 end()
                 lines.append(Line(start: .formula, pieces: [.formula(tex)]))
             case .formula(let tex): line.pieces.append(.formula(tex))
+            case .svg(let svg):
+                end()
+                lines.append(Line(pieces: [.words(svg)]))
             case .words(let words):
                 for (number, row) in words.components(separatedBy: "\n").enumerated() {
                     if number > 0 { end() }
@@ -50,7 +53,7 @@ package struct AnswerText: Equatable, Sendable {
 
     // MARK: Reading
 
-    private enum Part { case words(String), formula(String), own(String) }
+    private enum Part { case words(String), formula(String), own(String), svg(String) }
 
     /// Cuts it at the signs that say “here is a formula”.
     private static func parts(of text: String) -> [Part] {
@@ -73,6 +76,11 @@ package struct AnswerText: Equatable, Sendable {
             parts.append(part)
         }
         while let first = rest.first {
+            if rest.prefix(4).lowercased() == "<svg", let end = rest.range(of: "</svg>", options: .caseInsensitive) {
+                add(.svg(String(rest[..<end.upperBound])))
+                rest = rest[end.upperBound...]
+                continue
+            }
             if first == "$" || first == "\\" {
                 if let tex = found("$$", "$$") ?? found("\\[", "\\]") {
                     add(.own(tex))
@@ -133,64 +141,85 @@ package struct AnswerText: Equatable, Sendable {
         }
         while index < lines.count {
             let line = lines[index]
-            let lineText = line.pieces.compactMap { piece in
-                if case .words(let words) = piece { return words } else { return nil }
-            }.joined()
-            if lineText.contains("|"), index + 1 < lines.count {
-                let tableLines = lines[index...].prefix { candidate in
-                    candidate.pieces.compactMap { piece in
-                        if case .words(let words) = piece { return words } else { return nil }
-                    }.joined().contains("|")
-                }
+            if Self.hasTableSeparator(line), index + 1 < lines.count {
+                let tableLines = lines[index...].prefix(while: Self.hasTableSeparator)
                 if tableLines.count >= 2 {
-                    let parsed = tableLines.map { candidate in
-                        Self.tableCells(candidate.pieces.compactMap { piece in
-                            if case .words(let words) = piece { return words } else { return nil }
-                        }.joined())
-                    }
+                    let parsed = tableLines.map(Self.cells)
                     if parsed.count >= 2,
-                       parsed[1].allSatisfy({ $0.wholeMatch(of: /:?-{3,}:?/) != nil }),
+                       parsed[1].allSatisfy({ $0.count == 1 && Self.isDivider($0[0]) }),
                        parsed[0].count == parsed[1].count,
                        parsed.dropFirst(2).allSatisfy({ $0.count == parsed[0].count }) {
                         close(for: nil)
-                        var table = "<table><thead><tr>"
-                        table += parsed[0].map { "<th>\(Self.rich($0))</th>" }.joined()
+                        var table = "<div class=\"answer-table\"><table dir=\"auto\"><thead><tr>"
+                        table += parsed[0].map { "<th dir=\"auto\">\(Self.render($0))</th>" }.joined()
                         table += "</tr></thead><tbody>"
                         table += parsed.dropFirst(2).map { row in
-                            "<tr>" + row.map { "<td>\(Self.rich($0))</td>" }.joined() + "</tr>"
+                            "<tr>" + row.map { "<td dir=\"auto\">\(Self.render($0))</td>" }.joined() + "</tr>"
                         }.joined()
-                        table += "</tbody></table>"
+                        table += "</tbody></table></div>"
                         html += table
                         index += tableLines.count
                         continue
                     }
                 }
             }
-            let text = line.pieces.map { piece in
-                switch piece {
-                case .words(let words): Self.rich(words)
-                case .formula(let tex): line.start == .formula ? "\\[\(Self.escaped(tex))\\]" : "\\(\(Self.escaped(tex))\\)"
-                }
-            }.joined()
+            let text = Self.render(line.pieces, displayed: line.start == .formula)
             switch line.start {
             case .line, .formula:
                 close(for: nil)
-                html += "<p>\(text)</p>"
+                html += "<p dir=\"auto\">\(text)</p>"
             case .bullet:
                 close(for: "ul")
                 if open == nil { html += "<ul>" }
                 open = "ul"
-                html += "<li>\(text)</li>"
+                html += "<li dir=\"auto\">\(text)</li>"
             case .number(let number):
                 close(for: "ol")
                 if open == nil { html += "<ol>" }
                 open = "ol"
-                html += "<li value=\"\(number)\">\(text)</li>"
+                html += "<li dir=\"auto\" value=\"\(number)\">\(text)</li>"
             }
             index += 1
         }
         close(for: nil)
         return html
+    }
+
+    private static func hasTableSeparator(_ line: Line) -> Bool {
+        line.pieces.contains { if case .words(let words) = $0 { words.contains("|") } else { false } }
+    }
+
+    private static func cells(_ line: Line) -> [[Piece]] {
+        var cells: [[Piece]] = [[]]
+        for piece in line.pieces {
+            switch piece {
+            case .formula:
+                cells[cells.count - 1].append(piece)
+            case .words(let words):
+                for (index, part) in words.split(separator: "|", omittingEmptySubsequences: false).enumerated() {
+                    if index > 0 { cells.append([]) }
+                    let clean = part.trimmingCharacters(in: .whitespaces)
+                    if !clean.isEmpty { cells[cells.count - 1].append(.words(clean)) }
+                }
+            }
+        }
+        if cells.first?.isEmpty == true { cells.removeFirst() }
+        if cells.last?.isEmpty == true { cells.removeLast() }
+        return cells
+    }
+
+    private static func isDivider(_ piece: Piece) -> Bool {
+        guard case .words(let words) = piece else { return false }
+        return words.wholeMatch(of: /:?-{3,}:?/) != nil
+    }
+
+    private static func render(_ pieces: [Piece], displayed: Bool = false) -> String {
+        pieces.map { piece in
+            switch piece {
+            case .words(let words): rich(words)
+            case .formula(let tex): displayed ? "\\[\(escaped(tex))\\]" : "\\(\(escaped(tex))\\)"
+            }
+        }.joined()
     }
 
     /// For a field of a card, where the signs of a list are typed.

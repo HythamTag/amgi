@@ -56,7 +56,7 @@ struct DocumentView: View {
     @State private var isForPicture = false
     /// The box of a map that it is for.
     @State private var boxForPicture: UUID?
-    @AppStorage(LiveType.key) private var turnsIntoType = false
+    @AppStorage(LiveType.key) private var defaultLiveType = false
     @AppStorage(WordLinks.key) private var linksWords = true
     @AppStorage(MapPenModel.Keys.draws) private var drawsBoxes = true
     @AppStorage(MapPenModel.Keys.types) private var turnsBoxesIntoType = true
@@ -113,7 +113,6 @@ struct DocumentView: View {
                     .accessibilityIdentifier("document.exitFullScreen")
                 }
             }
-            .toolbar(isDistractionFree ? .hidden : .visible, for: .navigationBar)
             .statusBarHidden(isDistractionFree)
             .pageColour(of: model)
             .onChange(of: model.pageScheme) { ThemeManager.shared.pageScheme = model.pageScheme }
@@ -125,6 +124,7 @@ struct DocumentView: View {
             pages
                 .background(palette.background)
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbar(isDistractionFree ? .hidden : .visible, for: .navigationBar)
                 .toolbar { toolbar }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -175,7 +175,7 @@ struct DocumentView: View {
             }
             // Outside too: the keyboard pushes it up when someone searches.
             .overlay { videoWindow }
-            .askWindow(for: [model, model.second].compactMap(\.self), tools: model.tools, room: freeRoom)
+            .askWindow(in: askRoom, for: [model, model.second].compactMap(\.self), tools: model.tools)
             // Below the pages, not on the buttons of the video.
             .overlay(alignment: .bottom) { pens.padding(videoRoom(in: space)) }
             .overlay { if paperPage != nil || mapPanel != nil || cardsPage != nil { PanelShade(onTouch: closePanels) } }
@@ -261,8 +261,14 @@ struct DocumentView: View {
 
     /// The pens lie at the lower edge of the screen, and a window ends above
     /// them.
+    private func askRoom(in proxy: GeometryProxy) -> CGRect {
+        let video = videoRoom(in: proxy.size), free = freeRoom(in: proxy)
+        let height = min(video.rest(of: proxy.size).height, free.height - video.top)
+        return CGRect(x: video.leading, y: video.top, width: max(video.rest(of: free).width, 0), height: max(height, 0))
+    }
+
     private func freeRoom(in space: GeometryProxy) -> CGSize {
-        let pens = model.showsPens && !isDistractionFree
+        let pens = model.showsPens
             ? max(model.tools.room - space.safeAreaInsets.bottom, 0)
             : 0
         return CGSize(width: space.size.width, height: max(space.size.height - pens, 0))
@@ -271,11 +277,11 @@ struct DocumentView: View {
     /// Not while someone types: the keyboard needs the room.
     @ViewBuilder
     private var pens: some View {
-        if model.showsPens && !isDistractionFree {
+        if model.showsPens {
             if model.mode == .write {
                 let front = model.front
                 PenBar(
-                    tools: model.tools, asks: $model.isAsking, types: front.map == nil ? $turnsIntoType : $turnsBoxesIntoType, onUndo: front.undo, onRedo: front.redo
+                    tools: model.tools, asks: $model.isAsking, types: front.map == nil ? liveType(for: front) : $turnsBoxesIntoType, onUndo: front.undo, onRedo: front.redo
                 ) { newItems(front) } more: { writingItems(front) }
                     .padding(.bottom, AmgiSpacing.sm)
                     .transition(AmgiMotion.slide(from: .bottom))
@@ -735,6 +741,14 @@ struct DocumentView: View {
         }
     }
 
+    private func liveType(for document: DocumentModel) -> Binding<Bool> {
+        Binding {
+            document.index.turnsWritingIntoType ?? defaultLiveType
+        } set: { enabled in
+            document.changeIndex { $0.turnsWritingIntoType = enabled }
+        }
+    }
+
     /// Only how the pens write. Everything else is behind the three dots.
     @ViewBuilder
     private func writingItems(_ model: DocumentModel) -> some View {
@@ -742,6 +756,19 @@ struct DocumentView: View {
             Section {
                 Toggle(isOn: $drawsBoxes) { Label(L("Draw Boxes and Lines"), systemImage: "rectangle.connected.to.line.below") }
                     .accessibilityIdentifier("map.pen.draws")
+            }
+        } else {
+            Section {
+                Toggle(isOn: liveType(for: model)) {
+                    Label(L("Auto-Convert Handwriting"), systemImage: "textformat")
+                }
+                Toggle(isOn: Binding(
+                    get: { model.index.showsWritingGuides == true },
+                    set: { shows in model.changeIndex { $0.showsWritingGuides = shows } }
+                )) {
+                    Label(L("Writing Guides"), systemImage: "line.3.horizontal")
+                }
+                .accessibilityIdentifier("document.writingGuides")
             }
         }
     }

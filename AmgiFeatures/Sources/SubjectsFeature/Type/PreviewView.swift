@@ -7,13 +7,15 @@ import Handwriting
 import Theme
 import UIKit
 
-/// The small preview on the page, below the writing. It takes no touches
-/// itself: the pencil writes through it, and the page passes on the taps.
+/// The small preview below the writing. The page passes taps on the
+/// formula to the canvas. The close button takes its own touches.
 final class PreviewView: UIView {
     private let preview: WritingPreview
     private var images: [UIImageView] = []
     private var choices: [(text: String, view: UILabel)] = []
     private let caption = UILabel()
+    private let close = UIButton(type: .system)
+    private static let closeSize: CGFloat = 44
     /// Around signs that are not clear, and around the one that is changed.
     private let unsure = CAShapeLayer()
     private let chosen = CAShapeLayer()
@@ -31,7 +33,11 @@ final class PreviewView: UIView {
     init(_ preview: WritingPreview) {
         self.preview = preview
         super.init(frame: .zero)
-        isUserInteractionEnabled = false
+        close.setImage(UIImage(systemName: "xmark"), for: .normal)
+        close.accessibilityLabel = L("Dismiss Handwriting Suggestion")
+        close.accessibilityIdentifier = "preview.dismiss"
+        close.addAction(UIAction { [weak preview] _ in preview?.dismiss() }, for: .touchUpInside)
+        addSubview(close)
         accessibilityIdentifier = "preview"
         layer.cornerRadius = 14
         layer.cornerCurve = .continuous
@@ -131,7 +137,7 @@ final class PreviewView: UIView {
     func place(below area: CGRect, in room: CGRect, isSoft: Bool = false) {
         guard let shown else { return }
         let most = max(min(room.width - 2 * Self.gap, 620), 160), inner = most - 2 * Self.padding
-        var y = Self.padding, width: CGFloat = 0
+        var y = Self.closeSize, width: CGFloat = Self.closeSize
         signs = []
         for (number, row) in shown.rows.enumerated() {
             let size = row.image.size, factor = min(1, inner / max(size.width, 1))
@@ -163,6 +169,7 @@ final class PreviewView: UIView {
             width = max(width, caption.frame.width)
         }
         let size = CGSize(width: width + 2 * Self.padding, height: y + Self.padding - 2)
+        close.frame = CGRect(x: size.width - Self.closeSize, y: 0, width: Self.closeSize, height: Self.closeSize)
         let new = CGRect(origin: Self.origin(of: size, below: area, in: room), size: size)
         if isSoft, new != frame, window != nil, !UIAccessibility.isReduceMotionEnabled {
             UIView.animate(withDuration: 0.15, delay: 0, options: .beginFromCurrentState) { self.frame = new }
@@ -201,6 +208,10 @@ final class PreviewView: UIView {
     }
 
     // MARK: Taps
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        close.hitTest(convert(point, to: close), with: event)
+    }
 
     /// - Parameter point: on the page.
     func hit(_ point: CGPoint) -> WritingPreview.Hit? {

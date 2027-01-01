@@ -42,7 +42,7 @@ struct DocumentPane: View {
     @State private var wordFrame = CGRect.zero
     /// Of the pages, on the screen.
     @State private var corner = CGPoint.zero
-    @AppStorage(LiveType.key) private var turnsIntoType = false
+    @AppStorage(LiveType.key) private var defaultLiveType = false
     @AppStorage(WordLinks.key) private var linksWords = true
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -201,7 +201,9 @@ struct DocumentPane: View {
                     FormulaWebView(page: model.repair.page).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
                 }
             }
-            .onChange(of: turnsIntoType, initial: true) { model.setLiveType(turnsIntoType) }
+            .onChange(of: model.index.turnsWritingIntoType ?? defaultLiveType, initial: true) { _, isOn in
+                model.setLiveType(isOn)
+            }
             .sheet(item: $actions.typeMaker) { maker in
                 TypeSheet(model: maker, folder: model.folder) { text, keeps in
                     actions.perform { try model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: maker.page, keeps: keeps) }

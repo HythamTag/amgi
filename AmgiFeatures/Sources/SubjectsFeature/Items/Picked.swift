@@ -290,6 +290,19 @@ extension DocumentModel {
         set(PKDrawing(strokes: strokes), items: items, on: key)
     }
 
+    func alignment(for picked: Picked) -> CGAffineTransform? {
+        guard index.showsWritingGuides == true, picked.items.isEmpty else { return nil }
+        let ink = strokes(of: picked)
+        guard !ink.isEmpty, ink.allSatisfy({ $0.ink.inkType != .marker }) else { return nil }
+        let bottoms = ink.map(\.renderBounds).filter { $0.height >= 8 }.map(\.maxY).sorted()
+        guard !bottoms.isEmpty else { return nil }
+        let baseline = bottoms[bottoms.count / 2]
+        let way = WritingGuide.nearest(to: baseline) - baseline
+        let paper = layout.paper(of: picked.page)
+        guard abs(way) >= 0.5, paper.contains(picked.rect.offsetBy(dx: 0, dy: way)) else { return nil }
+        return CGAffineTransform(translationX: 0, y: way)
+    }
+
     func canClean(_ picked: Picked) -> Bool { !cleanLines(in: picked).isEmpty }
 
     /// Straight lines, circles and shapes with corners instead of the lines in

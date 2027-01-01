@@ -53,7 +53,7 @@ struct LectureVideos: Sendable {
     fileprivate typealias Found = VideoPile.Found
 
     static let types: Set<String> = ["mp4", "m4v", "mov"]
-    private static let captionTypes = ["srt", "vtt"]
+    static let captionTypes = ["srt", "vtt"]
 
     /// Of this document, in order.
     private(set) var videos: [LectureVideo] = []
@@ -131,7 +131,13 @@ struct LectureVideos: Sendable {
     }
 
     private static func files(in place: URL) -> [URL] {
-        if types.contains(place.pathExtension.lowercased()) { return [place] }
+        let type = place.pathExtension.lowercased()
+        if captionTypes.contains(type) { return [place] }
+        if types.contains(type) {
+            let stem = place.deletingPathExtension()
+            let siblings = captionTypes.map { stem.appendingPathExtension($0) }
+            return [place] + siblings.filter { FileManager.default.isReadableFile(atPath: $0.path) }
+        }
         guard let walker = FileManager.default.enumerator(at: place, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
         var files: [URL] = []
         while let url = walker.nextObject() as? URL {

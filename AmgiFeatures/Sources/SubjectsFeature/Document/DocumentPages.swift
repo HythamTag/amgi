@@ -299,6 +299,7 @@ final class DocumentPagesView: UIView, UIScrollViewDelegate {
         if let map = content.map { page.show(map: map) }
         page.show(picked: content.picked, accent: tintColor)
         page.show(lasso: content.hasLasso)
+        page.showWritingGuides()
         page.canvas.isUserInteractionEnabled = content.mode == .write && !content.hasLasso
         page.show(preview: content.preview, accent: tintColor)
         page.highlight(content.framed?.page == page.number ? content.framed?.rect : nil)

@@ -54,6 +54,14 @@ struct VideoTests {
         #expect(third.captions == nil)
     }
 
+    @Test func aVideoChosenDirectlyFindsItsSubtitles() throws {
+        try put("Week 1/recording.mp4", "Week 1/recording.srt")
+        let movie = root.appending(path: "Week 1/recording.mp4")
+        let pile = VideoPile(in: [.init(url: movie)])
+        let video = try #require(LectureVideos(in: pile).others.first)
+        #expect(video.captions == root.appending(path: "Week 1/recording.srt"))
+    }
+
     /// Three parts are only easy to choose from when each says what it is about.
     @Test func aPartSaysWhatItIsAbout() throws {
         let name = "08 - Neural Networks"

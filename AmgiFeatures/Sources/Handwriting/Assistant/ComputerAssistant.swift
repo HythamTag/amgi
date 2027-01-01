@@ -55,7 +55,7 @@ struct ComputerAssistant: Assistant {
 
     func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer {
         let found = try await send(question.kind.rawValue, patience: 160) {
-            $0.text = question.words
+            $0.text = [question.words, question.instructions].filter { !$0.isEmpty }.joined(separator: "\n\n")
             $0.topic = question.topic
             $0.pictures = question.pictures
             $0.earlier = question.earlier

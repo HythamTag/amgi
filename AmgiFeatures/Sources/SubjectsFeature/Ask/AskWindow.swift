@@ -51,22 +51,11 @@ struct AskWindow: View {
     @State private var whole = CGSize.zero
     @AppStorage("ask.size") private var factor = 1.0
     @AppStorage("ask.dock") private var dockName = AskDock.window.rawValue
-    @AppStorage(VideoDock.key) private var videoDockName = VideoDock.window.rawValue
     @Environment(\.palette) private var palette
 
     private static let shape = RoundedRectangle(cornerRadius: AmgiRadius.control)
     private static let size = CGSize(width: 400, height: 500)
     private var dock: AskDock { AskDock(rawValue: dockName) ?? .window }
-    private var effectiveDock: AskDock {
-        let video = VideoDock(rawValue: videoDockName) ?? .window
-        switch dock {
-        case .left where video == .left: return .right
-        case .right where video == .right: return .left
-        case .top where video == .top: return .bottom
-        case .bottom where video == .bottom: return .top
-        default: return dock
-        }
-    }
     private var dockBinding: Binding<AskDock> {
         Binding(get: { dock }, set: { dockName = $0.rawValue })
     }
@@ -78,24 +67,26 @@ struct AskWindow: View {
         let rect = rect
         AskPanel(model: model, document: document, onHand: hand) { document.asked = nil }
             .overlay(alignment: .bottomTrailing) {
-                Menu {
-                    Picker(L("Place"), selection: dockBinding) {
-                        ForEach(AskDock.allCases) { place in
-                            Label(place.title, systemImage: place.symbol).tag(place)
+                HStack(spacing: 0) {
+                    Menu {
+                        Picker(L("Place"), selection: dockBinding) {
+                            ForEach(AskDock.allCases) { place in
+                                Label(place.title, systemImage: place.symbol).tag(place)
+                            }
                         }
+                        Button(L("Smaller"), systemImage: "minus.magnifyingglass") { factor = min(max(factor / 1.15, 0.8), 2) }
+                        Button(L("Larger"), systemImage: "plus.magnifyingglass") { factor = min(max(factor * 1.15, 0.8), 2) }
+                    } label: {
+                        Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect)
                     }
-                    Button(L("Smaller"), systemImage: "minus.magnifyingglass") { factor = min(max(factor / 1.15, 0.8), 2) }
-                    Button(L("Larger"), systemImage: "plus.magnifyingglass") { factor = min(max(factor * 1.15, 0.8), 2) }
-                } label: {
-                    Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(palette.accent)
+                    .accessibilityLabel(L("Ask Panel Settings"))
+                    resizeHandle
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(palette.accent)
-                .accessibilityLabel(L("Ask Panel Settings"))
-                .padding(.bottom, 8)
-                .padding(.trailing, 8)
+                .padding(8)
             }
-            .frame(width: rect.width, height: isSmall ? nil : rect.height)
+            .frame(width: rect.width, height: isSmall && small <= rect.height ? nil : rect.height)
             .fixedSize(horizontal: false, vertical: isSmall)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if isSmall { small = $0 } }
             .clipShape(Self.shape)
@@ -109,6 +100,29 @@ struct AskWindow: View {
             .animation(AmgiMotion.standard, value: room)
             .onChange(of: room, initial: true) {
                 if room.width != whole.width || room.height > whole.height { whole = room }
+            }
+    }
+
+    private var resizeHandle: some View {
+        Image(systemName: "arrow.up.left.and.arrow.down.right")
+            .amgiFont(.captionBold)
+            .foregroundStyle(palette.accent)
+            .frame(width: 44, height: 44)
+            .background(palette.surface, in: .circle)
+            .contentShape(.circle)
+            .gesture(
+                DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                    .onChanged { hand(.scale(1 + $0.translation.width / Self.size.width, isDone: false)) }
+                    .onEnded { hand(.scale(1 + $0.translation.width / Self.size.width, isDone: true)) }
+            )
+            .accessibilityElement()
+            .accessibilityLabel(L("Size of the Ask Panel"))
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: hand(.scale(1.15, isDone: true))
+                case .decrement: hand(.scale(1 / 1.15, isDone: true))
+                @unknown default: break
+                }
             }
     }
 
@@ -129,28 +143,29 @@ struct AskWindow: View {
 
     private var rect: CGRect {
         let docked: CGRect
-        switch effectiveDock {
+        switch dock {
         case .window:
             docked = beginning.offsetBy(dx: moved.width + pulled.width, dy: moved.height + pulled.height)
         case .left:
-            docked = CGRect(x: 12, y: 12, width: min(beginning.width, room.width * 0.38), height: room.height - 24)
+            docked = CGRect(x: 12, y: 12, width: min(beginning.width, max(room.width - 24, 0)), height: max(room.height - 24, 0))
         case .right:
-            let width = min(beginning.width, room.width * 0.38)
-            docked = CGRect(x: room.width - width - 12, y: 12, width: width, height: room.height - 24)
+            let width = min(beginning.width, max(room.width - 24, 0))
+            docked = CGRect(x: room.width - width - 12, y: 12, width: width, height: max(room.height - 24, 0))
         case .top:
-            docked = CGRect(x: 12, y: 12, width: room.width - 24, height: min(beginning.height, room.height * 0.45))
+            docked = CGRect(x: 12, y: 12, width: max(room.width - 24, 0), height: min(beginning.height, room.height * 0.45))
         case .bottom:
             let height = min(beginning.height, room.height * 0.45)
-            docked = CGRect(x: 12, y: room.height - height - 12, width: room.width - 24, height: height)
+            docked = CGRect(x: 12, y: room.height - height - 12, width: max(room.width - 24, 0), height: height)
         }
         return AskPlace.kept(docked, in: room)
     }
 
     private func hand(_ hand: WindowHand) {
         switch hand {
-        case .move(let way, _, isDone: false): pulled = way
+        case .move(let way, _, isDone: false): if dock == .window { pulled = way }
         case .scale(let factor, isDone: false): stretched = factor
         case .move(_, _, isDone: true):
+            guard dock == .window else { return }
             // Behind the edge there is nothing to come back from.
             let now = rect, old = beginning
             pulled = .zero

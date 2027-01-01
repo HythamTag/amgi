@@ -11,14 +11,18 @@ extension View {
     /// them.
     /// - Parameter room: what the pens leave free.
     func askWindow(for files: [DocumentModel], tools: WritingTools, room: @escaping (GeometryProxy) -> CGSize) -> some View {
-        modifier(AskHost(files: files, tools: tools, room: room))
+        askWindow(in: { CGRect(origin: .zero, size: room($0)) }, for: files, tools: tools)
+    }
+
+    func askWindow(in area: @escaping (GeometryProxy) -> CGRect, for files: [DocumentModel], tools: WritingTools) -> some View {
+        modifier(AskHost(files: files, tools: tools, room: area))
     }
 }
 
 private struct AskHost: ViewModifier {
     let files: [DocumentModel]
     let tools: WritingTools
-    let room: (GeometryProxy) -> CGSize
+    let room: (GeometryProxy) -> CGRect
 
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -45,7 +49,11 @@ private struct AskHost: ViewModifier {
         if let file, let asked = file.asked, sizeClass != .compact {
             GeometryReader { space in
                 let corner = space.frame(in: .global).origin
-                AskWindow(model: asked, document: file, room: room(space), loop: asked.loop.offsetBy(dx: -corner.x, dy: -corner.y))
+                let area = room(space)
+                let loop = asked.loop.offsetBy(dx: -corner.x - area.minX, dy: -corner.y - area.minY)
+                AskWindow(model: asked, document: file, room: area.size, loop: loop)
+                    .frame(width: area.width, height: area.height)
+                    .offset(x: area.minX, y: area.minY)
             }
             // Another loop opens another one beside it.
             .id(asked.id)

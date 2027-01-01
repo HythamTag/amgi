@@ -219,6 +219,7 @@ final class LiveType {
             for row in rows(on: page, isNewest: page == newest) {
                 // The pen always comes first.
                 guard !Task.isCancelled, !tools.isWriting, let model else { return }
+                guard row.open != nil || turnsNew, !model.preview.keepsInk(row.marks, on: page) else { continue }
                 let (writing, item) = writing(of: row, in: model)
                 guard var maker = await read(writing, marks: row.marks, on: page) else { return }
                 maker.take(model.preview.fixes)
@@ -256,7 +257,7 @@ final class LiveType {
         for row in left {
             if let place = open.firstIndex(where: { $0.item.id == row.open }) { open[place].tried = row.marks } else { seen.formUnion(row.strokes.map(Self.time)) }
         }
-        for one in ready { put(one, in: model) }
+        for one in ready where !model.preview.keepsInk(one.row.marks, on: one.page) { put(one, in: model) }
         for one in open where lastLine > one.since {
             let strokes = ink(of: one)
             if strokes.isEmpty {
@@ -288,7 +289,9 @@ final class LiveType {
 
     /// Every sign is sure, and none was missed.
     static func isClear(_ maker: TypeMakerModel) -> Bool {
-        guard maker.error == nil, !maker.isEmpty, maker.unsureCount == 0, maker.lines.allSatisfy({ !$0.isEmpty && !$0.missesInk }) else { return false }
+        guard maker.error == nil, !maker.isEmpty, maker.unsureCount == 0, maker.lines.allSatisfy({
+            !$0.isEmpty && !$0.missesInk && ($0.kind != .words || ($0.wordConfidence ?? 0) >= 0.8)
+        }) else { return false }
         // One sign alone can be a tick, a dash or an arrow on a slide.
         return maker.lines.reduce(0) { $0 + ($1.kind == .words ? $1.words.count { !$0.isWhitespace } : $1.signs.count(where: \.isVisible)) } > 1
     }
@@ -387,7 +390,7 @@ final class LiveType {
     // MARK: Onto the page
 
     private func put(_ one: Ready, in model: DocumentModel) {
-        guard Self.isThere(one.row.strokes, on: one.page, in: model) else { return }
+        guard (turnsNew || one.row.open != nil), Self.isThere(one.row.strokes, on: one.page, in: model) else { return }
         do {
             let id: UUID?
             if let open = open.first(where: { $0.item.id == one.row.open }) {
@@ -416,7 +419,7 @@ final class LiveType {
         guard !asked.contains(marks) else { return }
         asked.insert(marks)
         model.questions.ask(FormulaQuestions.Question(strokes: maker.strokes, formulas: question.formulas) { [weak model] in
-            model.map { Self.isThere(row.strokes, on: page, in: $0) } ?? false
+            model.map { $0.liveType?.turnsNew == true && Self.isThere(row.strokes, on: page, in: $0) } ?? false
         } onPick: { [weak self, weak model] tex in
             maker.pick(tex)
             maker.learn()

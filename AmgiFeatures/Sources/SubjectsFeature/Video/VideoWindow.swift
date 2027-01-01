@@ -16,6 +16,7 @@ enum VideoLook {
     /// What was said and the pages, below the video or beside it.
     static let list = "video.showsList"
     static let captions = "video.showsCaptions"
+    static let transcriptOnRight = "video.transcriptOnRight"
     static let letters = "video.letters"
     static let knows = "video.window.knows"
 }
@@ -67,6 +68,7 @@ struct VideoWindow: View {
     @AppStorage(VideoDock.key) private var chosen = VideoDock.window
     @AppStorage(VideoLook.share) private var share = VideoLook.half
     @AppStorage(VideoLook.list) private var wantsList = false
+    @AppStorage(VideoLook.transcriptOnRight) private var transcriptOnRight = true
     @AppStorage(VideoLook.knows) private var knows = false
     @Environment(\.palette) private var palette
 
@@ -131,7 +133,7 @@ struct VideoWindow: View {
     }
 
     private func window(at area: CGRect) -> VideoPanel.Window {
-        let isWide = isDocked && showsList && area.width > area.height * 1.5
+        let isWide = transcriptOnRight && showsList && area.width >= 540
         guard fixed == nil else { return VideoPanel.Window(width: area.width, isDocked: isDocked, isWide: isWide, onHand: nil, onHide: nil) }
         return VideoPanel.Window(width: area.width, isDocked: isDocked, isWide: isWide, onHand: { hand($0) }, onHide: { hide() })
     }

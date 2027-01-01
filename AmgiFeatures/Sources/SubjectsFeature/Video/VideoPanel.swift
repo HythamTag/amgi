@@ -11,6 +11,8 @@ import Theme
 import UI
 import UniformTypeIdentifiers
 
+private let videoBackdrop = Color.black
+
 /// The video of a lecture. With it, for those who want it: what was said, when
 /// each page comes, and the moments someone marked.
 struct VideoPanel: View {
@@ -52,6 +54,7 @@ struct VideoPanel: View {
     @State private var hasMarked = false
     @State private var isFullScreen = false
     @AppStorage(VideoLook.list) private var wantsList = false
+    @AppStorage(VideoLook.transcriptOnRight) private var transcriptOnRight = true
     @AppStorage(VideoDock.key) private var dock = VideoDock.window
     @AppStorage(VideoLook.letters) private var letters = 0
     @Environment(\.palette) private var palette
@@ -67,7 +70,7 @@ struct VideoPanel: View {
                 layout {
                     player(fillsHeight: isFree)
                     if wantsList {
-                        content.dynamicTypeSize(shownSize).frame(width: window.isWide ? max(window.width * 0.36, 300) : nil)
+                        content.dynamicTypeSize(shownSize).frame(width: window.isWide ? min(max(window.width * 0.36, 224), 320) : nil)
                     }
                 }
             } else if model.isLooking {
@@ -78,7 +81,7 @@ struct VideoPanel: View {
         }
         .background(palette.background)
         .task { await model.load() }
-        .fileImporter(isPresented: $addsVideos, allowedContentTypes: [.folder, .movie], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $addsVideos, allowedContentTypes: Self.importTypes, allowsMultipleSelection: true) { result in
             switch result {
             case .success(let urls): Task { await model.add(urls) }
             case .failure(let error): model.error = error.localizedDescription
@@ -88,45 +91,25 @@ struct VideoPanel: View {
             VideoChoice(videos: model.found.others) { videos in Task { await model.choose(videos) } }
         }
         .fullScreenCover(isPresented: $isFullScreen) {
-            FullScreenVideoPlayer(model: model) {
-                isFullScreen = false
-            }
+            FullScreenVideoPlayer(model: model, captionHeight: captionHeight) { isFullScreen = false }
         }
         .subjectError($model.error)
     }
+
+    private static let importTypes: [UTType] = [.folder, .movie] + LectureVideos.captionTypes.compactMap { UTType(filenameExtension: $0) }
 
     private func isWriting() -> Bool { model.document.tools.isWriting }
 
     private func player(fillsHeight: Bool) -> some View {
         VStack(spacing: 0) {
-            screen.aspectRatio(16 / 9, contentMode: .fit)
-                .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil)
-                .background(fillsHeight ? Color.black : .clear)
-            if captionHeight > 0 { captionStrip }
-        }
-    }
-
-    private var captionStrip: some View {
-        Group {
-            if let word = model.subtitleWord {
-                Text(verbatim: word.before)
-                    + Text(verbatim: word.word).foregroundStyle(palette.accent)
-                    + Text(verbatim: word.after)
-            } else {
-                Text(verbatim: model.subtitle ?? "")
+            Group {
+                if isFullScreen { videoBackdrop } else { screen }
             }
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .frame(maxWidth: .infinity, maxHeight: fillsHeight ? .infinity : nil)
+                .background(fillsHeight ? videoBackdrop : .clear)
+            if captionHeight > 0 { VideoCaptionStrip(model: model, height: captionHeight) }
         }
-        .amgiFont(.captionBold)
-        .multilineTextAlignment(.center)
-        .lineLimit(2)
-        .minimumScaleFactor(0.85)
-        .foregroundStyle(palette.textPrimary)
-            .padding(.horizontal, AmgiSpacing.md)
-            .frame(maxWidth: .infinity)
-            .frame(height: captionHeight)
-            .background(palette.surfaceElevated)
-            .accessibilityIdentifier("video.subtitle")
-            .accessibilityHidden(model.subtitle == nil)
     }
 
     /// What plays, or why it doesn't.
@@ -297,6 +280,9 @@ struct VideoPanel: View {
                 }
             }
             if model.video != nil, wantsList {
+                Section(L("Transcript")) {
+                    Toggle(L("Show on the Right When Wide"), isOn: $transcriptOnRight)
+                }
                 Section(L("Size of the Words")) {
                     ControlGroup {
                         Button(L("Smaller"), systemImage: "textformat.size.smaller") { letters -= 1 }.disabled(size(letters - 1) == shownSize)
@@ -701,32 +687,67 @@ private struct VideoPlayerView: UIViewControllerRepresentable {
 
 private struct FullScreenVideoPlayer: View {
     let model: LectureVideoModel
+    let captionHeight: CGFloat
     let onClose: () -> Void
     @Environment(\.palette) private var palette
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Group {
-                if let problem = model.problem {
-                    ContentUnavailableView(problem.text, systemImage: "play.slash")
-                } else if let web = model.web {
-                    WebVideoView(video: web)
-                        .id(ObjectIdentifier(web))
-                } else {
-                    VideoPlayerView(player: model.player, isWriting: { false }, onHand: nil)
-                }
+            VStack(spacing: 0) {
+                screen
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if captionHeight > 0 { VideoCaptionStrip(model: model, height: captionHeight) }
             }
-            .ignoresSafeArea()
-            Button(L("Exit Full Screen"), systemImage: "xmark") {
-                onClose()
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.bordered)
-            .foregroundStyle(palette.textPrimary)
-            .padding(AmgiSpacing.lg)
-            .accessibilityIdentifier("video.exitFullScreen")
+            Button(L("Exit Full Screen"), systemImage: "xmark", action: onClose)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderedProminent)
+                .padding(AmgiSpacing.lg)
+                .accessibilityIdentifier("video.exitFullScreen")
         }
         .statusBarHidden(true)
-        .background(.black)
+        .background { videoBackdrop.ignoresSafeArea() }
     }
+
+    @ViewBuilder
+    private var screen: some View {
+        if let problem = model.problem {
+            ContentUnavailableView(problem.text, systemImage: "play.slash")
+                .foregroundStyle(palette.onAccent)
+        } else if let web = model.web {
+            WebVideoView(video: web).id(ObjectIdentifier(web))
+        } else {
+            VideoPlayerView(player: model.player, isWriting: { false }, onHand: nil)
+        }
+    }
+}
+
+private struct VideoCaptionStrip: View {
+    let model: LectureVideoModel
+    let height: CGFloat
+
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Group {
+            if let word = model.subtitleWord {
+                Text(verbatim: word.before)
+                    + Text(verbatim: word.word).foregroundStyle(palette.accent)
+                    + Text(verbatim: word.after)
+            } else {
+                Text(verbatim: model.subtitle ?? "")
+            }
+        }
+        .amgiFont(.captionBold)
+        .multilineTextAlignment(.center)
+        .lineLimit(2)
+        .minimumScaleFactor(0.85)
+        .foregroundStyle(palette.textPrimary)
+            .padding(.horizontal, AmgiSpacing.md)
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .background(palette.surfaceElevated)
+            .accessibilityIdentifier("video.subtitle")
+            .accessibilityHidden(model.subtitle == nil)
+    }
+
 }

@@ -20,8 +20,15 @@ struct PickMenu {
                 model.wish = .type(picked)
             },
             onCard: { model.wish = .cardOf(picked) }, onCopy: { model.copy(picked) }, colours: colours,
-            own: [clean].compactMap(\.self), onMove: { model.hand(picked, to: $0) }, onDuplicate: { model.duplicate(picked) }, onDelete: { model.delete(picked) }
+            own: [align, clean].compactMap(\.self), onMove: { model.hand(picked, to: $0) }, onDuplicate: { model.duplicate(picked) }, onDelete: { model.delete(picked) }
         ).elements
+    }
+
+    private var align: UIAction? {
+        guard let way = model.alignment(for: picked) else { return nil }
+        return UIAction(title: L("Align to Writing Guide"), image: UIImage(systemName: "line.3.horizontal")) { _ in
+            model.move(picked, by: way)
+        }
     }
 
     /// What the pen does when it is held still at the end of a line, for lines

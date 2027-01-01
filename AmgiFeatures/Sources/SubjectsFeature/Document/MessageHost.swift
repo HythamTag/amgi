@@ -27,7 +27,10 @@ private struct MessageHost: ViewModifier {
             .subjectError($message.error)
             .overlay(alignment: .bottom) {
                 VStack(spacing: AmgiSpacing.sm) {
-                    ForEach(files) { FormulaQuestionBar(questions: $0.questions) }
+                    if files.allSatisfy({ $0.preview.shown == nil }),
+                       let file = files.first(where: { $0.questions.question != nil }) {
+                        FormulaQuestionBar(questions: file.questions)
+                    }
                     FeedbackToast(
                         feedback: message.text, onUndo: message.undo.map { undo in { message.text = nil; undo() } }, onDismiss: { message.text = nil }
                     )

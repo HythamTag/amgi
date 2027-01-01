@@ -91,17 +91,29 @@ struct FormulaQuestionBar: View {
     }
 
     private var small: some View {
-        Button(action: questions.open) {
-            Label(L("Is it one of these?"), systemImage: "function")
-                .amgiFont(.body)
-                .foregroundStyle(palette.textPrimary)
-                .padding(.horizontal, AmgiSpacing.lg)
-                .frame(minHeight: 44)
-                .contentShape(.capsule)
+        HStack(spacing: 0) {
+            Button(action: questions.open) {
+                Label(L("Is it one of these?"), systemImage: "function")
+                    .amgiFont(.body)
+                    .padding(.leading, AmgiSpacing.lg)
+                    .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("formula.question.open")
+            close
         }
+        .foregroundStyle(palette.textPrimary)
         .buttonStyle(.plain)
         .paperBar(in: .capsule)
-        .accessibilityIdentifier("formula.question.open")
+    }
+
+    private var close: some View {
+        Button(action: questions.pickNone) {
+            Image(systemName: "xmark")
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel(L("Dismiss Handwriting Suggestion"))
+        .accessibilityIdentifier("formula.question.none")
     }
 
     private func card(_ question: FormulaQuestions.Question) -> some View {
@@ -124,9 +136,7 @@ struct FormulaQuestionBar: View {
                         .foregroundStyle(palette.textSecondary)
                 }
                 Spacer(minLength: 0)
-                Button(L("No"), action: questions.pickNone)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityIdentifier("formula.question.none")
+                close
             }
             KnownFormulaPicker(question.formulas) { questions.pick($0) }
                 .id(question.id)
