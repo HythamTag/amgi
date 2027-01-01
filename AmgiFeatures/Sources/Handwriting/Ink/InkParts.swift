@@ -29,22 +29,8 @@ package enum InkParts {
 
     private static func touch(_ a: InkStroke, _ b: InkStroke, near: CGFloat) -> Bool {
         guard a.bounds.insetBy(dx: -near, dy: -near).meets(b.bounds) else { return false }
-        return a.points.contains { point in
-            guard b.bounds.insetBy(dx: -near, dy: -near).holds(point) else { return false }
-            if b.points.count == 1 { return hypot(point.x - b.points[0].x, point.y - b.points[0].y) <= near }
-            return zip(b.points, b.points.dropFirst()).contains { distance(point, $0, $1) <= near }
-        } || b.points.contains { point in
-            guard a.bounds.insetBy(dx: -near, dy: -near).holds(point) else { return false }
-            if a.points.count == 1 { return hypot(point.x - a.points[0].x, point.y - a.points[0].y) <= near }
-            return zip(a.points, a.points.dropFirst()).contains { distance(point, $0, $1) <= near }
-        }
-    }
-
-    /// From a point to the line between two others.
-    private static func distance(_ point: CGPoint, _ start: CGPoint, _ end: CGPoint) -> CGFloat {
-        let way = CGPoint(x: end.x - start.x, y: end.y - start.y), length = way.x * way.x + way.y * way.y
-        let along = length > 0 ? min(max(((point.x - start.x) * way.x + (point.y - start.y) * way.y) / length, 0), 1) : 0
-        return hypot(point.x - start.x - along * way.x, point.y - start.y - along * way.y)
+        return a.points.contains { b.bounds.insetBy(dx: -near, dy: -near).holds($0) && b.distance(to: $0) <= near }
+            || b.points.contains { a.bounds.insetBy(dx: -near, dy: -near).holds($0) && a.distance(to: $0) <= near }
     }
 }
 

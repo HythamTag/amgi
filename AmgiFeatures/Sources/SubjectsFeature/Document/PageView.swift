@@ -230,6 +230,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// what is in it.
     private let areaLine = CAShapeLayer()
     private let glow = CAShapeLayer()
+    private let inkGlow = CAShapeLayer()
     private let lasso = LassoRecognizer()
     private var paperMenu: PaperMenu?
     private var mapIsTest = false
@@ -320,7 +321,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
         addGestureRecognizer(lasso)
         // The sharp part of a slide would hide it.
         layer.insertSublayer(selection, above: detailView.layer)
-        for line in [glow, areaLine] {
+        inkGlow.fillColor = nil
+        inkGlow.lineCap = .round
+        inkGlow.lineJoin = .round
+        for line in [glow, inkGlow, areaLine] {
             line.zPosition = 1
             layer.addSublayer(line)
         }
@@ -897,7 +901,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
     private func frame(_ picked: Picked?, accent: UIColor) {
         pickMenu?.cancel()
         shownPick = picked
-        pickParts = picked.map(model.places) ?? []
+        pickParts = picked.map { selection in
+            model.items(on: number).filter { selection.items.contains($0.id) }.map(\.shownRect)
+        } ?? []
+        showSelectedInk(picked)
         drawGlow()
         guard let picked else {
             pickFrame?.removeFromSuperview()
@@ -920,6 +927,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     func moveFrame(to rect: CGRect) {
         pickFrame?.hideMenu()
         pickFrame?.show(rect, scale: scale)
+        if inkGlow.path != nil { showSelectedInk(nil) }
         guard !pickParts.isEmpty else { return }
         pickParts = []
         drawGlow()
@@ -951,6 +959,23 @@ final class PageView: UIView, PKCanvasViewDelegate {
         draw(line: area.map { CGPath(roundedRect: onScreen($0), cornerWidth: 10, cornerHeight: 10, transform: nil) }, isDashed: false)
     }
 
+    /// Trace just the selected ink. Filling stroke bounds used to tint the
+    /// entire inside of a rectangle, including unselected equations.
+    private func showSelectedInk(_ picked: Picked?) {
+        let path = CGMutablePath()
+        if let picked, !picked.ink.isEmpty {
+            for stroke in model.strokes(of: picked) {
+                for part in stroke.visibleInk(step: 3) {
+                    path.addLines(between: part.points)
+                }
+            }
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        inkGlow.path = path.isEmpty ? nil : path
+        CATransaction.commit()
+    }
+
     private func drawGlow() {
         let path = CGMutablePath()
         // On a full page nobody sees their corners, and they take time.
@@ -965,6 +990,11 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        if inkGlow.path != nil, scale > 0 {
+            inkGlow.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
+            inkGlow.lineWidth = 8 / scale
+            inkGlow.strokeColor = tintColor.withAlphaComponent(0.28).cgColor
+        }
         glow.fillColor = tintColor.withAlphaComponent(0.14).cgColor
         glow.path = pickParts.isEmpty ? nil : path
         CATransaction.commit()
@@ -1013,20 +1043,26 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
     }
 
-    /// While there is a frame, a tap brings one more thing into it or takes one
-    /// out.
+    /// A lasso tap retargets the selection. Outside lasso mode, a tap adds or removes one thing.
     /// - Returns: `false` when the tap means something else.
     private func tapMore(at place: CGPoint) -> Bool {
         let hasPicked = model.picked?.page == number, item = item(at: place)
-        guard hasPicked || (model.addsMore && model.item(model.chosenItem)?.page == number) || (hasLasso && item == nil) else { return false }
+        guard hasPicked || (model.addsMore && model.item(model.chosenItem)?.page == number) || hasLasso else { return false }
         var load = ItemLoad()
-        if let item { load.items = [item.id] } else { load.ink = model.writing(at: onPaper(place), on: number, reach: 14 / max(scale, 0.01)) }
+        if hasLasso || item == nil {
+            load.ink = model.writing(at: onPaper(place), on: number, reach: PageHands.reach / max(scale, 0.01))
+        }
+        if load.ink.isEmpty, let item {
+            guard hasPicked || model.addsMore else { return false }
+            load.items = [item.id]
+        }
         if load.isEmpty || model.isAllPicked(load) {
             guard hasPicked, hands?.isFrame(at: place) == true else { return false }
             showPickMenu()
             return true
         }
-        model.pickAlso(load, on: number)
+        // A fresh lasso tap targets just one object. A loop explicitly selects a group.
+        if hasLasso { model.pick(load, on: number) } else { model.pickAlso(load, on: number) }
         frame(model.picked)
         // Someone who taps one thing after the other needs no menu between.
         pickMenu = Task { [weak self] in

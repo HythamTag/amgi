@@ -35,6 +35,16 @@ keep_result() {
 }
 trap keep_result EXIT
 tests=(
+  AmgiAppTests/PickTests/aTapPicksJustTheOutlineAroundOneEquation
+  AmgiAppTests/PickTests/narrowFramesKeepTheirOwnHitAreaAfterResizing
+  AmgiAppTests/PickTests/nestedFramesAndCrossingInkHaveSeparateTargets
+  AmgiAppTests/PickTests/resizingAnOutlineLeavesTheFormulaAndNeighbourAlone
+  AmgiAppTests/PickTests/aBoxTakesWhatItEncloses
+  AmgiAppTests/PickTests/aLoopTakesOnlyWhatIsInIt
+  AmgiAppTests/PickTests/aWordLiftsAlone
+  AmgiAppTests/PickTests/aFormulaLiftsWhole
+  AmgiAppTests/PickTests/writingGuideStraightensAWholeLine
+  AmgiAppTests/PickTests/smoothingPreservesEndpointsAndReducesJitter
   AmgiAppTests/AskPlaceTests
   AmgiAppTests/VideoPlaceTests
   AmgiAppTests/VideoDockTests
@@ -53,12 +63,14 @@ for test in "${tests[@]}"; do
   suite="${test#*/}"
   suites+=("${test%%/*}/${suite%%/*}")
 done
-xcodebuild test \
+xcodebuild test-without-building \
   -workspace AmgiApp/AmgiApp.xcworkspace \
   -scheme AmgiApp \
   -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
   -derivedDataPath "$derived" \
   -resultBundlePath "$RESULT_BUNDLE" \
   -parallel-testing-enabled NO \
+  -test-timeouts-enabled YES \
+  -maximum-test-execution-time-allowance 180 \
   "${options[@]}"
 python3 scripts/check-test-result.py "$RESULT_BUNDLE" "${suites[@]}"

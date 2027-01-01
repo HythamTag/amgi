@@ -25,9 +25,8 @@ defaults:
 
 jobs:
   build:
-    # ARM hosted runners have been timing out in the queue. Device builds remain ARM64.
-    runs-on: ${{ github.ref_name == 'build/ai-window-2027-01-01' && 'macos-26-intel' || 'macos-26' }}
-    timeout-minutes: 120
+    runs-on: macos-26
+    timeout-minutes: 150
 
     steps:
       - name: Select Xcode 26.3
@@ -46,26 +45,19 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Restore compiled Anki engine
+        id: engine
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: AnkiRustLib.xcframework
+          key: engine-${{ runner.arch }}-${{ hashFiles('anki-bridge-rs/**', 'scripts/build-xcframework.sh', 'scripts/patches/**', '.gitmodules', 'anki-upstream/Cargo.lock') }}
+
       - name: Install Rust toolchain
+        if: steps.engine.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
           toolchain: "1.95"
           targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
-
-      - name: Install Rust nightly with rust-src
-        run: rustup toolchain install "$NIGHTLY_TOOLCHAIN" --profile minimal --component rust-src
-
-      - name: Cache Rust build artifacts
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            anki-bridge-rs/target
-            anki-upstream/out
-          key: ${{ runner.os }}-${{ runner.arch }}-rust-1.95-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-rust-1.95-
 
       # The checked-in Swift types are shared with the simulator workflows.
       # Only the engine needs protoc, which build-xcframework.sh provides.
@@ -100,12 +92,21 @@ jobs:
           key: ${{ steps.readers.outputs.cache-primary-key }}
 
       - name: Build Rust XCFramework
+        if: steps.engine.outputs.cache-hit != 'true'
         run: |
+          rustup toolchain install "$NIGHTLY_TOOLCHAIN" --profile minimal --component rust-src
           if [[ "$(uname -m)" == x86_64 ]]; then
             export SIM_TRIPLE=x86_64-apple-ios SIM_SLICE=ios-x86_64-simulator
           fi
           chmod +x ./scripts/build-xcframework.sh
           ./scripts/build-xcframework.sh
+
+      - name: Save compiled Anki engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: AnkiRustLib.xcframework
+          key: ${{ steps.engine.outputs.cache-primary-key }}
 
       - name: Generate Xcode project
         run: |
@@ -113,34 +114,6 @@ jobs:
           tuist generate --path AmgiApp --no-open
           echo "=== Files in AmgiApp/ ==="
           ls -la AmgiApp/
-
-      - name: Build Debug Simulator (Compatibility Smoke Check)
-        run: |
-          set -o pipefail
-          DERIVED_DATA_PATH="$RUNNER_TEMP/DerivedData"
-          if xcodebuild -list -workspace AmgiApp/AmgiApp.xcworkspace | grep -q "Tests"; then
-            xcodebuild build-for-testing \
-              -workspace AmgiApp/AmgiApp.xcworkspace \
-              -scheme AmgiApp \
-              -configuration Debug \
-              -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
-              -derivedDataPath "$DERIVED_DATA_PATH" \
-              -disableAutomaticPackageResolution \
-              -skipPackagePluginValidation \
-              -skipMacroValidation \
-              2>&1 | tee simulator-build.log
-          else
-            xcodebuild build \
-              -workspace AmgiApp/AmgiApp.xcworkspace \
-              -scheme AmgiApp \
-              -configuration Debug \
-              -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
-              -derivedDataPath "$DERIVED_DATA_PATH" \
-              -disableAutomaticPackageResolution \
-              -skipPackagePluginValidation \
-              -skipMacroValidation \
-              2>&1 | tee simulator-build.log
-          fi
 
       - name: Build the unsigned iPad and iPhone app
         run: |
@@ -181,9 +154,23 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      - name: Test study windows on the iPad simulator
+      - name: Build the simulator app and tests
+        run: |
+          xcodebuild build-for-testing \
+            -workspace AmgiApp/AmgiApp.xcworkspace \
+            -scheme AmgiApp \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -disableAutomaticPackageResolution \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            ARCHS="$(uname -m)" \
+            2>&1 | tee simulator-build.log
+
+      - name: Test selections and study windows on the iPad simulator
         if: github.ref_name == 'build/ai-window-2027-01-01'
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: bash scripts/test-lecture-controls.sh "$RUNNER_TEMP/DerivedData"
 
       - name: Upload iPad test results

@@ -38,7 +38,7 @@ workflows:
 
       - name: Build AmgiApp for iOS Simulator
         script: |
-          xcodebuild build \
+          xcodebuild build-for-testing \
             -workspace AmgiApp/AmgiApp.xcworkspace \
             -scheme AmgiApp \
             -destination 'generic/platform=iOS Simulator' \

@@ -11,6 +11,14 @@ package struct InkStroke: Hashable, Sendable {
     package let points: [CGPoint]
     package let bounds: CGRect
 
+    /// Shortest distance from a point to a finite stroke segment.
+    static func distance(_ point: CGPoint, from a: CGPoint, to b: CGPoint) -> CGFloat {
+        let x = b.x - a.x, y = b.y - a.y, length = x * x + y * y
+        guard length > 0 else { return hypot(point.x - a.x, point.y - a.y) }
+        let share = min(max(((point.x - a.x) * x + (point.y - a.y) * y) / length, 0), 1)
+        return hypot(point.x - a.x - x * share, point.y - a.y - y * share)
+    }
+
     /// `nil` without a point.
     package init?(points: [CGPoint]) {
         guard let first = points.first else { return nil }

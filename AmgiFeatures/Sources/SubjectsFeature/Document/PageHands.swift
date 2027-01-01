@@ -28,7 +28,7 @@ final class PageHands: NSObject {
         var isUp = true
     }
 
-    /// Grows from an empty spot, and what it touches gets a frame.
+    /// Grows from an empty spot around the strokes and objects to select.
     private struct Area {
         var finder: AreaFinder
         var rect: CGRect?
@@ -51,7 +51,8 @@ final class PageHands: NSObject {
     private var under: Set<Int> = []
     private var turn = 0
     /// Points on the screen beside a thin line.
-    private static let reach: CGFloat = 14, beside: CGFloat = 130
+    static let reach: CGFloat = 14
+    private static let beside: CGFloat = 130
     private var link: CADisplayLink?
 
     init(page: PageView, model: DocumentModel, map: MapView?) {

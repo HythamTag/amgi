@@ -75,26 +75,23 @@ final class AreaFinder {
         self.items = items
     }
 
-    /// Everything it touches.
+    /// The drag box and the freehand lasso use the same containment rule.
     func load(in area: CGRect) -> ItemLoad {
-        var load = ItemLoad()
-        load.ink = Set(rects.indices.filter { number in
-            guard area.intersects(rects[number]) else { return false }
-            return area.contains(rects[number]) || points(of: number).contains(where: area.contains)
-        })
-        load.items = Set(items.filter { $0.shownRect.intersects(area) }.map(\.id))
-        return load
+        load(around: area, contains: area.contains)
     }
 
     func load(in loop: CGPath) -> ItemLoad {
-        let around = loop.boundingBoxOfPath
+        load(around: loop.boundingBoxOfPath, contains: { loop.contains($0) })
+    }
+
+    private func load(around area: CGRect, contains: (CGPoint) -> Bool) -> ItemLoad {
         var load = ItemLoad()
         load.ink = Set(rects.indices.filter { number in
-            guard around.intersects(rects[number]) else { return false }
-            let points = points(of: number)
-            return Double(points.count { loop.contains($0) }) >= Double(points.count) * Self.share
+            guard area.intersects(rects[number]) else { return false }
+            let samples = points(of: number)
+            return !samples.isEmpty && Double(samples.count(where: contains)) >= Double(samples.count) * Self.share
         })
-        load.items = Set(items.filter { loop.contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY)) }.map(\.id))
+        load.items = Set(items.filter { contains(CGPoint(x: $0.rect.midX, y: $0.rect.midY)) }.map(\.id))
         return load
     }
 
@@ -103,13 +100,9 @@ final class AreaFinder {
 
     private func points(of number: Int) -> [CGPoint] {
         if let known = points[number] { return known }
-        let stroke = strokes[number], ranges = stroke.maskedPathRanges
-        let new = ranges.flatMap { range in
-            stroke.path.interpolatedPoints(in: range, by: .distance(6)).map { $0.location.applying(stroke.transform) }
-        }
-        // A dot is shorter than one step.
-        points[number] = new.isEmpty ? [CGPoint(x: rects[number].midX, y: rects[number].midY)] : new
-        return points[number] ?? []
+        let sampled = strokes[number].visibleInk(step: 6).flatMap(\.points)
+        points[number] = sampled
+        return sampled
     }
 }
 
@@ -211,11 +204,6 @@ extension DocumentModel {
         return load
     }
 
-    /// Where each part of it is.
-    func places(of picked: Picked) -> [CGRect] {
-        strokes(of: picked).map(\.renderBounds) + items(on: picked.page).filter { picked.items.contains($0.id) }.map(\.shownRect)
-    }
-
     func strokes(of picked: Picked) -> [PKStroke] {
         drawing(for: key(of: picked.page)).strokes.filter(picked.ink.contains)
     }
@@ -244,7 +232,9 @@ extension DocumentModel {
             }
         }
         let markers = near.filter { strokes[$0].ink.inkType == .marker }
-        let found = Set(InkPick.piece(at: point, in: ink, reach: reach).map { owner[$0] })
+        let hit = InkPick.piece(at: point, in: ink, reach: reach)
+        let found = Set(hit.map { owner[$0] })
+        if !markers.isEmpty, hit.count == 1, let index = hit.first, ink[index].isFrame { return found }
         guard !found.isEmpty else { return Set(markers.last { rects[$0].contains(point) }.map { [$0] } ?? []) }
         let area = found.map { rects[$0] }.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -6, dy: -6)
         return found.union(markers.filter { area.contains(CGPoint(x: rects[$0].midX, y: rects[$0].midY)) })

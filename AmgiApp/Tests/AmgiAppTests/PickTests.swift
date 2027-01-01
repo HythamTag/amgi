@@ -67,7 +67,7 @@ struct PickTests {
         let centers: [CGFloat] = [100, 128, 156], baselines: [CGFloat] = [24, 28, 32]
         let strokes = centers.indices.map { number in
             let one = stroke(
-                [CGPoint(x: centers[number] - 5, y: 20), CGPoint(x: centers[number] + 5, y: 20)],
+                [CGPoint(x: centers[number] - 5, y: 8), CGPoint(x: centers[number] + 5, y: 20)],
                 number: number
             )
             return one.moved(by: CGAffineTransform(translationX: 0, y: baselines[number] - one.renderBounds.maxY))
@@ -79,6 +79,89 @@ struct PickTests {
     }
 
     // MARK: Below the finger
+
+    @Test func aTapPicksJustTheOutlineAroundOneEquation() throws {
+        func box(_ x: CGFloat, _ width: CGFloat) throws -> InkStroke {
+            try #require(InkStroke(points: [
+                CGPoint(x: x, y: 430), CGPoint(x: x + width, y: 430),
+                CGPoint(x: x + width, y: 486), CGPoint(x: x, y: 486), CGPoint(x: x, y: 430)
+            ]))
+        }
+        let first = try box(98, 274), second = try box(423, 370)
+        let letters = [110, 142, 175, 213, 280, 312, 345, 440, 470, 530, 675, 740, 825].compactMap { x in
+            InkStroke(points: [CGPoint(x: x, y: 444), CGPoint(x: x + 12, y: 473)])
+        }
+        let equals = [453, 461].compactMap { y in InkStroke(points: [CGPoint(x: 240, y: y), CGPoint(x: 260, y: y)]) }
+        let ink = [first, second] + letters + equals
+        func picked(_ x: CGFloat, _ y: CGFloat) -> Set<Int> {
+            Set(InkPick.piece(at: CGPoint(x: x, y: y), in: ink, reach: 14))
+        }
+        #expect(picked(220, 430) == [0])
+        #expect(picked(371, 463) == [0])
+        #expect(picked(603, 485) == [1])
+        #expect(picked(691, 430) == [1])
+        let formula = picked(250, 453)
+        #expect(formula.contains(2) && formula.contains(8))
+        #expect(formula.allSatisfy { ink[$0].bounds.midX < 372 && $0 >= 2 })
+        #expect(picked(397, 456).isEmpty)
+    }
+
+    @Test func narrowFramesKeepTheirOwnHitAreaAfterResizing() throws {
+        for width in [72, 145, 300, 460] as [CGFloat] {
+            let frame = try #require(InkStroke(points: [
+                CGPoint(x: -30, y: 120), CGPoint(x: width - 30, y: 120),
+                CGPoint(x: width - 30, y: 142), CGPoint(x: -30, y: 142), CGPoint(x: -30, y: 120)
+            ]))
+            let underline = try #require(InkStroke(points: [CGPoint(x: -30, y: 149), CGPoint(x: width, y: 149)]))
+            let ink = [frame, underline]
+            #expect(InkPick.piece(at: CGPoint(x: 0, y: 142), in: ink, reach: 8) == [0])
+            #expect(InkPick.piece(at: CGPoint(x: 0, y: 149), in: ink, reach: 8) == [1])
+            #expect(InkPick.piece(at: CGPoint(x: 0, y: 131), in: ink, reach: 8) == [0])
+            #expect(InkPick.piece(at: CGPoint(x: 0, y: 108), in: ink, reach: 8).isEmpty)
+        }
+    }
+
+    @Test func nestedFramesAndCrossingInkHaveSeparateTargets() throws {
+        func box(_ margin: CGFloat) throws -> InkStroke {
+            let rect = CGRect(x: 0, y: 0, width: 320, height: 160).insetBy(dx: margin, dy: margin)
+            return try #require(InkStroke(points: [
+                rect.origin, CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY),
+                CGPoint(x: rect.minX, y: rect.maxY), rect.origin
+            ]))
+        }
+        let line = try #require(InkStroke(points: [CGPoint(x: 96, y: 30), CGPoint(x: 96, y: 93)]))
+        let ink = [try box(0), try box(40), line]
+        #expect(InkPick.piece(at: CGPoint(x: 96, y: 40), in: ink, reach: 14) == [1])
+        #expect(InkPick.piece(at: CGPoint(x: 96, y: 56), in: ink, reach: 14) == [2])
+        #expect(InkPick.piece(at: CGPoint(x: 160, y: 80), in: ink, reach: 14) == [1])
+        #expect(InkPick.piece(at: CGPoint(x: 160, y: 15), in: ink, reach: 14) == [0])
+    }
+
+    @Test func resizingAnOutlineLeavesTheFormulaAndNeighbourAlone() throws {
+        let frame = stroke([
+            CGPoint(x: 100, y: 180), CGPoint(x: 100, y: 180), CGPoint(x: 100, y: 180),
+            CGPoint(x: 380, y: 180), CGPoint(x: 380, y: 180), CGPoint(x: 380, y: 180),
+            CGPoint(x: 380, y: 235), CGPoint(x: 380, y: 235), CGPoint(x: 380, y: 235),
+            CGPoint(x: 100, y: 235), CGPoint(x: 100, y: 235), CGPoint(x: 100, y: 235),
+            CGPoint(x: 100, y: 180)
+        ], number: 400)
+        let content = Capitals.lines("TEAM", at: CGPoint(x: 130, y: 192), height: 30)
+        let neighbours = Capitals.lines("TEAM", at: CGPoint(x: 400, y: 192), height: 30)
+        let ink = [frame] + (content + neighbours).enumerated().map { stroke($1, number: $0) }
+        model.record(PKDrawing(strokes: ink), for: key)
+        let before = model.drawing(for: key)
+        let indices = model.writing(at: CGPoint(x: 254, y: 180), on: 0, reach: 14)
+        try #require(indices == [0])
+        model.pick(load(indices), on: 0)
+        let picked = try #require(model.picked)
+        #expect(picked.rect.maxX < 400)
+        inOneStep { model.move(picked, by: CGAffineTransform(scaleX: 1.2, y: 1.1)) }
+        let after = model.drawing(for: key).strokes
+        #expect(after[0].renderBounds.width > before.strokes[0].renderBounds.width)
+        #expect(after.dropFirst().map(\.mark) == before.strokes.dropFirst().map(\.mark))
+        undo.undo()
+        #expect(model.drawing(for: key).strokes.map(\.mark) == before.strokes.map(\.mark))
+    }
 
     @Test func aWordLiftsAlone() {
         let words = write()
@@ -98,11 +181,14 @@ struct PickTests {
         }
     }
 
-    @Test func aBoxTakesWhatItTouches() {
+    @Test func aBoxTakesWhatItEncloses() {
         let words = write(), finder = AreaFinder(strokes: model.drawing(for: key).strokes, items: [])
         #expect(finder.load(in: CGRect(x: 80, y: 180, width: 400, height: 80)).ink == words.hello.union(words.team))
         #expect(finder.load(in: CGRect(x: 80, y: 180, width: 600, height: 600)).ink.count == rects.count)
         #expect(finder.load(in: CGRect(x: 600, y: 900, width: 50, height: 50)).isEmpty)
+        let crossing = stroke([CGPoint(x: 100, y: 475), CGPoint(x: 380, y: 475)], number: 507)
+        let partial = AreaFinder(strokes: [crossing], items: [])
+        #expect(partial.load(in: CGRect(x: 355, y: 460, width: 60, height: 30)).isEmpty)
     }
 
     @Test func aLoopTakesOnlyWhatIsInIt() throws {

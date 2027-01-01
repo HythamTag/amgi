@@ -42,7 +42,7 @@ package enum CleanShape: Equatable, Sendable {
     private static func straight(_ points: [CGPoint], _ length: CGFloat) -> CleanShape? {
         guard let first = points.first, let last = points.last else { return nil }
         let away = distance(first, last)
-        guard away > 0, length <= away * 1.12, points.allSatisfy({ distance($0, from: first, to: last) <= away * 0.06 }) else { return nil }
+        guard away > 0, length <= away * 1.12, points.allSatisfy({ InkStroke.distance($0, from: first, to: last) <= away * 0.06 }) else { return nil }
         return .path(levelled([first, last]))
     }
 
@@ -257,15 +257,15 @@ package enum CleanShape: Equatable, Sendable {
     private static func corners(of points: [CGPoint], within room: CGFloat) -> [CGPoint] {
         guard points.count > 2, let first = points.first, let last = points.last else { return points }
         let inner = points.indices.dropFirst().dropLast()
-        guard let far = inner.max(by: { distance(points[$0], from: first, to: last) < distance(points[$1], from: first, to: last) }),
-              distance(points[far], from: first, to: last) > room else { return [first, last] }
+        guard let far = inner.max(by: { InkStroke.distance(points[$0], from: first, to: last) < InkStroke.distance(points[$1], from: first, to: last) }),
+              InkStroke.distance(points[far], from: first, to: last) > room else { return [first, last] }
         return corners(of: Array(points[...far]), within: room).dropLast() + corners(of: Array(points[far...]), within: room)
     }
 
     /// A curve is never far from its corners either, but it bends between them.
     private static func isClose(_ points: [CGPoint], to corners: [CGPoint], _ room: CGFloat) -> Bool {
         let sides = zip(corners, corners.dropFirst()).map { (a: $0, b: $1, room: max(distance($0, $1) * 0.05, room)) }
-        return points.allSatisfy { point in sides.contains { distance(point, from: $0.a, to: $0.b) <= $0.room } }
+        return points.allSatisfy { point in sides.contains { InkStroke.distance(point, from: $0.a, to: $0.b) <= $0.room } }
     }
 
     /// How far the points are from the outline on average, and the outline
@@ -291,11 +291,4 @@ package enum CleanShape: Equatable, Sendable {
     private static func length(_ points: [CGPoint]) -> CGFloat { zip(points, points.dropFirst()).reduce(0) { $0 + distance($1.0, $1.1) } }
 
     private static func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
-
-    private static func distance(_ point: CGPoint, from a: CGPoint, to b: CGPoint) -> CGFloat {
-        let x = b.x - a.x, y = b.y - a.y, length = x * x + y * y
-        guard length > 0 else { return distance(point, a) }
-        let share = min(max(((point.x - a.x) * x + (point.y - a.y) * y) / length, 0), 1)
-        return distance(point, CGPoint(x: a.x + x * share, y: a.y + y * share))
-    }
 }

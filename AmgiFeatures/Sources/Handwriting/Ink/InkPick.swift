@@ -6,21 +6,41 @@
 package import CoreGraphics
 import Foundation
 
-/// What a finger on writing means: the whole word, or the whole formula. Nobody
-/// wants to move half of it.
+/// Hit-test the actual pen path before grouping words and formulas.
 package enum InkPick {
-    /// The strokes that belong to the ink at a point, and none without ink
-    /// there.
-    /// - Parameter reach: how far beside a thin line a finger may be.
+    /// A frame is independently editable, even when it surrounds handwriting.
     package static func piece(at point: CGPoint, in strokes: [InkStroke], reach: CGFloat) -> [Int] {
-        guard let first = nearest(to: point, in: strokes, reach: reach) else { return [] }
-        let own = strokes[first].bounds, around = around(first, in: strokes)
+        let frames = Set(strokes.indices.filter { strokes[$0].isFrame })
+        func enclosing(_ point: CGPoint) -> Int? {
+            guard !frames.isEmpty else { return nil }
+            return frames.lazy.filter { strokes[$0].bounds.contains(point) }.min {
+                let a = strokes[$0].bounds, b = strokes[$1].bounds
+                return a.width * a.height < b.width * b.height
+            }
+        }
+        guard let first = nearest(to: point, in: strokes, reach: reach, indices: strokes.indices) else {
+            return enclosing(point).map { [$0] } ?? []
+        }
+        if frames.contains(first) { return [first] }
+        // Keep a small touch target around a thin border, even where a letter
+        // crosses it. A tap on the writing farther inside still picks the text.
+        if let border = nearest(to: point, in: strokes, reach: reach * 0.3, indices: frames) {
+            return [border]
+        }
+        let container = enclosing(point)
+        let candidates = strokes.indices.filter { index in
+            if index == first { return true }
+            guard !frames.contains(index) else { return false }
+            let rect = strokes[index].bounds
+            return enclosing(CGPoint(x: rect.midX, y: rect.midY)) == container
+        }
+        let own = strokes[first].bounds, around = around(first, in: strokes, candidates: candidates)
         let letter = InkLines.letterHeight(of: around.map { strokes[$0].bounds })
         // A loop, a frame or a long arrow is one thing, and never a part of the
         // words in it.
         func isDrawing(_ rect: CGRect) -> Bool { min(rect.width, rect.height) > letter * 3.2 || rect.height > letter * 6 }
         guard !isDrawing(own) else { return [first] }
-        let near = strokes.indices.filter { number in
+        let near = candidates.filter { number in
             let rect = strokes[number].bounds
             return rect.minX < own.maxX + letter * 40 && rect.maxX > own.minX - letter * 40 && rect.minY < own.maxY + letter * 5
                 && rect.maxY > own.minY - letter * 5 && !isDrawing(rect)
@@ -39,9 +59,10 @@ package enum InkPick {
 
     // MARK: Which stroke
 
-    private static func nearest(to point: CGPoint, in strokes: [InkStroke], reach: CGFloat) -> Int? {
+    private static func nearest(to point: CGPoint, in strokes: [InkStroke], reach: CGFloat, indices: some Sequence<Int>) -> Int? {
         var best: (number: Int, distance: CGFloat)?
-        for (number, stroke) in strokes.enumerated() {
+        for number in indices {
+            let stroke = strokes[number]
             let rect = stroke.bounds, limit = best?.distance ?? reach
             guard point.x >= rect.minX - limit, point.x <= rect.maxX + limit, point.y >= rect.minY - limit, point.y <= rect.maxY + limit else { continue }
             let distance = stroke.distance(to: point)
@@ -51,10 +72,10 @@ package enum InkPick {
     }
 
     /// Those that tell how large the letters are here.
-    private static func around(_ first: Int, in strokes: [InkStroke]) -> [Int] {
+    private static func around(_ first: Int, in strokes: [InkStroke], candidates: [Int]) -> [Int] {
         let own = strokes[first].bounds, side = max(own.width, own.height, 24) * 6
         let area = own.insetBy(dx: -side, dy: -side / 3)
-        return strokes.indices.filter { $0 == first || (area.minX < strokes[$0].bounds.midX && area.maxX > strokes[$0].bounds.midX && area.minY < strokes[$0].bounds.midY && area.maxY > strokes[$0].bounds.midY) }
+        return candidates.filter { $0 == first || (area.minX < strokes[$0].bounds.midX && area.maxX > strokes[$0].bounds.midX && area.minY < strokes[$0].bounds.midY && area.maxY > strokes[$0].bounds.midY) }
     }
 
     // MARK: Words
@@ -149,13 +170,25 @@ private extension [CGRect] {
     var width: CGFloat { (map(\.maxX).max() ?? 0) - (map(\.minX).min() ?? 0) }
 }
 
-private extension InkStroke {
+extension InkStroke {
+    /// Normalizing the sides keeps a shallow frame from looking like a line
+    /// or an ellipse to the shape recognizer. Short loops are usually letters.
+    package var isFrame: Bool {
+        guard points.count >= 5, max(bounds.width, bounds.height) >= 48, min(bounds.width, bounds.height) >= 8,
+              let start = points.first, let end = points.last,
+              hypot((start.x - end.x) / bounds.width, (start.y - end.y) / bounds.height) < 0.25
+        else { return false }
+        let square = points.map {
+            CGPoint(x: 100 * ($0.x - bounds.minX) / bounds.width, y: 100 * ($0.y - bounds.minY) / bounds.height)
+        }
+        guard case .closed(let corners) = CleanShape(square) else { return false }
+        return corners.count == 4
+    }
+
     func distance(to point: CGPoint) -> CGFloat {
         guard points.count > 1 else { return points.first.map { hypot($0.x - point.x, $0.y - point.y) } ?? .infinity }
-        return zip(points, points.dropFirst()).reduce(.infinity) { best, part in
-            let way = CGPoint(x: part.1.x - part.0.x, y: part.1.y - part.0.y), length = way.x * way.x + way.y * way.y
-            let along = length > 0 ? min(max(((point.x - part.0.x) * way.x + (point.y - part.0.y) * way.y) / length, 0), 1) : 0
-            return min(best, hypot(point.x - part.0.x - along * way.x, point.y - part.0.y - along * way.y))
+        return zip(points, points.dropFirst()).reduce(.infinity) {
+            min($0, Self.distance(point, from: $1.0, to: $1.1))
         }
     }
 }
