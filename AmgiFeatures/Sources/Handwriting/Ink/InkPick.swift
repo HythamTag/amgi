@@ -8,32 +8,60 @@ import Foundation
 
 /// Hit-test the actual pen path before grouping words and formulas.
 package enum InkPick {
-    /// A frame is independently editable, even when it surrounds handwriting.
-    package static func piece(at point: CGPoint, in strokes: [InkStroke], reach: CGFloat) -> [Int] {
-        let frames = Set(strokes.indices.filter { strokes[$0].isFrame })
-        func enclosing(_ point: CGPoint) -> Int? {
-            guard !frames.isEmpty else { return nil }
-            return frames.lazy.filter { strokes[$0].bounds.contains(point) }.min {
-                let a = strokes[$0].bounds, b = strokes[$1].bounds
-                return a.width * a.height < b.width * b.height
+    /// One outline or four successive sides, in drawing order.
+    private struct Frame {
+        let indices: Range<Int>
+        let bounds: CGRect
+
+        static func find(in strokes: [InkStroke]) -> [Self] {
+            var result: [Self] = []
+            var index = 0
+            while index < strokes.count {
+                let one = strokes[index], rect = one.bounds
+                if one.isFrame {
+                    result.append(Frame(indices: index..<(index + 1), bounds: rect))
+                } else if index + 4 <= strokes.count, one.canBeSide {
+                    let group = index..<(index + 4)
+                    let sides = strokes[group]
+                    if sides.allSatisfy(\.canBeSide),
+                       let bounds = DrawnBox.rect(of: sides.map(\.points), scale: 1, care: .normal) {
+                        result.append(Frame(indices: group, bounds: bounds))
+                        index += 4
+                        continue
+                    }
+                }
+                index += 1
             }
+            return result.sorted { $0.bounds.width * $0.bounds.height < $1.bounds.width * $1.bounds.height }
         }
-        guard let first = nearest(to: point, in: strokes, reach: reach, indices: strokes.indices) else {
-            return enclosing(point).map { [$0] } ?? []
-        }
-        if frames.contains(first) { return [first] }
-        // Keep a small touch target around a thin border, even where a letter
-        // crosses it. A tap on the writing farther inside still picks the text.
-        if let border = nearest(to: point, in: strokes, reach: reach * 0.3, indices: frames) {
-            return [border]
+    }
+
+    /// The border is one selection. Its contents stay individually editable.
+    package static func piece(at point: CGPoint, in strokes: [InkStroke], reach: CGFloat) -> (indices: [Int], isFrame: Bool) {
+        let frames = Frame.find(in: strokes)
+        func enclosing(_ point: CGPoint) -> Range<Int>? {
+            frames.first { $0.bounds.contains(point) }?.indices
         }
         let container = enclosing(point)
+        guard let first = nearest(to: point, in: strokes, reach: reach, indices: strokes.indices) else {
+            return (container.map(Array.init) ?? [], container != nil)
+        }
+        let sides = Set(frames.flatMap(\.indices))
+        // Let the border win a near tie where it crosses a letter.
+        if let border = sides.contains(first) ? first : nearest(to: point, in: strokes, reach: reach * 0.3, indices: sides),
+           let frame = frames.first(where: { $0.indices.contains(border) }) {
+            return (Array(frame.indices), true)
+        }
         let candidates = strokes.indices.filter { index in
             if index == first { return true }
-            guard !frames.contains(index) else { return false }
+            guard !sides.contains(index) else { return false }
             let rect = strokes[index].bounds
             return enclosing(CGPoint(x: rect.midX, y: rect.midY)) == container
         }
+        return (writing(around: first, in: strokes, candidates: candidates), false)
+    }
+
+    private static func writing(around first: Int, in strokes: [InkStroke], candidates: [Int]) -> [Int] {
         let own = strokes[first].bounds, around = around(first, in: strokes, candidates: candidates)
         let letter = InkLines.letterHeight(of: around.map { strokes[$0].bounds })
         // A loop, a frame or a long arrow is one thing, and never a part of the
@@ -173,7 +201,7 @@ private extension [CGRect] {
 extension InkStroke {
     /// Normalizing the sides keeps a shallow frame from looking like a line
     /// or an ellipse to the shape recognizer. Short loops are usually letters.
-    package var isFrame: Bool {
+    fileprivate var isFrame: Bool {
         guard points.count >= 5, max(bounds.width, bounds.height) >= 48, min(bounds.width, bounds.height) >= 8,
               let start = points.first, let end = points.last,
               hypot((start.x - end.x) / bounds.width, (start.y - end.y) / bounds.height) < 0.25
@@ -183,6 +211,11 @@ extension InkStroke {
         }
         guard case .closed(let corners) = CleanShape(square) else { return false }
         return corners.count == 4
+    }
+
+    fileprivate var canBeSide: Bool {
+        let length = max(bounds.width, bounds.height)
+        return length >= 20 && min(bounds.width, bounds.height) < length * 0.2
     }
 
     func distance(to point: CGPoint) -> CGFloat {

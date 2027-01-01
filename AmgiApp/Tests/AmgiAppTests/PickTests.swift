@@ -94,7 +94,7 @@ struct PickTests {
         let equals = [453, 461].compactMap { y in InkStroke(points: [CGPoint(x: 240, y: y), CGPoint(x: 260, y: y)]) }
         let ink = [first, second] + letters + equals
         func picked(_ x: CGFloat, _ y: CGFloat) -> Set<Int> {
-            Set(InkPick.piece(at: CGPoint(x: x, y: y), in: ink, reach: 14))
+            Set(InkPick.piece(at: CGPoint(x: x, y: y), in: ink, reach: 14).indices)
         }
         #expect(picked(220, 430) == [0])
         #expect(picked(371, 463) == [0])
@@ -114,11 +114,33 @@ struct PickTests {
             ]))
             let underline = try #require(InkStroke(points: [CGPoint(x: -30, y: 149), CGPoint(x: width, y: 149)]))
             let ink = [frame, underline]
-            #expect(InkPick.piece(at: CGPoint(x: 0, y: 142), in: ink, reach: 8) == [0])
-            #expect(InkPick.piece(at: CGPoint(x: 0, y: 149), in: ink, reach: 8) == [1])
-            #expect(InkPick.piece(at: CGPoint(x: 0, y: 131), in: ink, reach: 8) == [0])
-            #expect(InkPick.piece(at: CGPoint(x: 0, y: 108), in: ink, reach: 8).isEmpty)
+            #expect(InkPick.piece(at: CGPoint(x: 0, y: 142), in: ink, reach: 8).indices == [0])
+            #expect(InkPick.piece(at: CGPoint(x: 0, y: 149), in: ink, reach: 8).indices == [1])
+            #expect(InkPick.piece(at: CGPoint(x: 0, y: 131), in: ink, reach: 8).indices == [0])
+            #expect(InkPick.piece(at: CGPoint(x: 0, y: 108), in: ink, reach: 8).indices.isEmpty)
         }
+    }
+
+    @Test func fourSidesResizeTogetherWithoutTakingTheWriting() throws {
+        let corners = [
+            CGPoint(x: 100, y: 430), CGPoint(x: 374, y: 430), CGPoint(x: 374, y: 487),
+            CGPoint(x: 100, y: 487), CGPoint(x: 100, y: 430)
+        ]
+        let sides = zip(corners, corners.dropFirst()).compactMap { start, end in
+            InkStroke(points: (0...40).map { i in
+                let t = CGFloat(i) / 40
+                return CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
+            })
+        }
+        let letter = try #require(InkStroke(points: [CGPoint(x: 140, y: 441), CGPoint(x: 140, y: 468)]))
+        let ink = [letter] + sides
+        for side in sides {
+            let hit = InkPick.piece(at: side.points[20], in: ink, reach: 14)
+            #expect(hit.isFrame && hit.indices == [1, 2, 3, 4])
+        }
+        #expect(InkPick.piece(at: CGPoint(x: 140, y: 452), in: ink, reach: 14).indices == [0])
+        let open = Array(ink.dropLast())
+        #expect(!InkPick.piece(at: CGPoint(x: 144, y: 430), in: open, reach: 14).isFrame)
     }
 
     @Test func nestedFramesAndCrossingInkHaveSeparateTargets() throws {
@@ -131,10 +153,10 @@ struct PickTests {
         }
         let line = try #require(InkStroke(points: [CGPoint(x: 96, y: 30), CGPoint(x: 96, y: 93)]))
         let ink = [try box(0), try box(40), line]
-        #expect(InkPick.piece(at: CGPoint(x: 96, y: 40), in: ink, reach: 14) == [1])
-        #expect(InkPick.piece(at: CGPoint(x: 96, y: 56), in: ink, reach: 14) == [2])
-        #expect(InkPick.piece(at: CGPoint(x: 160, y: 80), in: ink, reach: 14) == [1])
-        #expect(InkPick.piece(at: CGPoint(x: 160, y: 15), in: ink, reach: 14) == [0])
+        #expect(InkPick.piece(at: CGPoint(x: 96, y: 40), in: ink, reach: 14).indices == [1])
+        #expect(InkPick.piece(at: CGPoint(x: 96, y: 56), in: ink, reach: 14).indices == [2])
+        #expect(InkPick.piece(at: CGPoint(x: 160, y: 80), in: ink, reach: 14).indices == [1])
+        #expect(InkPick.piece(at: CGPoint(x: 160, y: 15), in: ink, reach: 14).indices == [0])
     }
 
     @Test func resizingAnOutlineLeavesTheFormulaAndNeighbourAlone() throws {

@@ -233,8 +233,8 @@ extension DocumentModel {
         }
         let markers = near.filter { strokes[$0].ink.inkType == .marker }
         let hit = InkPick.piece(at: point, in: ink, reach: reach)
-        let found = Set(hit.map { owner[$0] })
-        if !markers.isEmpty, hit.count == 1, let index = hit.first, ink[index].isFrame { return found }
+        let found = Set(hit.indices.map { owner[$0] })
+        if hit.isFrame { return found }
         guard !found.isEmpty else { return Set(markers.last { rects[$0].contains(point) }.map { [$0] } ?? []) }
         let area = found.map { rects[$0] }.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -6, dy: -6)
         return found.union(markers.filter { area.contains(CGPoint(x: rects[$0].midX, y: rects[$0].midY)) })

@@ -38,6 +38,7 @@ tests=(
   AmgiAppTests/PickTests/aTapPicksJustTheOutlineAroundOneEquation
   AmgiAppTests/PickTests/narrowFramesKeepTheirOwnHitAreaAfterResizing
   AmgiAppTests/PickTests/nestedFramesAndCrossingInkHaveSeparateTargets
+  AmgiAppTests/PickTests/fourSidesResizeTogetherWithoutTakingTheWriting
   AmgiAppTests/PickTests/resizingAnOutlineLeavesTheFormulaAndNeighbourAlone
   AmgiAppTests/PickTests/aBoxTakesWhatItEncloses
   AmgiAppTests/PickTests/aLoopTakesOnlyWhatIsInIt
