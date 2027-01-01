@@ -67,6 +67,7 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     var onLookupRequested: ((String?, String?, CGPoint) -> Void)?
     /// A card is on the screen, or it never will be.
     var onShown: (() -> Void)?
+    var onPreviewAction: (@MainActor @Sendable (String, String) -> Void)?
     private let onShowAnswerRequested: (() -> Void)?
 
     // MARK: Private state
@@ -150,6 +151,12 @@ final class CardWebViewCoordinator: NSObject, WKNavigationDelegate, WKScriptMess
     // MARK: - WKScriptMessageHandler
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "amgiPreviewAction" {
+            guard message.frameInfo.isMainFrame, let info = message.body as? [String: String],
+                  let id = info["id"], let action = info["action"] else { return }
+            onPreviewAction?(id, action)
+            return
+        }
         if message.name == "amgiShowAnswer" {
             onShowAnswerRequested?()
             return
@@ -370,6 +377,13 @@ extension CardWebViewCoordinator {
     static let linkTapScript = """
         document.addEventListener('click', function(event) {
             if (!event.isTrusted) return;
+            const button = event.target.closest?.('#qa > article[data-turn] > footer > button[data-action]');
+            const action = window.webkit.messageHandlers.amgiPreviewAction;
+            if (button && action) {
+                event.preventDefault();
+                action.postMessage({id: button.closest('article').dataset.turn, action: button.dataset.action});
+                return;
+            }
             var anchor = event.target && event.target.closest ? event.target.closest('a[href]') : null;
             if (!anchor) return;
             var href = anchor.getAttribute('href');

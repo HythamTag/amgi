@@ -110,6 +110,9 @@ struct CardWebView {
             forMainFrameOnly: false,
             in: CardWebViewCoordinator.linkWorld
         ))
+        if coordinator.onPreviewAction != nil {
+            config.userContentController.add(coordinator, contentWorld: CardWebViewCoordinator.linkWorld, name: "amgiPreviewAction")
+        }
         config.userContentController.add(coordinator, name: "amgiSpeakTts")
         config.userContentController.add(coordinator, name: "amgiStopTts")
         config.userContentController.add(coordinator, name: "amgiCardTheme")
@@ -139,6 +142,7 @@ struct CardWebView {
         webView.evaluateJavaScript("window.amgiStopAllAudio && window.amgiStopAllAudio();")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgiAudioState")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgiOpenLink", contentWorld: CardWebViewCoordinator.linkWorld)
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgiPreviewAction", contentWorld: CardWebViewCoordinator.linkWorld)
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgiSpeakTts")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgiStopTts")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "amgiCardTheme")
@@ -307,10 +311,12 @@ struct CardWebView {
 extension CardWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         context.coordinator.onShown = context.environment.onCardShown
+        context.coordinator.onPreviewAction = context.environment.onPreviewAction
         return makeWebView(coordinator: context.coordinator)
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
+        context.coordinator.onPreviewAction = context.environment.onPreviewAction
         updateWebView(webView, coordinator: context.coordinator)
     }
 

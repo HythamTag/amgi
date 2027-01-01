@@ -4,6 +4,7 @@
 //
 
 import AppShared
+import Foundation
 import Handwriting
 import SwiftUI
 import Theme
@@ -15,8 +16,8 @@ import UniformTypeIdentifiers
 /// is asked before a tap, and nothing else is in it.
 struct AskPanel: View {
     struct WindowOptions {
-        let dock: Binding<VideoDock>
-        let changeSize: (CGFloat) -> Void
+        let controls: WindowControls
+        let size: CGSize
         let fitQuestion: (CGFloat) -> Void
     }
 
@@ -32,6 +33,11 @@ struct AskPanel: View {
     @State private var showsHelpers = false
     @State private var hasCopied = false
     @State private var showsPrompts = false
+    @State private var picksPrompt = false
+    @State private var pendingInsertion: AskModel.Turn?
+    @State private var inserted: PageItem?
+    @State private var insertionError: String?
+    @Environment(\.dynamicTypeSize) private var textSize
     /// Below an answer there is one line for the next question. It opens on a
     /// tap.
     @State private var asksAgain = false
@@ -47,6 +53,7 @@ struct AskPanel: View {
             if !model.turns.isEmpty {
                 AnswerFace(html: model.html, isConversation: true)
                     .environment(\.onCardShown) { isShown = true }
+                    .environment(\.onPreviewAction) { id, action in perform(action, on: id) }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay { if !isShown { ProgressView() } }
                     .accessibilityIdentifier("ask.answer")
@@ -76,19 +83,41 @@ struct AskPanel: View {
             hasCopied = false
         }
         .onChange(of: isTyping) { model.isTyping = isTyping }
-        .onChange(of: model.turns.count) { asksAgain = false }
+        .onChange(of: model.turns.count) {
+            if model.words.isEmpty && model.pen.isEmpty && !model.hasReplyTarget { asksAgain = false }
+        }
         .onDisappear { model.isTyping = false }
         .sheet(isPresented: Binding(get: { model.needsHelper || showsHelpers }, set: { if !$0 { closeHelpers() } })) { helpers }
     }
 
     private var controls: some View {
-        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+        VStack(alignment: .leading, spacing: AmgiSpacing.xs) {
             state
-            if let selected = model.selectedTurn { replyActions(selected) }
-            if !model.isWorking, model.handed == nil { questions }
+            if !model.isWorking, model.handed == nil {
+                if model.hasReplyTarget {
+                    HStack(spacing: AmgiSpacing.xs) {
+                        Text(L("Replying to \(model.selectedTurnLabel)")).lineLimit(1)
+                            .amgiFont(.caption).foregroundStyle(palette.textSecondary)
+                        Spacer(minLength: 0)
+                        PanelCloseButton(L("Reply to Latest")) { model.followLatest() }
+                    }
+                    .accessibilityIdentifier("ask.target")
+                }
+                questions
+            }
         }
-        .padding(AmgiSpacing.md)
+        .padding(.horizontal, AmgiSpacing.md)
+        .padding(.vertical, AmgiSpacing.sm)
+        .background(palette.surface)
+        .confirmationDialog(L("Add to page \(pageName)?"), isPresented: Binding(
+            get: { pendingInsertion != nil }, set: { if !$0 { pendingInsertion = nil } }
+        ), titleVisibility: .visible, presenting: pendingInsertion) { turn in
+            Button(L("Add to page \(pageName)")) { put(turn.answer) }
+            Button(L("Cancel"), role: .cancel) {}
+        }
     }
+
+    private var pageName: String { document.index.name(of: model.piece.page) }
 
     // MARK: Header
 
@@ -97,19 +126,20 @@ struct AskPanel: View {
     private var header: some View {
         HStack(spacing: AmgiSpacing.xs) {
             VStack(alignment: .leading, spacing: 0) {
-                Label(L("Ask About It"), systemImage: "sparkles")
-                    .amgiFont(.bodyEmphasis)
-                    .foregroundStyle(palette.textPrimary)
-                    .lineLimit(1)
-                Text(L("Using selected area"))
+                if model.turns.isEmpty {
+                    Label(L("Ask About It"), systemImage: "sparkles")
+                        .amgiFont(.bodyEmphasis)
+                        .foregroundStyle(palette.textPrimary)
+                        .lineLimit(1)
+                } else {
+                    replyPicker
+                }
+                Text(L("Selected area · Page \(pageName)"))
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
                     .lineLimit(1)
             }
-            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("ask.context")
-            .accessibilityAddTraits(.isHeader)
-            .allowsHitTesting(false)
             Spacer(minLength: AmgiSpacing.xs)
             Menu {
                 Toggle(L("Answer in Arabic"), isOn: $model.answersInArabic)
@@ -125,23 +155,14 @@ struct AskPanel: View {
         }
         .frame(height: Self.headerHeight)
         .padding(.leading, AmgiSpacing.md)
-        .holdsWindow(isWriting: { [tools = document.tools] in tools.isWriting }, onHand: onHand)
+        .holdsWindow(isWriting: { [tools = document.tools] in tools.isWriting }, onHand: onHand, gripID: "ask.grip")
         .sheet(isPresented: $showsPrompts) {
             NavigationStack {
-                AskPromptsView()
+                AskPromptsView(library: model.promptLibrary)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(L("Done")) { showsPrompts = false }
                         }
-                    }
-            }
-        }
-        .background {
-            if let onHand {
-                palette.surface.overlay { WindowGrip(isWriting: { [tools = document.tools] in tools.isWriting }, onHand: onHand) }
-                    .overlay(alignment: .top) {
-                        // It says that this can be held.
-                        Capsule().fill(palette.textTertiary).frame(width: 36, height: 4).padding(.top, AmgiSpacing.xs).allowsHitTesting(false)
                     }
             }
         }
@@ -150,28 +171,11 @@ struct AskPanel: View {
     private var more: some View {
         Menu {
             if let windowOptions {
-                Section {
-                    Picker(L("Place"), selection: windowOptions.dock) {
-                        ForEach(VideoDock.allCases) { place in
-                            Label(place.label, systemImage: place.symbol).tag(place)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    Button(L("Smaller"), systemImage: "minus.magnifyingglass") { windowOptions.changeSize(1 / 1.15) }
-                    Button(L("Larger"), systemImage: "plus.magnifyingglass") { windowOptions.changeSize(1.15) }
-                }
+                Section { windowOptions.controls }
             }
-            if let selected = model.selectedTurn {
-                Section {
-                    Button(L("Copy"), systemImage: "doc.on.doc") {
-                        UIPasteboard.general.string = selected.answer.forCard
-                        hasCopied = true
-                    }
-                    if selected.cardQuestion != nil {
-                        Button(L("Save as Prompt"), systemImage: "bookmark") {
-                            model.saveQuestionAsPrompt(selected)
-                        }
-                    }
+            if let selected = model.selectedTurn, selected.cardQuestion != nil {
+                Button(L("Save as Prompt"), systemImage: "bookmark") {
+                    model.saveQuestionAsPrompt(selected)
                 }
             }
             Button(L("Manage Prompts"), systemImage: "slider.horizontal.3") { showsPrompts = true }
@@ -256,61 +260,85 @@ struct AskPanel: View {
                 .amgiFont(.body)
                 .frame(minHeight: 44)
             }
-        } else if let last = model.turns.last {
-            Text(L("\(last.who) answered. It can be wrong, so check what matters."))
-                .amgiFont(.caption)
-                .foregroundStyle(palette.textSecondary)
+        } else if let insertionError {
+            HStack {
+                Text(insertionError).amgiFont(.caption).foregroundStyle(palette.danger)
+                Spacer(minLength: 0)
+                PanelCloseButton(L("Dismiss")) { self.insertionError = nil }
+            }
+        } else if isPutting {
+            ProgressView(L("Adding to page…"))
+        } else if let inserted, document.item(inserted.id) == inserted {
+            HStack(spacing: AmgiSpacing.sm) {
+                Text(L("Added to page \(pageName)")).amgiFont(.caption)
+                Spacer(minLength: 0)
+                Button(L("Show")) { document.show(page: inserted.page, rect: inserted.rect) }
+                    .accessibilityIdentifier("ask.show")
+                Button(L("Undo")) {
+                    if document.item(inserted.id) == inserted && !document.tools.isWriting {
+                        document.delete(inserted)
+                        self.inserted = nil
+                    }
+                }
+                .accessibilityIdentifier("ask.undo")
+                PanelCloseButton(L("Dismiss")) { self.inserted = nil }
+            }
+            .amgiFont(.body)
         }
+    }
+
+    private var compact: Bool {
+        guard let size = windowOptions?.size else { return true }
+        return size.width < 380 || size.height < 440 || textSize.isAccessibilitySize || isTyping
     }
 
     @ViewBuilder
     private var questions: some View {
-        if !model.turns.isEmpty {
-            chips(Array(model.prompts.prefix(4)))
-            if asksAgain { questionField } else { nextQuestion }
-        } else {
-            tiles
-            if !model.prompts.isEmpty { chips(Array(model.prompts.prefix(4))) }
-            questionField
+        if model.turns.isEmpty { tiles }
+        if !compact && !model.prompts.isEmpty { shortcuts }
+        HStack(alignment: .bottom, spacing: AmgiSpacing.xs) {
+            if compact || model.prompts.isEmpty { promptButton }
+            if model.turns.isEmpty || asksAgain { questionField } else { nextQuestion }
         }
     }
 
-    private func replyActions(_ selected: AskModel.Turn) -> some View {
-        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
-            Menu {
-                ForEach(Array(model.turns.enumerated()), id: \.element.id) { number, turn in
-                    Button {
-                        model.selectTurn(turn.id)
-                    } label: {
-                        let title = L("Reply \(number + 1): \(turn.question)")
-                        if turn.id == selected.id { Label(title, systemImage: "checkmark") } else { Text(title) }
-                    }
+    private var replyPicker: some View {
+        Menu {
+            ForEach(Array(model.turns.enumerated()), id: \.element.id) { number, turn in
+                Button {
+                    model.selectTurn(turn.id)
+                } label: {
+                    let title = L("Reply \(number + 1): \(turn.question)")
+                    if turn.id == model.selectedTurnID { Label(title, systemImage: "checkmark") } else { Text(title) }
                 }
-            } label: {
-                HStack {
-                    Text(L("Actions for"))
-                        .foregroundStyle(palette.textSecondary)
-                    Spacer()
-                    Text(model.selectedTurnLabel)
-                        .lineLimit(1)
-                        .foregroundStyle(palette.textPrimary)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption)
-                        .foregroundStyle(palette.textSecondary)
-                }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
             }
-            .accessibilityIdentifier("ask.reply")
-            HStack(spacing: AmgiSpacing.sm) {
-                result(L("New Card…"), "rectangle.stack.badge.plus") {
-                    finish(.answer(selected.answer, model.piece, question: selected.cardQuestion), closes: onHand == nil)
-                }
-                .accessibilityIdentifier("ask.card")
-                result(L("Put on the Page"), "text.append") { put(selected.answer) }
-                    .disabled(isPutting)
-                    .accessibilityIdentifier("ask.page")
+        } label: {
+            HStack(spacing: AmgiSpacing.xs) {
+                Text(model.selectedTurnLabel).lineLimit(1)
+                Image(systemName: "chevron.down").amgiFont(.captionBold)
             }
+            .amgiFont(.bodyEmphasis)
+            .foregroundStyle(palette.textPrimary)
+        }
+        .accessibilityLabel(model.selectedTurnLabel)
+        .accessibilityIdentifier("ask.reply")
+    }
+
+    private func perform(_ name: String, on id: String) {
+        guard let action = AskModel.Action(rawValue: name), let uuid = UUID(uuidString: id),
+              let turn = model.turns.first(where: { $0.id == uuid }), !document.tools.isWriting else { return }
+        switch action {
+        case .reply:
+            model.selectTurn(turn.id)
+            asksAgain = true
+        case .page:
+            guard !isPutting else { return }
+            if document.currentPage == model.piece.page { put(turn.answer) } else { pendingInsertion = turn }
+        case .card:
+            finish(.answer(turn.answer, model.piece, question: turn.cardQuestion), closes: windowOptions == nil)
+        case .copy:
+            UIPasteboard.general.string = turn.answer.forCard
+            hasCopied = true
         }
     }
 
@@ -326,39 +354,50 @@ struct AskPanel: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func result(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: symbol).lineLimit(1).frame(maxWidth: .infinity, minHeight: 32)
-        }
-        .amgiFont(.body)
-        .buttonStyle(.bordered)
+    private func run(_ prompt: AskPromptLibrary.Prompt) {
+        picksPrompt = false
+        model.ask(prompt, replyingTo: model.selectedTurnID)
     }
 
-    /// My own ones first, then those that fit most answers.
-    private func chips(_ prompts: [AskPromptLibrary.Prompt]) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: AmgiSpacing.sm) {
-                ForEach(prompts) { prompt in
-                    Button(prompt.name) { model.ask(prompt, replyingTo: model.selectedTurn?.id) }
-                        .accessibilityIdentifier("ask.prompt.\(prompt.id)")
-                }
-                if model.prompts.count > 4 {
-                    Button(L("More Prompts…")) { showsPrompts = true }
-                        .accessibilityIdentifier("ask.prompts.more")
-                }
-                if prompts.isEmpty {
-                    Button(L("Manage Prompts…")) { showsPrompts = true }
-                        .accessibilityIdentifier("ask.prompts.manage")
-                }
-            }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
+    private var promptButton: some View {
+        Button { picksPrompt = true } label: {
+            Image(systemName: "text.bubble").frame(width: 44, height: 44).contentShape(.rect)
         }
-        .scrollIndicators(.hidden)
+        .accessibilityLabel(L("All Prompts"))
+        .accessibilityIdentifier("ask.prompts.more")
+        .popover(isPresented: $picksPrompt) {
+            NavigationStack {
+                AskPromptsView(library: model.promptLibrary, run: run)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(L("Cancel")) { picksPrompt = false }
+                        }
+                    }
+            }
+            .frame(idealWidth: 360, idealHeight: 420)
+        }
+    }
+
+    private var shortcuts: some View {
+        HStack(spacing: AmgiSpacing.xs) {
+            promptButton
+            ScrollView(.horizontal) {
+                HStack(spacing: AmgiSpacing.sm) {
+                    ForEach(Array(model.prompts.prefix(3))) { prompt in
+                        Button(prompt.name) { run(prompt) }
+                            .accessibilityIdentifier("ask.prompt.\(prompt.id)")
+                            .frame(minHeight: 44)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+            }
+            .scrollIndicators(.hidden)
+        }
     }
 
     private var nextQuestion: some View {
-        Button { asksAgain = true } label: {
+        Button { asksAgain = true; isTyping = model.side == .typed } label: {
             HStack {
                 Text("Ask something else…", bundle: .module).foregroundStyle(palette.textSecondary)
                 Spacer()
@@ -376,37 +415,37 @@ struct AskPanel: View {
 
     /// The pencil writes in it at once. The keyboard is one tap away.
     private var questionField: some View {
-        HStack(alignment: .bottom, spacing: AmgiSpacing.sm) {
+        HStack(alignment: .bottom, spacing: 0) {
             if model.side == .written { paper } else { field }
-            VStack(spacing: 0) {
-                Button { model.side = model.side == .written ? .typed : .written } label: {
-                    Image(systemName: model.side == .written ? "keyboard" : "pencil.tip").frame(width: 44, height: 44).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(palette.accent)
-                .accessibilityLabel(model.side == .written ? L("Use the Keyboard") : L("Use the Pencil"))
-                .accessibilityIdentifier("ask.side")
-                Button {
-                    isTyping = false
-                    model.ask()
-                } label: {
-                    Image(systemName: "arrow.up.circle.fill").imageScale(.large).amgiFont(.sectionHeading).frame(width: 44, height: 44).contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(model.canAsk ? palette.accent : palette.textTertiary)
-                .disabled(!model.canAsk)
-                .accessibilityLabel(L("Ask"))
-                .accessibilityIdentifier("ask.send")
+            Button {
+                model.side = model.side == .written ? .typed : .written
+                isTyping = model.side == .typed
+            } label: {
+                Image(systemName: model.side == .written ? "keyboard" : "pencil.tip").frame(width: 44, height: 44).contentShape(.rect)
             }
+            .foregroundStyle(palette.accent)
+            .accessibilityLabel(model.side == .written ? L("Use the Keyboard") : L("Use the Pencil"))
+            .accessibilityIdentifier("ask.side")
+            Button {
+                isTyping = false
+                model.ask()
+            } label: {
+                Image(systemName: "arrow.up.circle.fill").imageScale(.large).amgiFont(.sectionHeading).frame(width: 44, height: 44).contentShape(.rect)
+            }
+            .foregroundStyle(model.canAsk ? palette.accent : palette.textTertiary)
+            .accessibilityLabel(L("Ask"))
+            .accessibilityIdentifier("ask.send")
+            .disabled(!model.canAsk)
         }
+        .buttonStyle(.plain)
     }
 
     private var field: some View {
         TextField(L("Ask anything…"), text: $model.words, axis: .vertical)
-            .lineLimit(1...4)
+            .lineLimit(1...(compact ? 2 : 4))
             .focused($isTyping)
             .padding(AmgiSpacing.md)
-            .frame(minHeight: 88, alignment: .topLeading)
+            .frame(minHeight: 44, alignment: .leading)
             .overlay { RoundedRectangle(cornerRadius: AmgiRadius.small).strokeBorder(palette.border, lineWidth: 1) }
             .accessibilityIdentifier("ask.words")
     }
@@ -416,7 +455,7 @@ struct AskPanel: View {
             .onAppear { model.pen.tools = document.tools }
             // The paper reads its ink once.
             .id(ObjectIdentifier(model.pen))
-            .frame(height: 104)
+            .frame(height: compact ? 76 : 104)
             .clipShape(.rect(cornerRadius: AmgiRadius.small))
             .overlay { RoundedRectangle(cornerRadius: AmgiRadius.small).strokeBorder(palette.border, lineWidth: 1) }
             .overlay(alignment: .topLeading) {
@@ -440,15 +479,24 @@ struct AskPanel: View {
     }
 
     private func put(_ answer: AnswerText) {
+        guard !isPutting, document.pageCount > model.piece.page, model.piece.page >= 0 else { return }
+        let key = document.key(of: model.piece.page)
         isPutting = true
+        inserted = nil
+        insertionError = nil
         Task {
             defer { isPutting = false }
             do {
                 let text = try await TypedText(answer, pictures: formulas, folder: document.folder)
-                onClose()
-                document.put(text, below: model.piece)
+                guard document.asked === model else { return }
+                guard document.pageCount > model.piece.page, document.key(of: model.piece.page) == key,
+                      let item = document.put(text, below: model.piece) else {
+                    insertionError = L("Couldn’t add the answer. Select the area again.")
+                    return
+                }
+                inserted = item
             } catch {
-                model.tell(error)
+                insertionError = error.localizedDescription
             }
         }
     }

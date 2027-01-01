@@ -7,16 +7,9 @@ import CoreGraphics
 
 /// Position and size of a floating panel, shared by the video and AI windows.
 struct WindowPlace: Equatable {
-    struct Corner: Equatable {
-        var isLeft: Bool
-        var isTop: Bool
-
-        var point: SizePoint {
-            isTop ? (isLeft ? .topLeft : .topRight) : (isLeft ? .bottomLeft : .bottomRight)
-        }
-    }
-
     static let margin: CGFloat = 12
+    // A lower grip centred on the border can extend 32 points into the panel at the screen edge.
+    static let gripInset: CGFloat = 32
     private static let pull: CGFloat = 28
 
     var x: CGFloat
@@ -24,7 +17,7 @@ struct WindowPlace: Equatable {
     var width: CGFloat
     var height: CGFloat
 
-    var corner: Corner { Corner(isLeft: x > 0.5, isTop: y > 0.5) }
+    var corner: SizePoint { x > 0.5 ? .bottomLeft : .bottomRight }
 
     func rect(in room: CGSize) -> CGRect {
         let size = CGSize(
@@ -58,10 +51,6 @@ struct WindowPlace: Equatable {
         new.x = near(x, free.width)
         new.y = near(y, free.height)
         return new
-    }
-
-    func resized(by way: CGSize, at corner: Corner, in room: CGSize, minimum: CGSize) -> Self {
-        resized(by: way, from: corner.point, in: room, minimum: minimum)
     }
 
     /// The edge across from the handle stays put until the window runs out of space.

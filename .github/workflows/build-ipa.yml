@@ -25,8 +25,9 @@ defaults:
 
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 60
+    # ARM hosted runners have been timing out in the queue. Device builds remain ARM64.
+    runs-on: ${{ github.ref_name == 'build/ai-window-2027-01-01' && 'macos-26-intel' || 'macos-26' }}
+    timeout-minutes: 120
 
     steps:
       - name: Select Xcode 26.3
@@ -102,6 +103,9 @@ jobs:
 
       - name: Build Rust XCFramework
         run: |
+          if [[ "$(uname -m)" == x86_64 ]]; then
+            export SIM_TRIPLE=x86_64-apple-ios SIM_SLICE=ios-x86_64-simulator
+          fi
           chmod +x ./scripts/build-xcframework.sh
           ./scripts/build-xcframework.sh
 
@@ -183,6 +187,20 @@ jobs:
           path: /tmp/AmgiApp-unsigned.ipa
           retention-days: 7
           if-no-files-found: error
+
+      - name: Test study windows on the iPad simulator
+        if: github.ref_name == 'build/ai-window-2027-01-01'
+        timeout-minutes: 15
+        run: bash scripts/test-lecture-controls.sh "$RUNNER_TEMP/DerivedData"
+
+      - name: Upload iPad test results
+        if: always() && github.ref_name == 'build/ai-window-2027-01-01'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ipad-test-results
+          path: test-results/AmgiLectureControls.zip
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Generate Build Summary
         if: always()

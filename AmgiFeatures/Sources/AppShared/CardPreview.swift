@@ -18,6 +18,8 @@ public protocol CardPreviewProviding {
 public extension EnvironmentValues {
     /// Supplied by the app root; `nil` in a preview or a test host.
     @Entry var cardPreview: (any CardPreviewProviding)? = nil
+    /// Only previews with app-authored action buttons supply this callback.
+    @Entry var onPreviewAction: (@MainActor @Sendable (String, String) -> Void)? = nil
     /// Called when a card is really on the screen. Until then it is empty paper.
     @Entry var onCardShown: (@MainActor @Sendable () -> Void)? = nil
 }

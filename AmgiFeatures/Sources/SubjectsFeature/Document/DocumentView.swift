@@ -180,7 +180,7 @@ struct DocumentView: View {
             }
             // Outside too: the keyboard pushes it up when someone searches.
             .overlay { videoWindow }
-            .askWindow(in: askRoom, for: [model, model.second].compactMap(\.self), tools: model.tools)
+            .askWindow(in: askRoom, column: studyColumn, for: [model, model.second].compactMap(\.self), tools: model.tools)
             // Below the pages, not on the buttons of the video.
             .overlay(alignment: .bottom) { pens.padding(videoRoom(in: space)) }
             .overlay { if paperPage != nil || mapPanel != nil || cardsPage != nil { PanelShade(onTouch: closePanels) } }
@@ -254,6 +254,7 @@ struct DocumentView: View {
 
     private func askDockRoom(in proxy: GeometryProxy) -> EdgeInsets {
         guard sizeClass != .compact, (model.asked != nil || model.second?.asked != nil), askDock != .window else { return EdgeInsets() }
+        guard studyColumn(in: proxy) == nil else { return EdgeInsets() }
         let room = askRoom(in: proxy).size
         let share = AskPlace.dockShare(askShare, on: askDock, in: room)
         return askDock.room(of: share, in: room, isBare: false)
@@ -268,6 +269,7 @@ struct DocumentView: View {
                     video: video, room: freeRoom(in: space), whole: self.space, origin: space.frame(in: .global).origin,
                     // The bar of the iPad is there too, and no keyboard.
                     keys: below > 100 ? below : 0, fixed: fixedDock(in: self.space),
+                    columnHeight: studyColumn(in: space).map { AskPlace.videoHeight(in: $0.size, share: askShare) },
                     captionHeight: captionHeight, showsCaptions: $showsVideoCaptions, isHidden: $hidesVideo,
                     onCard: { makeCard(from: $0) }, onClose: closeVideo
                 )
@@ -278,6 +280,11 @@ struct DocumentView: View {
 
     /// The pens lie at the lower edge of the screen, and a window ends above
     /// them.
+    private func studyColumn(in proxy: GeometryProxy) -> CGRect? {
+        guard sizeClass != .compact, showsVideo, !hidesVideo, model.asked != nil || model.second?.asked != nil else { return nil }
+        return AskPlace.column(in: freeRoom(in: proxy), video: videoDock, videoShare: videoShare, ask: askDock)
+    }
+
     private func askRoom(in proxy: GeometryProxy) -> CGRect {
         let video = videoRoom(in: proxy.size), free = freeRoom(in: proxy)
         let height = min(video.rest(of: proxy.size).height, free.height - video.top)

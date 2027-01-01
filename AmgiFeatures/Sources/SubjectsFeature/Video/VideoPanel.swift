@@ -26,6 +26,7 @@ struct VideoPanel: View {
         /// `nil` where nobody can move it.
         let onHand: ((WindowHand) -> Void)?
         let onHide: (() -> Void)?
+        let controls: WindowControls
     }
 
     private enum Part: CaseIterable {
@@ -151,22 +152,10 @@ struct VideoPanel: View {
         .foregroundStyle(palette.accent)
         .frame(height: VideoPlace.header)
         .padding(.leading, AmgiSpacing.md)
-        .holdsWindow(isWriting: isWriting, onHand: window.onHand)
-        .background {
-            if let onHand = window.onHand {
-                palette.surface.overlay { WindowGrip(isWriting: isWriting, onHand: onHand) }
-                    .overlay(alignment: .top) {
-                        // It says that this can be held. Below the slides the
-                        // grip of the line is there already.
-                        if !window.isDocked || dock != .bottom {
-                            Capsule().fill(palette.textTertiary).frame(width: 36, height: 4).padding(.top, AmgiSpacing.xs).allowsHitTesting(false)
-                        }
-                    }
-                    .accessibilityIdentifier("video.grip")
-            } else {
-                palette.surface
-            }
-        }
+        .holdsWindow(
+            isWriting: isWriting, onHand: window.onHand, gripID: "video.grip",
+            showsGrip: !window.isDocked || dock != .bottom
+        )
     }
 
     /// Its name leads to all videos of the lecture. After one of them has
@@ -270,12 +259,7 @@ struct VideoPanel: View {
             if !hasRoomForActions, model.video != nil { Section { ForEach(availableActions, id: \.self) { button($0) } } }
             if let onHide = window.onHide {
                 Section {
-                    Picker(selection: $dock) {
-                        ForEach(VideoDock.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
-                    } label: {
-                        Label(L("Place"), systemImage: dock.symbol)
-                    }
-                    .pickerStyle(.menu)
+                    window.controls
                     Button(L("Hide the Video"), systemImage: "eye.slash", action: onHide)
                 }
             }

@@ -4,9 +4,10 @@
 //
 
 import AppCore
-import Foundation
+package import Foundation
+import OSLog
 import Observation
-import SwiftUI
+package import SwiftUI
 import Theme
 
 @Observable @MainActor
@@ -56,6 +57,12 @@ package final class AskPromptLibrary {
             }
             if persist() { defaults.removeObject(forKey: Self.legacyKey) }
         }
+    }
+
+    func matching(_ query: String) -> [Prompt] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return prompts }
+        return prompts.filter { $0.name.localizedCaseInsensitiveContains(term) || $0.instructions.localizedCaseInsensitiveContains(term) }
     }
 
     package func prompt(id: String) -> Prompt? {
@@ -144,16 +151,51 @@ package final class AskPromptLibrary {
 
 package struct AskPromptsView: View {
     @State private var library: AskPromptLibrary
+    @State private var search = ""
+    private let run: ((AskPromptLibrary.Prompt) -> Void)?
     @State private var draft = AskPromptLibrary.Prompt(id: UUID().uuidString, name: "", instructions: "")
     @State private var isEditing = false
     @State private var restoresDefaults = false
     @Environment(\.palette) private var palette
 
-    package init(library: AskPromptLibrary = .shared) {
+    package init(library: AskPromptLibrary = .shared, run: ((AskPromptLibrary.Prompt) -> Void)? = nil) {
         _library = State(initialValue: library)
+        self.run = run
     }
 
     package var body: some View {
+        if let run {
+            List {
+                ForEach(library.matching(search)) { prompt in
+                    row(prompt) { run(prompt) }
+                }
+                NavigationLink(L("Manage Prompts")) { AskPromptsView(library: library) }
+            }
+            .navigationTitle(L("Prompts"))
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: L("Search prompts"))
+        } else {
+            editor
+        }
+    }
+
+    private func row(_ prompt: AskPromptLibrary.Prompt, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
+                Text(prompt.name).foregroundStyle(palette.textPrimary)
+                Text(prompt.instructions)
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("ask.prompt.\(prompt.id)")
+    }
+
+    private var editor: some View {
         List {
             if let problem = library.problem {
                 Section {
@@ -164,23 +206,10 @@ package struct AskPromptsView: View {
 
             Section {
                 ForEach(library.prompts) { prompt in
-                    Button {
+                    row(prompt) {
                         draft = prompt
                         isEditing = true
-                    } label: {
-                        VStack(alignment: .leading, spacing: AmgiSpacing.xxs) {
-                            Text(prompt.name)
-                                .foregroundStyle(palette.textPrimary)
-                            Text(prompt.instructions)
-                                .font(.caption)
-                                .foregroundStyle(palette.textSecondary)
-                                .lineLimit(2)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("ask.prompt.\(prompt.id)")
                     .swipeActions {
                         Button(L("Delete"), systemImage: "trash", role: .destructive) { library.delete(prompt) }
                     }

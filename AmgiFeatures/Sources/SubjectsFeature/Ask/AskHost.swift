@@ -14,8 +14,11 @@ extension View {
         modifier(AskHost(files: files, tools: tools, room: { CGRect(origin: .zero, size: room($0)) }, reservesRoom: true))
     }
 
-    func askWindow(in area: @escaping (GeometryProxy) -> CGRect, for files: [DocumentModel], tools: WritingTools) -> some View {
-        modifier(AskHost(files: files, tools: tools, room: area, reservesRoom: false))
+    func askWindow(
+        in area: @escaping (GeometryProxy) -> CGRect, column: @escaping (GeometryProxy) -> CGRect?,
+        for files: [DocumentModel], tools: WritingTools
+    ) -> some View {
+        modifier(AskHost(files: files, tools: tools, room: area, reservesRoom: false, column: column))
     }
 }
 
@@ -24,6 +27,7 @@ private struct AskHost: ViewModifier {
     let tools: WritingTools
     let room: (GeometryProxy) -> CGRect
     let reservesRoom: Bool
+    var column: ((GeometryProxy) -> CGRect?)?
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage(AskWindow.dockKey) private var dock = VideoDock.window
@@ -33,12 +37,13 @@ private struct AskHost: ViewModifier {
 
     func body(content: Content) -> some View {
         GeometryReader { space in
-            let area = room(space)
+            let stack = column?(space)
+            let area = stack ?? room(space)
             ZStack(alignment: .topLeading) {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(dockRoom(in: area))
-                window(in: space, area: area)
+                window(in: space, area: area, stacked: stack != nil)
             }
         }
         // On an iPhone there is no room beside the loop.
@@ -61,12 +66,12 @@ private struct AskHost: ViewModifier {
     }
 
     @ViewBuilder
-    private func window(in space: GeometryProxy, area: CGRect) -> some View {
+    private func window(in space: GeometryProxy, area: CGRect, stacked: Bool) -> some View {
         if let file, let asked = file.asked, sizeClass != .compact {
             let corner = space.frame(in: .global).origin
             let loop = asked.loop.offsetBy(dx: -corner.x - area.minX, dy: -corner.y - area.minY)
             AskWindow(
-                model: asked, document: file, room: area.size, loop: loop,
+                model: asked, document: file, room: area.size, loop: loop, stacked: stacked,
                 origin: CGPoint(x: corner.x + area.minX, y: corner.y + area.minY)
             )
             .frame(width: area.width, height: area.height)

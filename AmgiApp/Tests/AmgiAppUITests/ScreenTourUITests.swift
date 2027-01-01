@@ -1375,13 +1375,16 @@ final class ScreenTourUITests: TourCase {
             divider.exists && ask.frame.minX < screen.minX + screen.width * 0.1 &&
                 ask.frame.height > ask.frame.width && ask.frame.maxX <= video.frame.minX
         }
-        tap(app.buttons["Ask Panel Settings"].firstMatch)
+        tap(app.buttons["ask.more"].firstMatch)
+        if ![app.buttons["Left"].firstMatch, app.menuItems["Left"].firstMatch].contains(where: { $0.exists && $0.isHittable }) {
+            tap(menuItem("Place"))
+        }
         tap(menuItem("Left"))
         wait("The AI panel docked left", until: isDockedLeft)
 
-        tap(app.buttons["Ask Panel Settings"].firstMatch)
+        tap(app.buttons["ask.more"].firstMatch)
         tap(menuItem("Smaller"))
-        tap(app.buttons["Ask Panel Settings"].firstMatch)
+        tap(app.buttons["ask.more"].firstMatch)
         let width = ask.frame.width
         tap(menuItem("Larger"))
         wait("The AI panel resized") { ask.frame.width > width + 15 }
@@ -1416,10 +1419,14 @@ final class ScreenTourUITests: TourCase {
         resize.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: destination)
         wait("The floating AI panel resized") { ask.frame.width > widthBeforeResize + 20 }
-        let floatingWidth = ask.frame.width
+        let beforePinch = ask.frame.size
+        ask.pinch(withScale: 1.15, velocity: 1)
+        wait("Two fingers resize the floating AI panel") {
+            ask.frame.width > beforePinch.width + 5 || ask.frame.height > beforePinch.height + 5
+        }
         ask.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.05))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.5)))
-        wait("The AI panel docked again") { isDockedLeft() && ask.frame.width > floatingWidth + 20 }
+        wait("The AI panel docked again") { isDockedLeft() && abs(ask.frame.width - dockedWidth) < 3 }
         XCTAssertTrue(ask.frame.maxX <= video.frame.minX)
 
         shot("ask-panel-beside-video", settle: 0)
@@ -2401,27 +2408,28 @@ final class ScreenTourUITests: TourCase {
         link.typeText("amgi://computer?host=127.0.0.1&port=8377&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\n")
         shot("ask-4-connected", settle: 3)
         tap(app.buttons["assistant.goOn"].firstMatch)
-        XCTAssertTrue(app.buttons["ask.card"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.webViews.buttons["New Card…"].firstMatch.waitForExistence(timeout: 20))
         shot("ask-5-answer", settle: 3)
         // The answer stays while someone writes on the slide.
         write(on: pages, from: 0.1, to: 0.3)
         XCTAssertTrue(panel.exists)
-        tap(app.buttons["Give me an example"].firstMatch)
+        tap(app.buttons["ask.prompts.more"].firstMatch)
+        tap(app.buttons["ask.prompt.example"].firstMatch)
         shot("ask-6-example", settle: 5)
         tap(app.buttons["ask.next"].firstMatch)
         shot("ask-6b-next", settle: 1)
-        XCTAssertTrue(app.buttons["ask.card"].firstMatch.exists)
-        XCTAssertTrue(app.buttons["ask.page"].firstMatch.exists)
+        XCTAssertTrue(app.webViews.buttons["New Card…"].firstMatch.exists)
+        XCTAssertTrue(app.webViews.buttons["Add to page"].firstMatch.exists)
         // An empty question starts with the pen on an iPad.
         if !app.descendants(matching: .any)["ask.words"].firstMatch.exists { tap(app.buttons["ask.side"].firstMatch) }
         let words = app.descendants(matching: .any)["ask.words"].firstMatch
         tap(words)
         words.typeText("What is the baseline for?")
-        XCTAssertTrue(app.buttons["ask.card"].firstMatch.exists)
-        XCTAssertTrue(app.buttons["ask.page"].firstMatch.exists)
+        XCTAssertTrue(app.webViews.buttons["New Card…"].firstMatch.exists)
+        XCTAssertTrue(app.webViews.buttons["Add to page"].firstMatch.exists)
         shot("ask-7-question", settle: 1)
         tap(app.buttons["ask.send"].firstMatch)
-        XCTAssertTrue(app.buttons["ask.card"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.webViews.buttons["New Card…"].firstMatch.waitForExistence(timeout: 20))
         let replyPicker = app.buttons["ask.reply"].firstMatch
         tap(replyPicker)
         let firstReply = app.buttons["Reply 1: Explain"].firstMatch
@@ -2434,7 +2442,7 @@ final class ScreenTourUITests: TourCase {
             .press(forDuration: 0.1, thenDragTo: pages.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.3)))
         XCTAssertNotEqual(panel.frame.minX, before.minX)
         shot("ask-7b-moved", settle: 1)
-        tap(app.buttons["ask.card"].firstMatch)
+        tap(app.webViews.buttons["New Card…"].firstMatch)
         XCTAssertTrue(app.buttons["subjects.card.add"].firstMatch.waitForExistence(timeout: 15))
         shot("ask-8-card", settle: 2)
         // The formula looks like one. Its code comes with a tap.

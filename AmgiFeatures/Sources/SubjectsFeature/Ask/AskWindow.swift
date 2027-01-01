@@ -21,6 +21,7 @@ struct AskWindow: View {
     let room: CGSize
     /// Around the loop, in the same room.
     let loop: CGRect
+    let stacked: Bool
     let origin: CGPoint
 
     @State private var place: WindowPlace?
@@ -69,13 +70,13 @@ struct AskWindow: View {
         FloatingWindow(
             id: "ask", sizeLabel: L("Size of the Ask Panel"), dividerLabel: L("Room for the Ask Panel"),
             room: room, origin: origin, place: floating, minimum: minimum,
-            dock: $dock, share: $share, isWriting: { document.tools.isWriting }, save: commit,
+            dock: $dock, share: $share, isWriting: { document.tools.isWriting }, save: commit, stacked: stacked,
             limit: { AskPlace.dockShare($0, on: $1, in: room) }
         ) { frame in
             AskPanel(
                 model: model, document: document, onHand: frame.onHand,
-                windowOptions: .init(dock: $dock, changeSize: frame.changeSize, fitQuestion: { height in
-                    if !frame.isDocked && !hasResized { firstHeight = height }
+                windowOptions: .init(controls: frame.controls, size: frame.rect.size, fitQuestion: { height in
+                    if !frame.isDocked && !frame.controls.expanded && !hasResized { firstHeight = height + WindowPlace.gripInset }
                 })
             ) {
                 document.asked = nil

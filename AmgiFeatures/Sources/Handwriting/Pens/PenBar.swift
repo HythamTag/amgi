@@ -49,8 +49,8 @@ package struct PenBar<New: View, More: View>: View {
         self.tools = tools
         self.asks = asks
         self.types = types
-        self.onUndo = onUndo ?? tools.undo
-        self.onRedo = onRedo ?? tools.redo
+        self.onUndo = { if !tools.isWriting { (onUndo ?? tools.undo)() } }
+        self.onRedo = { if !tools.isWriting { (onRedo ?? tools.redo)() } }
         self.onHide = onHide
         self.new = new()
         self.more = more()

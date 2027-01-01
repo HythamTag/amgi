@@ -338,7 +338,7 @@ struct AssistantTests {
             settings: ReaderSettings(place: .automatic, model: .texlet, checking: .always),
             learned: LearnedSigns(), formulas: KnownFormulas([]), names: []
         )
-        reader.isSetUp = { true }
+        reader.isSetUp = { _ in true }
         reader.readLocally = { _, _, _ in [ReadSign("x")] }
         reader.ask = { place, _ in
             asked.withValue { $0.append(place) }
@@ -373,7 +373,7 @@ struct AssistantTests {
     @Test func anAnswerBecomesACard() {
         let answer = AnswerText("**So:** $G_t$ grows.\n\n- one\n2. two\n$$\na<b\n$$.")
         #expect(answer.forCard == "So: \\(G_t\\) grows.\n• one\n2. two\n\\[a<b\\]")
-        #expect(answer.html == "<p dir=\"auto\">So: \\(G_t\\) grows.</p><ul><li dir=\"auto\">one</li></ul><ol><li dir=\"auto\" value=\"2\">two</li></ol><p dir=\"auto\">\\[a&lt;b\\]</p>")
+        #expect(answer.html == "<p dir=\"auto\"><strong>So:</strong> \\(G_t\\) grows.</p><ul><li dir=\"auto\">one</li></ul><ol><li dir=\"auto\" value=\"2\">two</li></ol><p dir=\"auto\">\\[a&lt;b\\]</p>")
         #expect(AnswerText("It costs $5 or $6.").forCard == "It costs $5 or $6.")
         #expect(AnswerText("\n---\n").isEmpty)
     }
@@ -424,6 +424,8 @@ struct AssistantTests {
         #expect(answer.html.contains("<strong>Bold</strong>"))
         #expect(answer.html.contains("<em>italic</em>"))
         #expect(answer.html.contains("<code>code</code>"))
+        #expect(AnswerText("Keep " + "`$x$ *y*` plain").html.contains("<code>$x$ *y*</code> plain"))
+        #expect(AnswerText("**One** then **two**").html.contains("<strong>One</strong> then <strong>two</strong>"))
         #expect(answer.html.contains(#"href="https://example.com/?a=1&amp;b=2""#))
         #expect(answer.html.contains("<ul><li dir=\"auto\">parent<ul><li dir=\"auto\">child</li></ul></li></ul>"))
         #expect(answer.html.contains("<blockquote><p dir=\"auto\">quote</p><blockquote><p dir=\"auto\">nested</p></blockquote></blockquote>"))
@@ -641,6 +643,43 @@ struct AskModelTests {
         #expect(seen.value.last?.earlier.last?.answer == "Answer")
         #expect(model.turns.last?.source == .prompt(id: "example", isStarter: true))
         #expect(model.selectedTurnID == model.turns.last?.id)
+    }
+
+    @Test func typedFollowUpUsesAnOlderAnswerAndPreservesANewerSelection() async throws {
+        let seen = LockIsolated<[AssistantQuestion]>([])
+        let model = model { question in
+            seen.withValue { $0.append(question) }
+            return "Answer to \(question.words)"
+        }
+        for number in 1...8 {
+            model.words = "Question \(number)"
+            model.ask()
+            await model.finish()
+        }
+        let second = model.turns[1], third = model.turns[2]
+        model.selectTurn(second.id)
+        model.words = "Go on"
+        model.ask()
+        model.selectTurn(third.id)
+        await model.finish()
+        #expect(seen.value.last?.earlier.last?.answer == second.words)
+        #expect(model.hasReplyTarget && model.selectedTurnID == third.id)
+        #expect(model.html.contains("data-turn=\"\(third.id.uuidString)\" id=\"answer\""))
+        #expect(model.html.components(separatedBy: "data-action=\"page\"").count == model.turns.count + 1)
+        model.followLatest()
+        #expect(!model.hasReplyTarget && model.selectedTurnID == model.turns.last?.id)
+    }
+
+    @Test func searchCanRunTheFifthPromptWithoutReordering() async throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let library = AskPromptLibrary(defaults: defaults)
+        library.saveQuestionAsPrompt("Draw", instructions: "Sketch the derivative")
+        let prompt = try #require(library.matching("DERIVATIVE").first)
+        #expect(library.prompts[4] == prompt)
+        let model = model(defaults: defaults, promptLibrary: library) { $0.userInstructions }
+        model.ask(prompt, replyingTo: nil)
+        await model.finish()
+        #expect(model.turns.last?.words == "Sketch the derivative")
     }
 
     @Test func externalPromptHandoverKeepsOnlyItsTargetReply() async throws {

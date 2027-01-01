@@ -44,6 +44,19 @@ struct AskPlace: Equatable {
         rect = Self.kept(CGRect(origin: corner, size: size), in: room)
     }
 
+    /// Sharing the same side as the video uses one column. The video ends
+    /// exactly where the bottom panel starts, even as the keyboard moves.
+    static func column(in room: CGSize, video: VideoDock, videoShare: Double, ask: VideoDock) -> CGRect? {
+        guard video.isAcross, video == ask, room.height >= 400 else { return nil }
+        let rect = video.rect(of: videoShare, in: room, isBare: false)
+        return rect.width >= 280 ? rect : nil
+    }
+
+    static func videoHeight(in column: CGSize, share: Double) -> CGFloat {
+        let share = dockShare(share, on: .bottom, in: column)
+        return VideoDock.bottom.rect(of: share, in: column, isBare: false).minY
+    }
+
     /// Keep a usable answer area and leave space for the document when the video is open too.
     static func dockShare(_ share: Double, on dock: VideoDock, in room: CGSize) -> Double {
         let span = dock.isAcross ? room.width : room.height

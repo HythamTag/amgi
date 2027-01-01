@@ -96,19 +96,10 @@ struct SecondFilePanel: View {
         }
         .padding(.leading, AmgiSpacing.lg)
         .padding(.trailing, AmgiSpacing.sm)
-        .holdsWindow(isWriting: { [model] in model.tools.isWriting }, onHand: place.onHand)
-        .background {
-            palette.surface
-                .overlay { WindowGrip(isWriting: { [model] in model.tools.isWriting }, onHand: place.onHand) }
-                .overlay(alignment: .top) {
-                    // It says that this can be held. Below the other file the
-                    // grip of the line is there already.
-                    if place.side != .bottom {
-                        Capsule().fill(palette.textTertiary).frame(width: 36, height: 4).padding(.top, AmgiSpacing.xs).allowsHitTesting(false)
-                    }
-                }
-                .accessibilityIdentifier("second.grip")
-        }
+        .holdsWindow(
+            isWriting: { [model] in model.tools.isWriting }, onHand: place.onHand,
+            gripID: "second.grip", showsGrip: place.side != .bottom
+        )
     }
 
     /// Holding the bar and pulling it to another edge does the same.

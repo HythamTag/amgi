@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import Theme
 import UIKit
 
 /// A one-finger move in screen coordinates. The entire window handles two fingers.
@@ -62,10 +63,11 @@ final class WindowHands: NSObject, UIGestureRecognizerDelegate {
 }
 
 extension View {
-    /// For the buttons in the bar of a window: a touch is for them, and the
-    /// window can be held at them too. Nobody looks for the gap between two.
-    func holdsWindow(isWriting: @escaping () -> Bool, onHand: ((WindowHand) -> Void)?) -> some View {
-        modifier(WindowHold(isWriting: isWriting, onHand: onHand))
+    /// One drag recognizer for the whole bar including spaces between buttons.
+    func holdsWindow(
+        isWriting: @escaping () -> Bool, onHand: ((WindowHand) -> Void)?, gripID: String, showsGrip: Bool = true
+    ) -> some View {
+        modifier(WindowHold(isWriting: isWriting, onHand: onHand, gripID: gripID, showsGrip: showsGrip))
     }
 }
 
@@ -73,11 +75,24 @@ private struct WindowHold: ViewModifier {
     let isWriting: () -> Bool
     let onHand: ((WindowHand) -> Void)?
 
+    let gripID: String
+    let showsGrip: Bool
+    @Environment(\.palette) private var palette
     @State private var last: (way: CGSize, finger: CGPoint)?
     @GestureState private var isDown = false
 
     func body(content: Content) -> some View {
         content
+            .background {
+                palette.surface.overlay(alignment: .top) {
+                    if showsGrip, onHand != nil {
+                        Capsule().fill(palette.textTertiary).frame(width: 36, height: 4)
+                            .padding(.top, AmgiSpacing.xs).allowsHitTesting(false)
+                            .accessibilityIdentifier(gripID)
+                    }
+                }
+            }
+            .contentShape(.rect)
             .highPriorityGesture(drag, including: onHand == nil ? .subviews : .all)
             // The iPad can take the finger away, and then nothing else ends it.
             .onChange(of: isDown) { if !isDown { letGo() } }
@@ -105,25 +120,6 @@ private struct WindowHold: ViewModifier {
     }
 }
 
-/// An empty place to hold a window at.
-struct WindowGrip: UIViewRepresentable {
-    let isWriting: () -> Bool
-    let onHand: (WindowHand) -> Void
-
-    func makeCoordinator() -> WindowHands { WindowHands() }
-
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
-        context.coordinator.add(to: view)
-        return view
-    }
-
-    func updateUIView(_ view: UIView, context: Context) {
-        context.coordinator.isWriting = isWriting
-        context.coordinator.onHand = onHand
-    }
-}
-
 /// Both fingers must begin on this panel. A single finger can still scroll, select text or use controls.
 struct WindowPinch: UIGestureRecognizerRepresentable {
     let canStart: () -> Bool
@@ -134,11 +130,19 @@ struct WindowPinch: UIGestureRecognizerRepresentable {
         recognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
         recognizer.usesWindowCoordinates = true
         recognizer.delegate = context.coordinator
+        configure(recognizer)
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: GripRecognizer, context: Context) {
+        configure(recognizer)
+    }
+
+    private func configure(_ recognizer: GripRecognizer) {
         recognizer.find = { points in
             guard canStart() else { return nil }
-            return Grip.Hold(isChosen: true, canMove: false, takesTwo: points.count == 2)
+            return Grip.Hold(isChosen: true, canMove: false, takesTwo: points.count == 2, needsSpread: true)
         }
-        return recognizer
     }
 
     func handleUIGestureRecognizerAction(_ recognizer: GripRecognizer, context: Context) {

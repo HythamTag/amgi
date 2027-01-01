@@ -19,6 +19,8 @@ struct Grip: Equatable {
         var point: SizePoint?
         /// Both fingers of a pinch are on it.
         var takesTwo = false
+        /// Only a change of span should take a two-finger scroll away from the content.
+        var needsSpread = false
         /// Beside it a second finger can come, and one alone scrolls.
         var isBeside = false
     }
@@ -62,7 +64,10 @@ struct Grip: Equatable {
         now = points
         if part != nil { return .change }
         if points.count == 2 {
-            guard abs(length(now) - length(first)) > Self.spread || distance(middle(now), middle(first)) > Self.still else { return .wait }
+            let spread = abs(length(now) - length(first))
+            let travel = distance(middle(now), middle(first))
+            if hold.needsSpread && spread <= Self.spread && travel > Self.still { return .fail }
+            guard spread > Self.spread || (!hold.needsSpread && travel > Self.still) else { return .wait }
             part = .both
             return .start
         }
@@ -102,6 +107,15 @@ struct Grip: Equatable {
         case .wide: CGSize(width: size.width + growth / scale, height: size.height)
         case .high: CGSize(width: size.width, height: size.height + growth / scale)
         case .both: CGSize(width: size.width * factor, height: size.height * factor)
+        }
+    }
+
+    /// Only the dimension available to the divider can change.
+    func dockGrowth(across: Bool, span: CGFloat) -> CGFloat {
+        switch way() {
+        case .both: span * (factor - 1)
+        case .wide: across ? growth : 0
+        case .high: across ? 0 : growth
         }
     }
 

@@ -81,12 +81,12 @@ package struct AnswerText: Equatable, Sendable {
     private static func parts(of text: String) -> [Part] {
         let protected = fencedCode(text.replacing("\r\n", with: "\n"))
         var parts: [Part] = [], words = "", rest = Substring(protected.text.replacing("\\$", with: "\u{E000}"))
-        var bold = false, italic = false, codeDelimiter: String?
+        var bold = false, italic = false
         func addWords() {
             guard !words.isEmpty else { return }
             let text = plain(words)
-            if bold || italic || codeDelimiter != nil {
-                parts.append(.styled(text, bold: bold, italic: italic, code: codeDelimiter != nil))
+            if bold || italic {
+                parts.append(.styled(text, bold: bold, italic: italic, code: false))
             } else {
                 parts.append(.words(text))
             }
@@ -122,22 +122,24 @@ package struct AnswerText: Equatable, Sendable {
                 rest = rest[end.upperBound...]
                 continue
             }
-            if codeDelimiter == nil, first == "[", let link = link(at: rest) {
+            if first == "[", let link = link(at: rest) {
                 add(.link(link.label, link.destination))
                 rest = rest.dropFirst(link.count)
                 continue
             }
             if first == "`" {
                 let ticks = String(rest.prefix(while: { $0 == "`" }))
-                if (codeDelimiter == nil || codeDelimiter == ticks),
-                   let close = rest.dropFirst(ticks.count).range(of: ticks) {
-                    addWords()
-                    codeDelimiter = codeDelimiter == nil ? ticks : nil
+                let body = rest.dropFirst(ticks.count)
+                if let close = body.range(of: ticks) {
+                    add(.styled(plain(String(body[..<close.lowerBound])), bold: bold, italic: italic, code: true))
                     rest = rest[close.upperBound...]
-                    continue
+                } else {
+                    words += ticks
+                    rest = body
                 }
+                continue
             }
-            if codeDelimiter == nil, let marker = emphasisMarker(at: rest, bold: bold, italic: italic) {
+            if let marker = emphasisMarker(at: rest, bold: bold, italic: italic) {
                 addWords()
                 if marker.count == 3 {
                     bold.toggle()
@@ -150,7 +152,7 @@ package struct AnswerText: Equatable, Sendable {
                 rest = rest.dropFirst(marker.count)
                 continue
             }
-            if codeDelimiter == nil, first == "$" || first == "\\" {
+            if first == "$" || first == "\\" {
                 if let tex = found("$$", "$$") ?? found("\\[", "\\]") {
                     add(.own(tex))
                     continue
@@ -172,7 +174,7 @@ package struct AnswerText: Equatable, Sendable {
     }
 
     private static func fencedCode(_ text: String) -> (text: String, blocks: [String: String]) {
-        var output: [String] = [], blocks: [String: String] = [], code: [String] = []
+        var output: [String] = [], blocks: [String: String] = [:], code: [String] = []
         var fence: (character: Character, count: Int)?
 
         func delimiter(_ row: String) -> (Character, Int)? {
@@ -223,11 +225,12 @@ package struct AnswerText: Equatable, Sendable {
     private static func emphasisMarker(at rest: Substring, bold: Bool, italic: Bool) -> String? {
         let markers = ["***", "**", "__", "*", "_"]
         for marker in markers where rest.hasPrefix(marker) {
-            guard let close = rest.dropFirst(marker.count).range(of: marker) else { continue }
-            let after = rest.dropFirst(marker.count)
             let isClosing = marker.count == 3 ? bold && italic : marker.count == 2 ? bold : italic
-            if !isClosing, after.first?.isWhitespace == true { continue }
-            guard close.lowerBound > after.startIndex else { continue }
+            if isClosing { return marker }
+            let after = rest.dropFirst(marker.count)
+            guard after.first?.isWhitespace == false, let close = after.range(of: marker),
+                  close.lowerBound > after.startIndex, !after[..<close.lowerBound].contains("\n")
+            else { continue }
             return marker
         }
         return nil
@@ -285,7 +288,7 @@ package struct AnswerText: Equatable, Sendable {
         let isEmpty = line.pieces.allSatisfy { piece in
             if let words = text(of: piece) { words.allSatisfy { $0.isPunctuation || $0.isWhitespace } } else { false }
         }
-        let isTableRow = line.start == .line && line.pieces.contains { text(of: $0)?.contains("|") == true }
+        let isTableRow = hasTableSeparator(line)
         return isEmpty && !isTableRow ? nil : line
     }
 
@@ -424,16 +427,16 @@ package struct AnswerText: Equatable, Sendable {
     private static func render(_ pieces: [Piece], displayed: Bool = false) -> String {
         pieces.map { piece in
             switch piece {
-            case .words(let words): rich(words)
-            case .formula(let tex): displayed ? "\\[\(escaped(tex))\\]" : "\\(\(escaped(tex))\\)"
+            case .words(let words): return rich(words)
+            case .formula(let tex): return displayed ? "\\[\(escaped(tex))\\]" : "\\(\(escaped(tex))\\)"
             case .styled(let words, let bold, let italic, let code):
                 var result = code ? "<code>\(escaped(words))</code>" : rich(words)
                 if italic { result = "<em>\(result)</em>" }
                 if bold { result = "<strong>\(result)</strong>" }
-                result
+                return result
             case .link(let label, let destination):
                 guard let destination = safeLink(destination) else { return "\(rich(label)) (\(escaped(destination)))" }
-                "<a href=\"\(escapedAttribute(destination))\">\(rich(label))</a>"
+                return "<a href=\"\(escapedAttribute(destination))\">\(rich(label))</a>"
             }
         }.joined()
     }

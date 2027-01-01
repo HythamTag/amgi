@@ -57,6 +57,7 @@ struct VideoWindow: View {
     let keys: CGFloat
     /// On an iPhone there is only this place.
     let fixed: VideoDock?
+    let columnHeight: CGFloat?
     let captionHeight: CGFloat
     @Binding var showsCaptions: Bool
     @Binding var isHidden: Bool
@@ -110,14 +111,14 @@ struct VideoWindow: View {
         let isWide = transcriptOnRight && showsList && width >= 540
         return VideoPanel.Window(
             width: width, isDocked: frame.isDocked, isWide: isWide,
-            onHand: fixed == nil ? frame.onHand : nil, onHide: fixed == nil ? { hide() } : nil
+            onHand: fixed == nil ? frame.onHand : nil, onHide: fixed == nil ? { hide() } : nil, controls: frame.controls
         )
     }
 
     private func docked(_ edge: VideoDock, _ share: Double) -> CGRect {
         var rect = edge.rect(of: share, in: whole, isBare: !showsList, captionHeight: captionHeight)
         if edge.isAcross {
-            rect.size.height = max(rect.height - keys, 0)
+            rect.size.height = columnHeight ?? max(rect.height - keys, 0)
         } else if edge == .bottom, video.isSearching {
             rect.origin.y = max(rect.minY - keys, 0)
         }

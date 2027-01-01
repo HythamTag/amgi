@@ -40,7 +40,7 @@ struct VideoPlace: Equatable {
         }
         let least = Self.header + (showsList ? Self.leastList : 0)
         let width = min(max(self.width, Self.leastWidth), most.width, max(most.height - least, 0) * 16 / 9).rounded()
-        let video = (width * 9 / 16).rounded(.up) + Self.header
-        return CGSize(width: width, height: showsList ? min(video + max(list, Self.leastList), most.height) : video)
+        let video = (width * 9 / 16).rounded(.up) + Self.header + WindowPlace.gripInset
+        return CGSize(width: width, height: showsList ? min(video + max(list, Self.leastList), most.height) : min(video, most.height))
     }
 }

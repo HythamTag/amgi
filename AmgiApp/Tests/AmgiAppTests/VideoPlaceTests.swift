@@ -23,7 +23,7 @@ struct VideoPlaceTests {
                 var place = VideoPlace().window(in: room, showsList: showsList)
                 (place.x, place.y) = (x, 1 - x)
                 #expect(inside.contains(place.moved(by: way, in: room).rect(in: room)))
-                #expect(inside.contains(place.resized(by: way, at: place.corner, in: room, minimum: minimum).rect(in: room)))
+                #expect(inside.contains(place.resized(by: way, from: place.corner, in: room, minimum: minimum).rect(in: room)))
                 #expect(inside.contains(place.scaled(by: 2.5, in: room, minimum: minimum).rect(in: room)))
             }
         }
@@ -32,10 +32,10 @@ struct VideoPlaceTests {
     @Test func theCornerAcrossStays() {
         let place = VideoPlace().window(in: wide, showsList: false)
         let old = place.rect(in: wide), minimum = VideoPlace.minimum(showsList: false)
-        let new = place.resized(by: CGSize(width: 100, height: 0), at: place.corner, in: wide, minimum: minimum).rect(in: wide)
+        let new = place.resized(by: CGSize(width: 100, height: 0), from: place.corner, in: wide, minimum: minimum).rect(in: wide)
         #expect(new.width == old.width + 100 && new.height == old.height && new.origin == old.origin)
         let list = VideoPlace().window(in: wide, showsList: true)
-        let taller = list.resized(by: CGSize(width: 0, height: 80), at: list.corner, in: wide, minimum: VideoPlace.minimum(showsList: true))
+        let taller = list.resized(by: CGSize(width: 0, height: 80), from: list.corner, in: wide, minimum: VideoPlace.minimum(showsList: true))
         #expect(taller.height == list.height + 80 && taller.width == list.width)
     }
 

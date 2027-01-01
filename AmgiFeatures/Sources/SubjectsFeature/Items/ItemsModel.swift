@@ -324,16 +324,20 @@ extension DocumentModel {
     }
 
     /// Typed words that explain a piece. If the page ends there, it grows.
-    func put(_ text: TypedText, below piece: Piece) {
+    @discardableResult
+    func put(_ text: TypedText, below piece: Piece) -> PageItem? {
+        guard (0..<pageCount).contains(piece.page), !text.isEmpty else { return nil }
         let paper = layout.paper(of: piece.page)
-        guard paper != .zero, !text.isEmpty else { return }
+        guard paper != .zero else { return nil }
         let width = min(max(piece.rect.width, 420), paper.width * 0.9), left = max(min(piece.rect.minX, paper.maxX - width), paper.minX)
         let item = placed(PageItem(
             page: piece.page, rect: CGRect(x: left, y: piece.rect.maxY + 12, width: width, height: 50), content: .text(text),
             colour: WordTint.black.rawValue
         ))
         setItems(items(on: piece.page) + [item], on: key(of: piece.page))
-        chosenItem = item.id
+        guard let saved = self.item(item.id) else { return nil }
+        chosenItem = saved.id
+        return saved
     }
 
     /// One tap, and the words are handwriting again, where they are now.

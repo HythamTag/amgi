@@ -65,13 +65,46 @@ struct AskPlaceTests {
         #expect(AskPlace.dockShare(0.7, on: .right, in: narrow) == 0.35)
     }
 
+    @Test func aSharedSideMakesOneColumnWithARowDivider() throws {
+        for side in [VideoDock.left, .right] {
+            let column = try #require(AskPlace.column(in: room, video: side, videoShare: 0.6, ask: side))
+            #expect(abs(column.width - room.width * 0.4) < 0.01)
+            let height = AskPlace.videoHeight(in: column.size, share: 0.65)
+            #expect(height >= 180 && column.height - height >= 320)
+            #expect(AskPlace.column(in: room, video: side, videoShare: 0.6, ask: .window) == nil)
+        }
+    }
+
+    @Test func resizeGripsStayClearOfCloseAndTheComposer() {
+        for x in [0.0, 0.25, 0.75, 1.0] {
+            for y in [0.0, 0.75, 1.0] {
+                let place = WindowPlace(x: CGFloat(x), y: CGFloat(y), width: 280, height: 320)
+                let rect = place.rect(in: room)
+                for point in [place.corner, .bottom] {
+                    let center = WindowPlace.gripCenter(point, on: rect, in: room)
+                    #expect(center.y - 22 >= rect.maxY - WindowPlace.gripInset)
+                }
+            }
+        }
+    }
+
+    @Test func scrollingAndPerpendicularPinchesDoNotResizeTheDock() {
+        let hold = Grip.Hold(isChosen: true, canMove: false, takesTwo: true, needsSpread: true)
+        var grip = Grip(hold, at: [.zero, CGPoint(x: 0, y: 80)])
+        var scroll = grip
+        #expect(scroll.move(to: [CGPoint(x: 0, y: 20), CGPoint(x: 0, y: 100)]) == .fail)
+        #expect(grip.move(to: [.zero, CGPoint(x: 0, y: 105)]) == .start)
+        #expect(grip.dockGrowth(across: true, span: 300) == 0)
+        #expect(grip.dockGrowth(across: false, span: 300) == 25)
+    }
+
     @Test func aFloatingPanelKeepsItsOppositeCornerWhenResized() {
         let place = WindowPlace(x: 0.2, y: 0.3, width: 360, height: 440), old = place.rect(in: room)
-        let resized = place.resized(by: CGSize(width: 100, height: 80), at: place.corner, in: room, minimum: CGSize(width: 320, height: 320))
+        let resized = place.resized(by: CGSize(width: 100, height: 80), from: place.corner, in: room, minimum: CGSize(width: 320, height: 320))
         let new = resized.rect(in: room)
         #expect((new.minX - old.minX).magnitude < 0.1 && (new.minY - old.minY).magnitude < 0.1)
 
-        let smaller = place.resized(by: CGSize(width: -1000, height: -1000), at: place.corner, in: room, minimum: CGSize(width: 320, height: 320))
+        let smaller = place.resized(by: CGSize(width: -1000, height: -1000), from: place.corner, in: room, minimum: CGSize(width: 320, height: 320))
         #expect(smaller.rect(in: room).size == CGSize(width: 320, height: 320))
     }
 

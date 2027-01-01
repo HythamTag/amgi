@@ -7,6 +7,7 @@ import AmgiCardWeb
 import AppCore
 import AppShared
 import Foundation
+import OSLog
 package import SwiftUI
 import Theme
 package import WebKit

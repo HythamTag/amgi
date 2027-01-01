@@ -12,8 +12,38 @@ import UI
 struct WindowFrame {
     let rect: CGRect
     let isDocked: Bool
-    let onHand: (WindowHand) -> Void
-    let changeSize: (CGFloat) -> Void
+    let onHand: ((WindowHand) -> Void)?
+    let controls: WindowControls
+}
+
+/// Touch and VoiceOver alternatives to resizing and rearranging panels.
+struct WindowControls: View {
+    @Binding var dock: VideoDock
+    @Binding var expanded: Bool
+    let scale: (CGFloat) -> Void
+    let adjust: (SizePoint, CGFloat) -> Void
+
+    var body: some View {
+        Button(expanded ? L("Restore Window") : L("Expand Window"), systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
+            expanded.toggle()
+        }
+        if !expanded {
+            Picker(L("Place"), selection: $dock) {
+                ForEach(VideoDock.allCases) { Label($0.label, systemImage: $0.symbol).tag($0) }
+            }
+            .pickerStyle(.menu)
+            Button(L("Smaller"), systemImage: "minus.magnifyingglass") { scale(1 / 1.15) }
+            Button(L("Larger"), systemImage: "plus.magnifyingglass") { scale(1.15) }
+            if dock == .window {
+                Menu(L("Window Size")) {
+                    Button(L("Wider")) { adjust(.right, 44) }
+                    Button(L("Narrower")) { adjust(.right, -44) }
+                    Button(L("Taller")) { adjust(.bottom, 44) }
+                    Button(L("Shorter")) { adjust(.bottom, -44) }
+                }
+            }
+        }
+    }
 }
 
 struct FloatingWindow<Content: View>: View {
@@ -30,6 +60,7 @@ struct FloatingWindow<Content: View>: View {
     let save: (WindowPlace, Bool) -> Void
     var fullSize: CGSize?
     var fixed: VideoDock?
+    var stacked = false
     var hiddenX: CGFloat?
     var dockRect: ((VideoDock, Double) -> CGRect)?
     var limit: (Double, VideoDock) -> Double = { share, _ in FileShare.near(share) }
@@ -45,6 +76,7 @@ struct FloatingWindow<Content: View>: View {
         let translation: CGSize
     }
 
+    @State private var expanded = false
     @State private var carried: Carried?
     @State private var pinching: WindowPlace?
     @State private var pinchStart: WindowPlace?
@@ -53,7 +85,7 @@ struct FloatingWindow<Content: View>: View {
     @Environment(\.palette) private var palette
 
     private var whole: CGSize { fullSize ?? room }
-    private var edge: VideoDock { fixed ?? dock }
+    private var edge: VideoDock { stacked ? .bottom : fixed ?? dock }
     private var isDocked: Bool { edge != .window && carried == nil }
     private var dockShare: Double { limit(share, edge) }
 
@@ -61,7 +93,9 @@ struct FloatingWindow<Content: View>: View {
         dockRect?(side, share) ?? side.rect(of: share, in: whole, isBare: false)
     }
 
+    private var fillsRoom: Bool { expanded && fixed == nil }
     private var frame: CGRect {
+        if fillsRoom { return CGRect(origin: .zero, size: room) }
         if let carried {
             var rect = carried.rect
             rect.origin.y = min(max(rect.minY, WindowPlace.margin), max(room.height - 48, WindowPlace.margin))
@@ -75,38 +109,43 @@ struct FloatingWindow<Content: View>: View {
     var body: some View {
         let rect = frame
         ZStack(alignment: .topLeading) {
-            if let carried, let target = WindowPlace.dock(of: carried.rect, finger: carried.finger, in: room) {
+            if !stacked, let carried, let target = WindowPlace.dock(of: carried.rect, finger: carried.finger, in: room) {
                 LandingArea(rect: docked(target, limit(share, target)))
             }
             panel(rect)
-            if hiddenX == nil, carried == nil {
+            if hiddenX == nil, carried == nil, !fillsRoom {
                 if isDocked {
                     divider(rect)
                 } else {
                     let corner = place.corner
-                    grip(corner.isLeft ? .left : .right, at: rect)
+                    grip(corner.x < 0 ? .left : .right, at: rect)
                     grip(.bottom, at: rect)
-                    grip(corner.point, at: rect)
+                    grip(corner, at: rect)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .animation(AmgiMotion.standard, value: edge)
         .animation(AmgiMotion.standard, value: hiddenX)
+        .onChange(of: expanded) { cancelPinch() }
         .onChange(of: room) { cancelPinch() }
         .onChange(of: edge) { cancelPinch() }
     }
 
     private func panel(_ rect: CGRect) -> some View {
         let shape = RoundedRectangle(cornerRadius: isDocked ? 0 : AmgiRadius.control)
-        return content(WindowFrame(rect: rect, isDocked: isDocked, onHand: move, changeSize: scale))
+        let controls = WindowControls(dock: $dock, expanded: $expanded, scale: scale, adjust: adjust)
+        let drag: ((WindowHand) -> Void)? = fillsRoom || fixed != nil ? nil : { move($0) }
+        let window = WindowFrame(rect: rect, isDocked: isDocked, onHand: drag, controls: controls)
+        return content(window)
+            .padding(.bottom, isDocked || fillsRoom ? 0 : WindowPlace.gripInset)
             .frame(width: rect.width, height: rect.height, alignment: .top)
             .background(palette.surface)
             .clipShape(shape)
             .contentShape(shape)
             .overlay { shape.strokeBorder(palette.border, lineWidth: isDocked ? 0.5 : 1).allowsHitTesting(false) }
             .amgiChromeShadow(shape, radius: 18, y: 6, opacity: isDocked ? 0 : 0.22)
-            .gesture(WindowPinch(canStart: { fixed == nil && hiddenX == nil && !isWriting() }, onChange: pinch))
+            .gesture(WindowPinch(canStart: { !fillsRoom && fixed == nil && hiddenX == nil && !isWriting() }, onChange: pinch))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("\(id).panel")
             .accessibilityHidden(hiddenX != nil)
@@ -121,7 +160,7 @@ struct FloatingWindow<Content: View>: View {
                 let value = limit(edge.share(at: line, in: whole), edge)
                 return edge.line(of: docked(edge, value))
             },
-            onMove: { share = limit(edge.share(at: $0, in: whole), edge) }
+            onMove: { if !isWriting() { share = limit(edge.share(at: $0, in: whole), edge) } }
         )
         .frame(width: whole.width, height: whole.height)
     }
@@ -129,7 +168,10 @@ struct FloatingWindow<Content: View>: View {
     // MARK: One finger
 
     private func move(_ hand: WindowHand) {
-        guard fixed == nil, pinching == nil, dividerPreview == nil, pull == nil else { return }
+        guard !fillsRoom, fixed == nil, pinching == nil, dividerPreview == nil, pull == nil, !isWriting() else {
+            carried = nil
+            return
+        }
         let finger = CGPoint(x: hand.finger.x - origin.x, y: hand.finger.y - origin.y)
         var rect = place.rect(in: room)
         if edge == .window {
@@ -143,6 +185,11 @@ struct FloatingWindow<Content: View>: View {
             return
         }
         carried = nil
+        // Drag out of a shared column to restore the previous floating frame.
+        if stacked {
+            dock = .window
+            return
+        }
         let target = WindowPlace.dock(of: rect, finger: finger, in: room)
         if target == nil { save(place.at(rect.origin, in: room).settled(in: room), false) }
         dock = target ?? .window
@@ -209,9 +256,9 @@ struct FloatingWindow<Content: View>: View {
             let start = docked(edge, dockShare)
             let length = edge.isAcross ? whole.width : whole.height
             guard length > 0 else { return cancelPinch() }
-            let spread = grip.way() == .both ? grip.factor - 1 : 0
             let span = edge.isAcross ? start.width : start.height
-            let change = grip.way() == .both ? span * spread : grip.growth
+            let change = grip.dockGrowth(across: edge.isAcross, span: span)
+            guard change != 0 else { return cancelPinch() }
             let new = limit(1 - Double((span + change) / length), edge)
             if done { share = new } else { dividerPreview = new }
         } else {
@@ -228,7 +275,14 @@ struct FloatingWindow<Content: View>: View {
         dividerPreview = nil
     }
 
+    private func adjust(_ point: SizePoint, by amount: CGFloat) {
+        guard !isWriting() else { return }
+        let delta = CGSize(width: point.x * amount, height: point.y * amount)
+        save(place.resized(by: delta, from: point, in: room, minimum: minimum), true)
+    }
+
     private func scale(_ factor: CGFloat) {
+        guard !isWriting() else { return }
         if isDocked {
             share = limit(1 - (1 - dockShare) * Double(factor), edge)
         } else {

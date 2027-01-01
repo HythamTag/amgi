@@ -60,6 +60,9 @@ final class AskModel: Identifiable {
     @ObservationIgnored private var picture: UIImage?
     private(set) var turns: [Turn] = []
     private(set) var selectedTurnID: UUID?
+    private(set) var hasReplyTarget = false
+    @ObservationIgnored private var selectionVersion = 0
+    @ObservationIgnored private var versionAtSend = 0
     /// What is being answered right now.
     private(set) var waiting: String?
     private(set) var problem: String?
@@ -84,7 +87,7 @@ final class AskModel: Identifiable {
     var isTyping = false
 
     @ObservationIgnored private let loadPicture: @MainActor () async -> UIImage?
-    @ObservationIgnored private let promptLibrary: AskPromptLibrary
+    @ObservationIgnored let promptLibrary: AskPromptLibrary
     @ObservationIgnored private let reply: Reply
     @ObservationIgnored private let order: () -> [AssistantKind]
     @ObservationIgnored private let defaults: UserDefaults
@@ -127,6 +130,14 @@ final class AskModel: Identifiable {
     func selectTurn(_ id: UUID) {
         guard turns.contains(where: { $0.id == id }) else { return }
         selectedTurnID = id
+        hasReplyTarget = true
+        selectionVersion += 1
+    }
+
+    func followLatest() {
+        selectedTurnID = turns.last?.id
+        hasReplyTarget = false
+        selectionVersion += 1
     }
 
     func saveQuestionAsPrompt(_ turn: Turn) {
@@ -166,18 +177,14 @@ final class AskModel: Identifiable {
             // stand above the answer.
             ask(Pending(
                 kind: .own, question: pen.words().flatMap { $0.isEmpty ? nil : $0 } ?? L("My written question"),
-                ink: pen.ink.pictureOnPaper(), source: .writtenQuestion, userInstructions: "", replyTo: nil
+                ink: pen.ink.pictureOnPaper(), source: .writtenQuestion, userInstructions: "", replyTo: selectedTurnID
             ))
         } else {
             ask(Pending(
                 kind: .own, question: words.trimmingCharacters(in: .whitespacesAndNewlines), ink: nil,
-                source: .typedQuestion, userInstructions: "", replyTo: nil
+                source: .typedQuestion, userInstructions: "", replyTo: selectedTurnID
             ))
         }
-    }
-
-    func ask(_ kind: Kind, _ question: String, ink: UIImage? = nil) {
-        ask(Pending(kind: kind, question: question, ink: ink, source: .typedQuestion, userInstructions: "", replyTo: nil))
     }
 
     func ask(_ prompt: AskPromptLibrary.Prompt, replyingTo turnID: UUID?) {
@@ -194,6 +201,7 @@ final class AskModel: Identifiable {
             needsHelper = true
             return
         }
+        versionAtSend = selectionVersion
         last = pending
         waiting = pending.question
         problem = nil
@@ -242,7 +250,7 @@ final class AskModel: Identifiable {
         guard !text.isEmpty else { throw AssistantError.badAnswer }
         let turn = Turn(question: pending.question, answer: text, words: answer.text, who: answer.who, source: pending.source)
         turns.append(turn)
-        selectedTurnID = turn.id
+        if selectionVersion == versionAtSend { followLatest() }
     }
 
     private func question(_ pending: Pending) async throws -> AssistantQuestion {
@@ -275,6 +283,7 @@ final class AskModel: Identifiable {
         guard let open = left ?? last else { return nil }
         do {
             let asked = questionForChat(try await question(open), replyingTo: open.replyTo)
+            versionAtSend = selectionVersion
             last = open
             needsHelper = false
             problem = nil
@@ -320,12 +329,37 @@ final class AskModel: Identifiable {
 
     // MARK: Showing
 
-    /// All answers on one page, in the look of the app. The newest one is at
-    /// the end, below its question.
+    enum Action: String, CaseIterable {
+        case reply, page, card, copy
+
+        var label: String {
+            switch self {
+            case .reply: L("Reply")
+            case .page: L("Add to page")
+            case .card: L("New Card…")
+            case .copy: L("Copy")
+            }
+        }
+    }
+
+    /// The existing card renderer scrolls to the element named "answer".
+    /// Only app-generated controls carry a turn ID. All answer text uses the safe renderer.
     var html: String {
-        turns.map { turn in
-            (turn.question.isEmpty ? "" : "<p class=\"question\" dir=\"auto\">\(AnswerText.escaped(turn.question))</p>") + turn.answer.html
-        }.joined(separator: "<hr>")
+        let buttons = Action.allCases.map { action in
+            "<button type=\"button\" data-action=\"\(action.rawValue)\">\(AnswerText.escaped(action.label))</button>"
+        }.joined()
+        return turns.map { turn in
+            let marker = turn.id == selectedTurnID ? " id=\"answer\"" : ""
+            let question = turn.question.isEmpty ? "" : "<p class=\"question\" dir=\"auto\">\(AnswerText.escaped(turn.question))</p>"
+            let note = L("\(turn.who) answered. It can be wrong, so check what matters.")
+            return """
+            <article data-turn="\(turn.id.uuidString)"\(marker)>
+            \(question)\(turn.answer.html)
+            <small dir="auto">\(AnswerText.escaped(note))</small>
+            <footer>\(buttons)</footer>
+            </article>
+            """
+        }.joined()
     }
 }
 
