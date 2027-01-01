@@ -2386,6 +2386,7 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
         loop(from: CGVector(dx: 0.05, dy: 0.3), to: CGVector(dx: 0.4, dy: 0.5))
         XCTAssertTrue(app.buttons["ask.explain"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["ask.context"].firstMatch.exists)
         shot("ask-1-menu", settle: 1)
         tap(app.buttons["ask.explain"].firstMatch)
         shot("ask-2-who", settle: 2)
@@ -2409,14 +2410,24 @@ final class ScreenTourUITests: TourCase {
         shot("ask-6-example", settle: 5)
         tap(app.buttons["ask.next"].firstMatch)
         shot("ask-6b-next", settle: 1)
+        XCTAssertTrue(app.buttons["ask.card"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["ask.page"].firstMatch.exists)
         // An empty question starts with the pen on an iPad.
         if !app.descendants(matching: .any)["ask.words"].firstMatch.exists { tap(app.buttons["ask.side"].firstMatch) }
         let words = app.descendants(matching: .any)["ask.words"].firstMatch
         tap(words)
         words.typeText("What is the baseline for?")
+        XCTAssertTrue(app.buttons["ask.card"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["ask.page"].firstMatch.exists)
         shot("ask-7-question", settle: 1)
         tap(app.buttons["ask.send"].firstMatch)
         XCTAssertTrue(app.buttons["ask.card"].firstMatch.waitForExistence(timeout: 20))
+        let replyPicker = app.buttons["ask.reply"].firstMatch
+        tap(replyPicker)
+        let firstReply = app.buttons["Reply 1: Explain"].firstMatch
+        XCTAssertTrue(firstReply.waitForExistence(timeout: 5))
+        tap(firstReply)
+        XCTAssertTrue(replyPicker.label.contains("Reply 1: Explain"))
         // The window goes anywhere.
         let before = panel.frame
         panel.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: before.width * 0.5, dy: 14))

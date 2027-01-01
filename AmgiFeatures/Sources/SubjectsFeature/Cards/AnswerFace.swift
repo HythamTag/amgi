@@ -30,6 +30,7 @@ struct AnswerFace: View {
     private static let conversationLook = """
         body, body.amgi-centered { display: block; min-height: 0; max-width: none; margin: 0; padding: 0; }
         #qa.card-frame { max-width: 640px; margin-inline: auto; padding: 16px 20px 24px; line-height: 1.6; }
+        #qa.card-frame, #qa.card-frame * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
         .question { margin: 0 0 12px; }
         """
 

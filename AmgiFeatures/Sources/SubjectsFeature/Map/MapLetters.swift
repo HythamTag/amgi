@@ -13,6 +13,8 @@ import Handwriting
 extension MapLetters {
     static let steps = [0.7, 0.85, 1, 1.2, 1.45, 1.75]
 
+    var textFont: Letters { font ?? .usual }
+
     /// The next larger or smaller one, or `nil` at the end.
     func scaled(isUp: Bool) -> Double? {
         isUp ? Self.steps.first { $0 > scale + 0.01 } : Self.steps.last { $0 < scale - 0.01 }
@@ -25,8 +27,8 @@ extension MapPart {
         switch content {
         case .words(var text):
             let usual = TypedText()
-            guard isAll || (text.font == usual.font && text.size == usual.size) else { return }
-            text.font = letters.font ?? usual.font
+            guard isAll || ((text.font == usual.font || text.font == Letters.usual) && text.size == usual.size) else { return }
+            text.font = letters.textFont
             text.size = usual.size * letters.scale
             content = .words(text)
         case .formula:

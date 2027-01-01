@@ -15,7 +15,7 @@ import UIKit
 /// formulas. What hardly anybody changes lies behind "More".
 struct HandwritingSettingsView: View {
     @AppStorage(WritingTools.Keys.allowsFinger) private var fingerOnPages = UIDevice.current.userInterfaceIdiom != .pad
-    @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
+    @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.device
     @Shared(.appStorage(ReaderSettings.Keys.whileWriting)) private var whileWriting = false
     @Shared(.appStorage(ReaderSettings.Keys.letters)) private var letters = Letters.friendly
     @Shared(.appStorage(ReaderSettings.Keys.wait)) private var wait = ReaderSettings.standardWait
@@ -85,7 +85,7 @@ struct MoreWritingSettingsView: View {
     @AppStorage(PencilTap.key) private var pencilTap = PencilTap.standard
     @AppStorage(BoxCare.key) private var boxCare = BoxCare.normal
     @AppStorage(ReaderSettings.Keys.preview) private var hasPreview = true
-    @Shared(.appStorage(ReaderSettings.Keys.languages)) private var languages = ReaderSettings.Languages.english
+    @AppStorage(ReaderSettings.Keys.cardFormulaSuggestions) private var suggestsCardFormulas = true
     @Shared(.appStorage(ReaderSettings.Keys.marksUnsure)) private var marksUnsure = true
     @State private var correctionCount = 0
 
@@ -95,7 +95,6 @@ struct MoreWritingSettingsView: View {
             tapSection
             boxSection
             signSection
-            wordsSection
             cardSection
             sidePageSection
         }
@@ -160,6 +159,8 @@ struct MoreWritingSettingsView: View {
         Section {
             Toggle(L("Show equations before they change"), isOn: $hasPreview)
                 .accessibilityIdentifier("handwriting.preview")
+            Toggle(L("Suggest formulas from my cards"), isOn: $suggestsCardFormulas)
+                .accessibilityIdentifier("handwriting.cardFormulaSuggestions")
             Toggle(L("Mark signs that are not clear"), isOn: Binding($marksUnsure))
             NavigationLink { LearnedWritingView() } label: {
                 LabeledContent(L("It Learns My Writing"), value: L("\(correctionCount) corrections"))
@@ -168,17 +169,7 @@ struct MoreWritingSettingsView: View {
         } header: {
             Text("Equations", bundle: .module)
         } footer: {
-            Text(L("Below an equation you see how it is read: tap a wrong or a marked sign to choose the right one. Writing that is not clear stays as it is."))
-        }
-    }
-
-    private var wordsSection: some View {
-        Section {
-            Picker(L("My Words"), selection: Binding($languages)) {
-                ForEach(ReaderSettings.Languages.allCases) { Text($0.label).tag($0) }
-            }
-        } footer: {
-            Text(L("Words are always read on this iPad."))
+            Text(L("Below an equation you see how it is read: tap a wrong or marked sign to choose the right one. Writing that is not clear stays as it is. Card matches can help with uncertain formulas; turn them off to hide those suggestions."))
         }
     }
 
@@ -201,29 +192,51 @@ struct MoreWritingSettingsView: View {
 
 /// Who reads the formulas: the computer, Gemini, a reader online or this iPad.
 struct FormulaReadersView: View {
-    @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.automatic
+    @Shared(.appStorage(ReaderSettings.Keys.place)) private var place = ReaderSettings.Place.device
     @Shared(.appStorage(ReaderSettings.Keys.model)) private var model = FormulaModel.standard
+    @Shared(.appStorage(ReaderSettings.Keys.checking)) private var checking = ReaderSettings.Checking.whenUncertain
+    @Shared(.appStorage(ReaderSettings.Keys.languages)) private var languages = ReaderSettings.Languages.english
     @State private var ready: Set<ReaderSettings.Place> = []
 
     var body: some View {
-        SettingsPage { readerSection }
+        SettingsPage {
+            wordsSection
+            readerSection
+        }
             .navigationTitle(L("Who Reads My Formulas"))
             .navigationBarTitleDisplayMode(.inline)
-            .onAppear { ready = Set(ReaderSettings.Place.allCases.filter(\.isSetUp)) }
+            .onAppear {
+                if place == .online { $place.withLock { $0 = .device } }
+                ready = Set(ReaderSettings.Place.allCases.filter(\.isSetUp))
+            }
+    }
+
+    private var wordsSection: some View {
+        Section {
+            Picker(L("Words"), selection: Binding($languages)) {
+                ForEach(ReaderSettings.Languages.allCases) { Text($0.label).tag($0) }
+            }
+        } footer: {
+            Text(L("Words are read on this iPad and are never sent to an online reader."))
+        }
     }
 
     private var readerSection: some View {
         Section {
-            Picker(L("Reader"), selection: Binding($place)) {
-                ForEach(ReaderSettings.Place.allCases) { Text($0.label).tag($0) }
+            Picker(L("Formula reader"), selection: Binding($place)) {
+                ForEach(ReaderSettings.Place.choices) { Text($0.label).tag($0) }
             }
             .accessibilityIdentifier("handwriting.place")
-            // Set up in one place only.
-            NavigationLink { AssistantSettingsList() } label: {
-                LabeledContent(L("My Computer and Gemini"), value: isHelped ? L("Ready") : L("Not set up"))
+            if place != .device {
+                NavigationLink { AssistantSettingsList() } label: {
+                    LabeledContent(L("Set up computer and Gemini"), value: isHelped ? L("Ready") : L("Not set up"))
+                }
+                .accessibilityIdentifier("handwriting.helpers")
+                Picker(L("Ask an extra reader"), selection: Binding($checking)) {
+                    ForEach(ReaderSettings.Checking.allCases) { Text($0.label).tag($0) }
+                }
+                .accessibilityIdentifier("handwriting.checking")
             }
-            .accessibilityIdentifier("handwriting.helpers")
-            link(.online) { OnlineReaderView() }
             NavigationLink { DeviceReaderView() } label: { LabeledContent(L("Reader on This iPad"), value: model.name) }
                 .accessibilityIdentifier("handwriting.device")
         } footer: {
@@ -231,25 +244,41 @@ struct FormulaReadersView: View {
         }
     }
 
-    private var isHelped: Bool { ready.contains(.computer) || ready.contains(.gemini) }
+    private var isHelped: Bool {
+        switch place {
+        case .automatic: ready.contains(.computer) || ready.contains(.gemini)
+        case .computer: ready.contains(.computer)
+        case .gemini: ready.contains(.gemini)
+        case .online, .device: false
+        }
+    }
+
+    private var checkScope: String {
+        switch checking {
+        case .whenUncertain: L("Only uncertain formula lines")
+        case .always: L("Every formula line")
+        }
+    }
 
     private var advice: String {
         switch place {
         case .automatic where place.helpers(beside: model).isEmpty:
-            L("This iPad reads them. Set up your computer or Gemini, and fewer signs will be wrong. Without internet, this iPad always helps out.")
-        case .automatic: L("The best one that can be reached reads them: first your computer, then Gemini. Without internet it is this iPad.")
-        case .device: L("Your formulas never leave this iPad. Claude on your computer makes fewer mistakes with them.")
-        case .online where model.isBetterThanOnline: L("This iPad makes fewer mistakes than the online reader. Automatic is the better choice.")
-        case _ where !ready.contains(place): L("Until you set it up, this iPad reads your formulas.")
-        default: L("When it can't be reached, this iPad reads your formulas.")
+            L("This iPad reads every formula. Set up your computer or Gemini to check uncertain formulas.")
+        case .automatic:
+            L("This iPad reads formulas first. \(checkScope) are sent to your computer, then Gemini if needed. If neither is available, the iPad result is kept.")
+        case .device:
+            L("Words and formulas stay on this iPad. Nothing is sent to an online reader.")
+        case .computer where !ready.contains(.computer):
+            L("Until your computer is set up, formulas are read on this iPad.")
+        case .gemini where !ready.contains(.gemini):
+            L("Until Gemini is set up, formulas are read on this iPad.")
+        case .computer:
+            L("This iPad reads formulas first. \(checkScope) are sent to your computer.")
+        case .gemini:
+            L("This iPad reads formulas first. \(checkScope) are sent to Gemini.")
+        case .online:
+            L("This reader is no longer available. Choose another formula reader.")
         }
-    }
-
-    private func link(_ place: ReaderSettings.Place, @ViewBuilder to page: @escaping () -> some View) -> some View {
-        NavigationLink(destination: page) {
-            LabeledContent(place.label, value: ready.contains(place) ? L("Ready") : L("Not set up"))
-        }
-        .accessibilityIdentifier("handwriting.\(place.rawValue)")
     }
 }
 

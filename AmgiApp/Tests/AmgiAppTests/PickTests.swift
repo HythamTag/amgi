@@ -63,6 +63,21 @@ struct PickTests {
 
     private var rects: [CGRect] { model.drawing(for: key).strokes.map(\.renderBounds) }
 
+    @Test func anAlreadyAlignedBaselineCanStillBeStraightened() throws {
+        let centers: [CGFloat] = [100, 128, 156], baselines: [CGFloat] = [24, 28, 32]
+        let strokes = centers.indices.map { number in
+            let one = stroke(
+                [CGPoint(x: centers[number] - 5, y: 20), CGPoint(x: centers[number] + 5, y: 20)],
+                number: number
+            )
+            return one.moved(by: CGAffineTransform(translationX: 0, y: baselines[number] - one.renderBounds.maxY))
+        }
+        let alignment = try #require(WritingGuide.alignment(in: strokes, around: strokes.count - 1))
+        #expect(abs(alignment.offset) < 0.5)
+        #expect(abs(alignment.angle) > 0.01)
+        #expect(WritingGuide.shouldApply(alignment))
+    }
+
     // MARK: Below the finger
 
     @Test func aWordLiftsAlone() {
@@ -303,6 +318,58 @@ struct PickTests {
     }
 
     // MARK: Clean shapes
+
+    @Test func writingGuideAlignsNearbyStrokesTogether() throws {
+        let first = stroke([CGPoint(x: 100, y: 180), CGPoint(x: 120, y: 201)], number: 301)
+        let second = stroke([CGPoint(x: 126, y: 181), CGPoint(x: 145, y: 202)], number: 302)
+        let descender = stroke([CGPoint(x: 150, y: 190), CGPoint(x: 160, y: 210)], number: 303)
+        let otherLine = stroke([CGPoint(x: 100, y: 230), CGPoint(x: 120, y: 251)], number: 304)
+        let far = stroke([CGPoint(x: 600, y: 180), CGPoint(x: 620, y: 201)], number: 305)
+        let ink = [first, second, descender, otherLine, far]
+
+        let alignment = try #require(WritingGuide.alignment(in: ink, around: 1))
+        #expect(alignment.indices == [0, 1, 2])
+        let baseline = [first, second, descender].map(\.renderBounds.maxY).sorted()[1]
+        #expect(alignment.offset == WritingGuide.nearest(to: baseline) - baseline)
+    }
+
+    @Test func writingGuideStraightensAWholeLine() throws {
+        let ink = [
+            stroke([CGPoint(x: 100, y: 180), CGPoint(x: 120, y: 201)], number: 311),
+            stroke([CGPoint(x: 150, y: 184), CGPoint(x: 170, y: 205)], number: 312),
+            stroke([CGPoint(x: 200, y: 188), CGPoint(x: 220, y: 209)], number: 313),
+        ]
+        let alignment = try #require(WritingGuide.alignment(in: ink, around: 2))
+        let firstBaseline = CGPoint(x: 120, y: ink[0].renderBounds.maxY).applying(alignment.transform).y
+        let lastBaseline = CGPoint(x: 220, y: ink[2].renderBounds.maxY).applying(alignment.transform).y
+
+        #expect(abs(alignment.angle) > 0.05)
+        #expect(abs(firstBaseline - lastBaseline) < 1)
+        #expect(abs(lastBaseline - WritingGuide.nearest(to: ink[1].renderBounds.maxY)) < 1)
+    }
+
+    @Test func newHandwritingHelpSettingsRemainBackwardCompatible() throws {
+        let older = try JSONDecoder().decode(WritingIndex.self, from: Data("{}".utf8))
+        #expect(older.alignsLetters == nil && older.fixesLetterShapes == nil)
+        var current = older
+        current.alignsLetters = true
+        current.fixesLetterShapes = true
+        let saved = try JSONEncoder().encode(current)
+        #expect(try JSONDecoder().decode(WritingIndex.self, from: saved) == current)
+    }
+
+    @Test func smoothingPreservesEndpointsAndReducesJitter() {
+        let rough = (0...20).map { CGPoint(x: CGFloat($0) * 5, y: $0.isMultiple(of: 2) ? 1 : -1) }
+        let original = stroke(rough, number: 306)
+        let smoothed = WritingSmoother.corrected(original)
+        let points = smoothed.path.map(\.location)
+        let inner = points.dropFirst().dropLast().map(\.y)
+
+        #expect(points.first == rough.first)
+        #expect(points.last == rough.last)
+        #expect((inner.max() ?? 0) - (inner.min() ?? 0) < 2)
+        #expect(original.path.map(\.location) == rough)
+    }
 
     /// A line that shakes a little, and letters beside it that stay letters.
     @Test func aLineThatIsThereAlreadyBecomesClean() throws {

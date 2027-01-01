@@ -56,7 +56,7 @@ struct VideoDockTests {
 
     /// A push over an edge counts, and a throw into a corner does not.
     @Test func aPushOverAnEdgeCounts() {
-        let room = CGSize(width: 1366, height: 860), window = VideoPlace().rect(in: room, showsList: false)
+        let room = CGSize(width: 1366, height: 860), window = VideoPlace().window(in: room, showsList: false).rect(in: room)
         func dock(_ x: CGFloat, _ y: CGFloat, finger: CGPoint = CGPoint(x: 600, y: 400)) -> VideoDock? {
             WindowPlace.dock(of: window.offsetBy(dx: x, dy: y), finger: finger, in: room)
         }

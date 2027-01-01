@@ -19,6 +19,8 @@ package struct WritingReader: Sendable {
     package var names: [String]
     /// How somebody on the network is asked.
     var ask: @Sendable (ReaderSettings.Place, [[InkStroke]]) async throws -> [String] = Self.ask
+    /// How this iPad is asked. Kept injectable so routing and fallback can be tested.
+    var readLocally: @Sendable (FormulaModel, [InkStroke], LearnedSigns) async throws -> [ReadSign] = Self.readLocally
     var isSetUp: @Sendable (ReaderSettings.Place) -> Bool = { $0.isSetUp }
 
     package init(
@@ -96,11 +98,10 @@ package struct WritingReader: Sendable {
         let formulas = lines.indices.filter { lines[$0].kind == .formula && lines[$0].signs.isEmpty }
         guard !formulas.isEmpty else { return await onChange(Reading(lines: lines, source: .words)) }
         var reading = Reading(lines: lines, source: .onDevice(settings.model))
-        let helpers = settings.place.helpers(beside: settings.model, isSetUp: isSetUp)
         var noModel: (any Error)?
         do {
             for place in formulas {
-                let signs = learned.applied(to: try await LoadedReader.shared.reader(settings.model).read(lines[place].strokes, learned: learned))
+                let signs = learned.applied(to: try await readLocally(settings.model, lines[place].strokes, learned))
                 reading.lines[place].signs = self.formulas.fitted(signs)
                 reading.lines[place].read = signs
             }
@@ -109,6 +110,9 @@ package struct WritingReader: Sendable {
         } catch {
             noModel = error
         }
+        let helpers = settings.place.helpers(beside: settings.model, isSetUp: isSetUp)
+        var remaining = formulas.filter { settings.checking == .always || Self.needsExtraRead(reading.lines[$0]) }
+        guard !remaining.isEmpty else { return await onChange(reading) }
         guard !helpers.isEmpty else {
             let missing: ReadingError? = switch settings.place {
             case .automatic, .device: nil
@@ -120,35 +124,49 @@ package struct WritingReader: Sendable {
             return await onChange(reading)
         }
         reading.isWaiting = true
-        await onChange(reading)
+        var asked = false
         var problem: (any Error)?
-        for helper in helpers {
+        for helper in helpers where !remaining.isEmpty {
+            let requested = remaining
+            reading.checking = helper
+            await onChange(reading)
             do {
-                let found = try await ask(helper, formulas.map { lines[$0].strokes })
-                var isHeard = false
-                for (place, tex) in zip(formulas, found) where !tex.isEmpty {
+                let found = try await ask(helper, requested.map { lines[$0].strokes })
+                guard found.count == requested.count else { throw ReadingError.badAnswer }
+                asked = true
+                for (place, tex) in zip(requested, found) where !tex.isEmpty {
                     let signs = checked(TeXSigns.split(tex), against: reading.lines[place].read)
-                    guard !Self.isWorse(signs, than: reading.lines[place]) else { continue }
-                    isHeard = true
+                    guard !signs.isEmpty, !Self.isWorse(signs, than: reading.lines[place]) else { continue }
                     reading.lines[place].signs = self.formulas.fitted(signs)
                     reading.lines[place].read = signs
+                    remaining.removeAll { $0 == place }
+                    reading.source = .online(helper)
                 }
-                if isHeard { reading.source = .online(helper) }
-                problem = nil
-                break
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                // What is wrong with the first choice says the most.
                 problem = problem ?? error
             }
         }
-        if let problem {
-            if noModel != nil { throw problem }
-            reading.problem = Self.reason(problem)
-        }
         reading.isWaiting = false
+        reading.checking = nil
+        if !remaining.isEmpty {
+            if let problem {
+                if noModel != nil { throw problem }
+                reading.problem = Self.reason(problem)
+            } else if asked {
+                if let noModel { throw noModel }
+                reading.problem = L("The extra readers found no usable formula. The on-device reading is still shown.")
+            } else if let noModel {
+                throw noModel
+            }
+        }
         await onChange(reading)
+    }
+
+    /// An uncertain local result is the only one sent in the default mode.
+    package static func needsExtraRead(_ line: ReadLine) -> Bool {
+        line.isEmpty || line.isUnsure || line.missesInk || line.isUnfinished
     }
 
     /// This device has a sign for all of the ink, and the answer has not. Such
@@ -176,6 +194,11 @@ package struct WritingReader: Sendable {
             AssistantDesk.forget(kind)
             throw error
         }
+    }
+
+    @Sendable
+    private static func readLocally(_ model: FormulaModel, _ strokes: [InkStroke], _ learned: LearnedSigns) async throws -> [ReadSign] {
+        try await LoadedReader.shared.reader(model).read(strokes, learned: learned)
     }
 
     /// Sends "1+1" and says what went wrong, if anything did.

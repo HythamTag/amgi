@@ -181,6 +181,13 @@ final class LiveType {
         work = Task { [weak self] in await self?.turn(newest: page) }
     }
 
+    func acceptPreview(on page: Int, marks: Set<PKStroke.Mark>) {
+        guard rows(on: page, isNewest: true).contains(where: { $0.marks == marks }) else { return }
+        pages.insert(page)
+        work?.cancel()
+        work = Task { [weak self] in await self?.turn(newest: page, accepting: marks) }
+    }
+
     /// Somebody on the network is only asked when the pen has rested long
     /// enough. Until then someone sees what this iPad reads.
     private func lookAhead(on page: Int) async {
@@ -207,13 +214,17 @@ final class LiveType {
         row.strokes.reduce(item?.rect ?? .null) { $0.union($1.renderBounds) }
     }
 
-    private func turn(newest: Int?) async {
+    private func turn(newest: Int?, accepting: Set<PKStroke.Mark>? = nil) async {
         guard let tools = model?.tools else { return }
-        if let newest, model?.preview.isOn == true, ReaderSettings.early >= 1 {
-            guard await tools.rests(share: WritingPreview.start) else { return }
-            await lookAhead(on: newest)
+        if accepting == nil {
+            if let newest, model?.preview.isOn == true, ReaderSettings.early >= 1 {
+                guard await tools.rests(share: WritingPreview.start) else { return }
+                await lookAhead(on: newest)
+            }
+            guard await tools.rests(share: ReaderSettings.early) else { return }
+        } else if tools.isWriting {
+            return
         }
-        guard await tools.rests(share: ReaderSettings.early) else { return }
         var ready: [Ready] = [], left: [Row] = [], waiting: Set<Int> = []
         for page in pages.sorted() {
             for row in rows(on: page, isNewest: page == newest) {
@@ -223,31 +234,40 @@ final class LiveType {
                 let (writing, item) = writing(of: row, in: model)
                 guard var maker = await read(writing, marks: row.marks, on: page) else { return }
                 maker.take(model.preview.fixes)
-                if row.isLooked, page == newest {
+                let isAccepted = accepting == row.marks
+                if row.isLooked, page == newest, !isAccepted {
                     await show(maker, row, item, on: page)
                     guard !Task.isCancelled else { return }
                 }
                 // More of it comes, or a sign is still to be chosen, so it
                 // waits until then.
-                if row.isNewest, maker.lines.contains(where: \.isUnfinished) || model.preview.isAsking(about: row.marks) {
+                if !isAccepted, row.isNewest,
+                   (maker.lines.contains(where: \.isUnfinished) || model.preview.isAsking(about: row.marks)) {
                     waiting.insert(page)
                     continue
                 }
                 var row = row
                 row.item = item
-                if row.isBehind, item != nil, !Self.isClear(maker) {
+                if !isAccepted, row.isBehind, item != nil, !Self.isClear(maker) {
                     // Together they make no sense, but it can on its own.
                     row.item = nil
                     known[row.marks] = nil
                     guard let alone = await read(row.strokes, marks: row.marks, on: page) else { return }
                     maker = alone
                 }
-                guard Self.isClear(maker), let text = try? await maker.text(pictures: pictures, folder: model.folder) else {
+                guard (isAccepted ? !maker.isEmpty : Self.isClear(maker)) else {
                     left.append(row)
                     if row.item == nil { ask(about: maker, row, on: page, in: model) }
                     continue
                 }
-                ready.append(Ready(row: row, page: page, maker: maker, text: text, writing: row.item == nil ? row.strokes : writing))
+                do {
+                    let text = try await maker.text(pictures: pictures, folder: model.folder)
+                    ready.append(Ready(row: row, page: page, maker: maker, text: text, writing: row.item == nil ? row.strokes : writing))
+                } catch {
+                    model.saveError = error.localizedDescription
+                    left.append(row)
+                    if row.item == nil { ask(about: maker, row, on: page, in: model) }
+                }
             }
         }
         if !ready.isEmpty { await model?.preview.isSeen() }
@@ -406,7 +426,7 @@ final class LiveType {
             turned.formUnion(one.row.strokes.map(Self.time))
             if one.row.item != nil { turned.formUnion(one.writing.map(Self.time)) }
         } catch {
-            // The disk is full, for example. The writing stays then.
+            model.saveError = error.localizedDescription
             seen.formUnion(one.row.strokes.map(Self.time))
         }
     }

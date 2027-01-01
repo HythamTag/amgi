@@ -22,6 +22,7 @@ final class PreviewView: UIView {
     /// The signs, on this view.
     private var signs: [(sign: WritingPreview.Sign, rect: CGRect)] = []
     private var shown: WritingPreview.Shown?
+    private let accept = UIButton(type: .system)
 
     static let padding: CGFloat = 12
     static let gap: CGFloat = 10
@@ -38,6 +39,11 @@ final class PreviewView: UIView {
         close.accessibilityIdentifier = "preview.dismiss"
         close.addAction(UIAction { [weak preview] _ in preview?.dismiss() }, for: .touchUpInside)
         addSubview(close)
+        accept.setImage(UIImage(systemName: "checkmark"), for: .normal)
+        accept.accessibilityLabel = L("Accept Handwriting Suggestion")
+        accept.accessibilityIdentifier = "preview.accept"
+        accept.addAction(UIAction { [weak preview] _ in preview?.accept() }, for: .touchUpInside)
+        addSubview(accept)
         accessibilityIdentifier = "preview"
         layer.cornerRadius = 14
         layer.cornerCurve = .continuous
@@ -67,7 +73,7 @@ final class PreviewView: UIView {
     ///   - area: of the writing, on the page.
     ///   - room: what is seen of the page.
     ///   - paper: of the page.
-    func show(_ new: WritingPreview.Shown, area: CGRect, in room: CGRect, accent: UIColor, paper: PaperTint) {
+    func show(_ new: WritingPreview.Shown, area: CGRect, in room: CGRect, accent: UIColor, paper: PaperTint, canAccept: Bool = true) {
         let isSame = shown == new
         let ink = MapInk(on: paper), black = ink.isNight ? ink.words : .black
         // Ink is made for paper.
@@ -76,6 +82,7 @@ final class PreviewView: UIView {
         caption.textColor = black.withAlphaComponent(0.6)
         // The formulas are black, and see-through around them.
         tintColor = black
+        accept.isHidden = !canAccept || !preview.canAccept
         if !isSame {
             shown = new
             images.forEach { $0.removeFromSuperview() }
@@ -137,7 +144,7 @@ final class PreviewView: UIView {
     func place(below area: CGRect, in room: CGRect, isSoft: Bool = false) {
         guard let shown else { return }
         let most = max(min(room.width - 2 * Self.gap, 620), 160), inner = most - 2 * Self.padding
-        var y = Self.closeSize, width: CGFloat = Self.closeSize
+        var y = Self.closeSize, width: CGFloat = Self.closeSize * 2
         signs = []
         for (number, row) in shown.rows.enumerated() {
             let size = row.image.size, factor = min(1, inner / max(size.width, 1))
@@ -170,6 +177,7 @@ final class PreviewView: UIView {
         }
         let size = CGSize(width: width + 2 * Self.padding, height: y + Self.padding - 2)
         close.frame = CGRect(x: size.width - Self.closeSize, y: 0, width: Self.closeSize, height: Self.closeSize)
+        accept.frame = CGRect(x: size.width - 2 * Self.closeSize, y: 0, width: Self.closeSize, height: Self.closeSize)
         let new = CGRect(origin: Self.origin(of: size, below: area, in: room), size: size)
         if isSoft, new != frame, window != nil, !UIAccessibility.isReduceMotionEnabled {
             UIView.animate(withDuration: 0.15, delay: 0, options: .beginFromCurrentState) { self.frame = new }
@@ -210,7 +218,8 @@ final class PreviewView: UIView {
     // MARK: Taps
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        close.hitTest(convert(point, to: close), with: event)
+        if !accept.isHidden, let hit = accept.hitTest(convert(point, to: accept), with: event) { return hit }
+        return close.hitTest(convert(point, to: close), with: event)
     }
 
     /// - Parameter point: on the page.

@@ -930,12 +930,7 @@ final class MapView: UIView, UITextFieldDelegate, TakesNoLetters {
             size.width += point.x * grip.move.width / scale * sides
             size.height += point.y * grip.move.height / scale * sides
         } else {
-            let more = grip.growth / scale
-            switch grip.way() {
-            case .wide: size.width += more
-            case .high: size.height += more
-            case .both: size = CGSize(width: start.width * grip.factor, height: start.height * grip.factor)
-            }
+            size = grip.resizing(start.size, scale: scale)
             if !map.map.isTidy, !isMiddle { move = CGSize(width: grip.move.width / scale, height: grip.move.height / scale) }
         }
         size = CGSize(width: max(size.width, sizing.least.width).rounded(), height: max(size.height, sizing.least.height).rounded())

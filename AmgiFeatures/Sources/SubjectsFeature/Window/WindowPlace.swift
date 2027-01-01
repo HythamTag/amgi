@@ -10,6 +10,10 @@ struct WindowPlace: Equatable {
     struct Corner: Equatable {
         var isLeft: Bool
         var isTop: Bool
+
+        var point: SizePoint {
+            isTop ? (isLeft ? .topLeft : .topRight) : (isLeft ? .bottomLeft : .bottomRight)
+        }
     }
 
     static let margin: CGFloat = 12
@@ -57,26 +61,50 @@ struct WindowPlace: Equatable {
     }
 
     func resized(by way: CGSize, at corner: Corner, in room: CGSize, minimum: CGSize) -> Self {
-        let old = rect(in: room), wide = corner.isLeft ? -way.width : way.width, high = corner.isTop ? -way.height : way.height
+        resized(by: way, from: corner.point, in: room, minimum: minimum)
+    }
+
+    /// The edge across from the handle stays put until the window runs out of space.
+    func resized(by way: CGSize, from point: SizePoint, in room: CGSize, minimum: CGSize) -> Self {
+        let old = rect(in: room)
         var new = self
-        new.width = old.width + wide
-        new.height = old.height + high
+        new.width = old.width + point.x * way.width
+        new.height = old.height + point.y * way.height
         new = new.kept(in: room, minimum: minimum)
-        let size = new.rect(in: room).size
         return new.at(
-            CGPoint(x: corner.isLeft ? old.maxX - size.width : old.minX, y: corner.isTop ? old.maxY - size.height : old.minY),
+            CGPoint(x: point.x < 0 ? old.maxX - new.width : old.minX, y: point.y < 0 ? old.maxY - new.height : old.minY),
             in: room
         )
     }
 
+    /// The same initial finger directions and distances as a free box on a map.
+    func pinched(_ grip: Grip, in room: CGSize, minimum: CGSize) -> Self {
+        let old = rect(in: room)
+        let size = grip.resizing(old.size)
+        return centered(size, moving: grip.move, in: room, minimum: minimum)
+    }
+
     func scaled(by factor: CGFloat, in room: CGSize, minimum: CGSize) -> Self {
+        let size = rect(in: room).size
+        return centered(CGSize(width: size.width * factor, height: size.height * factor), moving: .zero, in: room, minimum: minimum)
+    }
+
+    private func centered(_ size: CGSize, moving move: CGSize, in room: CGSize, minimum: CGSize) -> Self {
         let old = rect(in: room)
         var new = self
-        new.width = old.width * factor
-        new.height = old.height * factor
+        new.width = size.width
+        new.height = size.height
         new = new.kept(in: room, minimum: minimum)
-        let size = new.rect(in: room).size
-        return new.at(CGPoint(x: old.midX - size.width / 2, y: old.midY - size.height / 2), in: room)
+        return new.at(CGPoint(x: old.midX + move.width - new.width / 2, y: old.midY + move.height - new.height / 2), in: room)
+    }
+
+    /// Keep the full 44-point target in the workspace, including beside a docked window.
+    static func gripCenter(_ point: SizePoint, on rect: CGRect, in room: CGSize) -> CGPoint {
+        let p = point.point(of: rect)
+        func inside(_ position: CGFloat, _ length: CGFloat) -> CGFloat {
+            length < 44 ? length / 2 : min(max(position, 22), length - 22)
+        }
+        return CGPoint(x: inside(p.x, room.width), y: inside(p.y, room.height))
     }
 
     /// Detects a push over an edge, rather than a throw into a corner.

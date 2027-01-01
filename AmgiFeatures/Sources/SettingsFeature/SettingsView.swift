@@ -120,7 +120,13 @@ package struct SettingsView: View {
     private func page(_ category: SettingsCategory) -> some View {
         switch category {
         case .handwriting: HandwritingSettingsView()
-        case .assistant: AssistantSettingsList()
+        case .assistant:
+            pages(of: category) {
+                NavigationLink { AssistantSettingsList() } label: { Text("AI Providers", bundle: .module) }
+                    .accessibilityIdentifier("settings.assistant.providers")
+                NavigationLink { AskPromptsView() } label: { Text("Prompt Shortcuts", bundle: .module) }
+                    .accessibilityIdentifier("settings.assistant.prompts")
+            }
         case .review: ReviewSettingsView(store: store)
         case .templates: DeckTemplateListView()
         case .appearance: AppearanceSettingsView(manager: .shared)
@@ -193,7 +199,7 @@ enum SettingsCategory: Hashable {
     var contents: String? {
         switch self {
         case .handwriting: L("Pencil, finger, and writing that turns into type")
-        case .assistant: L("Who explains and solves for you")
+        case .assistant: L("AI providers and prompt shortcuts")
         case .review: L("Reminder, breaks, and how cards look")
         case .appearance: L("Colours, slides, icon and font")
         case .safety: L("Other devices, copies, space, profiles")

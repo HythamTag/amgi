@@ -88,7 +88,9 @@ struct WritingPreviewTests {
         let preview = WritingPreview(defaults: defaults, learned: LearnedStore(folder: folder)), tools = WritingTools(defaults: defaults)
         preview.tools = tools
         var changed: [Int] = []
+        var accepted: (Int, Set<PKStroke.Mark>)?
         preview.onChange = { changed.append($0) }
+        preview.onAccept = { accepted = ($0, $1) }
         let equation = line(["V", "=", "y", "x", "+", "1"], 0..<12)
         await preview.show([equation], marks: [], area: CGRect(x: 100, y: 100, width: 300, height: 40), on: 0, with: pictures)
         let shown = try #require(preview.shown)
@@ -98,6 +100,8 @@ struct WritingPreviewTests {
         let view = PreviewView(preview)
         view.show(shown, area: shown.area, in: CGRect(x: 0, y: 0, width: 600, height: 400), accent: .systemBlue, paper: .white)
         preview.hit = { view.hit($0) }
+        let acceptButton = try #require(view.subviews.compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "preview.accept" })
+        #expect(!acceptButton.isHidden)
         #expect(view.frame.minY == 150 && view.frame.width < 400)
         let place = try #require(shown.rows[0].places[2])
         let point = CGPoint(x: view.frame.minX + PreviewView.padding + place.midX, y: view.frame.minY + PreviewView.padding + place.midY)
@@ -115,6 +119,13 @@ struct WritingPreviewTests {
         #expect(preview.shown?.rows[0].line.signs.map(\.text) == ["V", "=", "\\gamma", "x", "+", "1"])
         #expect(preview.shown != shown && preview.open == nil)
 
+        let current = try #require(preview.shown)
+        view.show(current, area: current.area, in: CGRect(x: 0, y: 0, width: 600, height: 400), accent: .systemBlue, paper: .white)
+        let currentAcceptButton = try #require(view.subviews.compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "preview.accept" })
+        currentAcceptButton.sendActions(for: .touchUpInside)
+        #expect(accepted?.0 == 0 && accepted?.1.isEmpty == true)
+        #expect(preview.shown == nil)
+
         // A touch beside it means something else.
         #expect(!preview.touch(at: CGPoint(x: 5, y: 5), on: 0))
         #expect(preview.shown == nil)
@@ -127,5 +138,17 @@ struct WritingPreviewTests {
         #expect(preview.shown == nil)
         defaults.set(false, forKey: ReaderSettings.Keys.preview)
         #expect(!preview.isOn)
+    }
+
+    @Test func cardFormulaSuggestionsCanBeDisabled() {
+        let defaults = UserDefaults.standard, key = ReaderSettings.Keys.cardFormulaSuggestions
+        let oldValue = defaults.object(forKey: key)
+        defer {
+            if let oldValue { defaults.set(oldValue, forKey: key) } else { defaults.removeObject(forKey: key) }
+        }
+        defaults.removeObject(forKey: key)
+        #expect(ReaderSettings.suggestsCardFormulas)
+        defaults.set(false, forKey: key)
+        #expect(!ReaderSettings.suggestsCardFormulas)
     }
 }

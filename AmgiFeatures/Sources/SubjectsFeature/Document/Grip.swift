@@ -95,6 +95,16 @@ struct Grip: Equatable {
     var growth: CGFloat { part == .both ? length(now) - length(first) : 0 }
     /// It stays as they began: nobody keeps two fingers level all the way.
     func way(isStrict: Bool = false) -> PinchWay { PinchWay(first, isStrict: isStrict) }
+    /// A horizontal or vertical spread adds points along one axis. A diagonal pinch scales both.
+    func resizing(_ size: CGSize, scale: CGFloat = 1) -> CGSize {
+        guard part == .both, scale > 0 else { return size }
+        return switch way() {
+        case .wide: CGSize(width: size.width + growth / scale, height: size.height)
+        case .high: CGSize(width: size.width, height: size.height + growth / scale)
+        case .both: CGSize(width: size.width * factor, height: size.height * factor)
+        }
+    }
+
     var hasMoved: Bool { hypot(move.width, move.height) > Self.still || abs(factor - 1) > 0.02 }
 
     private func length(_ points: [CGPoint]) -> CGFloat { points.count == 2 ? distance(points[0], points[1]) : 0 }

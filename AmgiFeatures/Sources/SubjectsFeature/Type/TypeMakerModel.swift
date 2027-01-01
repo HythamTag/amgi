@@ -116,6 +116,10 @@ final class TypeMakerModel: Identifiable {
     // MARK: From the cards
 
     private func ask() {
+        guard ReaderSettings.suggestsCardFormulas else {
+            question = nil
+            return
+        }
         question = lines.indices.lazy.filter { !self.own.contains($0) && !self.answered.contains($0) }.compactMap { number in
             let formulas = self.lines[number].guesses(among: self.reader.formulas)
             return formulas.isEmpty ? nil : Question(line: number, formulas: formulas)

@@ -10,6 +10,8 @@ import Foundation
 struct CardSide: Equatable, Sendable {
     var text = ""
     var picture: Data?
+    /// A safe rich rendering made by the Markdown answer parser.
+    var richHTML: String? = nil
 
     var isEmpty: Bool {
         picture == nil && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -43,9 +45,9 @@ enum CardText {
     }
 
     /// The picture comes first, then the text.
-    static func field(text: String, pictureName: String?) -> String {
+    static func field(text: String, pictureName: String?, richHTML: String? = nil) -> String {
         let image = pictureName.map { "<img src=\"\($0)\">" }
-        let typed = html(text)
+        let typed = richHTML ?? html(text)
         return [image, typed.isEmpty ? nil : typed].compactMap { $0 }.joined(separator: "<br>")
     }
 

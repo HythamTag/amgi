@@ -28,22 +28,34 @@ extension TypedText {
     private static let boldStroke = -3.0, slant = 0.2
 
     /// For one stretch in a line. New letters get it too.
-    func attributes(_ style: LineStyle, isBold: Bool = false, isItalic: Bool = false, _ look: TypedLook) -> [NSAttributedString.Key: Any] {
+    func attributes(
+        _ style: LineStyle, depth: Int = 0, isBold: Bool = false, isItalic: Bool = false, isCode: Bool = false, link: String? = nil,
+        _ look: TypedLook
+    ) -> [NSAttributedString.Key: Any] {
         let isHeading = style == .heading
         let points = CGFloat(isHeading ? size * Self.headingFactor : size) * look.scale
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineHeightMultiple = font.lineHeight
         if !style.isList { paragraph.alignment = side.alignment }
         if style.isList {
-            let indent = CGFloat(size) * 1.5 * look.scale
+            let indent = CGFloat(size) * 1.5 * look.scale * CGFloat(depth + 1)
             paragraph.headIndent = indent
             paragraph.tabStops = [NSTextTab(textAlignment: .left, location: indent)]
+        } else if style == .quote {
+            let indent = CGFloat(size) * 1.2 * look.scale * CGFloat(max(depth, 1))
+            paragraph.firstLineHeadIndent = indent
+            paragraph.headIndent = indent
+            paragraph.paragraphSpacingBefore = CGFloat(size) * 0.3 * look.scale
         }
-        let font = font.font(size: points, isBold: isBold || isHeading, isItalic: isItalic)
+        let code = isCode || style == .code
+        let font = code
+            ? UIFont.monospacedSystemFont(ofSize: points, weight: isBold ? .bold : .regular)
+            : font.font(size: points, isBold: isBold || isHeading, isItalic: isItalic)
         var all: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: look.colour, .paragraphStyle: paragraph]
+        if let link, let safe = AnswerText.safeLink(link), let url = URL(string: safe) { all[.link] = url }
         let traits = font.fontDescriptor.symbolicTraits
-        if isBold || isHeading, !traits.contains(.traitBold) { all[.strokeWidth] = Self.boldStroke }
-        if isItalic, !traits.contains(.traitItalic) { all[.obliqueness] = Self.slant }
+        if !code, (isBold || isHeading), !traits.contains(.traitBold) { all[.strokeWidth] = Self.boldStroke }
+        if !code, isItalic, !traits.contains(.traitItalic) { all[.obliqueness] = Self.slant }
         return all
     }
 
@@ -55,14 +67,21 @@ extension TypedText {
         (look[.font] as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitItalic) == true || look[.obliqueness] != nil
     }
 
+    static func isCode(_ look: [NSAttributedString.Key: Any]) -> Bool {
+        (look[.font] as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) == true
+    }
+
     /// With the signs of its lists.
     func attributed(_ look: TypedLook) -> NSAttributedString {
         let whole = NSMutableAttributedString(string: "")
         for (number, (sign, line)) in zip(signs, lines).enumerated() {
-            let usual = attributes(line.style, look)
+            let usual = attributes(line.style, depth: line.depth, look)
             whole.append(NSAttributedString(string: sign, attributes: usual))
             for part in line.parts {
-                var all = attributes(line.style, isBold: part.isBold, isItalic: part.isItalic, look)
+                var all = attributes(
+                    line.style, depth: line.depth, isBold: part.isBold, isItalic: part.isItalic,
+                    isCode: part.isCode, link: part.link, look
+                )
                 if let formula = part.formula { all[.attachment] = FormulaAttachment(formula, size: size, look: look) }
                 whole.append(NSAttributedString(string: part.text, attributes: all))
             }
@@ -96,6 +115,19 @@ extension TypedText {
         } else if range.length > 0, let first = shown.attribute(.font, at: range.location, effectiveRange: nil) as? UIFont,
                   first.pointSize > font.font(size: CGFloat(size) * scale).pointSize * 1.2 {
             line.style = .heading
+        } else if range.length > 0 {
+            let attributes = shown.attributes(at: range.location, effectiveRange: nil)
+            if let paragraph = attributes[.paragraphStyle] as? NSParagraphStyle {
+                let unit = CGFloat(size) * 1.2 * scale
+                if paragraph.firstLineHeadIndent >= unit, unit > 0 {
+                    line.style = .quote
+                    line.depth = max(1, Int((paragraph.firstLineHeadIndent / unit).rounded()))
+                } else if Self.isCode(attributes) {
+                    line.style = .code
+                }
+            } else if Self.isCode(attributes) {
+                line.style = .code
+            }
         }
         shown.enumerateAttributes(in: text) { look, part, _ in
             var stretch: Stretch
@@ -107,6 +139,8 @@ extension TypedText {
             }
             stretch.isBold = line.style != .heading && Self.isBold(look)
             stretch.isItalic = Self.isItalic(look)
+            stretch.isCode = Self.isCode(look)
+            stretch.link = (look[.link] as? URL)?.absoluteString
             line.parts.append(stretch)
         }
         line.join()

@@ -142,7 +142,8 @@ final class ItemTextView: UITextView, UITextViewDelegate {
         let line = value.lines.indices.contains(place.line) ? value.lines[place.line] : TypedText.Line()
         let before = line.split(at: place.offset).head.last ?? line.parts.first
         typingAttributes = value.attributes(
-            line.style, isBold: before?.isBold ?? false, isItalic: before?.isItalic ?? false, look
+            line.style, isBold: before?.isBold ?? false, isItalic: before?.isItalic ?? false,
+            isCode: before?.isCode ?? false, link: before?.link, look
         )
         updateBar()
     }

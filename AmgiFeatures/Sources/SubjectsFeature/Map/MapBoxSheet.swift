@@ -468,7 +468,11 @@ struct MapBoxSheet: View {
     private func drawing(_ file: String) throws -> PKDrawing { try PKDrawing(data: Data(contentsOf: folder.appending(path: file))) }
 
     private func read(_ file: String, in id: UUID) {
-        perform { maker = Maker(id: id, model: TypeMakerModel(strokes: try drawing(file).strokes, page: 0, isDark: false)) }
+        perform {
+            let typeMaker = TypeMakerModel(strokes: try drawing(file).strokes, page: 0, isDark: false)
+            typeMaker.letters = map.map.letters(of: box).textFont
+            maker = Maker(id: id, model: typeMaker)
+        }
     }
 
     private func showWriting(_ file: String, in id: UUID) throws {

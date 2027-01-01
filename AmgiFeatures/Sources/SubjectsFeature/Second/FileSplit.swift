@@ -84,7 +84,7 @@ struct FileSplit<First: View, Second: View>: View {
 
     /// Only the place changes: how large the two are has its own handle.
     private func carry(_ hand: WindowHand) {
-        guard case .move(let way, let finger, let isDone) = hand else { return }
+        let way = hand.way, finger = hand.finger, isDone = hand.isDone
         // A finger that only slipped moves nothing.
         guard carried != nil || hypot(way.width, way.height) > 44 else { return }
         let new = FileSide.near(CGPoint(x: finger.x - origin.x, y: finger.y - origin.y), in: size, from: side)

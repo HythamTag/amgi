@@ -849,12 +849,10 @@ final class MapPenModel {
     func turnIntoType(_ ids: Set<UUID>) {
         guard let map else { return }
         isAwake = true
+        turnOpen(all: true, in: ids)
         let paper = Paper(map, adopted)
         for id in map.map.rows(all: true).map(\.box.id) where ids.contains(id) {
-            queue = Task(priority: .utility) { [weak self, before = queue] in
-                await before?.value
-                await self?.readParts(in: id)
-            }
+            enqueueReadParts(in: id)
             if !paper.ink(in: id).isEmpty { turnIntoType(id) }
         }
     }
@@ -879,12 +877,7 @@ final class MapPenModel {
         guard !strokes.isEmpty, let part = try? MapPart(folding: PKDrawing(strokes: strokes), in: folder) else { return nil }
         turned.formUnion(marks)
         // Later, when the box has it.
-        if types, map.map[id]?.keepsWriting != true {
-            queue = Task(priority: .utility) { [weak self, before = queue] in
-                await before?.value
-                await self?.readParts(in: id)
-            }
-        }
+        if types, map.map[id]?.keepsWriting != true { enqueueReadParts(in: id) }
         return (part, Self.without(marks))
     }
 
@@ -1021,7 +1014,9 @@ final class MapPenModel {
         }
         for line in lines {
             made.append(await MapWritten(line, strokes: line.lines.flatMap { found.strokes[$0] }, pictures: pictures, folder: folder))
-            if line.isUnsure { made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? [] }
+            if line.isUnsure, ReaderSettings.suggestsCardFormulas {
+                made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? []
+            }
         }
         if hasBefore { made[0].hasBefore = true }
         if isNewest { await model.preview.isSeen() }
@@ -1138,7 +1133,9 @@ final class MapPenModel {
         if isNewest { await show(found.lines, Look(ink: strokes, isLoose: true)) }
         for line in lines {
             made.append(await MapWritten(line, strokes: line.lines.flatMap { found.strokes[$0] }, pictures: pictures, folder: folder))
-            if line.isUnsure { made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? [] }
+            if line.isUnsure, ReaderSettings.suggestsCardFormulas {
+                made[made.count - 1].guesses = Self.asked(in: line.lines.map { found.lines[$0] })?.guesses(among: reader.formulas) ?? []
+            }
         }
         if isNewest { await model.preview.isSeen() }
         await model.tools.rests()
@@ -1202,8 +1199,9 @@ final class MapPenModel {
 
     /// The same for what someone wrote beside a formula. It is still ink.
     private func askBeside(_ part: UUID, _ row: [ReadLine], _ strokes: [PKStroke], in id: UUID, _ reader: WritingReader) {
-        guard let line = Self.asked(in: row) else { return }
-        let formulas = line.guesses(among: reader.formulas), marks = Set(strokes.map(Mark.init))
+        guard ReaderSettings.suggestsCardFormulas, let line = Self.asked(in: row) else { return }
+        let formulas = line.guesses(among: reader.formulas)
+        let marks = Set(strokes.map(Mark.init))
         model?.questions.ask(FormulaQuestions.Question(strokes: strokes, formulas: formulas) { [weak self] in
             self?.map.map { marks.isSubset(of: $0.ink.map(Mark.init)) } == true
         } onPick: { [weak self] tex in
@@ -1335,16 +1333,17 @@ final class MapPenModel {
     }
 
     /// - Parameter all: also what someone may still think about.
-    private func turnOpen(all: Bool = false) {
+    private func turnOpen(all: Bool = false, in boxes: Set<UUID>? = nil) {
         guard let map, !open.isEmpty else { return }
         // "Undo" can have closed one, or taken away its box.
         open.removeAll { one in map.map[one.box]?.parts.first { $0.id == one.part }?.open == nil }
         let last = map.ink.max { $0.path.creationDate < $1.path.creationDate }
-        for one in open {
+        for one in open where boxes?.contains(one.box) ?? true {
+            let isSelected = boxes?.contains(one.box) == true
             let strokes = ink(of: one, on: map)
             if Shape.all(strokes) == one.shapes {
                 // Only looked at, and then someone did something else.
-                if !one.isBack, all || lastWriting > one.since { close(one, on: map) }
+                if (!one.isBack || isSelected), all || lastWriting > one.since { close(one, on: map) }
             } else {
                 let isElsewhere = last.map { last in last.path.creationDate > one.since && !strokes.contains { Mark($0) == Mark(last) } } == true
                 queue = Task(priority: .utility) { [weak self, before = queue] in
@@ -1444,12 +1443,18 @@ final class MapPenModel {
     }
 
     private func understand(_ strokes: [PKStroke], _ folder: WritingFolder) async -> Found {
-        let reader = WritingReader(), read = await lines(in: strokes, reader)
+        let reader = WritingReader(), original = await lines(in: strokes, reader)
+        var read = original.lines
+        for place in read.indices where read[place].kind == .words && read[place].isEmpty {
+            if let words = await Self.readAsWords(read[place], using: reader) { read[place] = words }
+        }
         var found = Found()
-        for line in WrittenText.lines(of: read.lines, isWord: KnownWords.check()) {
-            var made = await MapWritten(line, strokes: line.lines.flatMap { read.strokes[$0] }, pictures: pictures, folder: folder)
-            let row = line.lines.map { read.lines[$0] }
-            if line.isUnsure { made.guesses = Self.asked(in: row)?.guesses(among: reader.formulas) ?? [] }
+        for line in WrittenText.lines(of: read, isWord: KnownWords.check()) {
+            var made = await MapWritten(line, strokes: line.lines.flatMap { original.strokes[$0] }, pictures: pictures, folder: folder)
+            let row = line.lines.map { read[$0] }
+            if line.isUnsure, ReaderSettings.suggestsCardFormulas {
+                made.guesses = Self.asked(in: row)?.guesses(among: reader.formulas) ?? []
+            }
             found.rows.append((made, row))
         }
         return found
@@ -1476,7 +1481,11 @@ final class MapPenModel {
             asks += found.rows.filter { !$0.made.guesses.isEmpty }.map { ($0.made, $0.lines) }
         }
         await penIsUp()
-        guard let map, map.map[id] != nil, name != nil || !new.isEmpty else { return }
+        guard let map, map.map[id] != nil else { return }
+        guard name != nil || !new.isEmpty else {
+            noteUnread(in: id, on: map)
+            return
+        }
         map.change { $0.change(id) { box in
             if let name, box.title.isEmpty, box.parts.contains(where: { $0.id == name.part }) {
                 (box.title, box.written) = (name.words, name.file)
@@ -1486,7 +1495,20 @@ final class MapPenModel {
             box.keepsWriting = nil
         } }
         fit(id, on: map)
+        noteUnread(in: id, on: map)
         for (made, row) in asks { ask(about: made, row, in: id, of: map) }
+    }
+
+    private func enqueueReadParts(in id: UUID) {
+        queue = Task(priority: .utility) { [weak self, before = queue] in
+            await before?.value
+            await self?.readParts(in: id)
+        }
+    }
+
+    private func noteUnread(in id: UUID, on map: MapModel) {
+        guard map.map[id]?.parts.contains(where: { $0.open == nil && $0.handwriting?.isShown == true }) == true else { return }
+        map.note = L("Some handwriting could not be read. It remains as handwriting.")
     }
 
     // MARK: The eraser
@@ -1625,12 +1647,17 @@ final class MapPenModel {
         for line in await reader.read(InkStroke.strokes(of: strokes)) {
             if let plain = line.isUnsure ? nil : line.plain {
                 words.append(plain)
-            } else if let other = try? await reader.read(line, as: .words) {
+            } else if let other = await readAsWords(line, using: reader) {
                 words.append(other.words)
             }
         }
         let name = words.joined(separator: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return name.contains { $0.isLetter || $0.isNumber } ? name : nil
+    }
+
+    private static func readAsWords(_ line: ReadLine, using reader: WritingReader) async -> ReadLine? {
+        guard let words = try? await reader.read(line, as: .words), !words.isEmpty else { return nil }
+        return words
     }
 
     /// What was read, with the lines of the pen for each part of it.

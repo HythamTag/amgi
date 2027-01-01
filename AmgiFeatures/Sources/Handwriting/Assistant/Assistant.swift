@@ -59,6 +59,8 @@ package struct AssistantQuestion: Equatable, Sendable {
     /// The name of the subject it is about.
     package var topic: String
     package var earlier: [Turn]
+    /// Instructions from a prompt shortcut, separate from answer-language rules.
+    package var userInstructions = ""
     package var instructions = ""
 
     package init(_ kind: Kind, words: String = "", pictures: [Data] = [], topic: String = "", earlier: [Turn] = []) {

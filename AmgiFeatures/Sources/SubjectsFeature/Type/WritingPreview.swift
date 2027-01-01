@@ -56,6 +56,8 @@ final class WritingPreview {
     }
     /// How often someone chose a sign.
     @ObservationIgnored private(set) var changes = 0
+    /// Accepts the current reading as type, even when the reader was unsure.
+    @ObservationIgnored var onAccept: ((_ page: Int, _ marks: Set<PKStroke.Mark>) -> Void)?
     /// Lines as they were read. With the same ink they are not read again.
     @ObservationIgnored var known: [ReadLine] = []
     @ObservationIgnored private(set) var fixes = SignFixes()
@@ -90,6 +92,7 @@ final class WritingPreview {
     }
 
     var isOn: Bool { defaults.object(forKey: ReaderSettings.Keys.preview) as? Bool ?? true }
+    var canAccept: Bool { shown != nil && onAccept != nil }
 
     /// One short line for whoever sees it for the first time.
     var needsHint: Bool { !defaults.bool(forKey: Self.hintKey) }
@@ -112,9 +115,16 @@ final class WritingPreview {
     ///   - isWriting: in a box people write. Elsewhere it can be a sketch.
     func show(_ lines: [ReadLine], marks: Set<PKStroke.Mark>, area: CGRect, on page: Int, with pictures: FormulaPage, isWriting: Bool = false) async {
         let lines = Array(lines.filter { $0.kind == .formula && Self.isEquation($0, isWriting: isWriting) }.suffix(Self.most))
-        let isUnsure = lines.contains { $0.isUnsure || $0.missesInk }, formulas = KnownFormulaStore.shared.formulas
+        let isUnsure = lines.contains { $0.isUnsure || $0.missesInk }
+        let hasCardMatch: Bool
+        if ReaderSettings.suggestsCardFormulas && isUnsure {
+            let formulas = KnownFormulaStore.shared.formulas
+            hasCardMatch = !lines.allSatisfy { $0.guesses(among: formulas).isEmpty }
+        } else {
+            hasCardMatch = false
+        }
         // When it looks like formulas of the cards, those are the question.
-        guard isOn, !lines.isEmpty, !isUnsure || lines.allSatisfy({ $0.guesses(among: formulas).isEmpty }) else { return hide() }
+        guard isOn, !lines.isEmpty, !hasCardMatch else { return hide() }
         guard !keepsInk(marks, on: page) else { return }
         if let shown, shown.page == page, shown.marks == marks, shown.rows.map(\.line.signs) == lines.map(\.signs) { return }
         asked += 1
@@ -151,6 +161,12 @@ final class WritingPreview {
     func dismiss() {
         if let shown { dismissed[shown.page, default: []].insert(shown.marks) }
         hide()
+    }
+
+    func accept() {
+        guard let shown, let onAccept else { return }
+        hide()
+        onAccept(shown.page, shown.marks)
     }
 
     func keepsInk(_ marks: Set<PKStroke.Mark>, on page: Int) -> Bool {

@@ -5,19 +5,26 @@
 
 import Foundation
 
-/// The answer of an assistant: lines with formulas between the words. What it
-/// uses to make words bold or large is left out.
+/// An assistant answer parsed into safe, typed text, formulas, and common
+/// Markdown block and inline styles.
 package struct AnswerText: Equatable, Sendable {
-    package enum Piece: Equatable, Sendable { case words(String), formula(String) }
+    package enum Piece: Equatable, Sendable {
+        case words(String)
+        case formula(String)
+        case styled(String, bold: Bool, italic: Bool, code: Bool)
+        case link(String, String)
+    }
 
     package enum Start: Equatable, Sendable {
         case line, bullet, number(Int)
         /// One formula with its own line.
         case formula
+        case heading(Int), quote(Int), code
     }
 
     package struct Line: Equatable, Sendable {
         package var start = Start.line
+        package var depth = 0
         package var pieces: [Piece] = []
     }
 
@@ -39,6 +46,18 @@ package struct AnswerText: Equatable, Sendable {
             case .svg(let svg):
                 end()
                 lines.append(Line(pieces: [.words(svg)]))
+            case .code(let code):
+                end()
+                for row in code.components(separatedBy: "\n") {
+                    lines.append(Line(start: .code, pieces: [.styled(row, bold: false, italic: false, code: true)]))
+                }
+            case .styled(let text, let bold, let italic, let code):
+                for (number, row) in text.components(separatedBy: "\n").enumerated() {
+                    if number > 0 { end() }
+                    if !row.isEmpty { line.pieces.append(.styled(row, bold: bold, italic: italic, code: code)) }
+                }
+            case .link(let label, let destination):
+                line.pieces.append(.link(label, destination))
             case .words(let words):
                 for (number, row) in words.components(separatedBy: "\n").enumerated() {
                     if number > 0 { end() }
@@ -53,11 +72,26 @@ package struct AnswerText: Equatable, Sendable {
 
     // MARK: Reading
 
-    private enum Part { case words(String), formula(String), own(String), svg(String) }
+    private enum Part {
+        case words(String), formula(String), own(String), svg(String), code(String)
+        case styled(String, bold: Bool, italic: Bool, code: Bool), link(String, String)
+    }
 
     /// Cuts it at the signs that say “here is a formula”.
     private static func parts(of text: String) -> [Part] {
-        var parts: [Part] = [], words = "", rest = Substring(text.replacing("\r\n", with: "\n").replacing("\\$", with: "\u{E000}"))
+        let protected = fencedCode(text.replacing("\r\n", with: "\n"))
+        var parts: [Part] = [], words = "", rest = Substring(protected.text.replacing("\\$", with: "\u{E000}"))
+        var bold = false, italic = false, codeDelimiter: String?
+        func addWords() {
+            guard !words.isEmpty else { return }
+            let text = plain(words)
+            if bold || italic || codeDelimiter != nil {
+                parts.append(.styled(text, bold: bold, italic: italic, code: codeDelimiter != nil))
+            } else {
+                parts.append(.words(text))
+            }
+            words = ""
+        }
         func found(_ start: String, _ end: String) -> String? {
             guard rest.hasPrefix(start), let close = rest.dropFirst(start.count).range(of: end) else { return nil }
             let tex = rest[rest.index(rest.startIndex, offsetBy: start.count)..<close.lowerBound]
@@ -71,17 +105,52 @@ package struct AnswerText: Equatable, Sendable {
             return tex.replacing("\n", with: " ").replacing("\u{E000}", with: "\\$").trimmingCharacters(in: .whitespaces)
         }
         func add(_ part: Part) {
-            if !words.isEmpty { parts.append(.words(plain(words))) }
-            words = ""
+            addWords()
             parts.append(part)
         }
         while let first = rest.first {
+            if first == "\u{E001}", let end = rest.firstIndex(of: "\u{E002}") {
+                let marker = String(rest[...end])
+                if let value = protected.blocks[marker] {
+                    add(.code(value))
+                    rest = rest[rest.index(after: end)...]
+                    continue
+                }
+            }
             if rest.prefix(4).lowercased() == "<svg", let end = rest.range(of: "</svg>", options: .caseInsensitive) {
                 add(.svg(String(rest[..<end.upperBound])))
                 rest = rest[end.upperBound...]
                 continue
             }
-            if first == "$" || first == "\\" {
+            if codeDelimiter == nil, first == "[", let link = link(at: rest) {
+                add(.link(link.label, link.destination))
+                rest = rest.dropFirst(link.count)
+                continue
+            }
+            if first == "`" {
+                let ticks = String(rest.prefix(while: { $0 == "`" }))
+                if (codeDelimiter == nil || codeDelimiter == ticks),
+                   let close = rest.dropFirst(ticks.count).range(of: ticks) {
+                    addWords()
+                    codeDelimiter = codeDelimiter == nil ? ticks : nil
+                    rest = rest[close.upperBound...]
+                    continue
+                }
+            }
+            if codeDelimiter == nil, let marker = emphasisMarker(at: rest, bold: bold, italic: italic) {
+                addWords()
+                if marker.count == 3 {
+                    bold.toggle()
+                    italic.toggle()
+                } else if marker == "**" || marker == "__" {
+                    bold.toggle()
+                } else {
+                    italic.toggle()
+                }
+                rest = rest.dropFirst(marker.count)
+                continue
+            }
+            if codeDelimiter == nil, first == "$" || first == "\\" {
                 if let tex = found("$$", "$$") ?? found("\\[", "\\]") {
                     add(.own(tex))
                     continue
@@ -94,50 +163,154 @@ package struct AnswerText: Equatable, Sendable {
             words.append(first)
             rest = rest.dropFirst()
         }
-        if !words.isEmpty { parts.append(.words(plain(words))) }
+        addWords()
         return parts
     }
 
     private static func plain(_ words: String) -> String {
-        words.replacing("**", with: "").replacing("`", with: "").replacing("\u{E000}", with: "$")
+        words.replacing("\u{E000}", with: "$")
+    }
+
+    private static func fencedCode(_ text: String) -> (text: String, blocks: [String: String]) {
+        var output: [String] = [], blocks: [String: String] = [], code: [String] = []
+        var fence: (character: Character, count: Int)?
+
+        func delimiter(_ row: String) -> (Character, Int)? {
+            let text = row.drop(while: \.isWhitespace)
+            guard let first = text.first, first == "`" || first == "~" else { return nil }
+            let count = text.prefix(while: { $0 == first }).count
+            return count >= 3 ? (first, count) : nil
+        }
+
+        func marker() -> String {
+            let value = "\u{E001}code\(blocks.count)\u{E002}"
+            blocks[value] = code.joined(separator: "\n")
+            code = []
+            return value
+        }
+
+        for row in text.components(separatedBy: "\n") {
+            if let currentFence = fence {
+                let trimmed = row.drop(while: \.isWhitespace)
+                let count = trimmed.prefix(while: { $0 == currentFence.character }).count
+                if count >= currentFence.count, trimmed.dropFirst(count).allSatisfy(\.isWhitespace) {
+                    output.append(marker())
+                    fence = nil
+                } else {
+                    code.append(row)
+                }
+            } else if let found = delimiter(row) {
+                fence = (found.0, found.1)
+            } else {
+                output.append(row)
+            }
+        }
+        if fence != nil { output.append(marker()) }
+        return (output.joined(separator: "\n"), blocks)
+    }
+
+    private static func link(at rest: Substring) -> (label: String, destination: String, count: Int)? {
+        let source = String(rest)
+        guard source.first == "[", let labelEnd = source.range(of: "]("),
+              let end = source[labelEnd.upperBound...].firstIndex(of: ")")
+        else { return nil }
+        let label = String(source[source.index(after: source.startIndex)..<labelEnd.lowerBound])
+        let destination = String(source[labelEnd.upperBound..<end])
+        guard !label.contains("\n"), !destination.contains(where: \.isWhitespace) else { return nil }
+        return (label, destination, source.distance(from: source.startIndex, to: source.index(after: end)))
+    }
+
+    private static func emphasisMarker(at rest: Substring, bold: Bool, italic: Bool) -> String? {
+        let markers = ["***", "**", "__", "*", "_"]
+        for marker in markers where rest.hasPrefix(marker) {
+            guard let close = rest.dropFirst(marker.count).range(of: marker) else { continue }
+            let after = rest.dropFirst(marker.count)
+            let isClosing = marker.count == 3 ? bold && italic : marker.count == 2 ? bold : italic
+            if !isClosing, after.first?.isWhitespace == true { continue }
+            guard close.lowerBound > after.startIndex else { continue }
+            return marker
+        }
+        return nil
+    }
+
+    private static func text(of piece: Piece) -> String? {
+        switch piece {
+        case .words(let text), .styled(let text, _, _, _): text
+        case .link(let label, _): label
+        case .formula: nil
+        }
+    }
+
+    private static func replacingText(in piece: Piece, with text: String) -> Piece {
+        switch piece {
+        case .words: .words(text)
+        case .styled(_, let bold, let italic, let code): .styled(text, bold: bold, italic: italic, code: code)
+        case .link(_, let destination): .link(text, destination)
+        case .formula(let tex): .formula(tex)
+        }
     }
 
     /// With the sign in front of a list as its start. `nil` for an empty line.
     private static func finished(_ line: Line) -> Line? {
         var line = line
-        if case .words(let words)? = line.pieces.first {
+        if let first = line.pieces.first, let words = text(of: first) {
             var rest = words.drop(while: \.isWhitespace)
-            if let sign = rest.prefixMatch(of: /[-*•]\s+/) {
+            line.depth = (words.count - rest.count) / 2
+            let hashes = rest.prefix(while: { $0 == "#" }).count
+            if (1...6).contains(hashes), rest.dropFirst(hashes).first?.isWhitespace == true {
+                line.start = .heading(hashes)
+                rest = rest.dropFirst(hashes).drop(while: \.isWhitespace)
+            } else if rest.first == ">" {
+                var depth = 0
+                while rest.first == ">" {
+                    depth += 1
+                    rest = rest.dropFirst().drop(while: \.isWhitespace)
+                }
+                line.start = .quote(depth)
+                line.depth = depth
+            } else if let sign = rest.prefixMatch(of: /[-*+•]\s+/) {
                 line.start = .bullet
                 rest = rest[sign.range.upperBound...]
-            } else if let sign = rest.prefixMatch(of: /(\d{1,2})[.)]\s+/), let number = Int(sign.output.1) {
+            } else if let sign = rest.prefixMatch(of: /(\d+)[.)]\s+/), let number = Int(sign.output.1) {
                 line.start = .number(number)
                 rest = rest[sign.range.upperBound...]
-            } else if let sign = rest.prefixMatch(of: /#{1,6}\s+/) {
-                rest = rest[sign.range.upperBound...]
             }
-            line.pieces[0] = .words(String(rest))
+            line.pieces[0] = replacingText(in: first, with: String(rest))
         }
-        if case .words(let words)? = line.pieces.last {
-            line.pieces[line.pieces.count - 1] = .words(String(words.reversed().drop(while: \.isWhitespace).reversed()))
+        if let last = line.pieces.last, let words = text(of: last) {
+            line.pieces[line.pieces.count - 1] = replacingText(in: last, with: String(words.reversed().drop(while: \.isWhitespace).reversed()))
         }
-        line.pieces.removeAll { $0 == .words("") }
+        line.pieces.removeAll { text(of: $0) == "" }
         // The full stop after a formula with its own line, or a line between two parts.
         let isEmpty = line.pieces.allSatisfy { piece in
-            if case .words(let words) = piece { words.allSatisfy { $0.isPunctuation || $0.isWhitespace } } else { false }
+            if let words = text(of: piece) { words.allSatisfy { $0.isPunctuation || $0.isWhitespace } } else { false }
         }
-        return isEmpty ? nil : line
+        let isTableRow = line.start == .line && line.pieces.contains { text(of: $0)?.contains("|") == true }
+        return isEmpty && !isTableRow ? nil : line
     }
 
     // MARK: Writing
 
     /// For the web view of a card. Nothing of the answer can be a tag there.
     package var html: String {
-        var html = "", open: String?
+        var html = "", listTypes: [String] = [], quoteDepth = 0, inCode = false
         var index = 0
-        func close(for tag: String?) {
-            if let open, open != tag { html += "</\(open)>" }
-            if open != tag { open = nil }
+        func closeLists() {
+            while let list = listTypes.popLast() { html += "</li></\(list)>" }
+        }
+        func closeQuotes() {
+            while quoteDepth > 0 {
+                html += "</blockquote>"
+                quoteDepth -= 1
+            }
+        }
+        func closeCode() {
+            if inCode { html += "</code></pre>"; inCode = false }
+        }
+        func closeBlocks() {
+            closeLists()
+            closeQuotes()
+            closeCode()
         }
         while index < lines.count {
             let line = lines[index]
@@ -149,7 +322,7 @@ package struct AnswerText: Equatable, Sendable {
                        parsed[1].allSatisfy({ $0.count == 1 && Self.isDivider($0[0]) }),
                        parsed[0].count == parsed[1].count,
                        parsed.dropFirst(2).allSatisfy({ $0.count == parsed[0].count }) {
-                        close(for: nil)
+                        closeBlocks()
                         var table = "<div class=\"answer-table\"><table dir=\"auto\"><thead><tr>"
                         table += parsed[0].map { "<th dir=\"auto\">\(Self.render($0))</th>" }.joined()
                         table += "</tr></thead><tbody>"
@@ -166,40 +339,53 @@ package struct AnswerText: Equatable, Sendable {
             let text = Self.render(line.pieces, displayed: line.start == .formula)
             switch line.start {
             case .line, .formula:
-                close(for: nil)
+                closeBlocks()
                 html += "<p dir=\"auto\">\(text)</p>"
             case .bullet:
-                close(for: "ul")
-                if open == nil { html += "<ul>" }
-                open = "ul"
-                html += "<li dir=\"auto\">\(text)</li>"
+                closeQuotes()
+                closeCode()
+                Self.appendListItem(text, type: "ul", depth: line.depth, lists: &listTypes, html: &html)
             case .number(let number):
-                close(for: "ol")
-                if open == nil { html += "<ol>" }
-                open = "ol"
-                html += "<li dir=\"auto\" value=\"\(number)\">\(text)</li>"
+                closeQuotes()
+                closeCode()
+                Self.appendListItem(text, type: "ol", depth: line.depth, value: number, lists: &listTypes, html: &html)
+            case .heading(let level):
+                closeBlocks()
+                html += "<h\(level) dir=\"auto\">\(text)</h\(level)>"
+            case .quote(let depth):
+                closeLists()
+                closeCode()
+                while quoteDepth > depth { html += "</blockquote>"; quoteDepth -= 1 }
+                while quoteDepth < depth { html += "<blockquote>"; quoteDepth += 1 }
+                html += "<p dir=\"auto\">\(text)</p>"
+            case .code:
+                closeLists()
+                closeQuotes()
+                if !inCode { html += "<pre><code>"; inCode = true }
+                html += line.pieces.map { Self.text(of: $0).map(Self.escaped) ?? "" }.joined() + "\n"
             }
             index += 1
         }
-        close(for: nil)
+        closeBlocks()
         return html
     }
 
     private static func hasTableSeparator(_ line: Line) -> Bool {
-        line.pieces.contains { if case .words(let words) = $0 { words.contains("|") } else { false } }
+        line.start == .line && line.pieces.contains { text(of: $0)?.contains("|") == true }
     }
 
     private static func cells(_ line: Line) -> [[Piece]] {
         var cells: [[Piece]] = [[]]
         for piece in line.pieces {
             switch piece {
-            case .formula:
+            case .formula, .link:
                 cells[cells.count - 1].append(piece)
-            case .words(let words):
+            case .words, .styled:
+                guard let words = text(of: piece) else { continue }
                 for (index, part) in words.split(separator: "|", omittingEmptySubsequences: false).enumerated() {
                     if index > 0 { cells.append([]) }
                     let clean = part.trimmingCharacters(in: .whitespaces)
-                    if !clean.isEmpty { cells[cells.count - 1].append(.words(clean)) }
+                    if !clean.isEmpty { cells[cells.count - 1].append(replacingText(in: piece, with: clean)) }
                 }
             }
         }
@@ -209,8 +395,30 @@ package struct AnswerText: Equatable, Sendable {
     }
 
     private static func isDivider(_ piece: Piece) -> Bool {
-        guard case .words(let words) = piece else { return false }
+        guard let words = text(of: piece) else { return false }
         return words.wholeMatch(of: /:?-{3,}:?/) != nil
+    }
+
+    private static func appendListItem(
+        _ text: String, type: String, depth: Int, value: Int? = nil, lists: inout [String], html: inout String
+    ) {
+        let depth = min(max(depth, 0), lists.count)
+        while lists.count > depth + 1 {
+            if let list = lists.popLast() { html += "</li></\(list)>" }
+        }
+        if lists.count == depth + 1 {
+            if lists.last == type {
+                html += "</li>"
+            } else if let list = lists.popLast() {
+                html += "</li></\(list)>"
+            }
+        }
+        while lists.count < depth + 1 {
+            html += "<\(type)>"
+            lists.append(type)
+        }
+        let numbered = value.map { " value=\"\($0)\"" } ?? ""
+        html += "<li dir=\"auto\"\(numbered)>\(text)"
     }
 
     private static func render(_ pieces: [Piece], displayed: Bool = false) -> String {
@@ -218,6 +426,14 @@ package struct AnswerText: Equatable, Sendable {
             switch piece {
             case .words(let words): rich(words)
             case .formula(let tex): displayed ? "\\[\(escaped(tex))\\]" : "\\(\(escaped(tex))\\)"
+            case .styled(let words, let bold, let italic, let code):
+                var result = code ? "<code>\(escaped(words))</code>" : rich(words)
+                if italic { result = "<em>\(result)</em>" }
+                if bold { result = "<strong>\(result)</strong>" }
+                result
+            case .link(let label, let destination):
+                guard let destination = safeLink(destination) else { return "\(rich(label)) (\(escaped(destination)))" }
+                "<a href=\"\(escapedAttribute(destination))\">\(rich(label))</a>"
             }
         }.joined()
     }
@@ -226,14 +442,17 @@ package struct AnswerText: Equatable, Sendable {
     package var forCard: String {
         lines.map { line in
             let sign = switch line.start {
-            case .line, .formula: ""
-            case .bullet: "• "
-            case .number(let number): "\(number). "
+            case .line, .formula, .heading, .code: ""
+            case .quote(let depth): String(repeating: ">", count: max(depth, 1)) + " "
+            case .bullet: String(repeating: " ", count: line.depth * 2) + "• "
+            case .number(let number): String(repeating: " ", count: line.depth * 2) + "\(number). "
             }
             return sign + line.pieces.map { piece in
                 switch piece {
                 case .words(let words): words
                 case .formula(let tex): line.start == .formula ? "\\[\(tex)\\]" : "\\(\(tex)\\)"
+                case .styled(let words, _, _, _): words
+                case .link(let label, let destination): "\(label) (\(destination))"
                 }
             }.joined()
         }.joined(separator: "\n")
@@ -243,8 +462,18 @@ package struct AnswerText: Equatable, Sendable {
         text.replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;")
     }
 
-    /// Renders the small rich subset returned by assistants. Tables and SVG
-    /// stay in the answer instead of appearing as raw Markdown or tags.
+    package static func safeLink(_ destination: String) -> String? {
+        guard let components = URLComponents(string: destination),
+              let scheme = components.scheme?.lowercased(),
+              ["http", "https", "mailto"].contains(scheme),
+              components.user == nil, components.password == nil,
+              (scheme == "mailto" ? !components.path.isEmpty : components.host != nil)
+        else { return nil }
+        return components.url?.absoluteString
+    }
+
+    /// Renders safe inline markup, tables, and SVG without treating arbitrary
+    /// answer text as HTML.
     package static func rich(_ text: String) -> String {
         if let first = text.range(of: "<svg", options: .caseInsensitive),
            let end = text.range(of: "</svg>", options: .caseInsensitive, range: first.lowerBound..<text.endIndex) {

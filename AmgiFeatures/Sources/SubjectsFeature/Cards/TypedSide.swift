@@ -14,6 +14,7 @@ struct TypedSide: View {
     @Binding var text: String
     let lines: ClosedRange<Int>
     let id: String
+    var html: String? = nil
 
     @State private var showsCode = false
     /// The first formula waits for the page that draws it.
@@ -22,7 +23,16 @@ struct TypedSide: View {
     @Environment(\.cardPreview) private var cardPreview
 
     var body: some View {
-        if CardText.hasFormula(text), !showsCode, cardPreview != nil {
+        if let html, !showsCode, cardPreview != nil {
+            AnswerFace(html: html)
+                .environment(\.onCardShown) { isShown = true }
+                .frame(height: CardText.height(of: text))
+                .overlay { if !isShown { ProgressView() } }
+                .simultaneousGesture(TapGesture().onEnded { showsCode = true })
+            Button(L("Change the Words"), systemImage: "pencil") { showsCode = true }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier(id + ".change")
+        } else if CardText.hasFormula(text), !showsCode, cardPreview != nil {
             AnswerFace(html: CardText.html(text))
                 .environment(\.onCardShown) { isShown = true }
                 .frame(height: CardText.height(of: text))

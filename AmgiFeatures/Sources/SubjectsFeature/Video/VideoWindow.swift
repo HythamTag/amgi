@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Handwriting
 import SwiftUI
 import Theme
 import UI
@@ -26,11 +27,17 @@ extension VideoPlace {
 
     static func saved(in defaults: UserDefaults = .standard) -> Self {
         guard let numbers = defaults.array(forKey: key) as? [Double], numbers.count == 4 else { return Self() }
-        return Self(x: numbers[0], y: numbers[1], width: numbers[2], list: numbers[3])
+        var place = Self(x: numbers[0], y: numbers[1], width: numbers[2], list: numbers[3])
+        if let heights = defaults.array(forKey: key + ".heights") as? [Double], heights.count == 2 {
+            place.pictureHeight = heights[0] > 0 ? heights[0] : nil
+            place.transcriptHeight = heights[1] > 0 ? heights[1] : nil
+        }
+        return place
     }
 
     func save(in defaults: UserDefaults = .standard) {
         defaults.set([x, y, width, list].map(Double.init), forKey: Self.key)
+        defaults.set([pictureHeight ?? 0, transcriptHeight ?? 0].map(Double.init), forKey: Self.key + ".heights")
     }
 }
 
@@ -57,14 +64,6 @@ struct VideoWindow: View {
     let onClose: () -> Void
 
     @State private var place = VideoPlace.saved()
-    /// The small window in a hand, also where it does not fit.
-    private struct Carried {
-        var rect: CGRect, finger: CGPoint
-    }
-
-    @State private var carried: Carried?
-    @State private var stretched: CGFloat = 1
-    @GestureState private var pulled: CGSize?
     @AppStorage(VideoDock.key) private var chosen = VideoDock.window
     @AppStorage(VideoLook.share) private var share = VideoLook.half
     @AppStorage(VideoLook.list) private var wantsList = false
@@ -75,181 +74,66 @@ struct VideoWindow: View {
     private var dock: VideoDock { fixed ?? chosen }
     /// Without a video there is more to read.
     private var showsList: Bool { wantsList || video.video == nil }
-    /// In a hand it is a small window, wherever it comes from.
-    private var isDocked: Bool { dock != .window && carried == nil }
-    /// Keep the saved size for the picture and reserve separate room for captions.
-    private var pictureRoom: CGSize { CGSize(width: room.width, height: max(0, room.height - captionHeight)) }
-    /// Where it lies down when the hand lets go.
-    private var target: VideoDock? { carried.flatMap { WindowPlace.dock(of: $0.rect, finger: $0.finger, in: room) } }
+    private var floating: WindowPlace {
+        place.window(in: room, showsList: showsList, captionHeight: captionHeight)
+    }
 
-    /// What moves softly. What follows a finger does not.
-    private struct Calm: Equatable {
-        var dock: VideoDock, place: VideoPlace, isCarried: Bool, isHidden: Bool, showsList: Bool
-        var room: CGSize, share: Double, target: VideoDock?, captionHeight: CGFloat
+    private var minimum: CGSize {
+        VideoPlace.minimum(showsList: showsList, captionHeight: captionHeight)
     }
 
     var body: some View {
-        let area = rect
-        ZStack(alignment: .topLeading) {
-            // The slides make room there.
-            if let target { LandingArea(rect: docked(at: target, share: share)) }
-            panel(at: area)
+        FloatingWindow(
+            id: "video", sizeLabel: L("Size of the Video"), dividerLabel: L("Room for the Video"),
+            room: room, origin: origin, place: floating, minimum: minimum, dock: $chosen, share: $share,
+            isWriting: { video.document.tools.isWriting }, save: settle, fullSize: whole, fixed: fixed,
+            hiddenX: isHidden ? (hidesLeft ? -whole.width - VideoPlace.margin : whole.width + VideoPlace.margin) : nil,
+            dockRect: docked
+        ) { frame in
+            let height = min(captionHeight, max(0, frame.rect.height - VideoPlace.header))
+            VideoPanel(
+                model: video, window: window(frame), captionHeight: height,
+                showsCaptions: $showsCaptions, onCard: onCard, onClose: onClose
+            )
+        }
+        .overlay(alignment: .topLeading) {
             if isHidden {
-                tab(at: area)
-            } else if isDocked {
-                handle(at: area)
-            } else if !knows, carried == nil, video.video != nil {
-                hint(below: area)
+                tab(at: dock == .window ? floating.rect(in: room) : docked(dock, share))
+            } else if !knows, dock == .window, video.video != nil {
+                hint(below: floating.rect(in: room))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .animation(AmgiMotion.standard, value: calm)
     }
 
-    private var calm: Calm {
-        Calm(
-            dock: dock, place: place, isCarried: carried != nil, isHidden: isHidden, showsList: showsList,
-            room: room, share: share, target: target, captionHeight: captionHeight
+    private func window(_ frame: WindowFrame) -> VideoPanel.Window {
+        let width = frame.rect.width
+        let isWide = transcriptOnRight && showsList && width >= 540
+        return VideoPanel.Window(
+            width: width, isDocked: frame.isDocked, isWide: isWide,
+            onHand: fixed == nil ? frame.onHand : nil, onHide: fixed == nil ? { hide() } : nil
         )
     }
 
-    /// Always the same view, wherever it lies.
-    private func panel(at area: CGRect) -> some View {
-        let shape = RoundedRectangle(cornerRadius: isDocked ? 0 : AmgiRadius.control)
-        let visibleCaptionHeight = min(captionHeight, max(0, area.height - VideoPlace.header))
-        return VideoPanel(
-            model: video, window: window(at: area), captionHeight: visibleCaptionHeight,
-            showsCaptions: $showsCaptions, onCard: onCard, onClose: onClose
-        )
-        .frame(width: area.width, height: area.height)
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(palette.border, lineWidth: isDocked ? 0.5 : 1).allowsHitTesting(false) }
-        .amgiChromeShadow(shape, radius: 18, y: 6, opacity: isDocked ? 0 : 0.22)
-        .overlay(alignment: knobSide) { if !isDocked, carried == nil { knob } }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("video.panel")
-        .offset(x: area.minX, y: area.minY)
-        .accessibilityHidden(isHidden)
-    }
-
-    private func window(at area: CGRect) -> VideoPanel.Window {
-        let isWide = transcriptOnRight && showsList && area.width >= 540
-        guard fixed == nil else { return VideoPanel.Window(width: area.width, isDocked: isDocked, isWide: isWide, onHand: nil, onHide: nil) }
-        return VideoPanel.Window(width: area.width, isDocked: isDocked, isWide: isWide, onHand: { hand($0) }, onHide: { hide() })
-    }
-
-    // MARK: Where it is
-
-    private func docked(at edge: VideoDock, share: Double) -> CGRect {
-        edge.rect(of: share, in: whole, isBare: !showsList, captionHeight: captionHeight)
-    }
-
-    private func floating(_ place: VideoPlace) -> CGRect {
-        var rect = place.rect(in: pictureRoom, showsList: showsList)
-        rect.size.height += captionHeight
+    private func docked(_ edge: VideoDock, _ share: Double) -> CGRect {
+        var rect = edge.rect(of: share, in: whole, isBare: !showsList, captionHeight: captionHeight)
+        if edge.isAcross {
+            rect.size.height = max(rect.height - keys, 0)
+        } else if edge == .bottom, video.isSearching {
+            rect.origin.y = max(rect.minY - keys, 0)
+        }
         return rect
     }
 
-    private var rect: CGRect {
-        var rect: CGRect
-        if let carried {
-            rect = carried.rect
-            // Its bar stays in sight, below the one of the app.
-            rect.origin.y = min(max(rect.minY, VideoPlace.margin), max(room.height - VideoPlace.header, VideoPlace.margin))
-        } else if dock != .window {
-            rect = docked(at: dock, share: share)
-            if dock.isAcross {
-                rect.size.height = max(rect.height - keys, 0)
-            } else if dock == .bottom, video.isSearching {
-                rect.origin.y = max(rect.minY - keys, 0)
-            }
-        } else {
-            var now = place
-            if let pulled { now = place.resized(by: pulled, at: place.corner, in: pictureRoom, showsList: showsList) }
-            if stretched != 1 { now = place.scaled(by: stretched, in: pictureRoom, showsList: showsList) }
-            rect = floating(now)
+    private func settle(_ new: WindowPlace, resized: Bool) {
+        place.x = new.x
+        place.y = new.y
+        if resized {
+            place.width = new.width
+            let height = max(0, new.height - captionHeight)
+            if showsList { place.transcriptHeight = height } else { place.pictureHeight = height }
         }
-        if isHidden { rect.origin.x = hidesLeft ? -rect.width - VideoPlace.margin : whole.width + VideoPlace.margin }
-        return rect
-    }
-
-    private func hand(_ hand: WindowHand) {
-        switch hand {
-        case .move(let way, let finger, isDone: false): carried = pushed(by: way, finger)
-        case .move(let way, let finger, isDone: true):
-            let end = pushed(by: way, finger)
-            carried = nil
-            guard let end else { return }
-            let edge = WindowPlace.dock(of: end.rect, finger: end.finger, in: room)
-            if edge == nil { settle(place.at(end.rect.origin, in: pictureRoom, showsList: showsList)) }
-            chosen = edge ?? .window
-            knows = true
-        case .scale(let factor, isDone: false): if dock == .window { stretched = factor }
-        case .scale(let factor, isDone: true):
-            stretched = 1
-            if dock == .window { settle(place.scaled(by: factor, in: pictureRoom, showsList: showsList)) }
-        }
-    }
-
-    /// The small window where the hand has it. From an edge it comes to the
-    /// finger, but not when that only slipped.
-    private func pushed(by way: CGSize, _ finger: CGPoint) -> Carried? {
-        let finger = CGPoint(x: finger.x - origin.x, y: finger.y - origin.y)
-        guard dock != .window else {
-            return Carried(rect: floating(place).offsetBy(dx: way.width, dy: way.height), finger: finger)
-        }
-        guard carried != nil || hypot(way.width, way.height) > 24 else { return nil }
-        let size = floating(place).size
-        return Carried(rect: CGRect(origin: CGPoint(x: finger.x - size.width / 2, y: finger.y - VideoPlace.header / 2), size: size), finger: finger)
-    }
-
-    private func settle(_ new: VideoPlace) {
-        place = new.settled(in: pictureRoom, showsList: showsList)
         place.save()
         knows = true
-    }
-
-    private func handle(at rect: CGRect) -> some View {
-        SplitHandle(
-            size: whole, isWide: dock.isAcross, place: dock.line(of: rect), share: 1 - FileShare.near(share), name: L("Room for the Video"), id: "video.handle",
-            increasesTowardStart: dock == .right || dock == .bottom,
-            settled: { dock.line(of: docked(at: dock, share: dock.share(at: $0, in: whole))) },
-            onMove: { share = dock.share(at: $0, in: whole) }
-        )
-        .frame(width: whole.width, height: whole.height)
-    }
-
-    // MARK: Its size
-
-    private var knobSide: Alignment {
-        let corner = place.corner
-        return Alignment(horizontal: corner.isLeft ? .leading : .trailing, vertical: corner.isTop ? .top : .bottom)
-    }
-
-    /// At the corner that lies away from the edge.
-    private var knob: some View {
-        // Nothing may lie in front of the page of a link, not even its corner.
-        let corner = place.corner, away: CGFloat = video.web == nil ? 26 : 40
-        return Image(systemName: "arrow.up.left.and.arrow.down.right")
-            .rotationEffect(.degrees(corner.isLeft == corner.isTop ? 0 : 90))
-            .amgiFont(.captionBold)
-            .foregroundStyle(palette.accent)
-            .frame(width: 28, height: 28)
-            .background(palette.surface, in: .circle)
-            .overlay { Circle().strokeBorder(palette.border, lineWidth: 1) }
-            .frame(width: 48, height: 48)
-            .contentShape(.circle)
-            .gesture(
-                DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                    .updating($pulled) { value, pulled, _ in pulled = value.translation }
-                    .onEnded { settle(place.resized(by: $0.translation, at: corner, in: pictureRoom, showsList: showsList)) }
-            )
-            .accessibilityElement()
-            .accessibilityLabel(L("Size of the Video"))
-            .accessibilityValue(Text(verbatim: "\(Int(place.width))"))
-            .accessibilityAdjustableAction { settle(place.scaled(by: $0 == .increment ? 1.2 : 1 / 1.2, in: pictureRoom, showsList: showsList)) }
-            .accessibilityIdentifier("video.size")
-            .offset(x: corner.isLeft ? -away : away, y: corner.isTop ? -away : away)
     }
 
     // MARK: Out of the way

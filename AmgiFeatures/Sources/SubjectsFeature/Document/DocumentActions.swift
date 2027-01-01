@@ -129,6 +129,7 @@ final class DocumentActions {
             let maker = CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: piece.page, rect: piece.rect) }
             maker.answerKind = .typed
             maker.answerText = answer.forCard
+            maker.answerHTML = answer.html
             // “Explain” is no question for a card, but my own words are.
             if let question { maker.questionText = question }
             present(maker, for: piece.page, rect: piece.rect)
@@ -269,7 +270,8 @@ final class DocumentActions {
 
     /// The name of a box is the question, and what is in it the answer.
     func makeCard(of box: MapBox) {
-        let maker = CardMakerModel(deckID: model.deckID, box: box, folder: model.folder.url)
+        let draft = model.map?.map.drafts(in: [box.id]).first ?? MapDraft(box: box, question: box.title, answer: .content)
+        let maker = CardMakerModel(deckID: model.deckID, draft: draft, folder: model.folder.url)
         present(maker, for: 0)
         guard let cards = model.cards else { return }
         maker.link = CardPageLink(title: L("Put It in This Box")) { [model] note in

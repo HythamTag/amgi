@@ -4,6 +4,7 @@
 //
 
 import AmgiCardWeb
+import AppCore
 import AppShared
 import Foundation
 package import SwiftUI
@@ -129,15 +130,27 @@ package struct TypedLinesView: UIViewRepresentable {
 
         var onTouch: ((TouchedSign) -> Void)?
         private var isReady = false
+        private var isShowing = false
         private var wanted = Content()
         private var shown: Content?
 
         func show(_ content: Content, in view: WKWebView) {
             wanted = content
-            guard isReady, shown != content else { return }
-            shown = content
+            guard isReady, !isShowing, shown != content else { return }
+            isShowing = true
             let lines = content.lines.map { $0.compactMapValues(\.forPage) }
-            view.callAsyncJavaScript("return await show(lines, look)", arguments: ["lines": lines, "look": content.look], in: nil, in: .page)
+            view.callAsyncJavaScript("return await show(lines, look)", arguments: ["lines": lines, "look": content.look], in: nil, in: .page) { [weak self, weak view] result in
+                guard let self else { return }
+                self.isShowing = false
+                switch result {
+                case .success:
+                    self.shown = content
+                    if let view, self.wanted != content { self.show(self.wanted, in: view) }
+                case .failure:
+                    self.shown = nil
+                    Log.reader.error("Failed to render handwriting text preview")
+                }
+            }
         }
 
         package func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

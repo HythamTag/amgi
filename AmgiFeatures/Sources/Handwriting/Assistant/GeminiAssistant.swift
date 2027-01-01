@@ -209,6 +209,6 @@ enum AssistantWords {
         }
         let earlier = question.earlier.suffix(6).map { "Earlier they asked: \($0.question)\nYou answered: \($0.answer)" }
         let topic = question.topic.isEmpty ? "" : "\nIt is from the subject “\(question.topic)”."
-        return (earlier + [ask + topic, question.instructions]).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        return (earlier + [ask + topic, question.userInstructions, question.instructions]).filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 }

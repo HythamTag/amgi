@@ -77,7 +77,7 @@ struct MapWritten {
     func part(_ id: UUID, written file: String, in folder: WritingFolder) throws -> MapPart? {
         switch content {
         case .formula(let tex, let picture): try .formula(tex, picture, id: id, written: file, in: folder)
-        case .text(let line): MapPart(id: id, .words(TypedText(lines: [line])), written: file)
+        case .text(let line): MapPart(id: id, .words(TypedText(lines: [line], font: .usual)), written: file)
         case .writing: nil
         }
     }
@@ -96,7 +96,9 @@ extension MapBox {
     /// - Parameter isBeside: the first line was written beside the last one.
     /// - Parameter goesOn: the last line had no more room, so the first one
     ///   can be the same paragraph.
-    mutating func add(_ made: [MapWritten], isBeside: Bool, goesOn: Bool, isWord: (String) -> Bool, in folder: WritingFolder) throws {
+    mutating func add(
+        _ made: [MapWritten], isBeside: Bool, goesOn: Bool, isWord: (String) -> Bool, font: Letters = .usual, in folder: WritingFolder
+    ) throws {
         var rest = made[...]
         if let first = rest.first, try join(first, isBeside: isBeside, goesOn: goesOn, isWord: isWord, in: folder) { rest = rest.dropFirst() }
         while let first = rest.first {
@@ -108,7 +110,7 @@ extension MapBox {
                 // Lines of words below each other are one text.
                 let run = rest.prefix { if case .text = $0.content { true } else { false } }
                 let lines = run.compactMap { if case .text(let line) = $0.content { line } else { nil } }
-                try add(lines, strokes: run.flatMap(\.strokes), in: folder)
+                try add(lines, strokes: run.flatMap(\.strokes), font: font, in: folder)
                 rest = rest.dropFirst(run.count)
             case .writing:
                 // A tap can still turn it into a formula, so it stays alone.
@@ -120,9 +122,9 @@ extension MapBox {
         }
     }
 
-    private mutating func add(_ lines: [TypedText.Line], strokes: [PKStroke], in folder: WritingFolder) throws {
+    private mutating func add(_ lines: [TypedText.Line], strokes: [PKStroke], font: Letters, in folder: WritingFolder) throws {
         guard let last = parts.last, case .words(var text) = last.content, last.written != nil else {
-            parts.append(MapPart(.words(TypedText(lines: lines)), written: try MapWritten.file(strokes, in: folder)))
+            parts.append(MapPart(.words(TypedText(lines: lines, font: font)), written: try MapWritten.file(strokes, in: folder)))
             return
         }
         text.lines += lines

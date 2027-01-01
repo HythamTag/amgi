@@ -231,6 +231,10 @@ final class DocumentModel: Identifiable {
             guard let self else { return }
             if let map { map.pen.signChanged() } else { liveType?.signChanged(on: page) }
         }
+        preview.onAccept = { [weak self] page, marks in
+            guard let self else { return }
+            liveType?.acceptPreview(on: page, marks: marks)
+        }
         guard index.map != nil, layout.isBoard else { return }
         map = MapModel(model: self)
         map?.fit()

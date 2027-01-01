@@ -84,7 +84,7 @@ package final class FormulaWriting {
             problem = new.isEmpty ? L("Nothing was found. Write it a little larger.") : nil
             guard !new.isEmpty else { return nil }
             line = new
-            guesses = new.guesses(among: KnownFormulaStore.shared.formulas)
+            guesses = ReaderSettings.suggestsCardFormulas ? new.guesses(among: KnownFormulaStore.shared.formulas) : []
             return new.signs.tex
         } catch {
             guard number == change else { return nil }

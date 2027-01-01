@@ -14,13 +14,15 @@ package struct ReaderSettings: Equatable, Sendable {
 
         package var id: String { rawValue }
 
+        package static var choices: [Place] { [.device, .automatic, .computer, .gemini] }
+
         package var label: String {
             switch self {
             case .automatic: L("Automatic")
             case .computer: AssistantKind.computer.name
             case .gemini: AssistantKind.gemini.name
-            case .online: L("Online Reader")
-            case .device: L("This iPad")
+            case .online: "PaddleOCR"
+            case .device: L("On-device only")
             }
         }
 
@@ -35,13 +37,27 @@ package struct ReaderSettings: Equatable, Sendable {
         }
 
         /// Who is asked over the network, one after the other until somebody
-        /// answers. The ones that make the fewest mistakes come first.
+        /// answers. PaddleOCR is deliberately not part of this route.
         /// - Parameter model: reads on this iPad. Nobody weaker is asked.
         package func helpers(beside model: FormulaModel, isSetUp: (Place) -> Bool = \.isSetUp) -> [Place] {
             switch self {
-            case .automatic: (model.isBetterThanOnline ? [.computer, .gemini] : [.computer, .gemini, .online]).filter(isSetUp)
-            case .computer, .gemini, .online: [self].filter(isSetUp)
+            case .automatic: [.computer, .gemini].filter(isSetUp)
+            case .computer, .gemini: [self].filter(isSetUp)
+            case .online: []
             case .device: []
+            }
+        }
+    }
+
+    package enum Checking: String, CaseIterable, Identifiable, Sendable {
+        case whenUncertain, always
+
+        package var id: String { rawValue }
+
+        package var label: String {
+            switch self {
+            case .whenUncertain: L("When local reading is uncertain")
+            case .always: L("After every local reading")
             }
         }
     }
@@ -72,6 +88,7 @@ package struct ReaderSettings: Equatable, Sendable {
     package enum Keys {
         package static let place = "handwriting.place"
         package static let model = "handwriting.model"
+        package static let checking = "handwriting.checking"
         package static let languages = "handwriting.languages"
         package static let marksUnsure = "handwriting.marksUnsure"
         package static let whileWriting = "handwriting.whileWriting"
@@ -79,6 +96,7 @@ package struct ReaderSettings: Equatable, Sendable {
         package static let letters = "handwriting.letters"
         package static let wait = "handwriting.wait"
         package static let preview = "handwriting.preview"
+        package static let cardFormulaSuggestions = "handwriting.cardFormulaSuggestions"
     }
 
     /// How long the pen rests before writing turns into type, in seconds.
@@ -95,19 +113,26 @@ package struct ReaderSettings: Equatable, Sendable {
     /// enough. Others are asked only once.
     package static var early: Double { current.place.helpers(beside: current.model).isEmpty ? 0.5 : 1 }
 
-    package var place = Place.automatic
+    package var place = Place.device
     package var model = FormulaModel.standard
+    package var checking = Checking.whenUncertain
     package var languages = Languages.english
 
-    package init(place: Place = .automatic, model: FormulaModel = .standard, languages: Languages = .english) {
+    package init(
+        place: Place = .device, model: FormulaModel = .standard,
+        languages: Languages = .english, checking: Checking = .whenUncertain
+    ) {
         self.place = place
         self.model = model
         self.languages = languages
+        self.checking = checking
     }
 
     package init(_ defaults: UserDefaults) {
-        place = defaults.string(forKey: Keys.place).flatMap(Place.init) ?? .automatic
+        let savedPlace = defaults.string(forKey: Keys.place).flatMap(Place.init)
+        place = savedPlace == .online ? .device : savedPlace ?? .device
         model = defaults.string(forKey: Keys.model).flatMap(FormulaModel.init) ?? .standard
+        checking = defaults.string(forKey: Keys.checking).flatMap(Checking.init) ?? .whenUncertain
         languages = defaults.string(forKey: Keys.languages).flatMap(Languages.init) ?? .english
     }
 
@@ -115,6 +140,9 @@ package struct ReaderSettings: Equatable, Sendable {
 
     /// Whether corrections change what is read next.
     package static var learns: Bool { UserDefaults.standard.object(forKey: Keys.learns) as? Bool ?? true }
+    package static var suggestsCardFormulas: Bool {
+        UserDefaults.standard.object(forKey: Keys.cardFormulaSuggestions) as? Bool ?? true
+    }
 }
 
 /// The token of the online reader. It stays in the keychain of this device.

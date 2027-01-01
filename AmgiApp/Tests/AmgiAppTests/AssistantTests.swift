@@ -78,19 +78,28 @@ struct AssistantTests {
         #expect(ServiceAssistant.problem(404, Data("404 page not found".utf8)) == .noModel)
     }
 
+    @Test func promptInstructionsDoNotReplaceAnswerLanguageInstructions() {
+        var question = AssistantQuestion(.own, words: "Example?")
+        question.userInstructions = "Give one example."
+        question.instructions = "Answer in Arabic."
+        #expect(AssistantWords.text(of: question).contains("Give one example."))
+        #expect(AssistantWords.text(of: question).contains("Answer in Arabic."))
+        #expect(ComputerAssistant.words(of: question) == "Example?\n\nGive one example.\n\nAnswer in Arabic.")
+    }
+
     // MARK: Who is asked
 
-    @Test func theOnesWithTheFewestMistakesComeFirst() {
+    @Test func formulaReadersDefaultToLocalAndOfferOnlySupportedChoices() {
         let all = ReaderSettings.Place.allCases
-        #expect(ReaderSettings.Place.automatic.helpers(beside: .texlet) { _ in true } == [.computer, .gemini, .online])
-        #expect(ReaderSettings.Place.automatic.helpers(beside: .texlet) { $0 == .online } == [.online])
-        // The best reader of the iPad is better than the online reader.
-        let beside = ReaderSettings.Place.automatic.helpers(beside: .texteller) { _ in true }
-        #expect(beside == (FormulaModel.texteller.isHere ? [.computer, .gemini] : [.computer, .gemini, .online]))
+        #expect(ReaderSettings().place == .device)
+        #expect(ReaderSettings.Place.choices == [.device, .automatic, .computer, .gemini])
+        #expect(ReaderSettings.Place.automatic.helpers(beside: .texlet) { _ in true } == [.computer, .gemini])
+        #expect(ReaderSettings.Place.automatic.helpers(beside: .texlet) { $0 == .online } == [])
+        #expect(ReaderSettings.Place.online.helpers(beside: .texlet) { _ in true }.isEmpty)
         #expect(ReaderSettings.Place.gemini.helpers(beside: .texteller) { _ in true } == [.gemini])
         #expect(ReaderSettings.Place.gemini.helpers(beside: .texteller) { _ in false }.isEmpty)
         #expect(ReaderSettings.Place.device.helpers(beside: .texlet) { _ in true }.isEmpty)
-        // What someone chose in an older version still counts.
+        // Retain the old enum case only so saved values can migrate.
         #expect(all.map(\.rawValue) == ["automatic", "computer", "gemini", "online", "device"])
     }
 
@@ -286,6 +295,7 @@ struct AssistantTests {
     private func reader(_ place: ReaderSettings.Place, _ ask: @escaping @Sendable (ReaderSettings.Place) throws -> [String]) -> WritingReader {
         var reader = WritingReader(settings: ReaderSettings(place: place, model: .texlet), learned: LearnedSigns(), formulas: KnownFormulas([]), names: [])
         reader.isSetUp = { _ in true }
+        reader.readLocally = { _, _, _ in [] }
         reader.ask = { place, _ in try ask(place) }
         return reader
     }
@@ -308,6 +318,35 @@ struct AssistantTests {
         }
         _ = try? await reader.read(line, as: .formula)
         #expect(asked.value == [.computer])
+    }
+
+    @Test func confidentLocalFormulaDoesNotGoOnlineByDefault() async throws {
+        let asked = LockIsolated<[ReaderSettings.Place]>([])
+        var reader = reader(.automatic) { place in
+            asked.withValue { $0.append(place) }
+            return ["x^2"]
+        }
+        reader.readLocally = { _, _, _ in [ReadSign("x", sureness: 0.95)] }
+        let result = try await reader.read(ReadLine(strokes: [], kind: .formula), as: .formula)
+        #expect(result.signs.tex == "x")
+        #expect(asked.value.isEmpty)
+    }
+
+    @Test func unusableFirstHelperFallsThroughToTheNext() async throws {
+        let asked = LockIsolated<[ReaderSettings.Place]>([])
+        var reader = WritingReader(
+            settings: ReaderSettings(place: .automatic, model: .texlet, checking: .always),
+            learned: LearnedSigns(), formulas: KnownFormulas([]), names: []
+        )
+        reader.isSetUp = { true }
+        reader.readLocally = { _, _, _ in [ReadSign("x")] }
+        reader.ask = { place, _ in
+            asked.withValue { $0.append(place) }
+            return place == .computer ? [""] : ["x^2"]
+        }
+        let result = try await reader.read(ReadLine(strokes: [], kind: .formula), as: .formula)
+        #expect(asked.value == [.computer, .gemini])
+        #expect(result.signs.tex == "x^2")
     }
 
     /// "x + 1 = 7", and somebody answers with something else.
@@ -361,6 +400,60 @@ struct AssistantTests {
         #expect(!unsafe.html.contains("https://"))
         #expect(unsafe.html.contains("<circle"))
     }
+
+    @MainActor
+    @Test func commonMarkdownRendersAndConvertsForAPage() async throws {
+        let answer = AnswerText("""
+            # Heading
+
+            **Bold** and *italic*, `code`, [link](https://example.com/?a=1&b=2).
+
+            - parent
+              - child
+
+            > quote
+            >> nested
+
+            ```swift
+            let value = "$x$ <tag>"
+            left | right
+            --- | ---
+            ```
+            """)
+        #expect(answer.html.contains("<h1 dir=\"auto\">Heading</h1>"))
+        #expect(answer.html.contains("<strong>Bold</strong>"))
+        #expect(answer.html.contains("<em>italic</em>"))
+        #expect(answer.html.contains("<code>code</code>"))
+        #expect(answer.html.contains(#"href="https://example.com/?a=1&amp;b=2""#))
+        #expect(answer.html.contains("<ul><li dir=\"auto\">parent<ul><li dir=\"auto\">child</li></ul></li></ul>"))
+        #expect(answer.html.contains("<blockquote><p dir=\"auto\">quote</p><blockquote><p dir=\"auto\">nested</p></blockquote></blockquote>"))
+        #expect(answer.html.contains(#"<pre><code>let value = "$x$ &lt;tag&gt;"#))
+        #expect(answer.html.contains("left | right\n--- | ---\n</code></pre>"))
+        #expect(!AnswerText("[unsafe](javascript:alert(1))").html.contains("href=\"javascript:"))
+        #expect(AnswerText("**unfinished `code").html.contains("**unfinished `code"))
+        #expect(answer.forCard.contains(">> nested"))
+
+        let folder = WritingFolder(url: .temporaryDirectory.appending(path: "AnswerText-\(UUID().uuidString)", directoryHint: .isDirectory))
+        let typed = try await TypedText(answer, pictures: FormulaPage(), folder: folder)
+        #expect(typed.lines.map(\.style.rawValue) == ["heading", "text", "bullet", "bullet", "quote", "quote", "code"])
+        #expect(typed.lines[2].depth == 0 && typed.lines[3].depth == 1)
+        #expect(typed.lines[4].depth == 1 && typed.lines[5].depth == 2)
+        #expect(typed.lines[1].parts.contains { $0.text == "Bold" && $0.isBold })
+        #expect(typed.lines[1].parts.contains { $0.text == "code" && $0.isCode })
+        #expect(typed.lines[1].parts.contains { $0.link == "https://example.com/?a=1&b=2" })
+        #expect(typed.html.contains("<blockquote><p>quote</p><blockquote><p>nested</p></blockquote></blockquote>"))
+    }
+
+    @Test func editingTypedTextKeepsCodeAndLinkBoundaries() {
+        var line = TypedText.Line(parts: [
+            .init(text: "plain "),
+            .init(text: "code", isCode: true),
+            .init(text: " link", link: "https://example.com"),
+        ])
+        line.join()
+        #expect(line.parts.count == 3)
+        #expect(line.parts[1].isCode && line.parts[2].link == "https://example.com")
+    }
 }
 
 /// The sheet with questions about a piece.
@@ -368,11 +461,13 @@ struct AssistantTests {
 @MainActor
 struct AskModelTests {
     private func model(
-        defaults: UserDefaults? = nil, isSetUp: @escaping () -> Bool = { true }, _ answers: @escaping @Sendable (AssistantQuestion) throws -> String
+        defaults: UserDefaults? = nil, promptLibrary: AskPromptLibrary? = nil, isSetUp: @escaping () -> Bool = { true },
+        _ answers: @escaping @Sendable (AssistantQuestion) throws -> String
     ) -> AskModel {
+        let defaults = defaults ?? .standard
         let model = AskModel(
             piece: Piece(page: 0, rect: CGRect(x: 0, y: 0, width: 100, height: 50)), topic: "Robotics",
-            defaults: defaults ?? .standard, order: { isSetUp() ? [.computer] : [] },
+            defaults: defaults, promptLibrary: promptLibrary ?? AskPromptLibrary(defaults: defaults), order: { isSetUp() ? [.computer] : [] },
             reply: { question, _ in AssistantAnswer(text: try answers(question), who: "Claude") },
             picture: { UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) } }
         )
@@ -392,10 +487,12 @@ struct AskModelTests {
         await model.finish()
         #expect(model.turns.map(\.answer.forCard) == ["It is \\(x\\)."])
         #expect(seen.value.map(\.kind) == [.explain] && seen.value.first?.pictures.count == 1 && seen.value.first?.topic == "Robotics")
+        #expect(model.turns.first?.cardQuestion == nil && model.selectedTurnID == model.turns.first?.id)
         model.words = " Why? "
         model.ask()
         await model.finish()
         #expect(seen.value.last?.words == "Why?" && seen.value.last?.earlier.map(\.answer) == ["It is $x$."])
+        #expect(model.turns.last?.cardQuestion == "Why?")
         #expect(model.words.isEmpty && model.turns.count == 2)
         #expect(model.html.contains("<p class=\"question\" dir=\"auto\">Why?</p>"))
     }
@@ -465,15 +562,105 @@ struct AskModelTests {
         #expect(!model.isWorking && model.isUnused)
     }
 
-    @Test func myQuestionsCanBeKept() throws {
-        let defaults = try #require(UserDefaults(suiteName: "assistant-kept"))
-        defaults.removePersistentDomain(forName: "assistant-kept")
-        let first = model(defaults: defaults) { _ in "" }
-        first.keep("Give me a joke about it")
-        first.keep("Give me a joke about it")
-        #expect(!first.canKeep(AskModel.title(of: .explain)) && !first.canKeep(AskModel.ready[0]))
-        #expect(model(defaults: defaults) { _ in "" }.kept == ["Give me a joke about it"])
-        first.forget("Give me a joke about it")
-        #expect(model(defaults: defaults) { _ in "" }.kept.isEmpty)
+    @Test func savedQuestionsMigrateToThePromptLibrary() throws {
+        let defaults = try #require(UserDefaults(suiteName: "assistant-prompts"))
+        defaults.removePersistentDomain(forName: "assistant-prompts")
+        defaults.set(["Give me a joke about it"], forKey: AskPromptLibrary.legacyKey)
+        let library = AskPromptLibrary(defaults: defaults)
+        let migrated = try #require(library.prompts.first { $0.name == "Give me a joke about it" })
+        #expect(migrated.instructions == "Give me a joke about it" && !migrated.isStarter)
+        #expect(defaults.object(forKey: AskPromptLibrary.legacyKey) == nil)
+        #expect(AskPromptLibrary(defaults: defaults).prompts.contains(migrated))
+    }
+
+    @Test func unreadablePromptsKeepTheSavedDataAndLegacyQuestions() throws {
+        let defaults = try #require(UserDefaults(suiteName: "assistant-prompts-unreadable"))
+        defaults.removePersistentDomain(forName: "assistant-prompts-unreadable")
+        let unreadable = Data("{".utf8)
+        defaults.set(unreadable, forKey: AskPromptLibrary.key)
+        defaults.set(["Legacy question"], forKey: AskPromptLibrary.legacyKey)
+
+        let library = AskPromptLibrary(defaults: defaults)
+        let legacy = try #require(library.prompts.first { $0.name == "Legacy question" })
+        #expect(library.needsRestore && library.problem != nil)
+        #expect(defaults.data(forKey: AskPromptLibrary.key) == unreadable)
+        library.save(AskPromptLibrary.Prompt(id: "new", name: "New", instructions: "New instructions"))
+        #expect(!library.prompts.contains { $0.id == "new" })
+
+        library.restoreStarterPrompts()
+        #expect(!library.needsRestore && library.problem == nil && library.prompts.contains(legacy))
+        #expect(defaults.object(forKey: AskPromptLibrary.legacyKey) == nil)
+    }
+
+    @Test func restoringStarterPromptsKeepsCustomPrompts() throws {
+        let defaults = try #require(UserDefaults(suiteName: "assistant-prompts-restore"))
+        defaults.removePersistentDomain(forName: "assistant-prompts-restore")
+        let library = AskPromptLibrary(defaults: defaults)
+        let custom = AskPromptLibrary.Prompt(id: "custom", name: "My prompt", instructions: "Use my notes")
+        library.save(custom)
+        library.delete(try #require(library.prompts.first { $0.id == "example" }))
+        library.restoreStarterPrompts()
+        #expect(library.prompts.contains(custom))
+        #expect(library.prompts.contains { $0.id == "example" })
+        #expect(AskPromptLibrary(defaults: defaults).prompts.contains(custom))
+    }
+
+    @Test func savingACustomPromptKeepsItsInstructions() async throws {
+        let defaults = try #require(UserDefaults(suiteName: "assistant-prompts-copy"))
+        defaults.removePersistentDomain(forName: "assistant-prompts-copy")
+        let library = AskPromptLibrary(defaults: defaults)
+        let prompt = AskPromptLibrary.Prompt(id: "custom", name: "Examples", instructions: "Give two examples.")
+        library.save(prompt)
+        let model = model(defaults: defaults, promptLibrary: library) { _ in "Answer" }
+        model.ask(prompt, replyingTo: nil)
+        await model.finish()
+
+        model.saveQuestionAsPrompt(try #require(model.turns.first))
+        let copy = try #require(library.prompts.last)
+        #expect(copy.id != prompt.id && copy.name == prompt.name && copy.instructions == prompt.instructions && !copy.isStarter)
+    }
+
+    @Test func aPromptTargetsTheSelectedReplyEvenWhenItIsOlder() async throws {
+        let seen = LockIsolated<[AssistantQuestion]>([])
+        let model = model { question in
+            seen.withValue { $0.append(question) }
+            return "Answer"
+        }
+        model.ask(.explain)
+        await model.finish()
+        let firstID = try #require(model.turns.first?.id)
+        model.ask(.solve)
+        await model.finish()
+        model.selectTurn(firstID)
+        let prompt = AskPromptLibrary.Prompt(id: "example", name: "Example", instructions: "Give one example", isStarter: true)
+        model.answersInArabic = true
+        model.ask(prompt, replyingTo: firstID)
+        await model.finish()
+        #expect(seen.value.last?.userInstructions == "Give one example")
+        #expect(seen.value.last?.instructions == "Answer in Arabic. Keep equations and their variables as written.")
+        #expect(seen.value.last?.earlier.last?.answer == "Answer")
+        #expect(model.turns.last?.source == .prompt(id: "example", isStarter: true))
+        #expect(model.selectedTurnID == model.turns.last?.id)
+    }
+
+    @Test func externalPromptHandoverKeepsOnlyItsTargetReply() async throws {
+        let model = model { _ in "Answer" }
+        model.ask(.explain)
+        await model.finish()
+        let targetID = try #require(model.turns.first?.id)
+        model.ask(.solve)
+        await model.finish()
+
+        var question = AssistantQuestion(.own, words: "Give an example", earlier: [
+            AssistantQuestion.Turn(question: "unrelated", answer: "unrelated answer")
+        ])
+        question.userInstructions = "Use the selected reply."
+        let handed = model.questionForChat(question, replyingTo: targetID)
+        #expect(handed.earlier == [AssistantQuestion.Turn(question: AskModel.title(of: .explain), answer: "Answer")])
+        #expect(handed.userInstructions == "Use the selected reply.")
+        let text = ChatApp.words(of: handed)
+        #expect(text.contains("Earlier they asked: \(AskModel.title(of: .explain))\nYou answered: Answer"))
+        #expect(text.contains("Give an example") && !text.contains("unrelated"))
+        #expect(model.questionForChat(question, replyingTo: nil).earlier.isEmpty)
     }
 }

@@ -55,13 +55,17 @@ struct ComputerAssistant: Assistant {
 
     func answer(_ question: AssistantQuestion) async throws -> AssistantAnswer {
         let found = try await send(question.kind.rawValue, patience: 160) {
-            $0.text = [question.words, question.instructions].filter { !$0.isEmpty }.joined(separator: "\n\n")
+            $0.text = Self.words(of: question)
             $0.topic = question.topic
             $0.pictures = question.pictures
             $0.earlier = question.earlier
         }
         guard let answer = found.answer, !answer.isEmpty else { throw AssistantError.badAnswer }
         return AssistantAnswer(text: answer, who: (found.who.flatMap(Program.init) ?? .claude).name)
+    }
+
+    static func words(of question: AssistantQuestion) -> String {
+        [question.words, question.userInstructions, question.instructions].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     func read(_ pictures: [Data]) async throws -> [String] {

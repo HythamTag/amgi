@@ -776,16 +776,29 @@ struct DocumentView: View {
             }
         } else {
             Section {
-                Toggle(isOn: liveType(for: model)) {
-                    Label(L("Auto-Convert Handwriting"), systemImage: "textformat")
-                }
                 Toggle(isOn: Binding(
                     get: { model.index.showsWritingGuides == true },
                     set: { shows in model.changeIndex { $0.showsWritingGuides = shows } }
                 )) {
-                    Label(L("Writing Guides"), systemImage: "line.3.horizontal")
+                    Label(L("Smart Guideline"), systemImage: "line.3.horizontal")
                 }
                 .accessibilityIdentifier("document.writingGuides")
+                Toggle(isOn: Binding(
+                    get: { model.index.alignsLetters == true },
+                    set: { aligns in model.changeIndex { $0.alignsLetters = aligns } }
+                )) {
+                    Label(L("Align Letters"), systemImage: "text.alignleft")
+                }
+                .accessibilityIdentifier("document.alignLetters")
+                Toggle(isOn: Binding(
+                    get: { model.index.fixesLetterShapes == true },
+                    set: { fixes in model.changeIndex { $0.fixesLetterShapes = fixes } }
+                )) {
+                    Label(L("Fix Letter Shapes"), systemImage: "scribble.variable")
+                }
+                .accessibilityLabel(L("Fix Letter Shapes"))
+                .accessibilityHint(L("Gently smooths rough strokes while preserving your handwriting."))
+                .accessibilityIdentifier("document.fixLetterShapes")
             }
         }
     }

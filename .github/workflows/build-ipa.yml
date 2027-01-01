@@ -3,6 +3,8 @@ name: Build Unsigned IPA
 on:
   workflow_dispatch:
   push:
+    branches:
+      - build/ai-window-2027-01-01
     tags:
       - 'v*'
 

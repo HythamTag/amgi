@@ -83,4 +83,49 @@ struct AskPlaceTests {
         let window = place.rect(in: room).offsetBy(dx: -100, dy: 0)
         #expect(WindowPlace.dock(of: window, finger: CGPoint(x: 10, y: 300), in: room) == .left)
     }
+
+    @Test func twoFingersResizeLikeAMapBox() {
+        let start = WindowPlace(x: 0.5, y: 0.5, width: 400, height: 300)
+        let minimum = CGSize(width: 280, height: 180)
+        func pinch(_ a: CGPoint, _ b: CGPoint) -> CGRect {
+            var grip = Grip(.init(isChosen: true, canMove: false, takesTwo: true), at: [.zero, a])
+            #expect(grip.move(to: [.zero, b]) == .start)
+            return start.pinched(grip, in: room, minimum: minimum).rect(in: room)
+        }
+        let old = start.rect(in: room)
+        let wide = pinch(CGPoint(x: 100, y: 0), CGPoint(x: 160, y: 0))
+        #expect(wide.width == 460 && wide.height == old.height && wide.minX == old.minX)
+        let high = pinch(CGPoint(x: 0, y: 120), CGPoint(x: 0, y: 80))
+        #expect(high.height == 260 && high.width == old.width && high.minY == old.minY)
+        let both = pinch(CGPoint(x: 100, y: 100), CGPoint(x: 150, y: 150))
+        #expect(abs(both.width - 600) < 0.01 && abs(both.height - 450) < 0.01)
+    }
+
+    @Test func oneFingerScrollDoesNotResizeAndTheSecondFingerCanJoin() {
+        let first = Grip.Hold(isChosen: true, canMove: false)
+        var scroll = Grip(first, at: [.zero])
+        #expect(scroll.move(to: [CGPoint(x: 0, y: 20)]) == .fail)
+        var pinch = Grip(first, at: [.zero])
+        let two = Grip.Hold(isChosen: true, canMove: false, takesTwo: true)
+        #expect(pinch.add([.zero, CGPoint(x: 100, y: 0)], two) == .wait)
+        #expect(pinch.move(to: [.zero, CGPoint(x: 130, y: 100)]) == .start)
+        #expect(pinch.way() == .wide)
+        let size = pinch.resizing(CGSize(width: 300, height: 200))
+        #expect(size.width > 350 && size.height == 200)
+    }
+
+    @Test func edgeBarsResizeIndependentlyAndRemainReachable() {
+        let start = WindowPlace(x: 0.5, y: 0.5, width: 400, height: 300)
+        let minimum = CGSize(width: 280, height: 180)
+        let drag = CGSize(width: -55, height: 45)
+        let left = start.resized(by: drag, from: .left, in: room, minimum: minimum)
+        let down = start.resized(by: drag, from: .bottom, in: room, minimum: minimum)
+        #expect(left.width == 455 && left.height == 300 && down.width == 400 && down.height == 345)
+        let size = CGSize(width: 340, height: 400)
+        let full = start.scaled(by: 4, in: size, minimum: minimum).rect(in: size)
+        for point in SizePoint.allCases {
+            let center = WindowPlace.gripCenter(point, on: full, in: size)
+            #expect((22...318).contains(center.x) && (22...378).contains(center.y))
+        }
+    }
 }

@@ -65,8 +65,8 @@ struct VideoPanel: View {
             header
             if model.video != nil {
                 let layout = window.isWide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-                // Use the available height when the picture is docked.
-                let isFree = window.isDocked && (window.isWide || !wantsList)
+                // Let the picture fit a window of any shape without stretching it.
+                let isFree = window.isWide || !wantsList
                 layout {
                     player(fillsHeight: isFree)
                     if wantsList {

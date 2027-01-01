@@ -15,18 +15,41 @@ final class AskModel: Identifiable {
     typealias Kind = AssistantQuestion.Kind
 
     struct Turn: Identifiable, Equatable {
+        enum Source: Equatable {
+            case action(Kind)
+            case typedQuestion, writtenQuestion
+            case prompt(id: String, isStarter: Bool)
+        }
+
         let id = UUID()
         let question: String
         let answer: AnswerText
         /// As it came. The next question goes with it.
         let words: String
         let who: String
+        let source: Source
+
+        var cardQuestion: String? {
+            switch source {
+            case .action, .prompt(_, isStarter: true): nil
+            case .typedQuestion, .writtenQuestion, .prompt(_, isStarter: false): question
+            }
+        }
     }
 
     /// Asks one after the other until somebody answers. Another one in tests.
     typealias Reply = @Sendable (AssistantQuestion, [AssistantKind]) async throws -> AssistantAnswer
 
     nonisolated static let questionsKey = "assistant.questions"
+
+    private struct Pending {
+        let kind: Kind
+        let question: String
+        let ink: UIImage?
+        let source: Turn.Source
+        let userInstructions: String
+        let replyTo: UUID?
+    }
 
     let piece: Piece
     let topic: String
@@ -36,6 +59,7 @@ final class AskModel: Identifiable {
     /// The piece as a picture. It is made for the first question.
     @ObservationIgnored private var picture: UIImage?
     private(set) var turns: [Turn] = []
+    private(set) var selectedTurnID: UUID?
     /// What is being answered right now.
     private(set) var waiting: String?
     private(set) var problem: String?
@@ -51,8 +75,7 @@ final class AskModel: Identifiable {
     private static let arabicKey = "assistant.answersInArabic"
     var side: CardMakerModel.AnswerKind
     private(set) var pen = PenText()
-    /// My own questions, to ask them again with one tap.
-    private(set) var kept: [String]
+    package var prompts: [AskPromptLibrary.Prompt] { promptLibrary.prompts }
     /// Someone asked, and nobody can answer yet.
     var needsHelper = false {
         didSet { if !needsHelper { left = nil } }
@@ -61,16 +84,18 @@ final class AskModel: Identifiable {
     var isTyping = false
 
     @ObservationIgnored private let loadPicture: @MainActor () async -> UIImage?
+    @ObservationIgnored private let promptLibrary: AskPromptLibrary
     @ObservationIgnored private let reply: Reply
     @ObservationIgnored private let order: () -> [AssistantKind]
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private var last: (kind: Kind, question: String, ink: UIImage?)?
+    @ObservationIgnored private var last: Pending?
     /// Asked as soon as somebody can answer.
-    @ObservationIgnored private var left: (kind: Kind, question: String, ink: UIImage?)?
+    @ObservationIgnored private var left: Pending?
     @ObservationIgnored private var work: Task<Void, Never>?
 
     init(
         piece: Piece, topic: String, loop: CGRect = .zero, defaults: UserDefaults = .standard,
+        promptLibrary: AskPromptLibrary = .shared,
         order: @escaping () -> [AssistantKind] = { AssistantKind.order() },
         reply: @escaping Reply = { try await AssistantDesk.answer($0, by: $1) }, picture: @escaping @MainActor () async -> UIImage?
     ) {
@@ -78,12 +103,12 @@ final class AskModel: Identifiable {
         self.topic = topic
         self.loop = loop
         self.defaults = defaults
+        self.promptLibrary = promptLibrary
         self.order = order
         self.reply = reply
         loadPicture = picture
         answersInArabic = defaults.object(forKey: Self.arabicKey) as? Bool ?? (Locale.preferredLanguages.first?.hasPrefix("ar") == true)
         side = CardMakerModel.lastKind
-        kept = defaults.stringArray(forKey: Self.questionsKey) ?? []
     }
 
     var isWorking: Bool { waiting != nil }
@@ -92,6 +117,25 @@ final class AskModel: Identifiable {
         turns.isEmpty && !isWorking && problem == nil && handed == nil && !needsHelper && pen.isEmpty && words.allSatisfy(\.isWhitespace)
     }
     var canAsk: Bool { !isWorking && (side == .written ? !pen.isEmpty : !words.allSatisfy(\.isWhitespace)) }
+    var selectedTurn: Turn? { turns.first { $0.id == selectedTurnID } ?? turns.last }
+
+    var selectedTurnLabel: String {
+        guard let selectedTurn, let number = turns.firstIndex(where: { $0.id == selectedTurn.id }) else { return "" }
+        return L("Reply \(number + 1): \(selectedTurn.question)")
+    }
+
+    func selectTurn(_ id: UUID) {
+        guard turns.contains(where: { $0.id == id }) else { return }
+        selectedTurnID = id
+    }
+
+    func saveQuestionAsPrompt(_ turn: Turn) {
+        if case .prompt(let id, _) = turn.source, let prompt = promptLibrary.prompt(id: id) {
+            promptLibrary.saveQuestionAsPrompt(prompt.name, instructions: prompt.instructions)
+        } else {
+            promptLibrary.saveQuestionAsPrompt(turn.question)
+        }
+    }
 
     static func title(of kind: Kind) -> String {
         switch kind {
@@ -101,19 +145,18 @@ final class AskModel: Identifiable {
         }
     }
 
-    /// Small questions that come up after most answers.
-    static var ready: [String] { [L("Explain it more simply"), L("Give me an example"), L("Why is that true?"), L("Ask me a question about it")] }
-
     // MARK: Asking
 
     /// Somebody can answer now, so the question goes to them.
     func goOn() {
         guard !order().isEmpty, let left else { return }
         needsHelper = false
-        ask(left.kind, left.question, ink: left.ink)
+        ask(left)
     }
 
-    func ask(_ kind: Kind) { ask(kind, Self.title(of: kind)) }
+    func ask(_ kind: Kind) {
+        ask(Pending(kind: kind, question: Self.title(of: kind), ink: nil, source: .action(kind), userInstructions: "", replyTo: nil))
+    }
 
     /// In my own words, typed or written.
     func ask() {
@@ -121,30 +164,47 @@ final class AskModel: Identifiable {
         if side == .written {
             // The one who answers reads the writing itself. The words only
             // stand above the answer.
-            ask(.own, pen.words().flatMap { $0.isEmpty ? nil : $0 } ?? L("My written question"), ink: pen.ink.pictureOnPaper())
+            ask(Pending(
+                kind: .own, question: pen.words().flatMap { $0.isEmpty ? nil : $0 } ?? L("My written question"),
+                ink: pen.ink.pictureOnPaper(), source: .writtenQuestion, userInstructions: "", replyTo: nil
+            ))
         } else {
-            ask(.own, words.trimmingCharacters(in: .whitespacesAndNewlines))
+            ask(Pending(
+                kind: .own, question: words.trimmingCharacters(in: .whitespacesAndNewlines), ink: nil,
+                source: .typedQuestion, userInstructions: "", replyTo: nil
+            ))
         }
     }
 
     func ask(_ kind: Kind, _ question: String, ink: UIImage? = nil) {
+        ask(Pending(kind: kind, question: question, ink: ink, source: .typedQuestion, userInstructions: "", replyTo: nil))
+    }
+
+    func ask(_ prompt: AskPromptLibrary.Prompt, replyingTo turnID: UUID?) {
+        ask(Pending(
+            kind: .own, question: prompt.name, ink: nil, source: .prompt(id: prompt.id, isStarter: prompt.isStarter),
+            userInstructions: prompt.instructions, replyTo: turnID
+        ))
+    }
+
+    private func ask(_ pending: Pending) {
         guard !isWorking else { return }
         guard !order().isEmpty else {
-            left = (kind, question, ink)
+            left = pending
             needsHelper = true
             return
         }
-        last = (kind, question, ink)
-        waiting = question
+        last = pending
+        waiting = pending.question
         problem = nil
         details = nil
         handed = nil
-        work = Task { await answer(kind, question, ink: ink) }
+        work = Task { await answer(pending) }
     }
 
     func tryAgain() {
         guard let last else { return }
-        ask(last.kind, last.question, ink: last.ink)
+        ask(last)
     }
 
     func stop() {
@@ -161,14 +221,14 @@ final class AskModel: Identifiable {
     /// For tests: until the answer is there.
     func finish() async { await work?.value }
 
-    private func answer(_ kind: Kind, _ question: String, ink: UIImage?) async {
+    private func answer(_ pending: Pending) async {
         do {
-            let asked = try await self.question(kind, question, ink: ink)
+            let asked = try await self.question(pending)
             let answer = try await reply(asked, order())
             try Task.checkCancellation()
-            try add(answer, to: question)
+            try add(answer, to: pending)
             waiting = nil
-            if kind == .own { clear() }
+            if pending.source == .typedQuestion || pending.source == .writtenQuestion { clear() }
         } catch {
             // Whoever stopped it knows why there is no answer.
             guard !Task.isCancelled else { return }
@@ -177,22 +237,29 @@ final class AskModel: Identifiable {
         }
     }
 
-    private func add(_ answer: AssistantAnswer, to question: String) throws {
+    private func add(_ answer: AssistantAnswer, to pending: Pending) throws {
         let text = AnswerText(answer.text)
         guard !text.isEmpty else { throw AssistantError.badAnswer }
-        turns.append(Turn(question: question, answer: text, words: answer.text, who: answer.who))
+        let turn = Turn(question: pending.question, answer: text, words: answer.text, who: answer.who, source: pending.source)
+        turns.append(turn)
+        selectedTurnID = turn.id
     }
 
-    private func question(_ kind: Kind, _ question: String, ink: UIImage?) async throws -> AssistantQuestion {
+    private func question(_ pending: Pending) async throws -> AssistantQuestion {
         if picture == nil { picture = await loadPicture() }
         guard let picture = picture?.pngData() else { throw AskError.noPicture }
-        var pictures = [picture], words = question
-        if let ink = ink?.pngData() {
+        var pictures = [picture], words = pending.question
+        if let ink = pending.ink?.pngData() {
             pictures.append(ink)
             words = "The last picture is my question in my own handwriting. Answer it. The other picture is what it is about."
         }
-        let earlier = turns.map { AssistantQuestion.Turn(question: $0.question, answer: $0.words) }
-        var request = AssistantQuestion(kind, words: words, pictures: pictures, topic: topic, earlier: earlier)
+        var earlier = turns.map { AssistantQuestion.Turn(question: $0.question, answer: $0.words) }
+        if let replyTo = pending.replyTo, let index = turns.firstIndex(where: { $0.id == replyTo }) {
+            let target = earlier.remove(at: index)
+            earlier.append(target)
+        }
+        var request = AssistantQuestion(pending.kind, words: words, pictures: pictures, topic: topic, earlier: earlier)
+        request.userInstructions = pending.userInstructions
         if answersInArabic { request.instructions = "Answer in Arabic. Keep equations and their variables as written." }
         return request
     }
@@ -207,9 +274,7 @@ final class AskModel: Identifiable {
     func handOver(to chat: ChatApp) async -> Data? {
         guard let open = left ?? last else { return nil }
         do {
-            var asked = try await question(open.kind, open.question, ink: open.ink)
-            // The chat remembers what was asked before.
-            asked.earlier = []
+            let asked = questionForChat(try await question(open), replyingTo: open.replyTo)
             last = open
             needsHelper = false
             problem = nil
@@ -222,13 +287,24 @@ final class AskModel: Identifiable {
         }
     }
 
+    func questionForChat(_ question: AssistantQuestion, replyingTo turnID: UUID?) -> AssistantQuestion {
+        var question = question
+        if let turnID, let turn = turns.first(where: { $0.id == turnID }) {
+            question.earlier = [AssistantQuestion.Turn(question: turn.question, answer: turn.words)]
+        } else {
+            question.earlier = []
+        }
+        return question
+    }
+
     /// The answer that was copied there.
     func bring(_ text: String) {
         guard let handed else { return }
         do {
-            try add(AssistantAnswer(text: text, who: handed.chat.name), to: handed.question)
+            guard let open = left ?? last else { return }
+            try add(AssistantAnswer(text: text, who: handed.chat.name), to: open)
             self.handed = nil
-            if last?.kind == .own { clear() }
+            if open.source == .typedQuestion || open.source == .writtenQuestion { clear() }
         } catch {
             problem = L("There was no answer in what you copied. Copy it once more, and come back.")
         }
@@ -240,27 +316,6 @@ final class AskModel: Identifiable {
     private func clear() {
         words = ""
         pen = PenText()
-    }
-
-    // MARK: My questions
-
-    /// In my own words, and I can see which ones.
-    func isOwn(_ question: String) -> Bool {
-        question != L("My written question") && ![Kind.explain, .solve].map(Self.title).contains(question) && !Self.ready.contains(question)
-    }
-
-    /// Only once.
-    func canKeep(_ question: String) -> Bool { isOwn(question) && !kept.contains(question) }
-
-    func keep(_ question: String) {
-        guard canKeep(question) else { return }
-        kept.append(question)
-        defaults.set(kept, forKey: Self.questionsKey)
-    }
-
-    func forget(_ question: String) {
-        kept.removeAll { $0 == question }
-        defaults.set(kept, forKey: Self.questionsKey)
     }
 
     // MARK: Showing
@@ -286,11 +341,15 @@ extension TypedText {
     init(_ answer: AnswerText, pictures: FormulaPage, folder: WritingFolder) async throws {
         self.init()
         for line in answer.lines {
-            var new = Line(style: line.start.style)
+            var new = Line(style: line.start.style, depth: line.depth)
             for piece in line.pieces {
                 switch piece {
                 case .words(let words): new.parts.append(.init(text: words))
                 case .formula(let tex): new.parts.append(.init(try await Formula(tex, pictures: pictures, folder: folder)))
+                case .styled(let words, let bold, let italic, let code):
+                    new.parts.append(.init(text: words, isBold: bold, isItalic: italic, isCode: code))
+                case .link(let label, let destination):
+                    new.parts.append(.init(text: label, link: AnswerText.safeLink(destination)))
                 }
             }
             lines.append(new)
@@ -304,6 +363,9 @@ private extension AnswerText.Start {
         case .line, .formula: .text
         case .bullet: .bullet
         case .number: .number
+        case .heading: .heading
+        case .quote: .quote
+        case .code: .code
         }
     }
 }

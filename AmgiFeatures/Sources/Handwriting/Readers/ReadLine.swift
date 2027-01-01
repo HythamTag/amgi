@@ -59,6 +59,8 @@ package struct Reading: Equatable, Sendable {
     package var problem: String?
     /// Somebody on the network is still at work.
     package var isWaiting = false
+    /// The configured helper currently reading uncertain formula lines.
+    package var checking: ReaderSettings.Place?
 }
 
 package extension ReadLine {

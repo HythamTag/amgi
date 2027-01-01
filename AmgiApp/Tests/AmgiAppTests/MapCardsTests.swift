@@ -116,6 +116,22 @@ struct MapCardsTests {
         #expect(map.drafts(in: [three.id]).isEmpty)
     }
 
+    @Test func aSingleBoxCardUsesTheSameQuestionAndAnswerAsMapCards() throws {
+        var map = MindMap(title: "", center: .zero), box = MapBox(title: "")
+        box.parts = [
+            MapPart(.words(TypedText(plain: "A converted line"))),
+            MapPart(.words(TypedText(plain: "Another converted line"))),
+        ]
+        let parent = map.add(MapBox(title: "Definition"), under: map.middle.id)
+        let id = map.add(box, under: parent)
+        let draft = try #require(map.drafts(in: [id]).first)
+        let maker = CardMakerModel(deckID: nil, draft: draft, folder: files.writing(on: file, of: subject).url)
+
+        #expect(maker.questionText == "Definition")
+        #expect(maker.answerText == "A converted line\nAnother converted line")
+        #expect(maker.hasAnswer)
+    }
+
     @Test func theFirstLineCanBeTheNameAndBack() {
         var map = MindMap(title: "", center: .zero), box = MapBox(title: "")
         box.parts = [MapPart(.words(TypedText(plain: "Return\nAll rewards")))]

@@ -51,6 +51,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
     /// A document can override the existing app-wide setting.
     var turnsWritingIntoType: Bool?
     var showsWritingGuides: Bool?
+    var alignsLetters: Bool?
+    var fixesLetterShapes: Bool?
 
     init(
         derivations: [Derivation] = [], space: [Int: CGFloat] = [:], lastPage: Int = 0, covers: [Cover] = [],
@@ -88,6 +90,8 @@ struct WritingIndex: Codable, Equatable, Sendable {
         colour = try? values.decode(PageColour.self, forKey: .colour)
         turnsWritingIntoType = try values.decodeIfPresent(Bool.self, forKey: .turnsWritingIntoType)
         showsWritingGuides = try values.decodeIfPresent(Bool.self, forKey: .showsWritingGuides)
+        alignsLetters = try values.decodeIfPresent(Bool.self, forKey: .alignsLetters)
+        fixesLetterShapes = try values.decodeIfPresent(Bool.self, forKey: .fixesLetterShapes)
     }
 
     /// The PDFs, formulas and pictures that its pages show, also the deleted

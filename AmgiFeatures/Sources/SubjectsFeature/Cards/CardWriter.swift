@@ -74,7 +74,7 @@ struct CardSaver {
                     written.append(new)
                     name = new
                 }
-                fields.append(CardText.field(text: side.text, pictureName: name))
+                fields.append(CardText.field(text: side.text, pictureName: name, richHTML: side.richHTML))
             }
             return SavedCard(note: try await cardWriter.add(fields, deck), pictures: written)
         } catch {

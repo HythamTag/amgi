@@ -62,7 +62,7 @@ struct TypeSheet: View {
                     Image(uiImage: picture)
                         .resizable()
                         .scaledToFit()
-                        .frame(maxWidth: picture.size.width, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .padding(AmgiSpacing.md)
                         .accessibilityLabel(L("My Writing"))
                 }
@@ -70,6 +70,12 @@ struct TypeSheet: View {
             side(L("Typed")) {
                 if model.lines.isEmpty {
                     if model.isReading { ProgressView(L("Reading…")) }
+                    else if model.reading != nil {
+                        ContentUnavailableView(
+                            L("Nothing Found"), systemImage: "text.magnifyingglass",
+                            description: Text(L("Try selecting larger, clearer handwriting and convert it again."))
+                        )
+                    }
                 } else {
                     TypedLinesView(lines: model.lines, open: model.touched, look: TypedLinesView.Look(
                         letters: model.letters, ink: Color(uiColor: PaperTint.white.color(of: model.colour)), mark: palette.warning, accent: palette.accent,
@@ -136,7 +142,12 @@ struct TypeSheet: View {
     }
 
     private func source(of reading: Reading) -> String? {
-        if reading.isWaiting { return L("Read on this iPad. A better reader is still looking at it…") }
+        if reading.isWaiting {
+            if let checking = reading.checking {
+                return L("Checking uncertain formulas with \(checking.label)…")
+            }
+            return L("Reading uncertain formulas…")
+        }
         if let problem = reading.problem { return problem }
         return switch reading.source {
         case .online(.computer): L("Read by the AI on your computer.")
@@ -198,7 +209,7 @@ struct TypeSheet: View {
                 .accessibilityIdentifier("type.replace")
         }
         .controlSize(.large)
-        .disabled(model.isMaking)
+        .disabled(model.isMaking || model.isEmpty)
     }
 
     private func copy(_ formula: (String) -> String) {

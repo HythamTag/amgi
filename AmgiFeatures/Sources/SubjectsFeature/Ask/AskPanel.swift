@@ -17,6 +17,7 @@ struct AskPanel: View {
     struct WindowOptions {
         let dock: Binding<VideoDock>
         let changeSize: (CGFloat) -> Void
+        let fitQuestion: (CGFloat) -> Void
     }
 
     @Bindable var model: AskModel
@@ -30,6 +31,7 @@ struct AskPanel: View {
     @State private var isPutting = false
     @State private var showsHelpers = false
     @State private var hasCopied = false
+    @State private var showsPrompts = false
     /// Below an answer there is one line for the next question. It opens on a
     /// tap.
     @State private var asksAgain = false
@@ -50,13 +52,17 @@ struct AskPanel: View {
                     .accessibilityIdentifier("ask.answer")
                 Divider()
             }
-            VStack(alignment: .leading, spacing: AmgiSpacing.md) {
-                state
-                if !model.isWorking, model.handed == nil { questions }
+            if model.turns.isEmpty, let windowOptions {
+                ScrollView {
+                    controls.onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                        windowOptions.fitQuestion($0 + Self.headerHeight)
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            } else {
+                controls
+                if model.turns.isEmpty { Spacer(minLength: 0) }
             }
-            .padding(.horizontal, AmgiSpacing.md)
-            .padding(.vertical, AmgiSpacing.md)
-            if onHand == nil, model.turns.isEmpty { Spacer(minLength: 0) }
         }
         .background(palette.surface)
         // Draws the formulas that go on the page.
@@ -75,16 +81,35 @@ struct AskPanel: View {
         .sheet(isPresented: Binding(get: { model.needsHelper || showsHelpers }, set: { if !$0 { closeHelpers() } })) { helpers }
     }
 
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.md) {
+            state
+            if let selected = model.selectedTurn { replyActions(selected) }
+            if !model.isWorking, model.handed == nil { questions }
+        }
+        .padding(AmgiSpacing.md)
+    }
+
     // MARK: Header
+
+    private static let headerHeight: CGFloat = 48
 
     private var header: some View {
         HStack(spacing: AmgiSpacing.xs) {
-            Label(L("Ask About It"), systemImage: "sparkles")
-                .amgiFont(.bodyEmphasis)
-                .foregroundStyle(palette.textPrimary)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-                .allowsHitTesting(false)
+            VStack(alignment: .leading, spacing: 0) {
+                Label(L("Ask About It"), systemImage: "sparkles")
+                    .amgiFont(.bodyEmphasis)
+                    .foregroundStyle(palette.textPrimary)
+                    .lineLimit(1)
+                Text(L("Using selected area"))
+                    .amgiFont(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                    .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("ask.context")
+            .accessibilityAddTraits(.isHeader)
+            .allowsHitTesting(false)
             Spacer(minLength: AmgiSpacing.xs)
             Menu {
                 Toggle(L("Answer in Arabic"), isOn: $model.answersInArabic)
@@ -94,13 +119,23 @@ struct AskPanel: View {
             .foregroundStyle(palette.accent)
             .accessibilityLabel(L("Answer Language"))
             .accessibilityIdentifier("ask.language")
-            if windowOptions != nil || (!model.turns.isEmpty && !model.isWorking) { more }
+            more
             PanelCloseButton(L("Close"), action: onClose)
                 .accessibilityIdentifier("ask.close")
         }
-        .frame(height: 48)
+        .frame(height: Self.headerHeight)
         .padding(.leading, AmgiSpacing.md)
         .holdsWindow(isWriting: { [tools = document.tools] in tools.isWriting }, onHand: onHand)
+        .sheet(isPresented: $showsPrompts) {
+            NavigationStack {
+                AskPromptsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(L("Done")) { showsPrompts = false }
+                        }
+                    }
+            }
+        }
         .background {
             if let onHand {
                 palette.surface.overlay { WindowGrip(isWriting: { [tools = document.tools] in tools.isWriting }, onHand: onHand) }
@@ -126,17 +161,20 @@ struct AskPanel: View {
                     Button(L("Larger"), systemImage: "plus.magnifyingglass") { windowOptions.changeSize(1.15) }
                 }
             }
-            if let last = model.turns.last, !model.isWorking {
+            if let selected = model.selectedTurn {
                 Section {
                     Button(L("Copy"), systemImage: "doc.on.doc") {
-                        UIPasteboard.general.string = last.answer.forCard
+                        UIPasteboard.general.string = selected.answer.forCard
                         hasCopied = true
                     }
-                    if model.canKeep(last.question) {
-                        Button(L("Keep This Question"), systemImage: "bookmark") { model.keep(last.question) }
+                    if selected.cardQuestion != nil {
+                        Button(L("Save as Prompt"), systemImage: "bookmark") {
+                            model.saveQuestionAsPrompt(selected)
+                        }
                     }
                 }
             }
+            Button(L("Manage Prompts"), systemImage: "slider.horizontal.3") { showsPrompts = true }
             Button(L("Who Answers"), systemImage: "person.wave.2") { showsHelpers = true }
         } label: {
             Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(.rect)
@@ -227,24 +265,52 @@ struct AskPanel: View {
 
     @ViewBuilder
     private var questions: some View {
-        if let last = model.turns.last {
-            if !asksAgain {
-                HStack(spacing: AmgiSpacing.sm) {
-                    result(L("New Card…"), "rectangle.stack.badge.plus") {
-                        finish(.answer(last.answer, model.piece, question: model.isOwn(last.question) ? last.question : nil), closes: onHand == nil)
-                    }
-                    .accessibilityIdentifier("ask.card")
-                    result(L("Put on the Page"), "text.append") { put(last.answer) }
-                        .disabled(isPutting)
-                        .accessibilityIdentifier("ask.page")
-                }
-            }
-            chips(model.kept + AskModel.ready)
+        if !model.turns.isEmpty {
+            chips(Array(model.prompts.prefix(4)))
             if asksAgain { questionField } else { nextQuestion }
         } else {
             tiles
-            if !model.kept.isEmpty { chips(model.kept) }
+            if !model.prompts.isEmpty { chips(Array(model.prompts.prefix(4))) }
             questionField
+        }
+    }
+
+    private func replyActions(_ selected: AskModel.Turn) -> some View {
+        VStack(alignment: .leading, spacing: AmgiSpacing.sm) {
+            Menu {
+                ForEach(Array(model.turns.enumerated()), id: \.element.id) { number, turn in
+                    Button {
+                        model.selectTurn(turn.id)
+                    } label: {
+                        let title = L("Reply \(number + 1): \(turn.question)")
+                        if turn.id == selected.id { Label(title, systemImage: "checkmark") } else { Text(title) }
+                    }
+                }
+            } label: {
+                HStack {
+                    Text(L("Actions for"))
+                        .foregroundStyle(palette.textSecondary)
+                    Spacer()
+                    Text(model.selectedTurnLabel)
+                        .lineLimit(1)
+                        .foregroundStyle(palette.textPrimary)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption)
+                        .foregroundStyle(palette.textSecondary)
+                }
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+            }
+            .accessibilityIdentifier("ask.reply")
+            HStack(spacing: AmgiSpacing.sm) {
+                result(L("New Card…"), "rectangle.stack.badge.plus") {
+                    finish(.answer(selected.answer, model.piece, question: selected.cardQuestion), closes: onHand == nil)
+                }
+                .accessibilityIdentifier("ask.card")
+                result(L("Put on the Page"), "text.append") { put(selected.answer) }
+                    .disabled(isPutting)
+                    .accessibilityIdentifier("ask.page")
+            }
         }
     }
 
@@ -268,25 +334,21 @@ struct AskPanel: View {
         .buttonStyle(.bordered)
     }
 
-    private func forgetButton(_ question: String, _ title: String) -> some View {
-        Button(title, systemImage: "trash", role: .destructive) { model.forget(question) }
-    }
-
     /// My own ones first, then those that fit most answers.
-    private func chips(_ questions: [String]) -> some View {
+    private func chips(_ prompts: [AskPromptLibrary.Prompt]) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: AmgiSpacing.sm) {
-                ForEach(questions, id: \.self) { question in
-                    Button(question) { model.ask(.own, question) }
-                        .contextMenu { if model.kept.contains(question) { forgetButton(question, L("Remove")) } }
+                ForEach(prompts) { prompt in
+                    Button(prompt.name) { model.ask(prompt, replyingTo: model.selectedTurn?.id) }
+                        .accessibilityIdentifier("ask.prompt.\(prompt.id)")
                 }
-                if !model.kept.isEmpty {
-                    Menu {
-                        Section(L("Remove a Question")) { ForEach(model.kept, id: \.self) { forgetButton($0, $0) } }
-                    } label: {
-                        Image(systemName: "ellipsis").accessibilityLabel(L("My Questions"))
-                    }
-                    .accessibilityIdentifier("ask.questions")
+                if model.prompts.count > 4 {
+                    Button(L("More Prompts…")) { showsPrompts = true }
+                        .accessibilityIdentifier("ask.prompts.more")
+                }
+                if prompts.isEmpty {
+                    Button(L("Manage Prompts…")) { showsPrompts = true }
+                        .accessibilityIdentifier("ask.prompts.manage")
                 }
             }
             .buttonStyle(.bordered)

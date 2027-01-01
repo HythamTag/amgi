@@ -10,6 +10,13 @@ import Theme
 import UIKit
 
 enum WritingGuide {
+    struct Alignment {
+        var indices: [Int]
+        var transform: CGAffineTransform
+        var offset: CGFloat
+        var angle: CGFloat
+    }
+
     static let spacing: CGFloat = 28
 
     static func nearest(to baseline: CGFloat) -> CGFloat {
@@ -25,6 +32,50 @@ enum WritingGuide {
             CGRect(x: print.maxX, y: print.minY, width: paper.maxX - print.maxX, height: print.height),
             CGRect(x: paper.minX, y: print.maxY, width: paper.width, height: paper.maxY - print.maxY),
         ].filter { !$0.isEmpty }
+    }
+
+    static func shouldApply(_ alignment: Alignment) -> Bool {
+        abs(alignment.offset) >= 0.5 || abs(alignment.angle) >= 0.005
+    }
+
+    static func alignment(in strokes: [PKStroke], around index: Int) -> Alignment? {
+        guard strokes.indices.contains(index), strokes[index].ink.inkType != .marker else { return nil }
+        let bounds = strokes[index].renderBounds
+        let candidates = strokes.indices.filter { number in
+            let stroke = strokes[number], rect = stroke.renderBounds
+            return stroke.ink.inkType != .marker
+                && abs(rect.midY - bounds.midY) <= spacing * 0.75
+                && rect.maxX >= bounds.minX - 120
+                && rect.minX <= bounds.maxX + 120
+        }
+        let bottoms = candidates.map { strokes[$0].renderBounds }.filter { $0.height >= 8 }.map(\.maxY).sorted()
+        guard !bottoms.isEmpty else { return nil }
+        let baseline = bottoms[bottoms.count / 2]
+        let baselineStrokes = candidates.map { strokes[$0].renderBounds }.filter {
+            $0.height >= 8 && abs($0.maxY - baseline) <= spacing * 0.35
+        }
+        let centerX = median(baselineStrokes.map(\.midX)) ?? bounds.midX
+        let denominator = baselineStrokes.reduce(CGFloat.zero) { $0 + pow($1.midX - centerX, 2) }
+        let slope = denominator > 0
+            ? baselineStrokes.reduce(CGFloat.zero) { $0 + ($1.midX - centerX) * ($1.maxY - baseline) } / denominator
+            : 0
+        let span = (baselineStrokes.map(\.midX).max() ?? centerX) - (baselineStrokes.map(\.midX).min() ?? centerX)
+        let angle = baselineStrokes.count >= 3 && span >= spacing * 1.5 ? min(max(-atan(slope), -0.2), 0.2) : 0
+        let offset = nearest(to: baseline) - baseline
+        let cosine = cos(angle), sine = sin(angle)
+        let transform = CGAffineTransform(
+            a: cosine, b: sine, c: -sine, d: cosine,
+            tx: centerX - cosine * centerX + sine * baseline,
+            ty: baseline - sine * centerX - cosine * baseline + offset
+        )
+        return Alignment(indices: candidates, transform: transform, offset: offset, angle: angle)
+    }
+
+    private static func median(_ values: [CGFloat]) -> CGFloat? {
+        let sorted = values.sorted()
+        guard !sorted.isEmpty else { return nil }
+        let middle = sorted.count / 2
+        return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
     }
 }
 
@@ -98,6 +149,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// A line that is cancelled has no end for PencilKit, but it has one here.
     private var stroke: Task<Void, Never>?
     private var firstStrokeInWriting: Int?
+    private var isAdjustingInk = false
     /// What was on the paper when other ink came during a line.
     private var before: PKDrawing?
     /// Until the eraser is lifted: what was there when it came down.
@@ -1200,7 +1252,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         let view = previewView ?? PreviewView(model.preview)
         previewArea = new.shown.area
-        view.show(new.shown, area: onScreen(previewArea), in: room, accent: accent, paper: look.tint)
+        view.show(new.shown, area: onScreen(previewArea), in: room, accent: accent, paper: look.tint, canAccept: model.map == nil)
         guard previewView == nil else { return }
         previewView = view
         addSubview(view)
@@ -1263,8 +1315,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     private func wrote() {
         model.tools.ended()
-        firstStrokeInWriting = nil
-        showWritingGuides()
+        adjustWriting()
         model.preview.penWentUp()
         model.map?.pen.touched()
         lastPen = .now
@@ -1273,6 +1324,33 @@ final class PageView: UIView, PKCanvasViewDelegate {
         // On a map its boxes turn into type instead.
         if model.map == nil { model.liveType?.wrote(on: number) }
         onWritingEnd?()
+    }
+
+    private func adjustWriting() {
+        defer {
+            firstStrokeInWriting = nil
+            showWritingGuides()
+        }
+        guard model.map == nil, let start = firstStrokeInWriting else { return }
+        let original = canvas.ink, oldStrokes = original.strokes
+        guard start < oldStrokes.count else { return }
+        var strokes = oldStrokes
+        let new = start..<strokes.count
+        if model.index.fixesLetterShapes == true {
+            for index in new { strokes[index] = WritingSmoother.corrected(strokes[index]) }
+        }
+        if model.index.alignsLetters == true, let latest = strokes.indices.last,
+           let alignment = WritingGuide.alignment(in: strokes, around: latest), WritingGuide.shouldApply(alignment) {
+            if alignment.indices.allSatisfy({ paper.contains(strokes[$0].renderBounds.applying(alignment.transform)) }) {
+                for index in alignment.indices { strokes[index] = strokes[index].moved(by: alignment.transform) }
+            }
+        }
+        let corrected = PKDrawing(strokes: strokes)
+        guard corrected != original else { return }
+        isAdjustingInk = true
+        canvas.ink = corrected
+        isAdjustingInk = false
+        model.record(canvas.ink, for: key)
     }
 
     /// The eraser. Its paper takes away the ink, and only that.
@@ -1345,6 +1423,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         // Ink that a finger carries is not on the canvas, but it is not gone.
         guard !isLoading, carried?.ink == nil else { return }
+        if isAdjustingInk { return }
         if before != nil { showLateInk() }
         let ink = canvas.ink
         model.record(ink, for: key)

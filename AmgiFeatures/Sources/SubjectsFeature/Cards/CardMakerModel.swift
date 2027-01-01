@@ -36,7 +36,10 @@ final class CardMakerModel: Identifiable {
     var questionKind = AnswerKind.typed
     private(set) var questionPen = PenText()
     var answerKind = AnswerKind.written
-    var answerText = ""
+    var answerText = "" {
+        didSet { if answerText != oldValue { answerHTML = nil } }
+    }
+    var answerHTML: String?
     private(set) var answerPen: PenText
     /// Comes below the typed answer, such as the pictures in a box of a map.
     var answerPicture: UIImage?
@@ -58,6 +61,7 @@ final class CardMakerModel: Identifiable {
         var words: [String]
         var lines: [Int]
         var hasAnswerPicture: Bool
+        var hasRichAnswer: Bool
     }
 
     /// What was there when the sheet came up.
@@ -95,6 +99,7 @@ final class CardMakerModel: Identifiable {
     /// The last one is saved. The next is empty, for the same deck and page.
     func startNext() {
         (questionText, answerText, answerPicture) = ("", "", nil)
+        answerHTML = nil
         (questionPen, answerPen) = (PenText(), PenText())
         (loadPicture, picture) = (nil, nil)
         questionKind = Self.lastKind
@@ -119,9 +124,12 @@ final class CardMakerModel: Identifiable {
         let lines = words.lines
         if lines.count > 1, lines[0].style == .heading {
             questionText = TypedText(lines: [lines[0]]).forCard
-            answerText = TypedText(lines: Array(lines.dropFirst())).forCard
+            let answer = TypedText(lines: Array(lines.dropFirst()))
+            answerText = answer.forCard
+            answerHTML = answer.html
         } else {
             answerText = words.forCard
+            answerHTML = words.html
         }
     }
 
@@ -134,15 +142,19 @@ final class CardMakerModel: Identifiable {
         questionKind = .written
     }
 
-    /// Of a box on a map.
-    init(deckID: DeckID?, box: MapBox, folder: URL) {
+    /// Of a box that can become a card.
+    init(deckID: DeckID?, draft: MapDraft, folder: URL) {
         preferredDeck = deckID
         answerPen = PenText()
-        loadPicture = nil
         answerKind = .typed
-        questionText = box.title
-        answerText = box.words.forCard
-        answerPicture = box.picture(folder: folder)
+        questionText = draft.question
+        answerText = draft.words
+        answerPicture = draft.box.picture(folder: folder)
+        if draft.question.isEmpty, let file = draft.box.written {
+            loadPicture = { WritingPictures.shared.picture(at: folder.appending(path: file), pixels: 2) }
+        } else {
+            loadPicture = nil
+        }
     }
 
     var hasPicture: Bool { loadPicture != nil }
@@ -160,7 +172,10 @@ final class CardMakerModel: Identifiable {
     }
 
     private var work: Work {
-        Work(words: [questionText, answerText], lines: [questionPen, answerPen].map(\.ink.strokes.count), hasAnswerPicture: answerPicture != nil)
+        Work(
+            words: [questionText, answerText], lines: [questionPen, answerPen].map(\.ink.strokes.count),
+            hasAnswerPicture: answerPicture != nil, hasRichAnswer: answerHTML != nil
+        )
     }
 
     /// An answer that is written already needs no other one.
@@ -210,7 +225,9 @@ final class CardMakerModel: Identifiable {
         defer { isSaving = false }
         do {
             let question = hasPicture || questionKind == .typed ? CardSide(text: questionText, picture: picture?.pngData()) : await Self.side(questionPen)
-            let answer = answerKind == .written ? await Self.side(answerPen) : CardSide(text: answerText, picture: answerPicture?.pngData())
+            let answer = answerKind == .written
+                ? await Self.side(answerPen)
+                : CardSide(text: answerText, picture: answerPicture?.pngData(), richHTML: answerHTML)
             let note = try await saver.add([question, answer], to: deck.id).note
             if isLinked { await link?.save(note) }
             store.apply(CollectionChanges(card: true, note: true, studyQueues: true))

@@ -20,7 +20,8 @@ final class GripRecognizer: UIGestureRecognizer {
     private var holding: Task<Void, Never>?
 
     /// Where the fingers are now, also after the paper moved below them.
-    private var places: [CGPoint] { fingers.map { $0.location(in: view) } }
+    var usesWindowCoordinates = false
+    private var places: [CGPoint] { fingers.map { $0.location(in: usesWindowCoordinates ? nil : view) } }
 
     /// It holds things only while the lasso is in use.
     var isPencil: Bool { fingers.contains { $0.type == .pencil } }

@@ -28,13 +28,17 @@ struct TypedText: Hashable, Sendable {
         var text: String
         var isBold = false
         var isItalic = false
+        var isCode = false
+        var link: String?
         /// Then `text` is only its sign.
         var formula: Formula?
 
-        init(text: String, isBold: Bool = false, isItalic: Bool = false) {
+        init(text: String, isBold: Bool = false, isItalic: Bool = false, isCode: Bool = false, link: String? = nil) {
             self.text = text
             self.isBold = isBold
             self.isItalic = isItalic
+            self.isCode = isCode
+            self.link = link
         }
 
         init(_ formula: Formula) {
@@ -45,6 +49,7 @@ struct TypedText: Hashable, Sendable {
 
     struct Line: Hashable, Sendable {
         var style = LineStyle.text
+        var depth = 0
         var parts: [Stretch] = []
 
         var text: String { parts.map(\.text).joined() }
@@ -52,7 +57,7 @@ struct TypedText: Hashable, Sendable {
     }
 
     enum LineStyle: String, Codable, CaseIterable, Sendable {
-        case text, heading, bullet, number
+        case text, heading, bullet, number, quote, code
 
         var isList: Bool { self == .bullet || self == .number }
     }
@@ -90,7 +95,12 @@ struct TypedText: Hashable, Sendable {
     /// Words with lists as they look, and formulas as a card wants them.
     var forCard: String {
         zip(signs, lines).map { sign, line in
-            sign + line.parts.map { part in part.formula.map { "\\(\($0.tex)\\)" } ?? part.text }.joined()
+            let prefix = line.style == .quote
+                ? String(repeating: ">", count: max(line.depth, 1)) + " "
+                : sign
+            return prefix + line.parts.map { part in
+                part.formula.map { "\\(\($0.tex)\\)" } ?? part.link.map { "\(part.text) (\($0))" } ?? part.text
+            }.joined()
         }.joined(separator: "\n")
     }
 
@@ -111,23 +121,26 @@ extension TypedText: Codable {
 }
 
 extension TypedText.Line: Codable {
-    private enum CodingKeys: String, CodingKey { case style, parts }
+    private enum CodingKeys: String, CodingKey { case style, depth, parts }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         style = (try? values.decode(TypedText.LineStyle.self, forKey: .style)) ?? .text
+        depth = (try? values.decode(Int.self, forKey: .depth)) ?? 0
         parts = try values.decode([TypedText.Stretch].self, forKey: .parts)
     }
 }
 
 extension TypedText.Stretch: Codable {
-    private enum CodingKeys: String, CodingKey { case text, isBold, isItalic, formula }
+    private enum CodingKeys: String, CodingKey { case text, isBold, isItalic, isCode, link, formula }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         text = try values.decode(String.self, forKey: .text)
         isBold = try values.decodeIfPresent(Bool.self, forKey: .isBold) ?? false
         isItalic = try values.decodeIfPresent(Bool.self, forKey: .isItalic) ?? false
+        isCode = try values.decodeIfPresent(Bool.self, forKey: .isCode) ?? false
+        link = try values.decodeIfPresent(String.self, forKey: .link)
         formula = try? values.decode(TypedText.Formula.self, forKey: .formula)
     }
 }
@@ -149,7 +162,7 @@ extension TypedText {
         return lines.map { line in
             number = line.style == .number ? number + 1 : 0
             return switch line.style {
-            case .text, .heading: ""
+            case .text, .heading, .quote, .code: ""
             case .bullet: "•\t"
             case .number: "\(number).\t"
             }
@@ -289,7 +302,8 @@ extension TypedText.Line {
     mutating func join() {
         parts = parts.reduce(into: []) { joined, part in
             guard !part.text.isEmpty else { return }
-            if let last = joined.last, last.isBold == part.isBold, last.isItalic == part.isItalic, last.formula == nil, part.formula == nil {
+            if let last = joined.last, last.isBold == part.isBold, last.isItalic == part.isItalic,
+               last.isCode == part.isCode, last.link == part.link, last.formula == nil, part.formula == nil {
                 joined[joined.count - 1].text += part.text
             } else {
                 joined.append(part)
@@ -303,24 +317,77 @@ extension TypedText.Line {
 extension TypedText {
     /// For the side of a card.
     var html: String {
-        var html = "", open: LineStyle?
+        var html = "", open: [LineStyle] = [], quoteDepth = 0, inCode = false
         func tag(_ style: LineStyle) -> String { style == .bullet ? "ul" : "ol" }
-        for line in lines {
-            if let list = open, list != line.style {
-                html += "</\(tag(list))>"
-                open = nil
-            }
-            let text = line.parts.map(\.html).joined()
-            switch line.style {
-            case .text: html += "<div>\(text.isEmpty ? "<br>" : text)</div>"
-            case .heading: html += "<h3>\(text)</h3>"
-            case .bullet, .number:
-                if open == nil { html += "<\(tag(line.style))>" }
-                open = line.style
-                html += "<li>\(text)</li>"
+        func closeLists() {
+            while let style = open.popLast() { html += "</li></\(tag(style))>" }
+        }
+        func closeQuotes() {
+            while quoteDepth > 0 {
+                html += "</blockquote>"
+                quoteDepth -= 1
             }
         }
-        if let open { html += "</\(tag(open))>" }
+        func closeCode() {
+            if inCode { html += "</code></pre>"; inCode = false }
+        }
+        for (number, line) in lines.enumerated() {
+            let text = line.parts.map(\.html).joined()
+            switch line.style {
+            case .bullet, .number:
+                closeQuotes()
+                closeCode()
+                let depth = min(max(line.depth, 0), open.count)
+                while open.count > depth + 1 {
+                    if let style = open.popLast() { html += "</li></\(tag(style))>" }
+                }
+                if open.count == depth + 1 {
+                    if open.last == line.style {
+                        html += "</li>"
+                    } else if let style = open.popLast() {
+                        html += "</li></\(tag(style))>"
+                    }
+                }
+                while open.count < depth + 1 {
+                    html += "<\(tag(line.style))>"
+                    open.append(line.style)
+                }
+                html += "<li>\(text)"
+            case .code:
+                closeQuotes()
+                closeLists()
+                if !inCode { html += "<pre><code>"; inCode = true }
+                html += line.parts.map { AnswerText.escaped($0.text) }.joined()
+                if lines.dropFirst(number + 1).first?.style == .code { html += "\n" }
+                else { closeCode() }
+            case .quote:
+                closeLists()
+                closeCode()
+                let depth = max(line.depth, 1)
+                while quoteDepth > depth {
+                    html += "</blockquote>"
+                    quoteDepth -= 1
+                }
+                while quoteDepth < depth {
+                    html += "<blockquote>"
+                    quoteDepth += 1
+                }
+                html += "<p>\(text)</p>"
+            case .text:
+                closeLists()
+                closeQuotes()
+                closeCode()
+                html += "<div>\(text.isEmpty ? "<br>" : text)</div>"
+            case .heading:
+                closeLists()
+                closeQuotes()
+                closeCode()
+                html += "<h3>\(text)</h3>"
+            }
+        }
+        closeLists()
+        closeQuotes()
+        closeCode()
         return html
     }
 }
@@ -331,8 +398,13 @@ private extension TypedText.Stretch {
             .replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
+        if isCode { html = "<code>\(html)</code>" }
         if isItalic { html = "<i>\(html)</i>" }
         if isBold { html = "<b>\(html)</b>" }
+        if let link, let destination = AnswerText.safeLink(link) {
+            let href = AnswerText.escaped(destination).replacing("\"", with: "&quot;").replacing("'", with: "&#39;")
+            html = "<a href=\"\(href)\">\(html)</a>"
+        }
         return html
     }
 }

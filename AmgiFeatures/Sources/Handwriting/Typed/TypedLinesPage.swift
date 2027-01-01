@@ -76,7 +76,7 @@ enum TypedLinesPage {
             startup: { typeset: false },
             options: { enableMenu: false }
         };
-        let last = 0;
+        let last = 0, hadMath = false;
         async function draw(tex) {
             const node = await MathJax.tex2chtmlPromise(tex, { em: 24, ex: 10.5, containerWidth: 1000, display: true });
             const error = node.querySelector('mjx-merror');
@@ -88,7 +88,8 @@ enum TypedLinesPage {
             for (const [name, value] of Object.entries(look)) document.documentElement.style.setProperty('--' + name, value);
             document.body.style.fontFamily = look.font;
             document.body.style.fontSize = look.size;
-            await MathJax.startup.promise;
+            const hasMath = lines.some((line) => line.tex);
+            if (hasMath) await MathJax.startup.promise;
             const all = document.createElement('div'), problems = [];
             let row = null;
             for (const [number, line] of lines.entries()) {
@@ -124,8 +125,11 @@ enum TypedLinesPage {
             }
             if (mine !== last) return null;
             document.body.replaceChildren(all);
-            MathJax.startup.document.clear();
-            MathJax.startup.document.updateDocument();
+            if (hasMath || hadMath) {
+                MathJax.startup.document.clear();
+                MathJax.startup.document.updateDocument();
+            }
+            hadMath = hasMath;
             return problems;
         }
         // The sign below the finger, or else the nearest one of that line.

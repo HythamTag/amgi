@@ -156,7 +156,9 @@ struct CardMakerSheet: View {
                 .frame(minHeight: 200, maxHeight: .infinity)
         case .typed:
             PaperBox(title: L("Answer")) {
-                TypedSide(hint: L("Type the answer"), text: $model.answerText, lines: 5...40, id: "subjects.card.answer")
+                TypedSide(
+                    hint: L("Type the answer"), text: $model.answerText, lines: 5...40, id: "subjects.card.answer", html: model.answerHTML
+                )
                 if let picture = model.answerPicture {
                     Image(uiImage: picture)
                         .resizable()
