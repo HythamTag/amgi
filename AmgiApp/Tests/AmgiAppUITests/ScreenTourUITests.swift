@@ -1366,7 +1366,7 @@ final class ScreenTourUITests: TourCase {
         XCTAssertTrue(video.waitForExistence(timeout: 15))
         loop(from: CGVector(dx: 0.1, dy: 0.3), to: CGVector(dx: 0.7, dy: 0.52))
         XCTAssertTrue(ask.waitForExistence(timeout: 10))
-        XCTAssertLessThanOrEqual(ask.frame.maxX, video.frame.minX)
+        XCTAssertTrue(ask.frame.maxX <= video.frame.minX)
         let language = app.descendants(matching: .any)["ask.language"].firstMatch
         XCTAssertTrue(language.exists && language.isHittable)
 
@@ -1374,7 +1374,7 @@ final class ScreenTourUITests: TourCase {
         tap(app.buttons["Ask Panel Settings"].firstMatch)
         tap(app.buttons["Larger"].firstMatch)
         wait("The AI panel resized") { ask.frame.width > width + 15 }
-        XCTAssertLessThanOrEqual(ask.frame.maxX, video.frame.minX, "Resizing must stay beside the video")
+        XCTAssertTrue(ask.frame.maxX <= video.frame.minX, "Resizing must stay beside the video")
         shot("ask-panel-beside-video", settle: 0)
         tap(app.buttons["ask.close"].firstMatch)
         XCTAssertTrue(ask.waitForNonExistence(timeout: 10))
