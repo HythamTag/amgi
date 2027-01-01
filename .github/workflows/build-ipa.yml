@@ -71,6 +71,33 @@ jobs:
       - name: Install mise tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
+      - name: Restore the readers for handwriting
+        id: readers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            AmgiApp/Resources/Readers
+            AmgiApp/Resources/Fonts
+          key: readers-${{ hashFiles('scripts/readers/**') }}
+
+      - name: Prepare the readers for handwriting
+        id: prepare
+        if: steps.readers.outputs.cache-hit != 'true'
+        run: |
+          mise exec python@3.12 -- python -m venv "$RUNNER_TEMP/readers"
+          "$RUNNER_TEMP/readers/bin/pip" install -q -r scripts/readers/requirements.txt
+          "$RUNNER_TEMP/readers/bin/python" scripts/readers/prepare.py
+          du -sh AmgiApp/Resources/Readers
+
+      - name: Keep the readers for handwriting
+        if: steps.prepare.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            AmgiApp/Resources/Readers
+            AmgiApp/Resources/Fonts
+          key: ${{ steps.readers.outputs.cache-primary-key }}
+
       - name: Build Rust XCFramework
         run: |
           chmod +x ./scripts/build-xcframework.sh
@@ -116,14 +143,15 @@ jobs:
               2>&1 | tee simulator-build.log
           fi
 
-      - name: Build unsigned xcarchive
+      - name: Build the unsigned iPad and iPhone app
         run: |
           set -o pipefail
-          xcodebuild archive \
+          # Keep the linked frameworks in the normal build products directory.
+          xcodebuild build \
             -workspace AmgiApp/AmgiApp.xcworkspace \
             -scheme AmgiApp \
             -configuration Release \
-            -archivePath "$RUNNER_TEMP/AmgiApp.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/ReleaseData" \
             -destination 'generic/platform=iOS' \
             ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_IDENTITY="" \
@@ -134,35 +162,17 @@ jobs:
             -skipMacroValidation \
             2>&1 | tee build.log
 
-          if [ ! -d "$RUNNER_TEMP/AmgiApp.xcarchive" ]; then
-            echo "Archive output not found at $RUNNER_TEMP/AmgiApp.xcarchive"
-            exit 1
-          fi
-          echo "Archive build successful."
-
-      - name: Package .app into unsigned .ipa
+      - name: Package the unsigned IPA
         run: |
-          ARCHIVE_PATH="$RUNNER_TEMP/AmgiApp.xcarchive"
-
-          echo "=== Archive contents ==="
-          find "$ARCHIVE_PATH" -maxdepth 3 | head -30
-
-          APP_PATH=$(find "$ARCHIVE_PATH/Products/Applications" -name "*.app" | head -1)
-          echo "Found app: $APP_PATH"
-
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: No .app found in archive"
-            exit 1
-          fi
-
-          mkdir -p /tmp/Payload
-          cp -r "$APP_PATH" /tmp/Payload/
-
-          cd /tmp
-          zip -r AmgiApp-unsigned.ipa Payload
-
-          echo "=== IPA created ==="
-          ls -lh /tmp/AmgiApp-unsigned.ipa
+          APP="$RUNNER_TEMP/ReleaseData/Build/Products/Release-iphoneos/AmgiApp.app"
+          PACKAGE="$RUNNER_TEMP/ipa"
+          mkdir -p "$PACKAGE/Payload"
+          cp -r "$APP" "$PACKAGE/Payload/"
+          BUNDLE="$PACKAGE/Payload/AmgiApp.app"
+          xcrun strip -STx "$BUNDLE/AmgiApp" "$BUNDLE/PlugIns/AmgiWidget.appex/AmgiWidget"
+          xcrun lipo -info "$BUNDLE/AmgiApp"
+          (cd "$PACKAGE" && zip -qr /tmp/AmgiApp-unsigned.ipa Payload)
+          shasum -a 256 /tmp/AmgiApp-unsigned.ipa
 
       - name: Upload unsigned IPA
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
