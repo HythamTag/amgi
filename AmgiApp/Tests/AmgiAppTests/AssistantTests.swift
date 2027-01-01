@@ -424,7 +424,7 @@ struct AssistantTests {
         #expect(answer.html.contains("<strong>Bold</strong>"))
         #expect(answer.html.contains("<em>italic</em>"))
         #expect(answer.html.contains("<code>code</code>"))
-        #expect(AnswerText("Keep " + "`$x$ *y*` plain").html.contains("<code>$x$ *y*</code> plain"))
+        #expect(AnswerText("Keep `$x$ *y*` plain").html.contains("<code>$x$ *y*</code> plain"))
         #expect(AnswerText("**One** then **two**").html.contains("<strong>One</strong> then <strong>two</strong>"))
         #expect(answer.html.contains(#"href="https://example.com/?a=1&amp;b=2""#))
         #expect(answer.html.contains("<ul><li dir=\"auto\">parent<ul><li dir=\"auto\">child</li></ul></li></ul>"))
@@ -437,7 +437,8 @@ struct AssistantTests {
 
         let folder = WritingFolder(url: .temporaryDirectory.appending(path: "AnswerText-\(UUID().uuidString)", directoryHint: .isDirectory))
         let typed = try await TypedText(answer, pictures: FormulaPage(), folder: folder)
-        #expect(typed.lines.map(\.style.rawValue) == ["heading", "text", "bullet", "bullet", "quote", "quote", "code"])
+        #expect(typed.lines.map(\.style.rawValue) == ["heading", "text", "bullet", "bullet", "quote", "quote", "code", "code", "code"])
+        #expect(typed.html.contains("left | right\n--- | ---\n</code></pre>"))
         #expect(typed.lines[2].depth == 0 && typed.lines[3].depth == 1)
         #expect(typed.lines[4].depth == 1 && typed.lines[5].depth == 2)
         #expect(typed.lines[1].parts.contains { $0.text == "Bold" && $0.isBold })

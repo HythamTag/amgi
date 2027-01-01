@@ -63,14 +63,12 @@ jobs:
             ~/.cargo/git
             anki-bridge-rs/target
             anki-upstream/out
-          key: ${{ runner.os }}-rust-1.95-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-rust-1.95-${{ hashFiles('**/Cargo.lock') }}
           restore-keys: |
-            ${{ runner.os }}-rust-1.95-
+            ${{ runner.os }}-${{ runner.arch }}-rust-1.95-
 
-      - name: Install Homebrew dependencies
-        run: |
-          brew install protobuf swift-protobuf
-
+      # The checked-in Swift types are shared with the simulator workflows.
+      # Only the engine needs protoc, which build-xcframework.sh provides.
       - name: Install mise tools
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
 
@@ -108,11 +106,6 @@ jobs:
           fi
           chmod +x ./scripts/build-xcframework.sh
           ./scripts/build-xcframework.sh
-
-      - name: Generate Swift protobuf types
-        run: |
-          chmod +x ./scripts/generate-protos.sh
-          ./scripts/generate-protos.sh
 
       - name: Generate Xcode project
         run: |

@@ -23,17 +23,8 @@ struct TypedSide: View {
     @Environment(\.cardPreview) private var cardPreview
 
     var body: some View {
-        if let html, !showsCode, cardPreview != nil {
-            AnswerFace(html: html)
-                .environment(\.onCardShown) { isShown = true }
-                .frame(height: CardText.height(of: text))
-                .overlay { if !isShown { ProgressView() } }
-                .simultaneousGesture(TapGesture().onEnded { showsCode = true })
-            Button(L("Change the Words"), systemImage: "pencil") { showsCode = true }
-                .frame(minHeight: 44)
-                .accessibilityIdentifier(id + ".change")
-        } else if CardText.hasFormula(text), !showsCode, cardPreview != nil {
-            AnswerFace(html: CardText.html(text))
+        if !showsCode, cardPreview != nil, let preview = html ?? (CardText.hasFormula(text) ? CardText.html(text) : nil) {
+            AnswerFace(html: preview)
                 .environment(\.onCardShown) { isShown = true }
                 .frame(height: CardText.height(of: text))
                 .overlay { if !isShown { ProgressView() } }

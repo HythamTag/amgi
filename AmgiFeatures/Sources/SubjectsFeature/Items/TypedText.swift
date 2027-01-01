@@ -317,92 +317,29 @@ extension TypedText.Line {
 extension TypedText {
     /// For the side of a card.
     var html: String {
-        var html = "", open: [LineStyle] = [], quoteDepth = 0, inCode = false
-        func tag(_ style: LineStyle) -> String { style == .bullet ? "ul" : "ol" }
-        func closeLists() {
-            while let style = open.popLast() { html += "</li></\(tag(style))>" }
-        }
-        func closeQuotes() {
-            while quoteDepth > 0 {
-                html += "</blockquote>"
-                quoteDepth -= 1
-            }
-        }
-        func closeCode() {
-            if inCode { html += "</code></pre>"; inCode = false }
-        }
-        for (number, line) in lines.enumerated() {
-            let text = line.parts.map(\.html).joined()
+        var result = AnswerText.HTMLBlocks()
+        for line in lines {
+            let text = line.style == .code ? line.parts.map(\.text).joined() : line.parts.map(\.html).joined()
             switch line.style {
-            case .bullet, .number:
-                closeQuotes()
-                closeCode()
-                let depth = min(max(line.depth, 0), open.count)
-                while open.count > depth + 1 {
-                    if let style = open.popLast() { html += "</li></\(tag(style))>" }
-                }
-                if open.count == depth + 1 {
-                    if open.last == line.style {
-                        html += "</li>"
-                    } else if let style = open.popLast() {
-                        html += "</li></\(tag(style))>"
-                    }
-                }
-                while open.count < depth + 1 {
-                    html += "<\(tag(line.style))>"
-                    open.append(line.style)
-                }
-                html += "<li>\(text)"
-            case .code:
-                closeQuotes()
-                closeLists()
-                if !inCode { html += "<pre><code>"; inCode = true }
-                html += line.parts.map { AnswerText.escaped($0.text) }.joined()
-                if lines.dropFirst(number + 1).first?.style == .code { html += "\n" }
-                else { closeCode() }
-            case .quote:
-                closeLists()
-                closeCode()
-                let depth = max(line.depth, 1)
-                while quoteDepth > depth {
-                    html += "</blockquote>"
-                    quoteDepth -= 1
-                }
-                while quoteDepth < depth {
-                    html += "<blockquote>"
-                    quoteDepth += 1
-                }
-                html += "<p>\(text)</p>"
-            case .text:
-                closeLists()
-                closeQuotes()
-                closeCode()
-                html += "<div>\(text.isEmpty ? "<br>" : text)</div>"
-            case .heading:
-                closeLists()
-                closeQuotes()
-                closeCode()
-                html += "<h3>\(text)</h3>"
+            case .bullet, .number: result.listItem(text, ordered: line.style == .number, depth: line.depth)
+            case .code: result.code(text)
+            case .quote: result.quote(text, depth: line.depth)
+            case .text: result.block("<div>\(text.isEmpty ? "<br>" : text)</div>")
+            case .heading: result.block("<h3>\(text)</h3>")
             }
         }
-        closeLists()
-        closeQuotes()
-        closeCode()
-        return html
+        return result.finish()
     }
 }
 
 private extension TypedText.Stretch {
     var html: String {
-        var html = (formula.map { "\\(\($0.tex)\\)" } ?? text)
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
+        var html = AnswerText.escaped(formula.map { "\\(\($0.tex)\\)" } ?? text)
         if isCode { html = "<code>\(html)</code>" }
         if isItalic { html = "<i>\(html)</i>" }
         if isBold { html = "<b>\(html)</b>" }
         if let link, let destination = AnswerText.safeLink(link) {
-            let href = AnswerText.escaped(destination).replacing("\"", with: "&quot;").replacing("'", with: "&#39;")
+            let href = AnswerText.escapedAttribute(destination)
             html = "<a href=\"\(href)\">\(html)</a>"
         }
         return html

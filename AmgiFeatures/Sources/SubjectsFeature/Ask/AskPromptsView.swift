@@ -38,23 +38,23 @@ package final class AskPromptLibrary {
 
     package init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let old = defaults.stringArray(forKey: Self.legacyKey) ?? []
+        func migrated() -> [Prompt] {
+            Self.starters + (defaults.stringArray(forKey: Self.legacyKey) ?? []).map {
+                Prompt(id: "saved-\(UUID().uuidString)", name: $0, instructions: $0)
+            }
+        }
         if let data = defaults.data(forKey: Self.key) {
             do {
                 prompts = try JSONDecoder().decode([Prompt].self, from: data)
                 defaults.removeObject(forKey: Self.legacyKey)
             } catch {
-                prompts = Self.starters + old.map {
-                    Prompt(id: "saved-\(UUID().uuidString)", name: $0, instructions: $0)
-                }
+                prompts = migrated()
                 problem = L("Saved prompts could not be loaded. Restore starter prompts to replace them.")
                 needsRestore = true
                 AppCore.Log.reader.error("Could not load the AI prompt library")
             }
         } else {
-            prompts = Self.starters + old.map {
-                Prompt(id: "saved-\(UUID().uuidString)", name: $0, instructions: $0)
-            }
+            prompts = migrated()
             if persist() { defaults.removeObject(forKey: Self.legacyKey) }
         }
     }
@@ -84,12 +84,7 @@ package final class AskPromptLibrary {
     }
 
     package func saveQuestionAsPrompt(_ question: String, instructions: String? = nil) {
-        guard !needsRestore else { return }
-        let name = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        let instructions = (instructions ?? question).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, !instructions.isEmpty else { return }
-        prompts.append(Prompt(id: "saved-\(UUID().uuidString)", name: name, instructions: instructions))
-        persist()
+        save(Prompt(id: "saved-\(UUID().uuidString)", name: question, instructions: instructions ?? question))
     }
 
     package func delete(_ prompt: Prompt) {

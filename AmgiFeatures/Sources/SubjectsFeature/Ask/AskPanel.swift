@@ -479,7 +479,12 @@ struct AskPanel: View {
     }
 
     private func put(_ answer: AnswerText) {
-        guard !isPutting, document.pageCount > model.piece.page, model.piece.page >= 0 else { return }
+        guard !isPutting else { return }
+        let failure = L("Couldn’t add the answer. Select the area again.")
+        guard (0..<document.pageCount).contains(model.piece.page) else {
+            insertionError = failure
+            return
+        }
         let key = document.key(of: model.piece.page)
         isPutting = true
         inserted = nil
@@ -491,7 +496,7 @@ struct AskPanel: View {
                 guard document.asked === model else { return }
                 guard document.pageCount > model.piece.page, document.key(of: model.piece.page) == key,
                       let item = document.put(text, below: model.piece) else {
-                    insertionError = L("Couldn’t add the answer. Select the area again.")
+                    insertionError = failure
                     return
                 }
                 inserted = item

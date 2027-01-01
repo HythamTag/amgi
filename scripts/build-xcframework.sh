@@ -8,7 +8,15 @@ OUTPUT_DIR="$ROOT_DIR/AnkiRustLib.xcframework"
 STAGE_DIR="$BRIDGE_DIR/target/xcframework-stage"
 HEADER="$BRIDGE_DIR/include/anki_bridge.h"
 
-export PROTOC="${PROTOC:-$(which protoc 2>/dev/null || echo /opt/homebrew/bin/protoc)}"
+# Use the same verified universal compiler on both kinds of GitHub Mac.
+if [[ "${GITHUB_ACTIONS:-}" == true && -z "${PROTOC:-}" ]]; then
+    curl --retry 3 -fsSL -o "$RUNNER_TEMP/protoc.zip" https://github.com/protocolbuffers/protobuf/releases/download/v32.1/protoc-32.1-osx-universal_binary.zip
+    echo "95a1e03847cf7057b2db1b68fb92685c3cd9d14e777a879475663adc13989cd7  $RUNNER_TEMP/protoc.zip" | shasum -a 256 -c
+    unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+    export PROTOC="$RUNNER_TEMP/protoc/bin/protoc"
+else
+    export PROTOC="${PROTOC:-$(command -v protoc || echo /opt/homebrew/bin/protoc)}"
+fi
 
 # anki_proto's build script writes the protobuf descriptor pool and anki's build
 # script reads it back. With no DESCRIPTORS_BIN set they agree only by way of

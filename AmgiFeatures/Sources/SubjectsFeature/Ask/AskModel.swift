@@ -40,8 +40,6 @@ final class AskModel: Identifiable {
     /// Asks one after the other until somebody answers. Another one in tests.
     typealias Reply = @Sendable (AssistantQuestion, [AssistantKind]) async throws -> AssistantAnswer
 
-    nonisolated static let questionsKey = "assistant.questions"
-
     private struct Pending {
         let kind: Kind
         let question: String
@@ -236,7 +234,6 @@ final class AskModel: Identifiable {
             try Task.checkCancellation()
             try add(answer, to: pending)
             waiting = nil
-            if pending.source == .typedQuestion || pending.source == .writtenQuestion { clear() }
         } catch {
             // Whoever stopped it knows why there is no answer.
             guard !Task.isCancelled else { return }
@@ -250,6 +247,9 @@ final class AskModel: Identifiable {
         guard !text.isEmpty else { throw AssistantError.badAnswer }
         let turn = Turn(question: pending.question, answer: text, words: answer.text, who: answer.who, source: pending.source)
         turns.append(turn)
+        if pending.source == .typedQuestion || pending.source == .writtenQuestion { clear() }
+        problem = nil
+        details = nil
         if selectionVersion == versionAtSend { followLatest() }
     }
 
@@ -313,7 +313,6 @@ final class AskModel: Identifiable {
             guard let open = left ?? last else { return }
             try add(AssistantAnswer(text: text, who: handed.chat.name), to: open)
             self.handed = nil
-            if open.source == .typedQuestion || open.source == .writtenQuestion { clear() }
         } catch {
             problem = L("There was no answer in what you copied. Copy it once more, and come back.")
         }

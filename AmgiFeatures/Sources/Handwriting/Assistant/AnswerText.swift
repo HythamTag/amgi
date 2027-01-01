@@ -294,27 +294,85 @@ package struct AnswerText: Equatable, Sendable {
 
     // MARK: Writing
 
-    /// For the web view of a card. Nothing of the answer can be a tag there.
-    package var html: String {
-        var html = "", listTypes: [String] = [], quoteDepth = 0, inCode = false
-        var index = 0
-        func closeLists() {
-            while let list = listTypes.popLast() { html += "</li></\(list)>" }
+    /// One block writer for assistant replies and editable card text. Inline
+    /// markup is already escaped by each source, except for literal code lines.
+    package struct HTMLBlocks {
+        private var html = ""
+        private var lists: [String] = []
+        private var quoteDepth = 0
+        private var inCode = false
+        private let direction: String
+
+        package init(automaticDirection: Bool = false) {
+            direction = automaticDirection ? " dir=\"auto\"" : ""
         }
-        func closeQuotes() {
-            while quoteDepth > 0 {
-                html += "</blockquote>"
-                quoteDepth -= 1
+
+        private mutating func closeLists(to count: Int = 0) {
+            while lists.count > count {
+                if let tag = lists.popLast() { html += "</li></\(tag)>" }
             }
         }
-        func closeCode() {
-            if inCode { html += "</code></pre>"; inCode = false }
+
+        private mutating func quotes(to depth: Int = 0) {
+            while quoteDepth > depth { html += "</blockquote>"; quoteDepth -= 1 }
+            while quoteDepth < depth { html += "<blockquote>"; quoteDepth += 1 }
         }
-        func closeBlocks() {
+
+        private mutating func closeCode() {
+            if inCode {
+                html += "\n</code></pre>"
+                inCode = false
+            }
+        }
+
+        package mutating func block(_ markup: String) {
             closeLists()
-            closeQuotes()
+            quotes()
             closeCode()
+            html += markup
         }
+
+        package mutating func listItem(_ text: String, ordered: Bool, depth: Int, value: Int? = nil) {
+            quotes()
+            closeCode()
+            let tag = ordered ? "ol" : "ul"
+            let depth = min(max(depth, 0), lists.count)
+            closeLists(to: depth + 1)
+            if lists.count > depth {
+                if lists.last == tag { html += "</li>" } else { closeLists(to: depth) }
+            }
+            if lists.count == depth {
+                html += "<\(tag)>"
+                lists.append(tag)
+            }
+            let numbered = value.map { " value=\"\($0)\"" } ?? ""
+            html += "<li\(direction)\(numbered)>\(text)"
+        }
+
+        package mutating func quote(_ text: String, depth: Int) {
+            closeLists()
+            closeCode()
+            quotes(to: max(1, depth))
+            html += "<p\(direction)>\(text)</p>"
+        }
+
+        package mutating func code(_ line: String) {
+            closeLists()
+            quotes()
+            html += inCode ? "\n" : "<pre><code>"
+            inCode = true
+            html += AnswerText.escaped(line)
+        }
+
+        package mutating func finish() -> String {
+            block("")
+            return html
+        }
+    }
+
+    package var html: String {
+        var result = HTMLBlocks(automaticDirection: true)
+        var index = 0
         while index < lines.count {
             let line = lines[index]
             if Self.hasTableSeparator(line), index + 1 < lines.count {
@@ -325,7 +383,6 @@ package struct AnswerText: Equatable, Sendable {
                        parsed[1].allSatisfy({ $0.count == 1 && Self.isDivider($0[0]) }),
                        parsed[0].count == parsed[1].count,
                        parsed.dropFirst(2).allSatisfy({ $0.count == parsed[0].count }) {
-                        closeBlocks()
                         var table = "<div class=\"answer-table\"><table dir=\"auto\"><thead><tr>"
                         table += parsed[0].map { "<th dir=\"auto\">\(Self.render($0))</th>" }.joined()
                         table += "</tr></thead><tbody>"
@@ -333,44 +390,24 @@ package struct AnswerText: Equatable, Sendable {
                             "<tr>" + row.map { "<td dir=\"auto\">\(Self.render($0))</td>" }.joined() + "</tr>"
                         }.joined()
                         table += "</tbody></table></div>"
-                        html += table
+                        result.block(table)
                         index += tableLines.count
                         continue
                     }
                 }
             }
-            let text = Self.render(line.pieces, displayed: line.start == .formula)
+            let text = line.start == .code ? line.pieces.compactMap(Self.text).joined() : Self.render(line.pieces, displayed: line.start == .formula)
             switch line.start {
-            case .line, .formula:
-                closeBlocks()
-                html += "<p dir=\"auto\">\(text)</p>"
-            case .bullet:
-                closeQuotes()
-                closeCode()
-                Self.appendListItem(text, type: "ul", depth: line.depth, lists: &listTypes, html: &html)
-            case .number(let number):
-                closeQuotes()
-                closeCode()
-                Self.appendListItem(text, type: "ol", depth: line.depth, value: number, lists: &listTypes, html: &html)
-            case .heading(let level):
-                closeBlocks()
-                html += "<h\(level) dir=\"auto\">\(text)</h\(level)>"
-            case .quote(let depth):
-                closeLists()
-                closeCode()
-                while quoteDepth > depth { html += "</blockquote>"; quoteDepth -= 1 }
-                while quoteDepth < depth { html += "<blockquote>"; quoteDepth += 1 }
-                html += "<p dir=\"auto\">\(text)</p>"
-            case .code:
-                closeLists()
-                closeQuotes()
-                if !inCode { html += "<pre><code>"; inCode = true }
-                html += line.pieces.map { Self.text(of: $0).map(Self.escaped) ?? "" }.joined() + "\n"
+            case .line, .formula: result.block("<p dir=\"auto\">\(text)</p>")
+            case .heading(let level): result.block("<h\(level) dir=\"auto\">\(text)</h\(level)>")
+            case .bullet: result.listItem(text, ordered: false, depth: line.depth)
+            case .number(let value): result.listItem(text, ordered: true, depth: line.depth, value: value)
+            case .quote(let depth): result.quote(text, depth: depth)
+            case .code: result.code(text)
             }
             index += 1
         }
-        closeBlocks()
-        return html
+        return result.finish()
     }
 
     private static func hasTableSeparator(_ line: Line) -> Bool {
@@ -400,28 +437,6 @@ package struct AnswerText: Equatable, Sendable {
     private static func isDivider(_ piece: Piece) -> Bool {
         guard let words = text(of: piece) else { return false }
         return words.wholeMatch(of: /:?-{3,}:?/) != nil
-    }
-
-    private static func appendListItem(
-        _ text: String, type: String, depth: Int, value: Int? = nil, lists: inout [String], html: inout String
-    ) {
-        let depth = min(max(depth, 0), lists.count)
-        while lists.count > depth + 1 {
-            if let list = lists.popLast() { html += "</li></\(list)>" }
-        }
-        if lists.count == depth + 1 {
-            if lists.last == type {
-                html += "</li>"
-            } else if let list = lists.popLast() {
-                html += "</li></\(list)>"
-            }
-        }
-        while lists.count < depth + 1 {
-            html += "<\(type)>"
-            lists.append(type)
-        }
-        let numbered = value.map { " value=\"\($0)\"" } ?? ""
-        html += "<li dir=\"auto\"\(numbered)>\(text)"
     }
 
     private static func render(_ pieces: [Piece], displayed: Bool = false) -> String {
@@ -475,35 +490,16 @@ package struct AnswerText: Equatable, Sendable {
         return components.url?.absoluteString
     }
 
-    /// Renders safe inline markup, tables, and SVG without treating arbitrary
-    /// answer text as HTML.
-    package static func rich(_ text: String) -> String {
+    /// Block markup has already been parsed. Allow only safe colors and SVG here.
+    private static func rich(_ text: String) -> String {
         if let first = text.range(of: "<svg", options: .caseInsensitive),
            let end = text.range(of: "</svg>", options: .caseInsensitive, range: first.lowerBound..<text.endIndex) {
             let before = String(text[..<first.lowerBound])
             let svg = String(text[first.lowerBound..<end.upperBound])
             let after = String(text[end.upperBound...])
-            return escaped(before) + (safeSVG(svg).map { $0 } ?? escaped(svg)) + rich(after)
+            return escaped(before) + (safeSVG(svg) ?? escaped(svg)) + rich(after)
         }
-        if let colored = coloredText(text) { return colored }
-        let rows = text.components(separatedBy: "\n").filter { !$0.isEmpty }
-        let looksLikeTable = rows.count >= 2 &&
-            rows.allSatisfy { $0.contains("|") } &&
-            rows[1].split(separator: "|").allSatisfy { $0.contains(where: { $0 == "-" }) }
-        guard looksLikeTable else { return escaped(text) }
-        let parsed = rows.map(Self.tableCells)
-        guard parsed[1].allSatisfy({ $0.wholeMatch(of: /:?-{3,}:?/) != nil }),
-              parsed[0].count == parsed[1].count,
-              parsed.dropFirst(2).allSatisfy({ $0.count == parsed[0].count })
-        else { return escaped(text) }
-        guard parsed.count >= 2 else { return escaped(text) }
-        let header = parsed[0], body = parsed.dropFirst(2)
-        var table = "<table><thead><tr>"
-        table += header.map { "<th>\(rich($0))</th>" }.joined()
-        table += "</tr></thead><tbody>"
-        table += body.map { row in "<tr>" + row.map { "<td>\(rich($0))</td>" }.joined() + "</tr>" }.joined()
-        table += "</tbody></table>"
-        return table
+        return coloredText(text) ?? escaped(text)
     }
 
     private struct SVGTag {
@@ -702,16 +698,8 @@ package struct AnswerText: Equatable, Sendable {
         }
     }
 
-    private static func escapedAttribute(_ value: String) -> String {
+    package static func escapedAttribute(_ value: String) -> String {
         escaped(value).replacing("\"", with: "&quot;").replacing("'", with: "&#39;")
-    }
-
-    private static func tableCells(_ row: String) -> [String] {
-        var cells = row.split(separator: "|", omittingEmptySubsequences: false)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-        if cells.first == "" { cells.removeFirst() }
-        if cells.last == "" { cells.removeLast() }
-        return cells
     }
 
     private static func coloredText(_ text: String) -> String? {
