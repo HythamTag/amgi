@@ -825,9 +825,9 @@ struct PickTests {
     }
 
     @Test func alignLettersFindsTheBaselineUnderDescenders() throws {
-        let normal = stroke([CGPoint(x: 100, y: 180), CGPoint(x: 112, y: 201)], number: 480)
-        let first = stroke([CGPoint(x: 130, y: 192), CGPoint(x: 142, y: 213)], number: 481)
-        let second = stroke([CGPoint(x: 160, y: 192), CGPoint(x: 172, y: 213)], number: 482)
+        let normal = stroke([CGPoint(x: 100, y: 176), CGPoint(x: 100, y: 200)], number: 480)
+        let first = letter("g", x: 130, baseline: 203, number: 481)
+        let second = letter("g", x: 160, baseline: 203, number: 482)
         let ink = [normal, first, second]
         let alignment = try #require(WritingGuide.alignment(in: ink, around: 1))
         let moved = WritingGuide.applying(alignment, to: ink)
@@ -835,6 +835,22 @@ struct PickTests {
         #expect(abs(guide - normal.renderBounds.maxY) < 0.01)
         #expect(moved[1].renderBounds.maxY - guide > 6)
         #expect(moved[2].renderBounds.maxY - guide > 6)
+    }
+
+    @Test func alignLettersLevelsShortLettersWrittenLowTogether() throws {
+        // All letters have the same short height, and two sit five points low.
+        // They are letters, not descenders, so all four meet one line.
+        let ink = [
+            letter("o", x: 100, baseline: 200, number: 540),
+            letter("o", x: 125, baseline: 205, number: 541),
+            letter("o", x: 150, baseline: 205, number: 542),
+            letter("o", x: 175, baseline: 200, number: 543),
+        ]
+        let alignment = try #require(WritingGuide.alignment(in: ink, around: 1))
+        let moved = WritingGuide.applying(alignment, to: ink).map(\.renderBounds)
+        let guide = moved[0].maxY
+        #expect(abs(guide - 204) < 0.6)
+        for bound in moved { #expect(abs(bound.maxY - guide) < 0.01) }
     }
 
     @Test func alignLettersLevelsEveryLetterWithoutTurningIt() throws {
