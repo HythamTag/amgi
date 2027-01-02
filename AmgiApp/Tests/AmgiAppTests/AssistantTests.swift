@@ -485,14 +485,23 @@ struct AssistantTests {
             "# Heading\n\n- **one**\n- *two* with `code` and [link](https://example.com/?a=1&b=2)\n\n$$\nx^2\n$$",
             pictures: nil, folder: nil
         )
-        #expect(rich.lines.map(\.style.rawValue) == ["heading", "bullet", "bullet", "text"])
+        #expect(rich.lines.map(\.style.rawValue) == ["heading", "text", "bullet", "bullet", "text", "text"])
         #expect(rich.lines[0].parts.map(\.text) == ["Heading"])
-        #expect(rich.lines[1].parts.contains { $0.text == "one" && $0.isBold })
-        #expect(rich.lines[2].parts.contains { $0.text == "two" && $0.isItalic })
-        #expect(rich.lines[2].parts.contains { $0.text == "code" && $0.isCode })
-        #expect(rich.lines[2].parts.contains { $0.text == "link" && $0.link == "https://example.com/?a=1&b=2" })
+        #expect(rich.lines[1].parts.isEmpty && rich.lines[4].parts.isEmpty)
+        #expect(rich.lines[2].parts.contains { $0.text == "one" && $0.isBold })
+        #expect(rich.lines[3].parts.contains { $0.text == "two" && $0.isItalic })
+        #expect(rich.lines[3].parts.contains { $0.text == "code" && $0.isCode })
+        #expect(rich.lines[3].parts.contains { $0.text == "link" && $0.link == "https://example.com/?a=1&b=2" })
         // Without a page to draw with, the formula's TeX stays readable.
-        #expect(rich.lines[3].parts.map(\.text) == ["\\[x^2\\]"])
+        #expect(rich.lines[5].parts.map(\.text) == ["\\[x^2\\]"])
+
+        let spaced = await MarkdownText.typed("# Heading\n\nFirst **bold**.\n\n\nSecond.", pictures: nil, folder: nil)
+        #expect(spaced.lines.map(\.style.rawValue) == ["heading", "text", "text", "text", "text"])
+        #expect(spaced.lines[1].parts.isEmpty && spaced.lines[3].parts.isEmpty)
+        let trimmed = await MarkdownText.typed("\n\n- one\n\n", pictures: nil, folder: nil)
+        #expect(trimmed.lines.map(\.style.rawValue) == ["bullet"])
+        let windows = await MarkdownText.typed("plain\r\nlines", pictures: nil, folder: nil)
+        #expect(windows.lines.count == 2 && windows.plain == "plain\nlines")
     }
 
     @Test func editingTypedTextKeepsCodeAndLinkBoundaries() {

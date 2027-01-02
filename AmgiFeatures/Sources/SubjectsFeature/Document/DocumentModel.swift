@@ -183,8 +183,8 @@ final class DocumentModel: Identifiable {
     /// Words from another app. Markdown gets its look, and its formulas their
     /// pictures when they can be drawn.
     func typedMarkdown(_ source: String) async -> TypedText {
-        let answer = AnswerText(source)
-        guard MarkdownText.isRich(answer) else { return TypedText(plain: source) }
+        let answer = MarkdownText.parse(source)
+        guard MarkdownText.isRich(answer) else { return TypedText(plain: MarkdownText.normalized(source)) }
         let hasFormula = MarkdownText.hasFormula(answer)
         if hasFormula {
             needsPasteFormulas = true

@@ -9,9 +9,18 @@ import Handwriting
 /// Markdown from another app, as typed words on a page.
 @MainActor
 enum MarkdownText {
+    static func normalized(_ source: String) -> String {
+        source.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+    }
+
+    /// The answer parser, with its paragraph breaks kept.
+    static func parse(_ source: String) -> AnswerText {
+        AnswerText(normalized(source), keepsEmptyLines: true)
+    }
+
     /// Whether the words have any Markdown to show. Plain text stays as it was
     /// typed, with its empty lines.
-    static func isRich(_ source: String) -> Bool { isRich(AnswerText(source)) }
+    static func isRich(_ source: String) -> Bool { isRich(parse(source)) }
 
     static func isRich(_ answer: AnswerText) -> Bool {
         answer.lines.contains { line in
@@ -35,8 +44,8 @@ enum MarkdownText {
     }
 
     static func typed(_ source: String, pictures: FormulaPage?, folder: WritingFolder?) async -> TypedText {
-        let answer = AnswerText(source)
-        guard isRich(answer) else { return TypedText(plain: source) }
+        let answer = parse(source)
+        guard isRich(answer) else { return TypedText(plain: normalized(source)) }
         return await typed(answer, pictures: pictures, folder: folder)
     }
 
@@ -64,8 +73,14 @@ enum MarkdownText {
                 }
             }
             new.join()
+            let isBlank = new.style == .text && new.parts.isEmpty
+            if isBlank {
+                // One empty line between paragraphs, and none at the ends.
+                guard let last = text.lines.last, !(last.style == .text && last.parts.isEmpty) else { continue }
+            }
             text.lines.append(new)
         }
+        while let last = text.lines.last, last.style == .text, last.parts.isEmpty { text.lines.removeLast() }
         return text
     }
 }

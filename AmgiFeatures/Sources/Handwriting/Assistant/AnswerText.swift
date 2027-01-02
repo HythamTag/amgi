@@ -30,11 +30,13 @@ package struct AnswerText: Equatable, Sendable {
 
     package private(set) var lines: [Line] = []
 
-    package init(_ text: String) {
+    package init(_ text: String, keepsEmptyLines: Bool = false) {
         var line = Line()
         /// Closes the line that is being put together.
         func end() {
+            let isBlank = line.pieces.allSatisfy { Self.text(of: $0)?.allSatisfy(\.isWhitespace) ?? false }
             if let done = Self.finished(line) { lines.append(done) }
+            else if keepsEmptyLines, isBlank { lines.append(Line()) }
             line = Line()
         }
         for part in Self.parts(of: text) {
