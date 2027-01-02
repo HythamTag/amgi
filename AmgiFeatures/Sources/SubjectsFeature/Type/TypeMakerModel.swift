@@ -88,6 +88,7 @@ final class TypeMakerModel: Identifiable {
         if asFormula {
             touched = nil
             error = nil
+            question = nil
             reading = nil
             lines = []
             own = []
