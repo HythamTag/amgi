@@ -94,21 +94,21 @@ package struct WritingReader: Sendable {
         return new
     }
 
-    private func readFormulas(in lines: [ReadLine], onChange: (Reading) async -> Void) async throws {
+    func readFormulas(in lines: [ReadLine], onChange: (Reading) async -> Void) async throws {
         let formulas = lines.indices.filter { lines[$0].kind == .formula && lines[$0].signs.isEmpty }
         guard !formulas.isEmpty else { return await onChange(Reading(lines: lines, source: .words)) }
         var reading = Reading(lines: lines, source: .onDevice(settings.model))
-        var noModel: (any Error)?
-        do {
-            for place in formulas {
+        var localError: (any Error)?
+        for place in formulas {
+            do {
                 let signs = learned.applied(to: try await readLocally(settings.model, lines[place].strokes, learned))
                 reading.lines[place].signs = self.formulas.fitted(signs)
                 reading.lines[place].read = signs
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                localError = localError ?? error
             }
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            noModel = error
         }
         let helpers = settings.place.helpers(beside: settings.model, isSetUp: isSetUp)
         var remaining = formulas.filter { settings.checking == .always || Self.needsExtraRead(reading.lines[$0]) }
@@ -119,9 +119,14 @@ package struct WritingReader: Sendable {
             case .online: .noToken
             case .computer, .gemini: .notConnected
             }
-            reading.problem = missing?.localizedDescription
-            if let noModel { throw settings.place == .device ? noModel : missing ?? .noToken }
-            return await onChange(reading)
+            let failure = localError.map { error -> any Error in
+                if let missing { return missing }
+                return error
+            }
+            reading.problem = failure?.localizedDescription ?? missing?.localizedDescription
+            await onChange(reading)
+            if let failure, reading.lines.allSatisfy(\.isEmpty) { throw failure }
+            return
         }
         reading.isWaiting = true
         var asked = false
@@ -150,18 +155,17 @@ package struct WritingReader: Sendable {
         }
         reading.isWaiting = false
         reading.checking = nil
+        var failure: (any Error)?
         if !remaining.isEmpty {
-            if let problem {
-                if noModel != nil { throw problem }
-                reading.problem = Self.reason(problem)
+            failure = problem ?? localError
+            if let failure {
+                reading.problem = reading.lines.allSatisfy(\.isEmpty) ? failure.localizedDescription : Self.reason(failure)
             } else if asked {
-                if let noModel { throw noModel }
                 reading.problem = L("The extra readers found no usable formula. The on-device reading is still shown.")
-            } else if let noModel {
-                throw noModel
             }
         }
         await onChange(reading)
+        if let failure, reading.lines.allSatisfy(\.isEmpty) { throw failure }
     }
 
     /// An uncertain local result is the only one sent in the default mode.

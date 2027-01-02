@@ -74,6 +74,8 @@ final class TypeMakerModel: Identifiable {
     }()
 
     var isEmpty: Bool { lines.allSatisfy(\.isEmpty) }
+    var hasUnreadLines: Bool { lines.contains(where: \.isEmpty) }
+    var canReplaceWriting: Bool { !isReading && !isEmpty && !hasUnreadLines }
     var unsureCount: Int { lines.filter { $0.kind == .formula }.reduce(0) { $0 + $1.signs.count(where: \.isUnsure) } }
 
     // MARK: Reading
@@ -90,7 +92,7 @@ final class TypeMakerModel: Identifiable {
             try await reader.read(ink, known: known) { [weak self] in await self?.take($0) }
         } catch is CancellationError {
         } catch {
-            self.error = error.localizedDescription
+            if reading?.problem == nil { self.error = error.localizedDescription }
         }
     }
 
@@ -180,7 +182,7 @@ final class TypeMakerModel: Identifiable {
 
     /// It was a formula after all, or it was words.
     func read(line: Int, as kind: LineKind) async {
-        guard lines.indices.contains(line) else { return }
+        guard !isReading, lines.indices.contains(line) else { return }
         touched = nil
         isReading = true
         defer { isReading = false }

@@ -73,7 +73,7 @@ struct TypeSheet: View {
                     else {
                         ContentUnavailableView(
                             L("Nothing Found"), systemImage: "text.magnifyingglass",
-                            description: Text(L("Try selecting larger, clearer handwriting and convert it again."))
+                            description: Text(L("Select just the writing you want to convert, including any superscripts or fraction bars."))
                         )
                     }
                 } else {
@@ -128,8 +128,9 @@ struct TypeSheet: View {
                 if reading.isWaiting {
                     ProgressView()
                 } else {
-                    Image(systemName: reading.problem == nil ? "checkmark" : "exclamationmark.triangle")
-                        .foregroundStyle(reading.problem == nil ? palette.positive : palette.warning)
+                    let needsReview = reading.problem != nil || model.hasUnreadLines
+                    Image(systemName: needsReview ? "exclamationmark.triangle" : "checkmark")
+                        .foregroundStyle(needsReview ? palette.warning : palette.positive)
                         .accessibilityHidden(true)
                 }
                 Text([source(of: reading), advice].compactMap(\.self).joined(separator: " "))
@@ -159,7 +160,8 @@ struct TypeSheet: View {
     }
 
     private var advice: String? {
-        if model.isEmpty { return L("Nothing was found. Tap the empty line to type it yourself.") }
+        if model.isEmpty { return L("Nothing was read. Tap an empty line to enter it yourself.") }
+        if model.hasUnreadLines { return L("Some lines could not be read. Tap an empty line to correct it, or use Keep Both to save what was read.") }
         let count = marksUnsure ? model.unsureCount : 0
         return count > 0 ? L("\(count) signs are marked. Tap a sign to change it.") : L("Tap anything that is wrong.")
     }
@@ -207,9 +209,10 @@ struct TypeSheet: View {
             Button(L("Replace My Writing")) { finish(keeps: false) }
                 .buttonStyle(.amgiProminent)
                 .accessibilityIdentifier("type.replace")
+                .disabled(!model.canReplaceWriting)
         }
         .controlSize(.large)
-        .disabled(model.isMaking || model.isEmpty)
+        .disabled(model.isMaking || model.isReading || model.isEmpty)
     }
 
     private func copy(_ formula: (String) -> String) {
@@ -232,7 +235,7 @@ struct TypeSheet: View {
     }
 
     private func finish(keeps: Bool) {
-        guard !model.isEmpty else { return }
+        guard !model.isMaking, !model.isReading, !model.isEmpty, keeps || model.canReplaceWriting else { return }
         Task {
             do {
                 let text = try await model.text(pictures: pictures, folder: folder)

@@ -302,6 +302,21 @@ struct AssistantTests {
 
     private var line: ReadLine { ReadLine(strokes: [InkStroke(points: [.zero, CGPoint(x: 40, y: 30)])].compactMap(\.self)) }
 
+    @Test func oneUnreadableFormulaDoesNotDiscardTheNextLine() async throws {
+        var reader = reader(.device) { _ in [] }
+        reader.readLocally = { _, strokes, _ in
+            guard !strokes.isEmpty else { throw ReadingError.badAnswer }
+            return [ReadSign("x", sureness: 0.95)]
+        }
+        let lines = [ReadLine(strokes: [], kind: .formula), ReadLine(strokes: line.strokes, kind: .formula)]
+        var preview: Reading?
+        try await reader.readFormulas(in: lines) { preview = $0 }
+        let result = try #require(preview)
+        #expect(result.lines[0].isEmpty)
+        #expect(result.lines[1].signs.tex == "x")
+        #expect(result.problem != nil)
+    }
+
     @Test func theNextOneHelpsWhenTheFirstIsNotThere() async throws {
         let reader = reader(.automatic) { place in
             guard place == .gemini else { throw AssistantError.notThere }
