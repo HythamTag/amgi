@@ -347,19 +347,8 @@ enum WritingGuide {
                 guard tallest > 0 else { continue }
                 let topDrop = box.minY - medianTop
                 let hangsByShape = box.height > tallest * 1.1 && box.minY >= medianTop + max(letter * 0.08, 1.5)
-                let shortEnough = box.height >= tallest * 0.72 && box.height <= tallest * 1.05 && topDrop >= tallest * 0.3
-                if hangsByShape {
-                    descenders.insert(index)
-                } else if shortEnough {
-                    if box.height <= tallest * 0.95 {
-                        descenders.insert(index)
-                    } else {
-                        let paired = candidates.contains { other in
-                            other != index && abs(bottoms[other] - bottoms[index]) <= tolerance
-                        }
-                        if paired { descenders.insert(index) }
-                    }
-                }
+                let shortEnough = box.height >= tallest * 0.72 && box.height <= tallest * 0.95 && topDrop >= tallest * 0.3
+                if hangsByShape || shortEnough { descenders.insert(index) }
             }
         }
         var anchorsNow = strong.indices.filter { !descenders.contains($0) }
