@@ -85,3 +85,73 @@ workflows:
 
     artifacts:
       - test-results/AmgiLectureControls.zip
+
+  ios-ipa-build:
+    name: Amgi Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+    scripts:
+      - name: Initialize submodules
+        script: git submodule update --init --recursive
+
+      - name: Install build dependencies
+        script: |
+          brew install protobuf swift-protobuf mise
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          fi
+          source "$HOME/.cargo/env"
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+          rustup toolchain install nightly --component rust-src
+
+      - name: Build Rust XCFramework
+        script: |
+          source "$HOME/.cargo/env"
+          ./scripts/build-xcframework.sh
+
+      - name: Generate Swift protobuf sources
+        script: ./scripts/generate-protos.sh
+
+      - name: Prepare offline readers
+        script: |
+          mise exec python@3.12 -- python -m venv "$HOME/readers"
+          "$HOME/readers/bin/pip" install -q -r scripts/readers/requirements.txt
+          "$HOME/readers/bin/python" scripts/readers/prepare.py
+
+      - name: Generate Xcode workspace
+        script: |
+          mise install
+          mise exec -- tuist install
+          mise exec -- tuist generate --path AmgiApp --no-open
+
+      - name: Build and package the unsigned iPad and iPhone app
+        script: |
+          set -eo pipefail
+          xcodebuild build \
+            -workspace AmgiApp/AmgiApp.xcworkspace \
+            -scheme AmgiApp \
+            -configuration Release \
+            -derivedDataPath "$HOME/ReleaseData" \
+            -destination 'generic/platform=iOS' \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -disableAutomaticPackageResolution \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            2>&1 | tee build.log
+          APP="$HOME/ReleaseData/Build/Products/Release-iphoneos/AmgiApp.app"
+          PACKAGE="$HOME/ipa"
+          mkdir -p "$PACKAGE/Payload" build/ios/ipa
+          cp -r "$APP" "$PACKAGE/Payload/"
+          BUNDLE="$PACKAGE/Payload/AmgiApp.app"
+          xcrun strip -STx "$BUNDLE/AmgiApp" "$BUNDLE/PlugIns/AmgiWidget.appex/AmgiWidget"
+          xcrun lipo -info "$BUNDLE/AmgiApp"
+          IPA="$PWD/build/ios/ipa/AmgiApp-unsigned.ipa"
+          (cd "$PACKAGE" && zip -qr "$IPA" Payload)
+          shasum -a 256 "$IPA"
+    artifacts:
+      - build/ios/ipa/*.ipa
