@@ -193,6 +193,9 @@ struct DocumentPane: View {
             }
             .sheet(item: $actions.formula) { FormulaSheet(request: $0) }
             .background {
+                if model.needsPasteFormulas {
+                    FormulaWebView(page: model.formulas).frame(width: 600, height: 200).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)
+                }
                 if let live = model.liveType { FormulaWebView(page: live.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true) }
                 if let pen = model.map?.pen, model.mode == .write || pen.isAwake {
                     FormulaWebView(page: pen.pictures).opacity(0.01).allowsHitTesting(false).accessibilityHidden(true)

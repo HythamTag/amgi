@@ -147,7 +147,11 @@ extension DocumentModel {
 
     /// Words from another app.
     func addWords(_ words: String, at spot: PageSpot) {
-        add(.text(TypedText(plain: words)), size: CGSize(width: PageItem.textWidth, height: 50), at: spot)
+        addWords(TypedText(plain: words), at: spot)
+    }
+
+    func addWords(_ text: TypedText, at spot: PageSpot) {
+        add(.text(text), size: CGSize(width: PageItem.textWidth, height: 50), at: spot)
     }
 
     func add(_ content: PageItem.Content, size: CGSize, at spot: PageSpot, colour: String? = nil, typing: Bool = false) {

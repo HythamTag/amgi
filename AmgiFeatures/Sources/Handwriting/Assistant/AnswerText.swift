@@ -139,7 +139,8 @@ package struct AnswerText: Equatable, Sendable {
                 }
                 continue
             }
-            if let marker = emphasisMarker(at: rest, bold: bold, italic: italic) {
+            let previous = rest.startIndex > rest.base.startIndex ? rest.base[rest.base.index(before: rest.startIndex)] : nil
+            if let marker = emphasisMarker(at: rest, previous: previous, bold: bold, italic: italic) {
                 addWords()
                 if marker.count == 3 {
                     bold.toggle()
@@ -222,10 +223,17 @@ package struct AnswerText: Equatable, Sendable {
         return (label, destination, source.distance(from: source.startIndex, to: source.index(after: end)))
     }
 
-    private static func emphasisMarker(at rest: Substring, bold: Bool, italic: Bool) -> String? {
+    private static func emphasisMarker(at rest: Substring, previous: Character?, bold: Bool, italic: Bool) -> String? {
         let markers = ["***", "**", "__", "*", "_"]
         for marker in markers where rest.hasPrefix(marker) {
             let isClosing = marker.count == 3 ? bold && italic : marker.count == 2 ? bold : italic
+            // An underscore between two letters or numbers is part of the word.
+            if marker.hasPrefix("_") {
+                let next = rest.dropFirst(marker.count).first
+                if isClosing ? (next?.isLetter == true || next?.isNumber == true) : (previous?.isLetter == true || previous?.isNumber == true) {
+                    continue
+                }
+            }
             if isClosing { return marker }
             let after = rest.dropFirst(marker.count)
             guard after.first?.isWhitespace == false, let close = after.range(of: marker),

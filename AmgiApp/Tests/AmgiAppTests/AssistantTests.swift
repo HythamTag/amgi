@@ -462,6 +462,33 @@ struct AssistantTests {
         #expect(typed.html.contains("<blockquote><p>quote</p><blockquote><p>nested</p></blockquote></blockquote>"))
     }
 
+    @MainActor
+    @Test func pastedMarkdownGetsItsLookAndKeepsPlainText() async {
+        #expect(MarkdownText.isRich("**bold** and $x$"))
+        #expect(MarkdownText.isRich("# Heading\n\n- one"))
+        #expect(!MarkdownText.isRich("plain words\n\nwith empty lines"))
+        #expect(!MarkdownText.isRich("It costs $5 or $6."))
+        #expect(!MarkdownText.isRich("snake_case_name"))
+        #expect(AnswerText("snake_case_name").forCard == "snake_case_name")
+        #expect(AnswerText("_italic_").forCard == "italic")
+
+        let plain = await MarkdownText.typed("plain\n\nwords", pictures: nil, folder: nil)
+        #expect(plain.lines.count == 3 && plain.lines[1].parts.isEmpty && plain.plain == "plain\n\nwords")
+
+        let rich = await MarkdownText.typed(
+            "# Heading\n\n- **one**\n- *two* with `code` and [link](https://example.com/?a=1&b=2)\n\n$$\nx^2\n$$",
+            pictures: nil, folder: nil
+        )
+        #expect(rich.lines.map(\.style.rawValue) == ["heading", "bullet", "bullet", "text"])
+        #expect(rich.lines[0].parts.map(\.text) == ["Heading"])
+        #expect(rich.lines[1].parts.contains { $0.text == "one" && $0.isBold })
+        #expect(rich.lines[2].parts.contains { $0.text == "two" && $0.isItalic })
+        #expect(rich.lines[2].parts.contains { $0.text == "code" && $0.isCode })
+        #expect(rich.lines[2].parts.contains { $0.text == "link" && $0.link == "https://example.com/?a=1&b=2" })
+        // Without a page to draw with, the formula's TeX stays readable.
+        #expect(rich.lines[3].parts.map(\.text) == ["\\[x^2\\]"])
+    }
+
     @Test func editingTypedTextKeepsCodeAndLinkBoundaries() {
         var line = TypedText.Line(parts: [
             .init(text: "plain "),

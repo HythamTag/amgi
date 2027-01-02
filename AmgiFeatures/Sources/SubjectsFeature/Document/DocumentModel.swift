@@ -175,6 +175,23 @@ final class DocumentModel: Identifiable {
 
     /// Draws old pictures of formulas again, once.
     @ObservationIgnored let repair = FormulaRepair()
+    /// Draws the formulas in Markdown that someone pastes.
+    @ObservationIgnored let formulas = FormulaPage()
+    /// Whether the hidden page that draws them is on screen.
+    private(set) var needsPasteFormulas = false
+
+    /// Words from another app. Markdown gets its look, and its formulas their
+    /// pictures when they can be drawn.
+    func typedMarkdown(_ source: String) async -> TypedText {
+        let answer = AnswerText(source)
+        guard MarkdownText.isRich(answer) else { return TypedText(plain: source) }
+        let hasFormula = MarkdownText.hasFormula(answer)
+        if hasFormula {
+            needsPasteFormulas = true
+            await Task.yield()
+        }
+        return await MarkdownText.typed(answer, pictures: hasFormula ? formulas : nil, folder: hasFormula ? folder : nil)
+    }
 
     func setLiveType(_ isOn: Bool) {
         if let liveType { liveType.turnsNew = isOn } else if isOn { liveType = LiveType(model: self) }

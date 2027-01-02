@@ -214,7 +214,7 @@ struct MapBoxSheet: View {
                 formula = FormulaSheet.Request(tex: old?.tex ?? "") { tex, picture in
                     perform { try put(tex, picture, in: id, at: place, replaces: old != nil) }
                 }
-            }
+            } onPasteMarkdown: { await model.typedMarkdown($0) }
         case .formula(let tex, let file):
             Button {
                 formula = FormulaSheet.Request(tex: tex, ink: part.wrappedValue.ink(in: model.folder)) { tex, picture in
@@ -550,6 +550,7 @@ private struct MapWordsField: UIViewRepresentable {
     let startsTyping: Bool
     let onChange: (TypedText) -> Void
     let onFormula: (TypedText.Formula?, TypedText.Place) -> Void
+    let onPasteMarkdown: @MainActor (String) async -> TypedText
 
     @Environment(\.palette) private var palette
 
@@ -559,6 +560,7 @@ private struct MapWordsField: UIViewRepresentable {
         view.layer.borderWidth = 0
         view.onChange = onChange
         view.onFormula = onFormula
+        view.onPasteMarkdown = onPasteMarkdown
         if startsTyping { Task { view.becomeFirstResponder() } }
         return view
     }
@@ -566,6 +568,7 @@ private struct MapWordsField: UIViewRepresentable {
     func updateUIView(_ view: ItemTextView, context: Context) {
         view.onChange = onChange
         view.onFormula = onFormula
+        view.onPasteMarkdown = onPasteMarkdown
         if let cursor { view.show(text, cursor: cursor) }
     }
 

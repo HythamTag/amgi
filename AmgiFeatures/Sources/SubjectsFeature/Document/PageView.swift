@@ -1066,6 +1066,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
                 guard let model = self?.model, model.typing?.id == id, let item = model.item(itemID) else { return }
                 model.wish = .formulaInWords(item, place, old: old)
             }
+            view.onPasteMarkdown = { [weak self] words in
+                guard let self else { return TypedText(plain: words) }
+                return await self.model.typedMarkdown(words)
+            }
             addSubview(view)
             textView = view
             model.undoTyping = { [weak self, weak view] isRedo in

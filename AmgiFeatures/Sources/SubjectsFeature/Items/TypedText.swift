@@ -252,6 +252,64 @@ extension TypedText {
         return tail.first?.formula.map { ($0, Place(line: place.line, offset: start + 1)) }
     }
 
+    /// Puts `block` in place of `range` on screen. Returns the new words and
+    /// where the cursor goes after them.
+    func inserting(_ block: TypedText, at range: NSRange) -> (text: TypedText, cursor: Int) {
+        guard !lines.isEmpty else {
+            var new = block
+            if new.lines.isEmpty { new.lines = [Line()] }
+            let last = new.lines.count - 1
+            return (new, new.offset(of: Place(line: last, offset: new.lines[last].length)))
+        }
+        let total = shown.utf16.count
+        let location = min(max(range.location, 0), total)
+        let end = min(max(range.location + range.length, location), total)
+        let from = place(at: location), to = place(at: end)
+        let startLine = lines[from.line], endLine = lines[to.line]
+        let head = startLine.split(at: from.offset).head
+        let tail = endLine.split(at: to.offset).tail
+        let before = Array(lines[..<from.line]), after = Array(lines[(to.line + 1)...])
+        let headLength = head.reduce(0) { $0 + $1.text.utf16.count }
+
+        // One usual line goes into the line where the cursor is.
+        if block.lines.count == 1, block.lines[0].style == .text {
+            var line = startLine
+            line.parts = head + block.lines[0].parts + tail
+            line.join()
+            var new = self
+            new.lines = before + [line] + after
+            return (new, new.offset(of: Place(line: from.line, offset: headLength + block.lines[0].length)))
+        }
+
+        var new = self
+        if block.lines.isEmpty {
+            var line = startLine
+            line.parts = head + tail
+            line.join()
+            new.lines = before + [line] + after
+            return (new, new.offset(of: Place(line: from.line, offset: headLength)))
+        }
+
+        var result = before
+        if !head.isEmpty {
+            var line = startLine
+            line.parts = head
+            line.join()
+            result.append(line)
+        }
+        result.append(contentsOf: block.lines)
+        let cursorLine = result.count - 1
+        if !tail.isEmpty {
+            var line = endLine
+            line.parts = tail
+            line.join()
+            result.append(line)
+        }
+        result.append(contentsOf: after)
+        new.lines = result
+        return (new, new.offset(of: Place(line: cursorLine, offset: block.lines.last?.length ?? 0)))
+    }
+
     /// Makes a stretch on screen bold or italic, or takes that away.
     func with(isBold: Bool?, isItalic: Bool?, in range: NSRange) -> TypedText {
         let from = place(at: range.location), to = place(at: range.location + range.length)

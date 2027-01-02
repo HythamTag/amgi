@@ -66,6 +66,13 @@ final class DocumentActions {
         do { try action() } catch { message.error = error.localizedDescription }
     }
 
+    /// Paste onto the page, or onto the middle of it. Markdown is turned into
+    /// typed words with their look.
+    func paste(at spot: PageSpot? = nil, in target: DocumentModel? = nil) {
+        let document = target ?? model
+        perform { if try !document.paste(at: spot) { say(L("There is nothing to paste")) } }
+    }
+
     // MARK: Wishes
 
     func grant(_ wish: ItemWish) {
@@ -95,8 +102,7 @@ final class DocumentActions {
                     await model.picture(page: item.page, rect: item.rect)
                 }, for: item.page, rect: item.rect)
             }
-        case .paste(let spot):
-            perform { if try !model.paste(at: spot) { say(L("There is nothing to paste")) } }
+        case .paste(let spot): paste(at: spot)
         case .type(let picked):
             let maker = TypeMakerModel(strokes: model.strokes(of: picked), page: picked.page, isDark: false)
             model.stopChoosing()

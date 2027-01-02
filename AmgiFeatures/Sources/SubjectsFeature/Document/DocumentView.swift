@@ -849,10 +849,8 @@ struct DocumentView: View {
                 .accessibilityIdentifier("subjects.add.formula")
                 Menu(L("Picture"), systemImage: "photo") { PageSourceButtons(isPicture: true) { choose($0, isForPicture: true) } }
             }
-            Button(L("Paste"), systemImage: "doc.on.clipboard") {
-                actions.perform { if try !model.paste() { message.say(L("There is nothing to paste")) } }
-            }
-            .accessibilityIdentifier("subjects.add.paste")
+            Button(L("Paste"), systemImage: "doc.on.clipboard") { actions.paste(in: model) }
+                .accessibilityIdentifier("subjects.add.paste")
         }
     }
 

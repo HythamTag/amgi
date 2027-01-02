@@ -152,6 +152,37 @@ struct ItemTests {
         for scale in [0.6, 1.032, 1.366, 2.7, 5] { #expect((lines(scale) - lines(1)).magnitude < 6) }
     }
 
+    @Test func pastedMarkdownInsertsIntoTheWordsAtTheCursor() {
+        let line = TypedText(plain: "Hello world")
+        let bold = TypedText(lines: [.init(parts: [.init(text: "bold", isBold: true)])])
+        let inline = line.inserting(bold, at: NSRange(location: 6, length: 0))
+        #expect(inline.text.plain == "Hello boldworld")
+        #expect(inline.text.lines[0].parts.contains { $0.text == "bold" && $0.isBold })
+        #expect(inline.text.place(at: inline.cursor) == .init(line: 0, offset: 10))
+
+        let block = TypedText(lines: [
+            .init(style: .heading, parts: [.init(text: "Title")]),
+            .init(style: .bullet, parts: [.init(text: "one")]),
+        ])
+        let atStart = TypedText(plain: "After").inserting(block, at: NSRange(location: 0, length: 0))
+        #expect(atStart.text.lines.map(\.style.rawValue) == ["heading", "bullet", "text"])
+        #expect(atStart.text.plain == "Title\none\nAfter")
+        #expect(atStart.text.place(at: atStart.cursor) == .init(line: 1, offset: 3))
+
+        let replaced = TypedText(plain: "one two\nthree four").inserting(TypedText(plain: "X"), at: NSRange(location: 4, length: 5))
+        #expect(replaced.text.plain == "one Xhree four")
+        #expect(replaced.text.place(at: replaced.cursor) == .init(line: 0, offset: 5))
+    }
+
+    @MainActor
+    @Test func markdownPastedOnAPageBecomesTypedWords() async throws {
+        let model = try notebook()
+        let text = await model.typedMarkdown("# Title\n\n- **one**\n- two")
+        #expect(text.lines.map(\.style.rawValue) == ["heading", "bullet", "bullet"])
+        #expect(text.lines[1].parts.contains { $0.text == "one" && $0.isBold })
+        #expect(!model.needsPasteFormulas)
+    }
+
     private var mean: TypedText.Formula { TypedText.Formula(tex: "\\frac{a}{b}", file: "formula-1.pdf", size: CGSize(width: 60, height: 70), depth: 28) }
 
     @Test func aTextFieldKnowsItsLook() throws {
