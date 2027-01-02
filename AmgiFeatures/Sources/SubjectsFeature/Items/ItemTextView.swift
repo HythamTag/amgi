@@ -122,7 +122,7 @@ final class ItemTextView: UITextView, UITextViewDelegate {
 
     /// Markdown from another app gets its look instead of showing its signs.
     override func paste(_ sender: Any?) {
-        guard let onPasteMarkdown, let words = UIPasteboard.general.string, !words.isEmpty,
+        guard markedTextRange == nil, let onPasteMarkdown, let words = UIPasteboard.general.string, !words.isEmpty,
               MarkdownText.isRich(words) else { return super.paste(sender) }
         Task { [weak self] in
             let text = await onPasteMarkdown(words)

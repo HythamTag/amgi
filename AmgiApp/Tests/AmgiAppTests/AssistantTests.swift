@@ -467,13 +467,19 @@ struct AssistantTests {
         #expect(MarkdownText.isRich("**bold** and $x$"))
         #expect(MarkdownText.isRich("# Heading\n\n- one"))
         #expect(!MarkdownText.isRich("plain words\n\nwith empty lines"))
+        #expect(!MarkdownText.isRich("  indented plain words"))
         #expect(!MarkdownText.isRich("It costs $5 or $6."))
         #expect(!MarkdownText.isRich("snake_case_name"))
+        #expect(!MarkdownText.isRich("2*3*4 and x**2"))
         #expect(AnswerText("snake_case_name").forCard == "snake_case_name")
+        #expect(AnswerText("2*3*4 and x**2").forCard == "2*3*4 and x**2")
         #expect(AnswerText("_italic_").forCard == "italic")
+        #expect(AnswerText("**bold**thing").forCard == "boldthing")
 
         let plain = await MarkdownText.typed("plain\n\nwords", pictures: nil, folder: nil)
         #expect(plain.lines.count == 3 && plain.lines[1].parts.isEmpty && plain.plain == "plain\n\nwords")
+        let indented = await MarkdownText.typed("  indented\n    more", pictures: nil, folder: nil)
+        #expect(indented.plain == "  indented\n    more")
 
         let rich = await MarkdownText.typed(
             "# Heading\n\n- **one**\n- *two* with `code` and [link](https://example.com/?a=1&b=2)\n\n$$\nx^2\n$$",

@@ -227,12 +227,16 @@ package struct AnswerText: Equatable, Sendable {
         let markers = ["***", "**", "__", "*", "_"]
         for marker in markers where rest.hasPrefix(marker) {
             let isClosing = marker.count == 3 ? bold && italic : marker.count == 2 ? bold : italic
+            let next = rest.dropFirst(marker.count).first
             // An underscore between two letters or numbers is part of the word.
             if marker.hasPrefix("_") {
-                let next = rest.dropFirst(marker.count).first
                 if isClosing ? (next?.isLetter == true || next?.isNumber == true) : (previous?.isLetter == true || previous?.isNumber == true) {
                     continue
                 }
+            } else if !isClosing, let previous, let next,
+                      (previous.isLetter || previous.isNumber), (next.isLetter || next.isNumber) {
+                // Multiplication and exponents: 2*3*4 and x**2 stay as they are.
+                continue
             }
             if isClosing { return marker }
             let after = rest.dropFirst(marker.count)

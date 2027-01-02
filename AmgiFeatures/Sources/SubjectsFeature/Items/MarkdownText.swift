@@ -15,7 +15,7 @@ enum MarkdownText {
 
     static func isRich(_ answer: AnswerText) -> Bool {
         answer.lines.contains { line in
-            if line.start != .line || line.depth > 0 { return true }
+            if line.start != .line { return true }
             return line.pieces.contains { piece in
                 switch piece {
                 case .words: return false
@@ -43,7 +43,7 @@ enum MarkdownText {
     static func typed(_ answer: AnswerText, pictures: FormulaPage?, folder: WritingFolder?) async -> TypedText {
         var text = TypedText()
         for line in answer.lines {
-            var new = TypedText.Line(style: style(of: line.start), depth: line.depth)
+            var new = TypedText.Line(style: line.start.typedStyle, depth: line.depth)
             for piece in line.pieces {
                 switch piece {
                 case .words(let words):
@@ -67,16 +67,5 @@ enum MarkdownText {
             text.lines.append(new)
         }
         return text
-    }
-
-    private static func style(of start: AnswerText.Start) -> TypedText.LineStyle {
-        switch start {
-        case .line, .formula: .text
-        case .bullet: .bullet
-        case .number: .number
-        case .heading: .heading
-        case .quote: .quote
-        case .code: .code
-        }
     }
 }

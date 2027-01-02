@@ -374,7 +374,7 @@ extension TypedText {
     init(_ answer: AnswerText, pictures: FormulaPage, folder: WritingFolder) async throws {
         self.init()
         for line in answer.lines {
-            var new = Line(style: line.start.style, depth: line.depth)
+            var new = Line(style: line.start.typedStyle, depth: line.depth)
             for piece in line.pieces {
                 switch piece {
                 case .words(let words): new.parts.append(.init(text: words))
@@ -390,8 +390,8 @@ extension TypedText {
     }
 }
 
-private extension AnswerText.Start {
-    var style: TypedText.LineStyle {
+extension AnswerText.Start {
+    var typedStyle: TypedText.LineStyle {
         switch self {
         case .line, .formula: .text
         case .bullet: .bullet
