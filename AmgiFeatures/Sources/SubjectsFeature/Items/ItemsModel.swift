@@ -342,9 +342,54 @@ extension DocumentModel {
 
     /// One tap, and the words are handwriting again, where they are now.
     func bringBackWriting(of item: PageItem) {
-        guard let writing = writing(of: item) else { return }
+        guard self.item(item.id) == item, let writing = writing(of: item), !writing.strokes.isEmpty else { return }
         let key = key(of: item.page)
-        set(self.drawing(for: key).appending(writing), items: items(on: item.page).filter { $0.id != item.id }, on: key)
+        if item.text != nil {
+            changeIndex { index in
+                var recent = index.restoredWriting ?? []
+                recent.removeAll { $0.item.id == item.id }
+                recent.append(RestoredWriting(item: item, page: key))
+                index.restoredWriting = Array(recent.suffix(24))
+            }
+        }
+        set(drawing(for: key).appending(writing), items: items(on: item.page).filter { $0.id != item.id }, on: key)
+    }
+
+    /// The selection is the complete, unchanged ink of a previous conversion.
+    /// Keep the typed content the reader already checked, including formula files.
+    func restoreTypedVersion(of strokes: [PKStroke], on page: Int) -> Bool {
+        guard !strokes.isEmpty, (0..<pageCount).contains(page) else { return false }
+        let key = key(of: page), marks = Set(strokes.map(\.mark))
+        let all = drawing(for: key).strokes
+        guard marks.count == strokes.count else { return false }
+        let current = all.filter { marks.contains($0.mark) }
+        guard current.count == strokes.count else { return false }
+        let byMark = Dictionary(current.map { ($0.mark, $0) }, uniquingKeysWith: { first, _ in first })
+        guard byMark.count == strokes.count else { return false }
+        for previous in (index.restoredWriting ?? []).reversed() where previous.page == key {
+            var item = previous.item
+            guard self.item(item.id) == nil,
+                  item.files.allSatisfy({ FileManager.default.fileExists(atPath: folder.url.appending(path: $0).path) }),
+                  let original = writing(of: item)?.strokes, original.count == strokes.count,
+                  Set(original.map(\.mark)) == marks,
+                  original.allSatisfy({ old in byMark[old.mark].map { sameRestoredStroke(old, $0) } ?? false })
+            else { continue }
+            item.page = page
+            stopChoosing()
+            set(PKDrawing(strokes: all.filter { !marks.contains($0.mark) }), items: items(on: page) + [item], on: key)
+            chosenItem = item.id
+            return true
+        }
+        return false
+    }
+
+    private func sameRestoredStroke(_ original: PKStroke, _ current: PKStroke) -> Bool {
+        guard original.ink.inkType == current.ink.inkType, original.ink.color == current.ink.color,
+              original.maskedPathRanges == current.maskedPathRanges else { return false }
+        return zip(original.path, current.path).allSatisfy { a, b in
+            let first = a.location.applying(original.transform), second = b.location.applying(current.transform)
+            return hypot(first.x - second.x, first.y - second.y) < 0.1
+        }
     }
 
     /// The pencil touched typed words, or the eraser a typed formula: my own

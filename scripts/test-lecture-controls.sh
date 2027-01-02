@@ -55,6 +55,7 @@ tests=(
   AmgiAppTests/AssistantTests
   AmgiAppTests/WritingPreviewTests
   AmgiAppTests/OwnWritingTests/itWorksWhenNewWritingStaysAsItIs
+  AmgiAppTests/OwnWritingTests/unchangedRestoredInkUsesTheAcceptedTypeAfterReopening
   AmgiAppTests/VideoTests/anOpenVideoRefreshesItsSubtitlesWithoutReplacingThePlayerItem
   AmgiAppUITests/ScreenTourUITests/testLectureFullscreenAndRightTranscript
   AmgiAppUITests/ScreenTourUITests/testAskPanelBesideVideo
