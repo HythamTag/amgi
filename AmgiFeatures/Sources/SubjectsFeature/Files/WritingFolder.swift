@@ -34,8 +34,6 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var highlights: [Highlight] = []
     /// Typed words, formulas and pictures, from the lowest to the highest.
     var items: [PageItem] = []
-    /// Recent typed items put back into ink, on their original pages.
-    var restoredWriting: [RestoredWriting]?
     /// The pages of a notebook. A PDF brings its own.
     var notebook: Notebook?
     /// Own pages between those of a PDF.
@@ -82,7 +80,6 @@ struct WritingIndex: Codable, Equatable, Sendable {
         hidden = try values.decodeIfPresent(Set<Int>.self, forKey: .hidden) ?? []
         highlights = try values.decodeIfPresent(Readable<Highlight>.self, forKey: .highlights)?.elements ?? []
         items = try values.decodeIfPresent(Readable<PageItem>.self, forKey: .items)?.elements ?? []
-        restoredWriting = try? values.decodeIfPresent([RestoredWriting].self, forKey: .restoredWriting)
         notebook = try values.decodeIfPresent(Notebook.self, forKey: .notebook)
         own = try values.decodeIfPresent(OwnPages.self, forKey: .own)
         // As with the pages: a map that can't be read is set aside as a whole.
@@ -102,8 +99,7 @@ struct WritingIndex: Codable, Equatable, Sendable {
     var usedFiles: Set<String> {
         let deleted = deletedPages
         let prints = (sheets + deleted.map(\.page)).compactMap(\.print?.file)
-        let restored = restoredWriting?.flatMap { $0.item.files } ?? []
-        return Set(prints + (items + deleted.flatMap(\.items)).flatMap(\.files) + (map?.boxes.flatMap(\.files) ?? []) + restored)
+        return Set(prints + (items + deleted.flatMap(\.items)).flatMap(\.files) + (map?.boxes.flatMap(\.files) ?? []))
     }
 
     /// In reading order.
@@ -121,12 +117,7 @@ struct WritingIndex: Codable, Equatable, Sendable {
     }
 }
 
-struct RestoredWriting: Codable, Equatable, Sendable {
-    let item: PageItem
-    let page: InkKey
-}
-
-enum InkKey: Codable, Hashable, Sendable {
+enum InkKey: Hashable, Sendable {
     /// A page of a PDF. It never moves.
     case page(Int)
     /// A page of a notebook. It can move.

@@ -98,7 +98,13 @@ final class DocumentActions {
         case .paste(let spot):
             perform { if try !model.paste(at: spot) { say(L("There is nothing to paste")) } }
         case .type(let picked):
-            turnIntoType(model.strokes(of: picked), on: picked.page)
+            let maker = TypeMakerModel(strokes: model.strokes(of: picked), page: picked.page, isDark: false)
+            model.stopChoosing()
+            Task {
+                // A sheet can only come once the menu is gone.
+                try? await Task.sleep(for: .milliseconds(400))
+                typeMaker = maker
+            }
         case .cardOf(let picked):
             // Writing alone can be changed on the card. Everything else is a
             // picture there, and so is what was looped on a slide.
@@ -113,7 +119,12 @@ final class DocumentActions {
             model.stopChoosing()
             choose(choice, for: piece)
         case .typeOf(let piece):
-            turnIntoType(model.writing(in: piece), on: piece.page)
+            let maker = TypeMakerModel(strokes: model.writing(in: piece), page: piece.page, isDark: false)
+            Task {
+                // A sheet can only come once the other one is gone.
+                try? await Task.sleep(for: .milliseconds(400))
+                typeMaker = maker
+            }
         case .answer(let answer, let piece, let question):
             let maker = CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: piece.page, rect: piece.rect) }
             maker.answerKind = .typed
@@ -129,17 +140,6 @@ final class DocumentActions {
             prepare(maker, for: piece.page, rect: piece.rect)
             model.loopAnswer(for: maker)
         case .goOn(let maker): cardMaker = maker
-        }
-    }
-
-    private func turnIntoType(_ strokes: [PKStroke], on page: Int) {
-        if model.restoreTypedVersion(of: strokes, on: page) { return }
-        model.stopChoosing()
-        let maker = TypeMakerModel(strokes: strokes, page: page, isDark: false)
-        Task {
-            // A sheet can only come once the menu or the other sheet is gone.
-            try? await Task.sleep(for: .milliseconds(400))
-            typeMaker = maker
         }
     }
 

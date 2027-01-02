@@ -98,35 +98,6 @@ struct OwnWritingTests {
         model.record(PKDrawing(strokes: model.drawing(for: key).strokes + strokes), for: key)
     }
 
-    @Test func unchangedRestoredInkUsesTheAcceptedTypeAfterReopening() throws {
-        let (original, item, _) = try page(TypedText(plain: "Already reviewed"))
-        original.bringBackWriting(of: item)
-        let key = original.key(of: 0)
-        let ink = original.drawing(for: key).strokes
-        original.save()
-        let model = open(original.file)
-        let restored = model.drawing(for: key).strokes
-        #expect(restored.map(\.mark) == ink.map(\.mark))
-        try #require(restored.count > 1)
-        #expect(!model.restoreTypedVersion(of: Array(restored.dropLast()), on: 0))
-        let extra = stroke([CGPoint(x: 290, y: 306), CGPoint(x: 294, y: 320)], at: .now)
-        add([extra], to: model)
-        #expect(!model.restoreTypedVersion(of: restored + [extra], on: 0))
-        let undo = UndoManager()
-        undo.groupsByEvent = false
-        model.history = { _ in undo }
-        let strokes = model.drawing(for: key).strokes.filter { $0.mark != extra.mark }
-        undo.beginUndoGrouping()
-        let restoredType = model.restoreTypedVersion(of: strokes, on: 0)
-        undo.endUndoGrouping()
-        #expect(restoredType)
-        #expect(model.items(on: 0) == [item])
-        #expect(model.drawing(for: key).strokes.map(\.mark) == [extra.mark])
-        undo.undo()
-        #expect(model.items(on: 0).isEmpty)
-        #expect(Set(model.drawing(for: key).strokes.map(\.mark)) == Set((restored + [extra]).map(\.mark)))
-    }
-
     @Test func theWritingComesBackAndNothingElseChanges() throws {
         let (model, item, ink) = try page(), key = model.key(of: 0), dot = stroke([CGPoint(x: 220, y: 310), CGPoint(x: 221, y: 311)], at: .now)
         model.setLiveType(true)
