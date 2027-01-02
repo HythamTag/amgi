@@ -70,6 +70,17 @@ struct PickTests {
         return lines
     }
 
+    /// A tall letter, a short letter or one with a tail, on a baseline.
+    private func letter(_ kind: Character, x: CGFloat, baseline: CGFloat, number: Int, width: CGFloat = 10) -> PKStroke {
+        let points: [CGPoint]
+        switch kind {
+        case "h": points = [CGPoint(x: x, y: baseline - 24), CGPoint(x: x, y: baseline)]
+        case "o": points = [CGPoint(x: x, y: baseline - 12), CGPoint(x: x + width, y: baseline)]
+        default: points = [CGPoint(x: x, y: baseline - 12), CGPoint(x: x + width / 2, y: baseline + 10), CGPoint(x: x + width, y: baseline - 1)]
+        }
+        return stroke(points, number: number)
+    }
+
     private func load(_ ink: Set<Int>, _ items: Set<UUID> = []) -> ItemLoad {
         var load = ItemLoad()
         load.ink = ink
@@ -108,8 +119,10 @@ struct PickTests {
         }
         let alignment = try #require(WritingGuide.alignment(in: strokes, around: strokes.count - 1))
         #expect(abs(alignment.offset) < 0.5)
-        #expect(abs(alignment.angle) > 0.01)
+        #expect(abs(alignment.tilt) > 0.01)
         #expect(WritingGuide.shouldApply(alignment))
+        let moved = WritingGuide.applying(alignment, to: strokes).map(\.renderBounds)
+        #expect(moved.allSatisfy { abs($0.maxY - moved[1].maxY) < 0.01 })
     }
 
     // MARK: Below the finger
@@ -464,15 +477,17 @@ struct PickTests {
     @Test func writingGuideAlignsNearbyStrokesTogether() throws {
         let first = stroke([CGPoint(x: 100, y: 180), CGPoint(x: 120, y: 201)], number: 301)
         let second = stroke([CGPoint(x: 126, y: 181), CGPoint(x: 145, y: 202)], number: 302)
-        let descender = stroke([CGPoint(x: 150, y: 190), CGPoint(x: 160, y: 210)], number: 303)
+        let low = stroke([CGPoint(x: 150, y: 190), CGPoint(x: 160, y: 210)], number: 303)
         let otherLine = stroke([CGPoint(x: 100, y: 230), CGPoint(x: 120, y: 251)], number: 304)
         let far = stroke([CGPoint(x: 600, y: 180), CGPoint(x: 620, y: 201)], number: 305)
-        let ink = [first, second, descender, otherLine, far]
+        let ink = [first, second, low, otherLine, far]
 
         let alignment = try #require(WritingGuide.alignment(in: ink, around: 1))
         #expect(alignment.indices == [0, 1, 2])
-        let baseline = [first, second, descender].map(\.renderBounds.maxY).sorted()[1]
-        #expect(alignment.offset == WritingGuide.nearest(to: baseline) - baseline)
+        let moved = WritingGuide.applying(alignment, to: ink).map(\.renderBounds)
+        #expect(abs(moved[0].maxY - moved[1].maxY) < 0.01)
+        #expect(abs(moved[1].maxY - moved[2].maxY) < 0.01)
+        #expect(moved[3] == otherLine.renderBounds && moved[4] == far.renderBounds)
     }
 
     @Test func writingGuideStraightensAWholeLine() throws {
@@ -482,12 +497,21 @@ struct PickTests {
             stroke([CGPoint(x: 200, y: 188), CGPoint(x: 220, y: 209)], number: 313),
         ]
         let alignment = try #require(WritingGuide.alignment(in: ink, around: 2))
-        let firstBaseline = CGPoint(x: 120, y: ink[0].renderBounds.maxY).applying(alignment.transform).y
-        let lastBaseline = CGPoint(x: 220, y: ink[2].renderBounds.maxY).applying(alignment.transform).y
+        let moved = WritingGuide.applying(alignment, to: ink)
+        let firstBaseline = moved[0].renderBounds.maxY
+        let lastBaseline = moved[2].renderBounds.maxY
 
-        #expect(abs(alignment.angle) > 0.05)
-        #expect(abs(firstBaseline - lastBaseline) < 1)
-        #expect(abs(lastBaseline - WritingGuide.nearest(to: ink[1].renderBounds.maxY)) < 1)
+        #expect(abs(alignment.tilt) > 0.05)
+        #expect(abs(firstBaseline - lastBaseline) < 0.01)
+        #expect(abs(lastBaseline - ink[1].renderBounds.maxY) < 0.01)
+        // Every letter moves straight up or down; none of them turns.
+        for (before, after) in zip(ink, moved) {
+            #expect(abs(after.transform.b) < 0.0001 && abs(after.transform.c) < 0.0001)
+            #expect(abs(after.renderBounds.width - before.renderBounds.width) < 0.01)
+            #expect(abs(after.renderBounds.height - before.renderBounds.height) < 0.01)
+        }
+        #expect(moved[0].renderBounds.minY > ink[0].renderBounds.minY)
+        #expect(moved[2].renderBounds.minY < ink[2].renderBounds.minY)
     }
 
     @Test func newHandwritingHelpSettingsRemainBackwardCompatible() throws {
@@ -612,11 +636,10 @@ struct PickTests {
         let ink = normal + [descender]
         let alignment = try #require(WritingGuide.alignment(in: ink, around: 4))
         #expect(alignment.indices == [0, 1, 2, 3, 4])
-        #expect(alignment.shifts[4] == nil)
         let moved = WritingGuide.applying(alignment, to: ink)
-        let guide = WritingGuide.nearest(to: moved[0].renderBounds.maxY)
+        let guide = moved.dropLast().map(\.renderBounds.maxY).max() ?? 0
         for stroke in moved.dropLast() {
-            #expect(abs(stroke.renderBounds.maxY - guide) < 0.75)
+            #expect(abs(stroke.renderBounds.maxY - guide) < 0.01)
         }
         #expect(moved[4].renderBounds.maxY - guide > 6)
     }
@@ -638,7 +661,18 @@ struct PickTests {
         let teamPoints = blockLetters("TEAM", at: CGPoint(x: 260, y: 200), height: 30)
         let namePoints = blockLetters("NAME", at: CGPoint(x: 100, y: 600), height: 30)
         let all = helloPoints + teamPoints + namePoints
-        model.record(PKDrawing(strokes: all.enumerated().map { stroke($1, number: $0) }), for: key)
+        var strokes = all.enumerated().map { stroke($1, number: $0) }
+        // Letters written unevenly. H's three strokes move as one letter.
+        let uneven: [(ClosedRange<Int>, CGFloat)] = [
+            (0...2, -3), (3...6, 1), (7...7, 4), (8...8, -2),
+            (18...18, -2), (19...20, 3), (21...21, -1), (22...25, 2),
+        ]
+        for (range, dy) in uneven {
+            for index in range where strokes.indices.contains(index) {
+                strokes[index] = strokes[index].moved(by: CGAffineTransform(translationX: 0, y: dy))
+            }
+        }
+        model.record(PKDrawing(strokes: strokes), for: key)
         let words = (
             hello: Set(0..<helloPoints.count),
             team: Set(helloPoints.count..<(helloPoints.count + teamPoints.count)),
@@ -653,11 +687,17 @@ struct PickTests {
         inOneStep { model.alignLetters(picked) }
         let after = model.drawing(for: key).strokes, afterBounds = after.map(\.renderBounds)
         let hello = try #require(words.hello.min()), name = try #require(words.name.min())
-        let helloGuide = WritingGuide.nearest(to: beforeBounds[hello].maxY)
-        let nameGuide = WritingGuide.nearest(to: beforeBounds[name].maxY)
-        #expect(abs(helloGuide - nameGuide) > 20)
-        #expect(abs(afterBounds[hello].maxY - helloGuide) < 0.6)
-        #expect(abs(afterBounds[name].maxY - nameGuide) < 0.6)
+        // Each line stays at its own middle height and all its letters meet there.
+        let helloGuide = afterBounds[hello].maxY
+        let nameGuide = afterBounds[name].maxY
+        #expect(abs(helloGuide - 231) < 0.6)
+        #expect(abs(nameGuide - 632) < 0.6)
+        for index in words.hello where beforeBounds[index].height > 5 {
+            #expect(abs(afterBounds[index].maxY - helloGuide) < 0.6)
+        }
+        for index in words.name where beforeBounds[index].height > 5 {
+            #expect(abs(afterBounds[index].maxY - nameGuide) < 0.6)
+        }
         for index in words.team { #expect(afterBounds[index] == beforeBounds[index]) }
         #expect(afterBounds[hello] != beforeBounds[hello])
         let now = try #require(model.picked)
@@ -669,21 +709,23 @@ struct PickTests {
     @Test func anAlignmentThatLeavesThePaperIsNotUsable() throws {
         let ink = (0..<3).map { index in
             let x = 100 + CGFloat(index) * 30
-            return stroke([CGPoint(x: x, y: 1), CGPoint(x: x + 12, y: 12)], number: 760 + index)
+            return stroke([CGPoint(x: x, y: 11), CGPoint(x: x + 12, y: 22)], number: 760 + index)
         }
-        let alignment = try #require(WritingGuide.alignment(in: ink, around: 2))
-        #expect(alignment.offset < -5)
-        let paper = CGRect(x: 0, y: -10, width: 400, height: 400)
-        #expect(!WritingGuide.fits(alignment, in: ink, paper: paper))
-        #expect(WritingGuide.fits(alignment, in: ink, paper: paper.offsetBy(dx: 0, dy: -20)))
+        let paper = CGRect(x: 0, y: 0, width: 400, height: 400)
+        let safe = try #require(WritingGuide.alignment(in: ink, around: 2))
+        #expect(safe.largestShift < 0.01)
+        #expect(WritingGuide.fits(safe, in: ink, paper: paper))
+        let outside = WritingGuide.Alignment(indices: [0], offset: -12, tilt: 0, shifts: [0: -12])
+        #expect(!WritingGuide.fits(outside, in: ink, paper: paper))
+        #expect(WritingGuide.fits(outside, in: ink, paper: paper.offsetBy(dx: 0, dy: -5)))
     }
 
     @Test func alignLettersKeepsMultiStrokeLettersWhole() throws {
         let hPoints = blockLetters("H", at: CGPoint(x: 100, y: 200), height: 30)
         var ink = hPoints.enumerated().map { stroke($1, number: 420 + $0) }
-        // One side of the H sits two points low. Its bar and other side belong
-        // to the same letter, so all three move together.
-        ink[1] = ink[1].moved(by: CGAffineTransform(translationX: 0, y: 2))
+        // One side of the H sits four points low. Its bar and other side
+        // belong to the same letter, so all three move together.
+        ink[1] = ink[1].moved(by: CGAffineTransform(translationX: 0, y: 4))
         let iPoints = blockLetters("I", at: CGPoint(x: 180, y: 200), height: 30)
         ink += iPoints.enumerated().map { stroke($1, number: 430 + $0) }
         let before = ink.map(\.renderBounds)
@@ -691,7 +733,7 @@ struct PickTests {
         #expect(alignment.indices == [0, 1, 2, 3])
         let after = WritingGuide.applying(alignment, to: ink).map(\.renderBounds)
         let letterShift = after[0].minY - before[0].minY
-        #expect(abs(letterShift) > 1)
+        #expect(letterShift < -1.5)
         for index in 0..<3 {
             #expect(abs((after[index].minY - before[index].minY) - letterShift) < 0.05)
             #expect(abs((after[index].maxY - before[index].maxY) - letterShift) < 0.05)
@@ -699,63 +741,63 @@ struct PickTests {
         }
         let otherShift = after[3].minY - before[3].minY
         #expect(abs(otherShift - letterShift) > 1)
-        let guide = WritingGuide.nearest(to: before[0].maxY)
-        #expect(abs(after[0].maxY - (guide - 2)) < 0.1)
+        // The bottom of the whole letter meets the line, and its shape stays.
+        let guide = after[3].maxY
         #expect(abs(after[1].maxY - guide) < 0.1)
-        #expect(abs(after[3].maxY - guide) < 0.1)
+        #expect(abs(after[0].maxY - (guide - 4)) < 0.1)
     }
 
-    @Test func alignLettersKeepsSeparateRowsOnSeparateGuides() throws {
-        func row(bottom: CGFloat, number: Int) -> [PKStroke] {
-            (0..<3).map { index in
+    @Test func alignLettersKeepsRowsAtTheirOwnBaselines() throws {
+        func row(_ bottoms: [CGFloat], number: Int) -> [PKStroke] {
+            bottoms.enumerated().map { index, bottom in
                 let x = 100 + CGFloat(index) * 30
                 let end = bottom - 1.5
                 return stroke([CGPoint(x: x, y: end - 21), CGPoint(x: x + 12, y: end)], number: number + index)
             }
         }
-        // Both rows are nearest the same guide, but they are two lines.
-        let ink = row(bottom: 183, number: 440) + row(bottom: 208, number: 443)
+        // Both rows are nearest the same 28 point guide. Each keeps its own
+        // height and its spacing from the other instead of jumping to the grid.
+        let ink = row([183, 185, 182], number: 440) + row([208, 206, 209], number: 443)
         let plans = WritingGuide.alignments(in: ink, indices: Array(ink.indices))
         #expect(plans.count == 2)
         let moved = plans.reduce(ink) { WritingGuide.applying($1, to: $0) }
-        #expect(abs(moved[0].renderBounds.maxY - 196) < 0.1)
-        #expect(abs(moved[3].renderBounds.maxY - 224) < 0.1)
+        for index in 0..<3 { #expect(abs(moved[index].renderBounds.maxY - 183) < 0.01) }
+        for index in 3..<6 { #expect(abs(moved[index].renderBounds.maxY - 208) < 0.01) }
     }
 
-    @Test func alignLettersSharesOneGuideBetweenColumnsOnARow() throws {
-        func row(from x: CGFloat, bottom: CGFloat, number: Int) -> [PKStroke] {
-            (0..<3).map { index in
+    @Test func alignLettersAlignsWordsAcrossAWideGapTogether() throws {
+        func row(from x: CGFloat, bottoms: [CGFloat], number: Int) -> [PKStroke] {
+            bottoms.enumerated().map { index, bottom in
                 let place = x + CGFloat(index) * 30
                 let end = bottom - 1.5
                 return stroke([CGPoint(x: place, y: end - 21), CGPoint(x: place + 12, y: end)], number: number + index)
             }
         }
-        // Two wide apart parts of one row snap to the same guide.
-        let ink = row(from: 100, bottom: 185, number: 450) + row(from: 700, bottom: 183, number: 453)
+        // Two parts of one row apart by a wide word space share one baseline.
+        let ink = row(from: 100, bottoms: [183, 185, 182], number: 450)
+            + row(from: 260, bottoms: [186, 184, 187], number: 453)
         let plans = WritingGuide.alignments(in: ink, indices: Array(ink.indices))
-        #expect(plans.count == 2)
-        #expect(plans.allSatisfy { $0.offset > 0 })
+        #expect(plans.count == 1)
         let moved = plans.reduce(ink) { WritingGuide.applying($1, to: $0) }
         for stroke in moved {
-            #expect(abs(stroke.renderBounds.maxY - 196) < 0.1)
+            #expect(abs(stroke.renderBounds.maxY - 184.5) < 0.01)
         }
     }
 
     @Test func alignLettersPullsDownAFloatingLetterButNotADescender() throws {
-        let bottoms: [CGFloat] = [200, 200, 193, 200, 212]
-        let ink = bottoms.enumerated().map { index, bottom in
+        let bottoms: [CGFloat] = [200, 200, 193, 200]
+        var ink = bottoms.enumerated().map { index, bottom in
             let x = 100 + CGFloat(index) * 30
-            let end = bottom - 1.5
-            return stroke([CGPoint(x: x, y: end - 21), CGPoint(x: x + 12, y: end)], number: 460 + index)
+            return stroke([CGPoint(x: x, y: bottom - 22), CGPoint(x: x + 12, y: bottom - 1.5)], number: 460 + index)
         }
+        // A descender starts near the short letters and reaches below the line.
+        ink.append(stroke([CGPoint(x: 220, y: 187), CGPoint(x: 226, y: 205), CGPoint(x: 232, y: 210.5)], number: 464))
         let alignment = try #require(WritingGuide.alignment(in: ink, around: 1))
         #expect(abs((alignment.shifts[2] ?? 0) - 7) < 0.1)
-        #expect(alignment.shifts[4] == nil)
         let moved = WritingGuide.applying(alignment, to: ink).map(\.renderBounds)
-        let guide = WritingGuide.nearest(to: moved[0].maxY)
-        #expect(abs(moved[0].maxY - guide) < 0.1)
-        #expect(abs(moved[2].maxY - guide) < 0.1)
-        #expect(abs(moved[4].maxY - guide - 12) < 0.1)
+        #expect(abs(moved[0].maxY - 200) < 0.1)
+        #expect(abs(moved[2].maxY - moved[0].maxY) < 0.1)
+        #expect(moved[4].maxY - moved[0].maxY > 6)
     }
 
     @Test func alignLettersWorksOnInkMovedWithATransform() throws {
@@ -770,13 +812,16 @@ struct PickTests {
         }
         let alignment = try #require(WritingGuide.alignment(in: ink, around: 1))
         let moved = WritingGuide.applying(alignment, to: ink)
-        let guide = WritingGuide.nearest(to: moved.map(\.renderBounds.maxY).sorted()[1])
+        let guide = moved.map(\.renderBounds.maxY).sorted()[1]
         for one in moved {
-            #expect(abs(one.renderBounds.maxY - guide) < 0.75)
+            #expect(abs(one.renderBounds.maxY - guide) < 0.01)
         }
         for (before, after) in zip(ink, moved) {
-            #expect(after.transform != before.transform)
+            #expect(abs(after.transform.b - before.transform.b) < 0.0001)
+            #expect(abs(after.transform.c - before.transform.c) < 0.0001)
         }
+        #expect(moved[0].transform != ink[0].transform)
+        #expect(moved[2].transform != ink[2].transform)
     }
 
     @Test func alignLettersFindsTheBaselineUnderDescenders() throws {
@@ -786,10 +831,91 @@ struct PickTests {
         let ink = [normal, first, second]
         let alignment = try #require(WritingGuide.alignment(in: ink, around: 1))
         let moved = WritingGuide.applying(alignment, to: ink)
-        let guide = WritingGuide.nearest(to: moved[0].renderBounds.maxY)
-        #expect(abs(moved[0].renderBounds.maxY - guide) < 0.75)
+        let guide = moved[0].renderBounds.maxY
+        #expect(abs(guide - normal.renderBounds.maxY) < 0.01)
         #expect(moved[1].renderBounds.maxY - guide > 6)
         #expect(moved[2].renderBounds.maxY - guide > 6)
+    }
+
+    @Test func alignLettersLevelsEveryLetterWithoutTurningIt() throws {
+        // A slanted line "h o g g g". The tall and short letters meet one level
+        // line; the tails stay below it, following the slant of the line.
+        let ink = [
+            letter("h", x: 100, baseline: 200, number: 500),
+            letter("o", x: 125, baseline: 202, number: 501),
+            letter("g", x: 150, baseline: 204, number: 502),
+            letter("g", x: 175, baseline: 206, number: 503),
+            letter("g", x: 200, baseline: 208, number: 504, width: 12),
+        ]
+        let alignment = try #require(WritingGuide.alignment(in: ink, around: 0))
+        #expect(alignment.indices == [0, 1, 2, 3, 4])
+        let moved = WritingGuide.applying(alignment, to: ink)
+        let bounds = moved.map(\.renderBounds)
+        let guide = bounds[0].maxY
+        #expect(abs(guide - 202.5) < 0.6)
+        #expect(abs(bounds[1].maxY - guide) < 0.01)
+        for index in [2, 3, 4] { #expect(bounds[index].maxY - guide > 8) }
+        #expect(bounds[2].maxY < bounds[4].maxY)
+        for (before, after) in zip(ink, moved) {
+            #expect(abs(after.transform.b) < 0.0001 && abs(after.transform.c) < 0.0001)
+            #expect(abs(after.renderBounds.width - before.renderBounds.width) < 0.01)
+            #expect(abs(after.renderBounds.height - before.renderBounds.height) < 0.01)
+        }
+        // The two letters on the line moved by different amounts to meet.
+        #expect((alignment.shifts[0] ?? 0) > 0.5 && (alignment.shifts[1] ?? 0) < -0.5)
+    }
+
+    @Test func autoAlignmentJoinsTheLineThatIsAlreadyThere() throws {
+        let existing = [
+            letter("h", x: 100, baseline: 200, number: 520),
+            letter("o", x: 125, baseline: 200, number: 521),
+        ]
+        let next = [
+            letter("h", x: 160, baseline: 207, number: 522),
+            letter("o", x: 185, baseline: 207, number: 523),
+        ]
+        let ink = existing + next
+        let alignment = try #require(WritingGuide.alignment(in: ink, around: 2, adjusting: [2, 3]))
+        #expect(alignment.indices == [2, 3])
+        let moved = WritingGuide.applying(alignment, to: ink)
+        let guide = existing[0].renderBounds.maxY
+        for index in 0..<2 { #expect(moved[index].renderBounds == existing[index].renderBounds) }
+        for index in 2..<4 { #expect(abs(moved[index].renderBounds.maxY - guide) < 0.01) }
+
+        // A letter floating above the line comes down to it.
+        let floating = existing + [letter("o", x: 160, baseline: 194, number: 524)]
+        let above = try #require(WritingGuide.alignment(in: floating, around: 2, adjusting: [2]))
+        let lowered = WritingGuide.applying(above, to: floating)
+        #expect(abs(lowered[2].renderBounds.maxY - guide) < 0.01)
+
+        // A tail written beside the line stays below it.
+        let tailed = existing + [letter("g", x: 160, baseline: 200, number: 525)]
+        let tail = try #require(WritingGuide.alignment(in: tailed, around: 2, adjusting: [2]))
+        let kept = WritingGuide.applying(tail, to: tailed)
+        #expect(kept[2].renderBounds.maxY - guide > 8)
+    }
+
+    @Test func alignLettersAlignsJoinedWordsWrittenInOneStroke() throws {
+        func word(from x: CGFloat, top: CGFloat, bottom: CGFloat, number: Int) -> PKStroke {
+            let points = (0...50).map { step -> CGPoint in
+                let share = CGFloat(step) / 50
+                return CGPoint(
+                    x: x + share * 220,
+                    y: top + (bottom - top) * share + (step.isMultiple(of: 2) ? 0 : 1)
+                )
+            }
+            return stroke(points, number: number)
+        }
+        // Two long words, each written without lifting the pen.
+        let ink = [word(from: 100, top: 180, bottom: 202, number: 530), word(from: 360, top: 188, bottom: 210, number: 531)]
+        let alignment = try #require(WritingGuide.alignment(in: ink, around: 0))
+        #expect(alignment.indices == [0, 1])
+        let moved = WritingGuide.applying(alignment, to: ink)
+        let guide = (ink[0].renderBounds.maxY + ink[1].renderBounds.maxY) / 2
+        for (before, after) in zip(ink, moved) {
+            #expect(abs(after.renderBounds.maxY - guide) < 0.01)
+            #expect(abs(after.renderBounds.width - before.renderBounds.width) < 0.01)
+        }
     }
 
     @Test func writingHelpTogglesActWhenThePenLifts() throws {
@@ -802,7 +928,7 @@ struct PickTests {
         view.layoutIfNeeded()
         let page = try #require(view.pages[0])
         let first = stroke([CGPoint(x: 100, y: 180), CGPoint(x: 112, y: 201)], number: 811)
-        let second = stroke([CGPoint(x: 130, y: 182), CGPoint(x: 142, y: 203)], number: 812)
+        let second = stroke([CGPoint(x: 130, y: 180), CGPoint(x: 142, y: 201)], number: 812)
         page.canvas.load(PKDrawing(strokes: [first, second]))
         page.canvasViewDidBeginUsingTool(page.canvas)
         let rough = (0...20).map { index -> CGPoint in
@@ -815,7 +941,8 @@ struct PickTests {
 
         let after = model.drawing(for: key).strokes
         #expect(after.count == 3)
-        let guide = WritingGuide.nearest(to: after[0].renderBounds.maxY)
+        let guide = after[0].renderBounds.maxY
+        #expect(abs(guide - 202.5) < 0.01)
         #expect(after.prefix(3).allSatisfy { abs($0.renderBounds.maxY - guide) < 0.75 })
         let shaped = after[2].path.map { $0.location.applying(after[2].transform) }
         #expect(spread(shaped) < 0.5)

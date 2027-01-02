@@ -1307,9 +1307,10 @@ final class PageView: UIView, PKCanvasViewDelegate {
         }
         if model.index.alignsLetters == true {
             let touched = new.filter { strokes.indices.contains($0) && strokes[$0].ink.inkType != .marker }
+            let newInk = Set(touched)
             var handled = Set<Int>()
             for index in touched where !handled.contains(index) {
-                guard let alignment = WritingGuide.alignment(in: strokes, around: index),
+                guard let alignment = WritingGuide.alignment(in: strokes, around: index, adjusting: newInk),
                       WritingGuide.shouldApply(alignment),
                       WritingGuide.fits(alignment, in: strokes, paper: paper) else { continue }
                 handled.formUnion(alignment.indices)
