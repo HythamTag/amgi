@@ -52,6 +52,7 @@ tests=(
   AmgiAppTests/VideoPlaceTests
   AmgiAppTests/VideoDockTests
   AmgiAppTests/AskModelTests
+  AmgiAppTests/PenRestTests/repeatedReadingGroupsTheSameInkIntoTheSameRows
   AmgiAppTests/AssistantTests
   AmgiAppTests/WritingPreviewTests
   AmgiAppTests/OwnWritingTests/itWorksWhenNewWritingStaysAsItIs

@@ -3,9 +3,11 @@
 //  SubjectsFeature
 //
 
+import AppCore
 import Foundation
 import Handwriting
 import Observation
+import OSLog
 import PencilKit
 import Theme
 import UIKit
@@ -74,14 +76,26 @@ final class TypeMakerModel: Identifiable {
     }()
 
     var isEmpty: Bool { lines.allSatisfy(\.isEmpty) }
+    var canReadAsFormula: Bool { !ink.isEmpty && isEmpty && !isReading }
     var hasUnreadLines: Bool { lines.contains(where: \.isEmpty) }
     var canReplaceWriting: Bool { !isReading && !isEmpty && !hasUnreadLines }
     var unsureCount: Int { lines.filter { $0.kind == .formula }.reduce(0) { $0 + $1.signs.count(where: \.isUnsure) } }
 
     // MARK: Reading
 
-    func read() async {
-        guard reading == nil, !isReading else { return }
+    func read(trace: Bool = false, asFormula: Bool = false) async {
+        guard !isReading, reading == nil || (asFormula && isEmpty) else { return }
+        if asFormula {
+            touched = nil
+            error = nil
+            reading = nil
+            lines = []
+            own = []
+            answered = []
+        }
+        if trace {
+            Log.reader.notice("Turn Into Type started: \(self.strokes.count, privacy: .public) selected strokes, \(self.ink.count, privacy: .public) readable strokes, \(self.reader.settings.place.rawValue, privacy: .public) routing, \(self.reader.settings.model.rawValue, privacy: .public) formula model")
+        }
         isReading = true
         defer { isReading = false }
         guard !ink.isEmpty else {
@@ -89,9 +103,20 @@ final class TypeMakerModel: Identifiable {
             return
         }
         do {
-            try await reader.read(ink, known: known) { [weak self] in await self?.take($0) }
+            try await reader.read(ink, known: known, asFormula: asFormula) { [weak self] result in
+                if trace {
+                    let unread = result.lines.count(where: \.isEmpty)
+                    let formulas = result.lines.count { $0.kind == .formula }
+                    Log.reader.notice("Turn Into Type reading: \(result.lines.count, privacy: .public) lines, \(formulas, privacy: .public) formulas, \(unread, privacy: .public) empty, waiting: \(result.isWaiting, privacy: .public), reader error: \(result.problem != nil, privacy: .public)")
+                }
+                await self?.take(result)
+            }
         } catch is CancellationError {
         } catch {
+            if trace {
+                let fault = error as NSError
+                Log.reader.error("Turn Into Type recognition failed: \(fault.domain, privacy: .public) \(fault.code, privacy: .public)")
+            }
             if reading?.problem == nil { self.error = error.localizedDescription }
         }
     }
@@ -257,11 +282,12 @@ final class TypeMakerModel: Identifiable {
 }
 
 enum TypeMakerError: LocalizedError {
-    case formula(String)
+    case formula(String), selectionChanged
 
     var errorDescription: String? {
         switch self {
         case .formula(let tex): L("This formula can't be drawn yet: \(tex). Tap it and choose Formula Keys to change it.")
+        case .selectionChanged: L("The selection changed before the typed result could be placed. Select the writing again.")
         }
     }
 }

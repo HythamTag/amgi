@@ -128,6 +128,16 @@ struct PenRestTests {
         #expect(rows.map(\.count) == [letters.count + squares.count, letters.count + squares.count])
     }
 
+    @Test func repeatedReadingGroupsTheSameInkIntoTheSameRows() {
+        let bounds = [
+            (15, 44, 5, 22), (56, 25, 10, 11), (42, 8, 19, 5), (17, 39, 18, 16),
+            (23, 3, 13, 22), (31, 5, 7, 6), (36, 22, 6, 3), (72, 43, 14, 12)
+        ]
+        let boxes = bounds.map { CGRect(x: $0.0, y: $0.1, width: $0.2, height: $0.3) }
+        let readings = Set((0..<64).map { _ in InkLines.split(boxes) })
+        #expect(readings == [[[2, 4, 5, 6], [0, 1, 3, 7]]])
+    }
+
     @Test func aFractionIsOneFormula() {
         let bar = [[CGPoint(x: -6, y: 140), CGPoint(x: 34, y: 141)]]
         #expect(InkLines.numbers(ink(x(2, 100) + bar + x(2, 154))).count == 1)

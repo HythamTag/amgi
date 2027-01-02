@@ -206,7 +206,8 @@ struct DocumentPane: View {
             }
             .sheet(item: $actions.typeMaker) { maker in
                 TypeSheet(model: maker, folder: model.folder) { text, keeps in
-                    actions.perform { try model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: maker.page, keeps: keeps) }
+                    guard try model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: maker.page, keeps: keeps) != nil
+                    else { throw TypeMakerError.selectionChanged }
                 }
             }
     }

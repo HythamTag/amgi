@@ -39,7 +39,7 @@ package enum InkLines {
         joinSmall(&lines, boxes, letter: letter)
         joinParts(&lines, boxes, letter: letter)
         joinScripts(&lines, boxes, letter: letter)
-        return lines.sorted { $0.rect.midY < $1.rect.midY }.map { $0.strokes.sorted() }
+        return lines.sorted { ($0.rect.midY, $0.rect.minX) < ($1.rect.midY, $1.rect.minX) }.map { $0.strokes.sorted() }
     }
 
     private struct Line {
@@ -283,7 +283,9 @@ package enum InkLines {
         var all: [[Int]] {
             var copy = self, found: [Int: [Int]] = [:]
             for one in parent.indices { found[copy.root(one), default: []].append(one) }
-            return Array(found.values)
+            // The joins take the first eligible pair. Use the original
+            // stroke order so the same ink is grouped the same way each time.
+            return found.values.sorted { $0.lexicographicallyPrecedes($1) }
         }
     }
 }

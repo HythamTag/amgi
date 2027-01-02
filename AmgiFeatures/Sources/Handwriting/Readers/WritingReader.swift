@@ -37,8 +37,16 @@ package struct WritingReader: Sendable {
     /// somebody on the network.
     /// - Parameter known: lines that are finished. With the same ink they are
     ///   not read again, and keep what someone changed.
-    package func read(_ strokes: [InkStroke], known: [ReadLine] = [], onChange: (Reading) async -> Void) async throws {
-        try await readFormulas(in: words(in: strokes).map { $0.known(from: known) }, onChange: onChange)
+    package func read(
+        _ strokes: [InkStroke], known: [ReadLine] = [], asFormula: Bool = false,
+        onChange: (Reading) async -> Void
+    ) async throws {
+        let lines = if asFormula, !strokes.isEmpty {
+            [ReadLine(strokes: strokes, kind: .formula)]
+        } else {
+            await words(in: strokes).map { $0.known(from: known) }
+        }
+        try await readFormulas(in: lines, onChange: onChange)
     }
 
     /// The best that all readers find. A formula that nobody could read is

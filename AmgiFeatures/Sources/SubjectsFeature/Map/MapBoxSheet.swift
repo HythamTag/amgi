@@ -116,7 +116,9 @@ struct MapBoxSheet: View {
             MapWritingSheet(ink: writing.ink, tools: model.tools) { put($0, in: writing.id) }
         }
         .sheet(item: $maker) { maker in
-            TypeSheet(model: maker.model, folder: model.folder) { text, keeps in perform { try put(text, in: maker.id, keeps: keeps) } }
+            TypeSheet(model: maker.model, folder: model.folder) { text, keeps in
+                try put(text, in: maker.id, keeps: keeps)
+            }
         }
         .pageImporter($pictureSource, isPicture: true) { picked in
             perform { for one in picked { try add(picture: one) } }
@@ -482,7 +484,8 @@ struct MapBoxSheet: View {
 
     /// - Parameter keeps: the handwriting stays, and the type comes below it.
     private func put(_ text: TypedText, in id: UUID, keeps: Bool) throws {
-        guard let place = box.parts.firstIndex(where: { $0.id == id }), let ink = box.parts[place].handwriting else { return }
+        guard let place = box.parts.firstIndex(where: { $0.id == id }), let ink = box.parts[place].handwriting
+        else { throw TypeMakerError.selectionChanged }
         var text = text
         text.size = 20
         // One formula alone gets the strip of a formula.

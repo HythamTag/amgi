@@ -3,7 +3,9 @@
 //  SubjectsFeature
 //
 
+import AppCore
 import Handwriting
+import OSLog
 import SwiftUI
 import Theme
 import UI
@@ -15,7 +17,7 @@ struct TypeSheet: View {
     @Bindable var model: TypeMakerModel
     let folder: WritingFolder
     /// `keeps` leaves the handwriting where it is.
-    let onDone: (_ text: TypedText, _ keeps: Bool) -> Void
+    let onDone: (_ text: TypedText, _ keeps: Bool) throws -> Void
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
@@ -46,7 +48,7 @@ struct TypeSheet: View {
         }
         .presentationSizing(.page)
         .interactiveDismissDisabled(model.isMaking)
-        .task { await model.read() }
+        .task { await model.read(trace: true) }
         .sheet(item: $formula) { FormulaSheet(request: $0) }
         .subjectError($model.error)
         .sensoryFeedback(.success, trigger: wasCopied) { _, new in new }
@@ -71,10 +73,15 @@ struct TypeSheet: View {
                 if model.lines.isEmpty {
                     if model.isReading { ProgressView(L("Reading…")) }
                     else {
-                        ContentUnavailableView(
-                            L("Nothing Found"), systemImage: "text.magnifyingglass",
-                            description: Text(L("Select just the writing you want to convert, including any superscripts or fraction bars."))
-                        )
+                        ContentUnavailableView {
+                            Label(L("Nothing Found"), systemImage: "text.magnifyingglass")
+                        } description: {
+                            Text(L("The reader could not convert this selection."))
+                        } actions: {
+                            if model.canReadAsFormula {
+                                Button(L("Read as Formula")) { Task { await model.read(trace: true, asFormula: true) } }
+                            }
+                        }
                     }
                 } else {
                     TypedLinesView(lines: model.lines, open: model.touched, look: TypedLinesView.Look(
@@ -96,6 +103,7 @@ struct TypeSheet: View {
                 .amgiFont(.captionBold)
                 .foregroundStyle(palette.textSecondary)
             ZStack { content() }
+                .environment(\.colorScheme, .light)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // Ink is made for paper.
                 .background(Color(uiColor: PaperTint.white.color), in: .rect(cornerRadius: AmgiRadius.control))
@@ -139,6 +147,10 @@ struct TypeSheet: View {
             }
             .frame(minHeight: 24)
             .accessibilityElement(children: .combine)
+            if model.canReadAsFormula {
+                Button(L("Read Selection as One Formula")) { Task { await model.read(trace: true, asFormula: true) } }
+                    .buttonStyle(.bordered)
+            }
         }
     }
 
@@ -237,12 +249,17 @@ struct TypeSheet: View {
     private func finish(keeps: Bool) {
         guard !model.isMaking, !model.isReading, !model.isEmpty, keeps || model.canReplaceWriting else { return }
         Task {
+            var stage = "formula rendering"
             do {
                 let text = try await model.text(pictures: pictures, folder: folder)
+                Log.reader.notice("Turn Into Type prepared \(text.lines.count, privacy: .public) typed lines")
+                stage = "placement"
+                try onDone(text, keeps)
                 model.learn()
-                onDone(text, keeps)
                 dismiss()
             } catch {
+                let fault = error as NSError
+                Log.reader.error("Turn Into Type \(stage, privacy: .public) failed: \(fault.domain, privacy: .public) \(fault.code, privacy: .public)")
                 model.error = error.localizedDescription
             }
         }
