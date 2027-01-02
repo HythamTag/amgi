@@ -892,6 +892,45 @@ struct PickTests {
         #expect(moved[0].renderBounds == ink[0].renderBounds)
     }
 
+    @Test func alignLettersKeepsABarFromJoiningTheNextLetter() throws {
+        // A bar over two close stems belongs to one letter. The low stem
+        // beside it is still its own letter and moves to the line alone.
+        let ink = [
+            stroke([CGPoint(x: 100, y: 170), CGPoint(x: 100, y: 200)], number: 570),
+            stroke([CGPoint(x: 98, y: 170), CGPoint(x: 112, y: 170)], number: 571),
+            stroke([CGPoint(x: 111, y: 173), CGPoint(x: 111, y: 203)], number: 572),
+            stroke([CGPoint(x: 160, y: 170), CGPoint(x: 160, y: 200)], number: 573),
+        ]
+        let alignment = try #require(WritingGuide.alignment(in: ink, around: 1))
+        #expect(alignment.indices == [0, 1, 2, 3])
+        let moved = WritingGuide.applying(alignment, to: ink).map(\.renderBounds)
+        let guide = moved[0].maxY
+        #expect(abs(alignment.shifts[0] ?? 0) < 0.01)
+        #expect(abs(alignment.shifts[1] ?? 0) < 0.01)
+        #expect(abs((alignment.shifts[2] ?? 0) + 3) < 0.01)
+        #expect(abs(moved[2].maxY - guide) < 0.01)
+        #expect(abs(moved[3].maxY - guide) < 0.01)
+    }
+
+    @Test func alignLettersFollowsAnUphillLineWithATail() throws {
+        // Four letters written uphill. The tall letters on the left sit
+        // lower than the short letter, and the tail hangs below the line.
+        let line: (CGFloat) -> CGFloat = { x in 201.5 - 0.08 * (x - 100) }
+        let ink = [
+            letter("h", x: 100, baseline: line(100) - 1.5, number: 560),
+            letter("o", x: 130, baseline: line(130) - 1.5, number: 561),
+            letter("h", x: 160, baseline: line(160) - 1.5, number: 562),
+            letter("g", x: 200, baseline: line(200) - 1.5, number: 563),
+        ]
+        let alignment = try #require(WritingGuide.alignment(in: ink, around: 0))
+        #expect(alignment.indices == [0, 1, 2, 3])
+        let moved = WritingGuide.applying(alignment, to: ink).map(\.renderBounds)
+        let guide = moved[0].maxY
+        #expect(abs(guide - 199.1) < 0.6)
+        for index in 0..<3 { #expect(abs(moved[index].maxY - guide) < 0.01) }
+        #expect(moved[3].maxY - guide > 6)
+    }
+
     @Test func autoAlignmentJoinsTheLineThatIsAlreadyThere() throws {
         let existing = [
             letter("h", x: 100, baseline: 200, number: 520),

@@ -136,7 +136,7 @@ struct TypeSheet: View {
                 if reading.isWaiting {
                     ProgressView()
                 } else {
-                    let needsReview = reading.problem != nil || model.hasUnreadLines
+                    let needsReview = model.isEmpty || reading.problem != nil || model.hasUnreadLines
                     Image(systemName: needsReview ? "exclamationmark.triangle" : "checkmark")
                         .foregroundStyle(needsReview ? palette.warning : palette.positive)
                         .accessibilityHidden(true)
@@ -147,7 +147,7 @@ struct TypeSheet: View {
             }
             .frame(minHeight: 24)
             .accessibilityElement(children: .combine)
-            if model.canReadAsFormula {
+            if model.canReadAsFormula, !model.lines.isEmpty {
                 Button(L("Read Selection as One Formula")) { Task { await model.read(trace: true, asFormula: true) } }
                     .buttonStyle(.bordered)
             }
@@ -172,7 +172,7 @@ struct TypeSheet: View {
     }
 
     private var advice: String? {
-        if model.isEmpty { return L("Nothing was read. Tap an empty line to enter it yourself.") }
+        if model.isEmpty { return nil }
         if model.hasUnreadLines { return L("Some lines could not be read. Tap an empty line to correct it, or use Keep Both to save what was read.") }
         let count = marksUnsure ? model.unsureCount : 0
         return count > 0 ? L("\(count) signs are marked. Tap a sign to change it.") : L("Tap anything that is wrong.")

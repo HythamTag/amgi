@@ -1651,34 +1651,6 @@
         }
       }
     },
-    "Nothing was read. Tap an empty line to enter it yourself." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文字を読み取れませんでした。空の行をタップして自分で入力してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "읽은 내용이 없습니다. 빈 줄을 탭해 직접 입력하세요."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未能读取任何内容。点按空白行即可自行输入。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "沒有讀取到任何內容。點一下空白行即可自行輸入。"
-          }
-        }
-      }
-    },
     "Some lines could not be read. Tap an empty line to correct it, or use Keep Both to save what was read." : {
       "localizations" : {
         "ja" : {
