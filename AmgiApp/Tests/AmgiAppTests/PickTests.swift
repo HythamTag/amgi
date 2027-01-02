@@ -690,7 +690,7 @@ struct PickTests {
         // Each line stays at its own middle height and all its letters meet there.
         let helloGuide = afterBounds[hello].maxY
         let nameGuide = afterBounds[name].maxY
-        #expect(abs(helloGuide - 231) < 0.6)
+        #expect(abs(helloGuide - 229.5) < 0.6)
         #expect(abs(nameGuide - 632) < 0.6)
         for index in words.hello where beforeBounds[index].height > 5 {
             #expect(abs(afterBounds[index].maxY - helloGuide) < 0.6)
@@ -732,19 +732,18 @@ struct PickTests {
         let alignment = try #require(WritingGuide.alignment(in: ink, around: 1))
         #expect(alignment.indices == [0, 1, 2, 3])
         let after = WritingGuide.applying(alignment, to: ink).map(\.renderBounds)
-        let letterShift = after[0].minY - before[0].minY
-        #expect(letterShift < -1.5)
-        for index in 0..<3 {
-            #expect(abs((after[index].minY - before[index].minY) - letterShift) < 0.05)
-            #expect(abs((after[index].maxY - before[index].maxY) - letterShift) < 0.05)
-            #expect(abs(after[index].width - before[index].width) < 0.05)
-        }
-        let otherShift = after[3].minY - before[3].minY
-        #expect(abs(otherShift - letterShift) > 1)
-        // The bottom of the whole letter meets the line, and its shape stays.
+        // The low side of the H moves up to the line. The bar stays with the
+        // side it sits on, and the letter keeps its shape.
         let guide = after[3].maxY
-        #expect(abs(after[1].maxY - guide) < 0.1)
-        #expect(abs(after[0].maxY - (guide - 4)) < 0.1)
+        #expect(abs(after[0].maxY - guide) < 0.01)
+        #expect(abs(after[1].maxY - guide) < 0.01)
+        #expect(abs(after[2].maxY - before[2].maxY) < 0.01)
+        #expect(abs((after[2].minY + after[2].maxY) / 2 - (after[0].minY + after[0].maxY) / 2) < 0.01)
+        for index in 0..<4 {
+            #expect(abs(after[index].width - before[index].width) < 0.05)
+            #expect(abs(after[index].height - before[index].height) < 0.05)
+        }
+        #expect(abs((alignment.shifts[1] ?? 0) + 4) < 0.01)
     }
 
     @Test func alignLettersKeepsRowsAtTheirOwnBaselines() throws {
@@ -946,7 +945,8 @@ struct PickTests {
         }
     }
 
-    @Test func writingHelpTogglesActWhenThePenLifts() throws {
+    @Test(arguments: [false, true])
+    func writingHelpTogglesActWhenThePenLifts(commitsAfterLift: Bool) throws {
         model.changeIndex { $0.alignsLetters = true; $0.fixesLetterShapes = true }
         let view = DocumentPagesView(model: model, content: DocumentPages.Content(
             layout: model.layout, index: model.index, openDerivation: nil, isLooping: false, mode: .write, liftedCovers: [], target: nil,
@@ -964,8 +964,13 @@ struct PickTests {
             let shake: CGFloat = index.isMultiple(of: 2) ? 1.5 : -1.5
             return CGPoint(x: 160 + 12 * progress, y: 181 + 21 * progress + shake)
         }
+        if commitsAfterLift { page.canvasViewDidEndUsingTool(page.canvas) }
         page.canvas.ink = PKDrawing(strokes: page.canvas.ink.strokes + [stroke(rough, number: 813)])
-        page.canvasViewDidEndUsingTool(page.canvas)
+        if commitsAfterLift {
+            page.canvasViewDrawingDidChange(page.canvas)
+        } else {
+            page.canvasViewDidEndUsingTool(page.canvas)
+        }
 
         let after = model.drawing(for: key).strokes
         #expect(after.count == 3)

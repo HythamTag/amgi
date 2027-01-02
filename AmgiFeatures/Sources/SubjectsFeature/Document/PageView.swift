@@ -339,7 +339,12 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// Ink that did not come from the pen. New paper under a line that is being
     /// drawn would end it, so it waits for the end of the line.
     func show(ink: PKDrawing) {
-        if isWriting { before = canvas.ink } else { canvas.ink = ink }
+        if isWriting {
+            before = canvas.ink
+        } else if canvas.ink != ink {
+            firstStrokeInWriting = nil
+            canvas.ink = ink
+        }
     }
 
     /// Ink that became type fades while the type comes, below the pen: a
@@ -1260,7 +1265,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
         model.stopChoosing()
         model.leaveAsked()
         model.tools.began(on: canvas)
-        firstStrokeInWriting = canvas.ink.strokes.count
+        let count = canvas.ink.strokes.count
+        firstStrokeInWriting = min(firstStrokeInWriting ?? count, count)
         model.preview.penCameDown()
         model.map?.pen.touched()
         lastPen = .now
@@ -1281,7 +1287,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
 
     private func wrote() {
         model.tools.ended()
-        adjustWriting()
+        if adjustWriting() { model.record(canvas.ink, for: key) }
+        showWritingGuides()
         model.preview.penWentUp()
         model.map?.pen.touched()
         lastPen = .now
@@ -1292,14 +1299,20 @@ final class PageView: UIView, PKCanvasViewDelegate {
         onWritingEnd?()
     }
 
-    private func adjustWriting() {
-        defer {
+    private func adjustWriting() -> Bool {
+        guard model.map == nil, model.alignsLetters || model.index.fixesLetterShapes == true else {
             firstStrokeInWriting = nil
-            showWritingGuides()
+            return false
         }
-        guard model.map == nil, let start = firstStrokeInWriting else { return }
+        guard let start = firstStrokeInWriting else { return false }
         let original = canvas.ink, oldStrokes = original.strokes
-        guard start < oldStrokes.count else { return }
+        if start == oldStrokes.count {
+            // PencilKit can commit the stroke after didEndUsingTool.
+            // DrawingDidChange will run the same adjustment when it arrives.
+            return false
+        }
+        firstStrokeInWriting = nil
+        guard start < oldStrokes.count else { return false }
         var strokes = oldStrokes
         let new = start..<strokes.count
         if model.index.fixesLetterShapes == true {
@@ -1320,11 +1333,11 @@ final class PageView: UIView, PKCanvasViewDelegate {
             }
         }
         let corrected = PKDrawing(strokes: strokes)
-        guard corrected != original else { return }
+        guard corrected != original else { return false }
         isAdjustingInk = true
         canvas.ink = corrected
         isAdjustingInk = false
-        model.record(canvas.ink, for: key)
+        return true
     }
 
     /// The eraser. Its paper takes away the ink, and only that.
@@ -1399,8 +1412,13 @@ final class PageView: UIView, PKCanvasViewDelegate {
         guard !isLoading, carried?.ink == nil else { return }
         if isAdjustingInk { return }
         if before != nil { showLateInk() }
+        let adjustedAfterLift = !isWriting && firstStrokeInWriting != nil && adjustWriting()
         let ink = canvas.ink
         model.record(ink, for: key)
+        if adjustedAfterLift {
+            showWritingGuides()
+            model.liveType?.wrote(on: number)
+        }
         if model.index.showsWritingGuides == true, isWriting, let start = firstStrokeInWriting,
            ink.strokes.count > start, let latest = ink.strokes.last {
             showLiveWritingGuide(for: latest)
