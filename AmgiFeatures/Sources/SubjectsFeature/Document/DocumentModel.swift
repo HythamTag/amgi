@@ -88,6 +88,17 @@ final class DocumentModel: Identifiable {
         static let change = "hands.change.knows"
     }
 
+    /// A notebook can keep its own choice. New notebooks use the last choice.
+    var alignsLetters: Bool {
+        get { index.alignsLetters ?? UserDefaults.standard.bool(forKey: Self.alignLettersKey) }
+        set {
+            UserDefaults.standard.set(newValue, forKey: Self.alignLettersKey)
+            changeIndex { $0.alignsLetters = newValue }
+        }
+    }
+
+    private static let alignLettersKey = "subjects.writing.alignLetters"
+
     /// Someone used the pen since it was opened.
     var hasWritten = false
     /// The next frame comes with its menu.

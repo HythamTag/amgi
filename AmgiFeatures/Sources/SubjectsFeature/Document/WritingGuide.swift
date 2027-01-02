@@ -202,6 +202,12 @@ enum WritingGuide {
         // bottom is near the bottoms beside it.
         let bottomGap = abs(a.maxY - b.maxY)
         if bottomGap > min(letter * 0.65, spacing * 0.58) {
+            // Close, similarly sized letters laid out side by side can
+            // share a steep baseline. Letters above one another cannot.
+            let sideBySide = aside >= 0 && aside <= letter * 0.6
+            let similarSize = max(a.height, b.height) <= smaller * 1.15
+            if sideBySide, similarSize, common >= smaller * 0.35 { return true }
+
             let lower = a.maxY > b.maxY ? a : b, upper = a.maxY > b.maxY ? b : a
             guard lower.height > upper.height * 1.15, lower.minY >= upper.minY - tolerance(for: letter) else { return false }
         }

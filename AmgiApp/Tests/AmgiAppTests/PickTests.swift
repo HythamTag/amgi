@@ -881,6 +881,18 @@ struct PickTests {
         #expect((alignment.shifts[0] ?? 0) > 0.5 && (alignment.shifts[1] ?? 0) < -0.5)
     }
 
+    @Test func autoAlignmentJoinsAngledLettersWhileKeepingTheOtherRow() throws {
+        func one(_ x: CGFloat, _ bottom: CGFloat, _ number: Int) -> PKStroke {
+            stroke([CGPoint(x: x, y: bottom - 30), CGPoint(x: x + 12, y: bottom)], number: number)
+        }
+        let ink = [one(100, 200, 540), one(125, 239, 541), one(125, 219, 542)]
+        let plan = try #require(WritingGuide.alignment(in: ink, around: 2, adjusting: [2]))
+        let moved = WritingGuide.applying(plan, to: ink)
+        #expect(moved[2].renderBounds.maxY == ink[0].renderBounds.maxY)
+        #expect(moved[1].renderBounds == ink[1].renderBounds)
+        #expect(moved[0].renderBounds == ink[0].renderBounds)
+    }
+
     @Test func autoAlignmentJoinsTheLineThatIsAlreadyThere() throws {
         let existing = [
             letter("h", x: 100, baseline: 200, number: 520),

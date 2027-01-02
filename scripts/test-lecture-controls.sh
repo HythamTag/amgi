@@ -45,6 +45,8 @@ tests=(
   AmgiAppTests/PickTests/aWordLiftsAlone
   AmgiAppTests/PickTests/aFormulaLiftsWhole
   AmgiAppTests/PickTests/writingGuideStraightensAWholeLine
+  AmgiAppTests/PickTests/autoAlignmentJoinsAngledLettersWhileKeepingTheOtherRow
+  AmgiAppTests/PickTests/writingHelpTogglesActWhenThePenLifts
   AmgiAppTests/PickTests/smoothingPreservesEndpointsAndReducesJitter
   AmgiAppTests/AskPlaceTests
   AmgiAppTests/VideoPlaceTests

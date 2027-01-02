@@ -791,8 +791,8 @@ struct DocumentView: View {
                 }
                 .accessibilityIdentifier("document.writingGuides")
                 Toggle(isOn: Binding(
-                    get: { model.index.alignsLetters == true },
-                    set: { aligns in model.changeIndex { $0.alignsLetters = aligns } }
+                    get: { model.alignsLetters },
+                    set: { model.alignsLetters = $0 }
                 )) {
                     Label(L("Align Letters"), systemImage: "text.alignleft")
                 }

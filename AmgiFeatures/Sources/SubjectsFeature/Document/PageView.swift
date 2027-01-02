@@ -1305,7 +1305,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
         if model.index.fixesLetterShapes == true {
             for index in new { strokes[index] = WritingSmoother.corrected(strokes[index]) }
         }
-        if model.index.alignsLetters == true {
+        if model.alignsLetters {
             let touched = new.filter { strokes.indices.contains($0) && strokes[$0].ink.inkType != .marker }
             let newInk = Set(touched)
             var handled = Set<Int>()
