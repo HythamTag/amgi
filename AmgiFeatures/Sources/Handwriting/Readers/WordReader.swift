@@ -24,6 +24,7 @@ enum WordReader {
 
     @concurrent
     private static func found(_ strokes: [InkStroke], _ languages: [String], _ names: [String]) async throws -> Found {
+        try Task.checkCancellation()
         let picture = InkPicture.strip(strokes)
         guard let image = picture.image else { return Found() }
         let request = VNRecognizeTextRequest()
@@ -32,6 +33,7 @@ enum WordReader {
         request.recognitionLanguages = languages
         request.customWords = names
         try VNImageRequestHandler(cgImage: image).perform([request])
+        try Task.checkCancellation()
         // One line can be found in parts.
         let parts = (request.results ?? []).sorted { $0.boundingBox.minX < $1.boundingBox.minX }.compactMap { $0.topCandidates(1).first }
         guard !parts.isEmpty else { return Found() }

@@ -44,7 +44,7 @@ package struct WritingReader: Sendable {
         let lines = if asFormula, !strokes.isEmpty {
             [ReadLine(strokes: strokes, kind: .formula)]
         } else {
-            await words(in: strokes).map { $0.known(from: known) }
+            try await words(in: strokes).map { $0.known(from: known) }
         }
         try await readFormulas(in: lines, onChange: onChange)
     }
@@ -53,17 +53,27 @@ package struct WritingReader: Sendable {
     /// empty.
     /// - Parameter known: with the same ink these are not read again.
     package func read(_ strokes: [InkStroke], known: [ReadLine] = []) async -> [ReadLine] {
-        var lines = await words(in: strokes).map { $0.known(from: known) }
+        guard let found = try? await words(in: strokes) else { return [] }
+        var lines = found.map { $0.known(from: known) }
         try? await readFormulas(in: lines) { lines = $0.lines }
         return lines
     }
 
     /// The rows with their words. The formulas between them are empty.
-    private func words(in strokes: [InkStroke]) async -> [ReadLine] {
+    private func words(in strokes: [InkStroke]) async throws -> [ReadLine] {
         var lines: [ReadLine] = []
         for strokes in InkLines.split(strokes, gap: InkLines.readingGap) {
-            let words = (try? await WordReader.read(strokes, languages: settings.languages.codes, names: names)) ?? WordReader.Found()
+            try Task.checkCancellation()
+            let words: WordReader.Found
+            do {
+                words = try await WordReader.read(strokes, languages: settings.languages.codes, names: names)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                words = WordReader.Found()
+            }
             let parts = await RowPart.split(words, strokes: strokes, languages: settings.languages.codes)
+            try Task.checkCancellation()
             for (number, part) in parts.enumerated() {
                 let own = part.strokes.map { strokes[$0] }
                 var line = ReadLine(strokes: own, kind: part.kind, isBeside: number > 0)
@@ -76,6 +86,7 @@ package struct WritingReader: Sendable {
                         let read = line.words.lowercased().filter { $0.isLetter || $0.isNumber }
                         if seen != read { line.wordConfidence = 0 }
                     }
+                    try Task.checkCancellation()
                 }
                 lines.append(line)
             }
@@ -108,6 +119,7 @@ package struct WritingReader: Sendable {
         var reading = Reading(lines: lines, source: .onDevice(settings.model))
         var localError: (any Error)?
         for place in formulas {
+            try Task.checkCancellation()
             do {
                 let signs = learned.applied(to: try await readLocally(settings.model, lines[place].strokes, learned))
                 reading.lines[place].signs = self.formulas.fitted(signs)
