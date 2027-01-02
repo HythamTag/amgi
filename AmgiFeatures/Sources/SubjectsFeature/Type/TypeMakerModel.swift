@@ -53,6 +53,10 @@ final class TypeMakerModel: Identifiable {
     @ObservationIgnored private let isDark: Bool
     @ObservationIgnored private let reader: WritingReader
     @ObservationIgnored private let learned: LearnedStore
+    /// The read in progress, owned by the model so a sheet that is rebuilt
+    /// does not cancel it halfway and leave the side empty.
+    @ObservationIgnored private var readingTask: Task<Void, Never>?
+    @ObservationIgnored private var readingToken: UUID?
 
     /// - Parameter known: lines of the same writing that are finished.
     init(
@@ -83,25 +87,67 @@ final class TypeMakerModel: Identifiable {
 
     // MARK: Reading
 
-    func read(trace: Bool = false, asFormula: Bool = false) async {
-        guard !isReading, reading == nil || (asFormula && isEmpty) else { return }
-        if asFormula {
-            touched = nil
-            error = nil
-            question = nil
-            reading = nil
-            lines = []
-            own = []
-            answered = []
-        }
-        if trace {
-            Log.reader.notice("Turn Into Type started: \(self.strokes.count, privacy: .public) selected strokes, \(self.ink.count, privacy: .public) readable strokes, \(self.reader.settings.place.rawValue, privacy: .public) routing, \(self.reader.settings.model.rawValue, privacy: .public) formula model")
-        }
-        isReading = true
-        defer { isReading = false }
+    /// Starts reading in a task owned by this model so a sheet rebuild does not
+    /// cancel an in-flight read and leave the typed side empty.
+    func startReading(trace: Bool = false, asFormula: Bool = false) {
+        guard (!isReading && readingTask == nil) || asFormula, reading == nil || (asFormula && isEmpty) else { return }
         guard !ink.isEmpty else {
             error = L("There is no writing to read here. A highlighter writes no words.")
             return
+        }
+        let previous = readingTask
+        previous?.cancel()
+        if asFormula { resetForFormula() }
+        isReading = true
+        let token = UUID()
+        readingToken = token
+        readingTask = Task { @MainActor [weak self] in
+            await previous?.value
+            guard !Task.isCancelled, let self, self.readingToken == token else { return }
+            defer {
+                if self.readingToken == token {
+                    self.isReading = false
+                    self.readingTask = nil
+                    self.readingToken = nil
+                }
+            }
+            await self.performRead(trace: trace, asFormula: asFormula)
+        }
+    }
+
+    /// The sheet went away, so nobody waits for this reading any more.
+    func cancelReading() {
+        readingTask?.cancel()
+        readingTask = nil
+        readingToken = nil
+        isReading = false
+    }
+
+    func read(trace: Bool = false, asFormula: Bool = false) async {
+        guard !isReading, reading == nil || (asFormula && isEmpty) else { return }
+        if asFormula { resetForFormula() }
+        guard !ink.isEmpty else {
+            error = L("There is no writing to read here. A highlighter writes no words.")
+            return
+        }
+        isReading = true
+        defer { isReading = false }
+        await performRead(trace: trace, asFormula: asFormula)
+    }
+
+    private func resetForFormula() {
+        touched = nil
+        error = nil
+        question = nil
+        reading = nil
+        lines = []
+        own = []
+        answered = []
+    }
+
+    private func performRead(trace: Bool, asFormula: Bool) async {
+        if trace {
+            Log.reader.notice("Turn Into Type started: \(self.strokes.count, privacy: .public) selected strokes, \(self.ink.count, privacy: .public) readable strokes, \(self.reader.settings.place.rawValue, privacy: .public) routing, \(self.reader.settings.model.rawValue, privacy: .public) formula model")
         }
         do {
             try await reader.read(ink, known: known, asFormula: asFormula) { [weak self] result in
@@ -113,6 +159,7 @@ final class TypeMakerModel: Identifiable {
                 await self?.take(result)
             }
         } catch is CancellationError {
+            if trace { Log.reader.notice("Turn Into Type reading cancelled") }
         } catch {
             if trace {
                 let fault = error as NSError

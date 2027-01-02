@@ -95,13 +95,16 @@ package struct AnswerText: Equatable, Sendable {
             words = ""
         }
         func found(_ start: String, _ end: String) -> String? {
-            guard rest.hasPrefix(start), let close = rest.dropFirst(start.count).range(of: end) else { return nil }
-            let tex = rest[rest.index(rest.startIndex, offsetBy: start.count)..<close.lowerBound]
+            guard rest.hasPrefix(start) else { return nil }
+            let body = rest.dropFirst(start.count)
+            let limit = start == "$" ? (body.firstIndex(of: "\n") ?? body.endIndex) : body.endIndex
+            guard let close = body[..<limit].range(of: end) else { return nil }
+            let tex = body[..<close.lowerBound]
             // A formula never goes over an empty line, and one dollar can be money.
             guard !tex.allSatisfy(\.isWhitespace), !tex.contains("\n\n") else { return nil }
             if start == "$" {
                 let next = close.upperBound < rest.endIndex ? rest[close.upperBound] : " "
-                guard !tex.contains("\n"), tex.first?.isWhitespace == false, tex.last?.isWhitespace == false, !next.isNumber else { return nil }
+                guard tex.first?.isWhitespace == false, tex.last?.isWhitespace == false, !next.isNumber else { return nil }
             }
             rest = rest[close.upperBound...]
             return tex.replacing("\n", with: " ").replacing("\u{E000}", with: "\\$").trimmingCharacters(in: .whitespaces)
@@ -119,7 +122,7 @@ package struct AnswerText: Equatable, Sendable {
                     continue
                 }
             }
-            if rest.prefix(4).lowercased() == "<svg", let end = rest.range(of: "</svg>", options: .caseInsensitive) {
+            if first == "<", rest.prefix(4).lowercased() == "<svg", let end = rest.range(of: "</svg>", options: .caseInsensitive) {
                 add(.svg(String(rest[..<end.upperBound])))
                 rest = rest[end.upperBound...]
                 continue
@@ -141,19 +144,21 @@ package struct AnswerText: Equatable, Sendable {
                 }
                 continue
             }
-            let previous = rest.startIndex > rest.base.startIndex ? rest.base[rest.base.index(before: rest.startIndex)] : nil
-            if let marker = emphasisMarker(at: rest, previous: previous, bold: bold, italic: italic) {
-                addWords()
-                if marker.count == 3 {
-                    bold.toggle()
-                    italic.toggle()
-                } else if marker == "**" || marker == "__" {
-                    bold.toggle()
-                } else {
-                    italic.toggle()
+            if first == "*" || first == "_" {
+                let previous = rest.startIndex > rest.base.startIndex ? rest.base[rest.base.index(before: rest.startIndex)] : nil
+                if let marker = emphasisMarker(at: rest, previous: previous, bold: bold, italic: italic) {
+                    addWords()
+                    if marker.count == 3 {
+                        bold.toggle()
+                        italic.toggle()
+                    } else if marker == "**" || marker == "__" {
+                        bold.toggle()
+                    } else {
+                        italic.toggle()
+                    }
+                    rest = rest.dropFirst(marker.count)
+                    continue
                 }
-                rest = rest.dropFirst(marker.count)
-                continue
             }
             if first == "$" || first == "\\" {
                 if let tex = found("$$", "$$") ?? found("\\[", "\\]") {
@@ -215,18 +220,21 @@ package struct AnswerText: Equatable, Sendable {
     }
 
     private static func link(at rest: Substring) -> (label: String, destination: String, count: Int)? {
-        let source = String(rest)
-        guard source.first == "[", let labelEnd = source.range(of: "]("),
-              let end = source[labelEnd.upperBound...].firstIndex(of: ")")
+        guard rest.first == "[" else { return nil }
+        let lineEnd = rest.firstIndex(of: "\n") ?? rest.endIndex
+        let line = rest[..<lineEnd]
+        guard let labelEnd = line.range(of: "]("),
+              let end = line[labelEnd.upperBound...].firstIndex(of: ")")
         else { return nil }
-        let label = String(source[source.index(after: source.startIndex)..<labelEnd.lowerBound])
-        let destination = String(source[labelEnd.upperBound..<end])
-        guard !label.contains("\n"), !destination.contains(where: \.isWhitespace) else { return nil }
-        return (label, destination, source.distance(from: source.startIndex, to: source.index(after: end)))
+        let label = String(line[line.index(after: line.startIndex)..<labelEnd.lowerBound])
+        let destination = String(line[labelEnd.upperBound..<end])
+        guard !destination.contains(where: \.isWhitespace) else { return nil }
+        return (label, destination, line.distance(from: line.startIndex, to: line.index(after: end)))
     }
 
     private static func emphasisMarker(at rest: Substring, previous: Character?, bold: Bool, italic: Bool) -> String? {
         let markers = ["***", "**", "__", "*", "_"]
+        let lineEnd = rest.firstIndex(of: "\n") ?? rest.endIndex
         for marker in markers where rest.hasPrefix(marker) {
             let isClosing = marker.count == 3 ? bold && italic : marker.count == 2 ? bold : italic
             let next = rest.dropFirst(marker.count).first
@@ -241,9 +249,9 @@ package struct AnswerText: Equatable, Sendable {
                 continue
             }
             if isClosing { return marker }
-            let after = rest.dropFirst(marker.count)
+            let after = rest[..<lineEnd].dropFirst(marker.count)
             guard after.first?.isWhitespace == false, let close = after.range(of: marker),
-                  close.lowerBound > after.startIndex, !after[..<close.lowerBound].contains("\n")
+                  close.lowerBound > after.startIndex
             else { continue }
             return marker
         }

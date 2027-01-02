@@ -39,11 +39,13 @@ struct DocumentPages: UIViewRepresentable {
         var colour = PrintColour.white
         var accent: Color
 
-        /// Where a board is scrolled to comes from the screen itself. If it
-        /// counted as a change, the board would jump back to typed words.
+        /// Where a board or document is scrolled to comes from the screen itself.
+        /// If it counted as a change, scrolling across pages would re-apply all
+        /// page overlays and guides on every page boundary.
         fileprivate var withoutPlace: Content {
             var new = self
             new.index.boardView = nil
+            new.index.lastPage = 0
             return new
         }
 

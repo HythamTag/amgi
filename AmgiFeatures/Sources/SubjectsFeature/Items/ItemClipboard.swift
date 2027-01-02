@@ -119,11 +119,12 @@ extension DocumentModel {
         case .item(let item, let files): try paste(item, files: files, at: spot)
         case .picture(let data): try addPicture(data, name: L("Picture"), at: spot)
         case .words(let words):
-            if MarkdownText.isRich(words) {
+            let answer = MarkdownText.parse(words)
+            if MarkdownText.isRich(answer) {
                 let target = spot
                 Task { [weak self] in
                     guard let self else { return }
-                    let text = await self.typedMarkdown(words)
+                    let text = await self.typedMarkdown(answer, source: words)
                     self.addWords(text, at: target)
                 }
             } else {

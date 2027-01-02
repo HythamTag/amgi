@@ -10,7 +10,18 @@ import Theme
 import UIKit
 
 private final class WritingGuidesView: UIView {
+    private struct Look: Equatable {
+        var bounds: CGRect
+        var areas: [CGRect]
+        var scale: CGFloat
+        var isDark: Bool
+        var bandLow: CGFloat
+        var bandHigh: CGFloat
+    }
+
     private let guide = CAShapeLayer()
+    private var lastLook: Look?
+    private var isLive = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -27,13 +38,39 @@ private final class WritingGuidesView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func show(in areas: [CGRect], scale: CGFloat, isDark: Bool) {
+    func show(in areas: [CGRect], scale: CGFloat, isDark: Bool, visible: CGRect? = nil) {
         let spacing = WritingGuide.spacing * scale
         guard spacing >= 6, !areas.isEmpty else { return hide() }
+        // On very tall pages, only tessellate dashed lines near the viewport.
+        let bandLow: CGFloat
+        let bandHigh: CGFloat
+        if bounds.height > 2000, let visible, !visible.isNull {
+            let buffer = max(visible.height, 800)
+            let wantedLow = max(bounds.minY, visible.minY - buffer)
+            let wantedHigh = min(bounds.maxY, visible.maxY + buffer)
+            if !isLive, let lastLook, lastLook.bounds == bounds, lastLook.areas == areas,
+               abs(lastLook.scale - scale) < 0.001, lastLook.isDark == isDark,
+               visible.minY >= lastLook.bandLow + 100 || lastLook.bandLow <= bounds.minY + 1,
+               visible.maxY <= lastLook.bandHigh - 100 || lastLook.bandHigh >= bounds.maxY - 1 {
+                return
+            }
+            bandLow = wantedLow
+            bandHigh = wantedHigh
+        } else {
+            bandLow = bounds.minY
+            bandHigh = bounds.maxY
+        }
+        let look = Look(bounds: bounds, areas: areas, scale: scale, isDark: isDark, bandLow: bandLow, bandHigh: bandHigh)
+        if !isLive, look == lastLook, guide.opacity > 0 { return }
+        lastLook = look
+        isLive = false
         let path = CGMutablePath()
         for area in areas where !area.isEmpty {
-            let first = (area.minY / spacing).rounded(.up) * spacing
-            for y in stride(from: first, to: area.maxY, by: spacing) {
+            let minY = max(area.minY, bandLow)
+            let maxY = min(area.maxY, bandHigh)
+            guard minY < maxY else { continue }
+            let first = (minY / spacing).rounded(.up) * spacing
+            for y in stride(from: first, to: maxY, by: spacing) {
                 path.move(to: CGPoint(x: area.minX, y: y))
                 path.addLine(to: CGPoint(x: area.maxX, y: y))
             }
@@ -46,6 +83,8 @@ private final class WritingGuidesView: UIView {
         let left = max(bounds.minX, point.x - reach)
         let right = min(bounds.maxX, point.x + reach)
         guard left < right, bounds.minY <= point.y, point.y <= bounds.maxY else { return hide() }
+        isLive = true
+        lastLook = nil
         let path = CGMutablePath()
         path.move(to: CGPoint(x: left, y: point.y))
         path.addLine(to: CGPoint(x: right, y: point.y))
@@ -63,7 +102,9 @@ private final class WritingGuidesView: UIView {
     }
 
     func hide() {
-        guide.opacity = 0
+        lastLook = nil
+        isLive = false
+        if guide.opacity != 0 { guide.opacity = 0 }
     }
 }
 
@@ -376,6 +417,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
     /// `visible` is the screen in the coordinates of this page.
     func showInk(visible: CGRect) {
         seen = visible
+        for view in items.values { view.show(visible: visible) }
+        if writingGuides.bounds.height > 2000 { showWritingGuides() }
         guard !isWriting else { return }
         canvas.cover(visible: visible, from: bounds.origin)
         showsInk = true
@@ -437,7 +480,8 @@ final class PageView: UIView, PKCanvasViewDelegate {
         } else {
             areas = [paper]
         }
-        writingGuides.show(in: areas, scale: scale, isDark: look.tint.isDark)
+        let visible = seen.map { writingGuides.convert($0, from: self) }
+        writingGuides.show(in: areas, scale: scale, isDark: look.tint.isDark, visible: visible)
     }
 
     private func showLiveWritingGuide(for stroke: PKStroke) {
@@ -641,12 +685,15 @@ final class PageView: UIView, PKCanvasViewDelegate {
             view.removeFromSuperview()
             items[id] = nil
         }
+        let wantedOrder = list.map(\.id)
+        let currentOrder = subviews.compactMap { ($0 as? PageItemView)?.item.id }
+        let needsReorder = currentOrder != wantedOrder
         for item in list {
             let isNew = items[item.id] == nil, view = items[item.id] ?? PageItemView(item: item, folder: model.folder.url)
             items[item.id] = view
             // In the order of the list, below the ink.
-            insertSubview(view, belowSubview: canvas)
-            if hands?.holds(item.id) != true { view.show(item, on: look.tint, scale: scale) }
+            if isNew || needsReorder { insertSubview(view, belowSubview: canvas) }
+            if hands?.holds(item.id) != true { view.show(item, on: look.tint, scale: scale, visible: seen) }
             view.isHidden = item.id == typing?.item || isFar(view)
             if isNew, item.writing != nil, !melting.isEmpty {
                 view.alpha = 0
@@ -659,7 +706,7 @@ final class PageView: UIView, PKCanvasViewDelegate {
     }
 
     private func layoutItems() {
-        for view in items.values where hands?.holds(view.item.id) != true { view.show(view.item, on: look.tint, scale: scale) }
+        for view in items.values where hands?.holds(view.item.id) != true { view.show(view.item, on: look.tint, scale: scale, visible: seen) }
         itemFrame?.place(scale: scale)
         pickFrame?.place(scale: scale)
         drawGlow()
@@ -1066,9 +1113,9 @@ final class PageView: UIView, PKCanvasViewDelegate {
                 guard let model = self?.model, model.typing?.id == id, let item = model.item(itemID) else { return }
                 model.wish = .formulaInWords(item, place, old: old)
             }
-            view.onPasteMarkdown = { [weak self] words in
-                guard let self else { return TypedText(plain: words) }
-                return await self.model.typedMarkdown(words)
+            view.onPasteMarkdown = { [weak self] answer, words in
+                guard let self else { return TypedText(plain: MarkdownText.normalized(words)) }
+                return await self.model.typedMarkdown(answer, source: words)
             }
             addSubview(view)
             textView = view

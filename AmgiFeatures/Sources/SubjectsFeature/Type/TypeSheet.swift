@@ -48,7 +48,8 @@ struct TypeSheet: View {
         }
         .presentationSizing(.page)
         .interactiveDismissDisabled(model.isMaking)
-        .task { await model.read(trace: true) }
+        .onAppear { model.startReading(trace: true) }
+        .onDisappear { model.cancelReading() }
         .sheet(item: $formula) { FormulaSheet(request: $0) }
         .subjectError($model.error)
         .sensoryFeedback(.success, trigger: wasCopied) { _, new in new }
@@ -79,7 +80,7 @@ struct TypeSheet: View {
                             Text(L("The reader could not convert this selection."))
                         } actions: {
                             if model.canReadAsFormula {
-                                Button(L("Read as Formula")) { Task { await model.read(trace: true, asFormula: true) } }
+                                Button(L("Read as Formula")) { model.startReading(trace: true, asFormula: true) }
                             }
                         }
                     }
@@ -148,7 +149,7 @@ struct TypeSheet: View {
             .frame(minHeight: 24)
             .accessibilityElement(children: .combine)
             if model.canReadAsFormula, !model.lines.isEmpty {
-                Button(L("Read Selection as One Formula")) { Task { await model.read(trace: true, asFormula: true) } }
+                Button(L("Read Selection as One Formula")) { model.startReading(trace: true, asFormula: true) }
                     .buttonStyle(.bordered)
             }
         }

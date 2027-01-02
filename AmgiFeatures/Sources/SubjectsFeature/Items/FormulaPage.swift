@@ -58,6 +58,8 @@ final class FormulaPage: NSObject, WKNavigationDelegate {
     @ObservationIgnored private var wanted = ""
     /// One picture after the other: there is only one page for all of them.
     @ObservationIgnored private var queue: Task<Void, Never>?
+    /// Formulas that were drawn already, so a pasted formula that repeats does not go through MathJax again.
+    @ObservationIgnored private var drawn: [String: FormulaPicture] = [:]
 
     /// Larger than on a page, so that thin lines are good in it.
     nonisolated static let size: CGFloat = 32
@@ -167,9 +169,17 @@ final class FormulaPage: NSObject, WKNavigationDelegate {
 
     /// `nil` when it can't be drawn. Never an empty one.
     func picture(of tex: String) async -> FormulaPicture? {
-        let work = Task { [weak self, before = queue] in
+        if let known = drawn[tex] { return known }
+        let work = Task { [weak self, before = queue] () -> FormulaPicture? in
             await before?.value
-            return await self?.draw(tex) ?? nil
+            guard let self else { return nil }
+            if let known = self.drawn[tex] { return known }
+            let picture = await self.draw(tex)
+            if let picture {
+                if self.drawn.count >= 256 { self.drawn.removeAll(keepingCapacity: true) }
+                self.drawn[tex] = picture
+            }
+            return picture
         }
         queue = Task { _ = await work.value }
         return await work.value

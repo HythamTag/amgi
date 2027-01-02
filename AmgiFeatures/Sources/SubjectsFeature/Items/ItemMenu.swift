@@ -62,6 +62,8 @@ struct ItemMenu {
 
     /// Only where it changes something.
     private var fit: UIAction? {
+        // Long pasted notes fill their box width; measuring all lines on tap would stall the menu.
+        if let text = item.text, text.lines.count > 80 { return nil }
         let new = item.fittedToContent(ownSize), old = item.rect.size
         guard abs(new.rect.width - old.width) > 3 || abs(new.rect.height - old.height) > 3 else { return nil }
         let title = item.hasShape ? L("Original Shape") : L("Fit to Content")
@@ -73,6 +75,7 @@ struct ItemMenu {
     /// Those among the words, each one with its picture.
     private var formulas: [UIMenuElement] {
         guard let text = item.text else { return [] }
+        let rendersIcons = text.formulas.count <= 12
         var actions: [UIAction] = []
         for (number, line) in text.lines.enumerated() {
             var end = 0
@@ -81,8 +84,10 @@ struct ItemMenu {
                 guard let formula = part.formula else { continue }
                 let place = TypedText.Place(line: number, offset: end)
                 let size = CGSize(width: formula.size.width * 0.6, height: formula.size.height * 0.6)
-                let picture = FormulaPictures.shared.picture(at: model.folder.url.appending(path: formula.file), size: size, colour: .label, pixels: 3)
-                actions.append(UIAction(title: L("Change Formula…"), subtitle: String(formula.tex.prefix(40)), image: size.width < 90 ? picture : nil) { _ in
+                let picture = rendersIcons && size.width < 90
+                    ? FormulaPictures.shared.picture(at: model.folder.url.appending(path: formula.file), size: size, colour: .label, pixels: 3)
+                    : nil
+                actions.append(UIAction(title: L("Change Formula…"), subtitle: String(formula.tex.prefix(40)), image: picture) { _ in
                     model.wish = .formulaInWords(item, place, old: formula)
                 })
             }

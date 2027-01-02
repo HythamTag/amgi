@@ -46,7 +46,16 @@ final class DocumentActions {
 
     var shared: Shared?
     var cardMaker: CardMakerModel?
-    var typeMaker: TypeMakerModel?
+    var typeMaker: TypeMakerModel? {
+        didSet {
+            if let old = oldValue, old !== typeMaker {
+                old.cancelReading()
+                model.liveType?.release(old.strokes)
+            }
+        }
+    }
+    @ObservationIgnored private var pendingTypeTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingTypeMaker: TypeMakerModel?
     var formula: FormulaSheet.Request?
     var summary: SummaryModel?
     var mapPiece: Piece?
@@ -104,13 +113,9 @@ final class DocumentActions {
             }
         case .paste(let spot): paste(at: spot)
         case .type(let picked):
-            let maker = TypeMakerModel(strokes: model.strokes(of: picked), page: picked.page, isDark: false)
+            let strokes = model.strokes(of: picked)
+            presentTypeMaker(strokes: strokes, page: picked.page)
             model.stopChoosing()
-            Task {
-                // A sheet can only come once the menu is gone.
-                try? await Task.sleep(for: .milliseconds(400))
-                typeMaker = maker
-            }
         case .cardOf(let picked):
             // Writing alone can be changed on the card. Everything else is a
             // picture there, and so is what was looped on a slide.
@@ -125,12 +130,7 @@ final class DocumentActions {
             model.stopChoosing()
             choose(choice, for: piece)
         case .typeOf(let piece):
-            let maker = TypeMakerModel(strokes: model.writing(in: piece), page: piece.page, isDark: false)
-            Task {
-                // A sheet can only come once the other one is gone.
-                try? await Task.sleep(for: .milliseconds(400))
-                typeMaker = maker
-            }
+            presentTypeMaker(strokes: model.writing(in: piece), page: piece.page)
         case .answer(let answer, let piece, let question):
             let maker = CardMakerModel(deckID: model.deckID) { [model] in await model.picture(page: piece.page, rect: piece.rect) }
             maker.answerKind = .typed
@@ -146,6 +146,25 @@ final class DocumentActions {
             prepare(maker, for: piece.page, rect: piece.rect)
             model.loopAnswer(for: maker)
         case .goOn(let maker): cardMaker = maker
+        }
+    }
+
+    private func presentTypeMaker(strokes: [PKStroke], page: Int) {
+        pendingTypeTask?.cancel()
+        if let pending = pendingTypeMaker {
+            pendingTypeMaker = nil
+            model.liveType?.release(pending.strokes)
+        }
+        let maker = TypeMakerModel(strokes: strokes, page: page, isDark: false)
+        pendingTypeMaker = maker
+        model.liveType?.hold(strokes, on: page)
+        pendingTypeTask = Task { [weak self] in
+            // A sheet can only come once the menu is gone.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, let self, self.pendingTypeMaker === maker else { return }
+            self.pendingTypeMaker = nil
+            self.pendingTypeTask = nil
+            self.typeMaker = maker
         }
     }
 

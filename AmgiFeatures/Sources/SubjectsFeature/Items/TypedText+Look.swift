@@ -24,8 +24,14 @@ struct TypedLook {
 /// How typed words look.
 extension TypedText {
     private static let headingFactor = 1.4
+    private static let codeLineFactor = 0.85
     /// For letters that have no bold or slanted ones.
     private static let boldStroke = -3.0, slant = 0.2
+
+    /// Point size of monospaced code/table lines at the given body size.
+    static func codePointSize(for size: Double, scale: CGFloat = 1) -> CGFloat {
+        CGFloat(size * Self.codeLineFactor) * scale
+    }
 
     /// For one stretch in a line. New letters get it too.
     func attributes(
@@ -48,8 +54,9 @@ extension TypedText {
             paragraph.paragraphSpacingBefore = CGFloat(size) * 0.3 * look.scale
         }
         let code = isCode || style == .code
+        let codeSize = style == .code ? Self.codePointSize(for: size, scale: look.scale) : points
         let font = code
-            ? UIFont.monospacedSystemFont(ofSize: points, weight: isBold ? .bold : .regular)
+            ? UIFont.monospacedSystemFont(ofSize: codeSize, weight: isBold ? .bold : .regular)
             : font.font(size: points, isBold: isBold || isHeading, isItalic: isItalic)
         var all: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: look.colour, .paragraphStyle: paragraph]
         if let link, let safe = AnswerText.safeLink(link), let url = URL(string: safe) { all[.link] = url }
@@ -71,16 +78,40 @@ extension TypedText {
         (look[.font] as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) == true
     }
 
+    private struct StyleKey: Hashable {
+        var style: LineStyle
+        var depth: Int
+        var isBold: Bool
+        var isItalic: Bool
+        var isCode: Bool
+        var link: String?
+    }
+
     /// With the signs of its lists.
     func attributed(_ look: TypedLook) -> NSAttributedString {
+        attributed(look, signs: signs)
+    }
+
+    /// With precomputed list signs so a slice of a long text keeps its list numbers.
+    func attributed(_ look: TypedLook, signs: [String]) -> NSAttributedString {
         let whole = NSMutableAttributedString(string: "")
+        var cached: [StyleKey: [NSAttributedString.Key: Any]] = [:]
+        func styleAttributes(
+            _ style: LineStyle, depth: Int, isBold: Bool = false, isItalic: Bool = false, isCode: Bool = false, link: String? = nil
+        ) -> [NSAttributedString.Key: Any] {
+            let key = StyleKey(style: style, depth: depth, isBold: isBold, isItalic: isItalic, isCode: isCode, link: link)
+            if let existing = cached[key] { return existing }
+            let made = attributes(style, depth: depth, isBold: isBold, isItalic: isItalic, isCode: isCode, link: link, look)
+            cached[key] = made
+            return made
+        }
         for (number, (sign, line)) in zip(signs, lines).enumerated() {
-            let usual = attributes(line.style, depth: line.depth, look)
-            whole.append(NSAttributedString(string: sign, attributes: usual))
+            let usual = styleAttributes(line.style, depth: line.depth)
+            if !sign.isEmpty { whole.append(NSAttributedString(string: sign, attributes: usual)) }
             for part in line.parts {
-                var all = attributes(
+                var all = styleAttributes(
                     line.style, depth: line.depth, isBold: part.isBold, isItalic: part.isItalic,
-                    isCode: part.isCode, link: part.link, look
+                    isCode: part.isCode, link: part.link
                 )
                 if let formula = part.formula { all[.attachment] = FormulaAttachment(formula, size: size, look: look) }
                 whole.append(NSAttributedString(string: part.text, attributes: all))

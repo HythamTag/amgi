@@ -211,6 +211,7 @@ struct DocumentPane: View {
                 TypeSheet(model: maker, folder: model.folder) { text, keeps in
                     guard try model.turnIntoType(text, strokes: maker.strokes, colour: maker.colour, on: maker.page, keeps: keeps) != nil
                     else { throw TypeMakerError.selectionChanged }
+                    if keeps { model.liveType?.markKept(maker.strokes) }
                 }
             }
     }

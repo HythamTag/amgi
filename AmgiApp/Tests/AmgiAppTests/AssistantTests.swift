@@ -504,6 +504,41 @@ struct AssistantTests {
         #expect(windows.lines.count == 2 && windows.plain == "plain\nlines")
     }
 
+    @MainActor
+    @Test func markdownTablesRenderAsAlignedRows() async {
+        let source = "| Name | Empty | Value |\n| --- | --- | --- |\n| Alpha | | One |\n| Beta | Two | Three |"
+        #expect(MarkdownText.isRich(source))
+        let table = await MarkdownText.typed(source, pictures: nil, folder: nil)
+        #expect(table.lines.map(\.style.rawValue) == ["code", "code", "code", "code"])
+        #expect(table.lines.map { $0.parts.first?.text ?? "" } == [
+            "Name  | Empty | Value", "------+-------+------", "Alpha |       | One  ", "Beta  | Two   | Three",
+        ])
+        #expect(table.lines[0].parts.first?.isBold == true)
+
+        // Short GFM dividers, escaped pipes, and math inside table cells render cleanly.
+        let mathSource = "| Property | Sampled Q-value | True Q-value |\n|-|-|-|\n| Notation | $\\hat{Q}_t$ | $Q^\\pi(s_t, a_t)$ |\n| Pipe | a\\|b | $\\frac{1}{3}$ |"
+        let mathAnswer = MarkdownText.parse(mathSource)
+        #expect(MarkdownText.isRich(mathAnswer))
+        #expect(!MarkdownText.hasFormula(mathAnswer))
+        let mathTable = await MarkdownText.typed(mathAnswer, pictures: nil, folder: nil)
+        let joinedMath = mathTable.plain
+        #expect(joinedMath.contains("Q\u{0302}_t") && joinedMath.contains("Q^π(s_t,a_t)"))
+        #expect(joinedMath.contains("a|b") && joinedMath.contains("1/3"))
+
+        // Long cells wrap inside their columns without dropping or repeating other columns.
+        let long = await MarkdownText.typed(
+            "| Property | Sampled Q | True Q |\n| --- | --- | --- |\n| Future trajectories | One | Expectation over all future paths |",
+            pictures: nil, folder: nil
+        )
+        #expect(long.lines.count > 4 && long.lines.allSatisfy { $0.style == .code })
+        let rowsText = long.lines.dropFirst(2).map { $0.parts.first?.text ?? "" }.joined(separator: "\n")
+        #expect(rowsText.contains("Future") && rowsText.contains("trajectories"))
+        #expect(rowsText.contains("One") && rowsText.contains("Expectation") && rowsText.contains("paths"))
+        // "Future" must not repeat on wrapped continuation lines of the same row.
+        let futureOccurrences = long.lines.dropFirst(2).filter { ($0.parts.first?.text ?? "").contains("Future") }.count
+        #expect(futureOccurrences == 1)
+    }
+
     @Test func editingTypedTextKeepsCodeAndLinkBoundaries() {
         var line = TypedText.Line(parts: [
             .init(text: "plain "),

@@ -55,6 +55,7 @@ final class DocumentModel: Identifiable {
             map?.picksBoxes = false
             loopGoal = .ask
             bringBackCard()
+            liveType?.resumeIfNeeded()
         }
     }
     /// What the next loop is for.
@@ -107,9 +108,14 @@ final class DocumentModel: Identifiable {
     var addsMore = false
     /// Several things in one frame, or handwriting.
     var picked: Picked? {
-        didSet { if picked != nil { tools.holder = self } else if tools.holder === self { tools.holder = nil } }
+        didSet {
+            if picked != nil { tools.holder = self } else if tools.holder === self { tools.holder = nil }
+            if picked == nil { liveType?.resumeIfNeeded() }
+        }
     }
-    var typing: TypingState?
+    var typing: TypingState? {
+        didSet { if typing == nil { liveType?.resumeIfNeeded() } }
+    }
     var wish: ItemWish?
     var saveError: String?
     /// Where new cards go first.
@@ -183,7 +189,10 @@ final class DocumentModel: Identifiable {
     /// Words from another app. Markdown gets its look, and its formulas their
     /// pictures when they can be drawn.
     func typedMarkdown(_ source: String) async -> TypedText {
-        let answer = MarkdownText.parse(source)
+        await typedMarkdown(MarkdownText.parse(source), source: source)
+    }
+
+    func typedMarkdown(_ answer: AnswerText, source: String) async -> TypedText {
         guard MarkdownText.isRich(answer) else { return TypedText(plain: MarkdownText.normalized(source)) }
         let hasFormula = MarkdownText.hasFormula(answer)
         if hasFormula {

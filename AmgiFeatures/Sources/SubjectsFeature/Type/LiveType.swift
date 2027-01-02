@@ -92,6 +92,12 @@ final class LiveType {
     private var pages: Set<Int> = []
     private var size: Double?
     private var work: Task<Void, Never>?
+    /// Strokes that a manual sheet, a lasso or another hand is using. They are
+    /// left alone until it lets go.
+    private var held: Set<PKStroke.Mark> = []
+    private var deferredPages: Set<Int> = []
+    private var needsResume = false
+    private var retry: Task<Void, Never>?
     /// What was read before the pen came down again. Rows that did not change
     /// are not read twice.
     private var known: [Set<PKStroke.Mark>: TypeMakerModel] = [:]
@@ -102,6 +108,64 @@ final class LiveType {
     init(model: DocumentModel, turnsNew: Bool = true) {
         self.model = model
         self.turnsNew = turnsNew
+    }
+
+    // MARK: Kept for another hand
+
+    /// Selected writing must stay handwriting until the sheet that reads it is
+    /// done, or the selection would lose lines that this turned into type.
+    func hold(_ strokes: [PKStroke], on page: Int) {
+        let marks = strokes.map(\.mark)
+        guard !marks.isEmpty else { return }
+        held.formUnion(marks)
+    }
+
+    func release(_ strokes: [PKStroke]) {
+        for stroke in strokes { held.remove(stroke.mark) }
+        guard held.isEmpty else { return }
+        let pagesToTry = deferredPages
+        deferredPages = []
+        guard turnsNew, !pagesToTry.isEmpty else { return }
+        pages.formUnion(pagesToTry)
+        scheduleRetry()
+    }
+
+    /// Someone chose "Keep Both", so these handwritten strokes stay as they are.
+    func markKept(_ strokes: [PKStroke]) {
+        seen.formUnion(strokes.map(Self.time))
+    }
+
+    /// Selection, looping, or typing ended; run any deferred pass once without polling.
+    func resumeIfNeeded() {
+        guard needsResume, let model, model.picked == nil, !model.isLooping, model.typing == nil else { return }
+        needsResume = false
+        guard !pages.isEmpty || !open.isEmpty else { return }
+        scheduleRetry()
+    }
+
+    /// It is in a frame or on its way into a sheet, so it is not type yet.
+    private func isBlocked(_ row: Row, on page: Int, in model: DocumentModel) -> Bool {
+        if !held.isEmpty, row.strokes.contains(where: { held.contains($0.mark) }) { return true }
+        if let picked = model.picked, picked.page == page {
+            return row.strokes.contains { picked.ink.contains($0) }
+        }
+        return false
+    }
+
+    private func scheduleRetry() {
+        retry?.cancel()
+        retry = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let self else { return }
+            self.retry = nil
+            guard let model = self.model, model.picked == nil, !model.isLooping, model.typing == nil else {
+                self.needsResume = true
+                return
+            }
+            guard !self.pages.isEmpty || !self.open.isEmpty else { return }
+            self.work?.cancel()
+            self.work = Task { [weak self] in await self?.turn(newest: nil) }
+        }
     }
 
     // MARK: Words that someone changes
@@ -125,6 +189,8 @@ final class LiveType {
         guard !isClosing, !open.isEmpty else { return }
         // Now also "V(s) =", which waits for more.
         pages.formUnion(open.map(\.item.page))
+        retry?.cancel()
+        retry = nil
         work?.cancel()
         work = Task { [weak self] in await self?.turn(newest: nil) }
     }
@@ -170,6 +236,8 @@ final class LiveType {
         guard turnsNew || !open.isEmpty else { return }
         pages.insert(page)
         model?.questions.penMoves()
+        retry?.cancel()
+        retry = nil
         work?.cancel()
         work = Task { [weak self] in await self?.turn(newest: page) }
     }
@@ -177,6 +245,8 @@ final class LiveType {
     /// Someone chose a sign in the small preview.
     func signChanged(on page: Int) {
         pages.insert(page)
+        retry?.cancel()
+        retry = nil
         work?.cancel()
         work = Task { [weak self] in await self?.turn(newest: page) }
     }
@@ -184,6 +254,8 @@ final class LiveType {
     func acceptPreview(on page: Int, marks: Set<PKStroke.Mark>) {
         guard rows(on: page, isNewest: true).contains(where: { $0.marks == marks }) else { return }
         pages.insert(page)
+        retry?.cancel()
+        retry = nil
         work?.cancel()
         work = Task { [weak self] in await self?.turn(newest: page, accepting: marks) }
     }
@@ -225,15 +297,31 @@ final class LiveType {
         } else if tools.isWriting {
             return
         }
+        if let model, model.picked != nil || model.isLooping || model.typing != nil {
+            // Someone is choosing or typing; wait until that ends instead of polling.
+            if !pages.isEmpty || !open.isEmpty { needsResume = true }
+            return
+        }
+        needsResume = false
         var ready: [Ready] = [], left: [Row] = [], waiting: Set<Int> = []
         for page in pages.sorted() {
             for row in rows(on: page, isNewest: page == newest) {
                 // The pen always comes first.
                 guard !Task.isCancelled, !tools.isWriting, let model else { return }
                 guard row.open != nil || turnsNew, !model.preview.keepsInk(row.marks, on: page) else { continue }
+                if isBlocked(row, on: page, in: model) {
+                    waiting.insert(page)
+                    deferredPages.insert(page)
+                    continue
+                }
                 let (writing, item) = writing(of: row, in: model)
                 guard var maker = await read(writing, marks: row.marks, on: page) else { return }
                 maker.take(model.preview.fixes)
+                if isBlocked(row, on: page, in: model) {
+                    waiting.insert(page)
+                    deferredPages.insert(page)
+                    continue
+                }
                 let isAccepted = accepting == row.marks
                 if row.isLooked, page == newest, !isAccepted {
                     await show(maker, row, item, on: page)
@@ -262,8 +350,18 @@ final class LiveType {
                 }
                 do {
                     let text = try await maker.text(pictures: pictures, folder: model.folder)
+                    if isBlocked(row, on: page, in: model) {
+                        waiting.insert(page)
+                        deferredPages.insert(page)
+                        continue
+                    }
                     ready.append(Ready(row: row, page: page, maker: maker, text: text, writing: row.item == nil ? row.strokes : writing))
                 } catch {
+                    if isBlocked(row, on: page, in: model) {
+                        waiting.insert(page)
+                        deferredPages.insert(page)
+                        continue
+                    }
                     model.saveError = error.localizedDescription
                     left.append(row)
                     if row.item == nil { ask(about: maker, row, on: page, in: model) }
@@ -277,7 +375,14 @@ final class LiveType {
         for row in left {
             if let place = open.firstIndex(where: { $0.item.id == row.open }) { open[place].tried = row.marks } else { seen.formUnion(row.strokes.map(Self.time)) }
         }
-        for one in ready where !model.preview.keepsInk(one.row.marks, on: one.page) { put(one, in: model) }
+        for one in ready where !model.preview.keepsInk(one.row.marks, on: one.page) {
+            if isBlocked(one.row, on: one.page, in: model) {
+                waiting.insert(one.page)
+                deferredPages.insert(one.page)
+                continue
+            }
+            put(one, in: model)
+        }
         for one in open where lastLine > one.since {
             let strokes = ink(of: one)
             if strokes.isEmpty {
@@ -294,6 +399,12 @@ final class LiveType {
         pages = waiting
         known = [:]
         model.questions.penRests()
+        if !deferredPages.isEmpty, held.isEmpty, model.picked == nil {
+            deferredPages = []
+            scheduleRetry()
+        } else if !deferredPages.isEmpty, held.isEmpty {
+            needsResume = true
+        }
     }
 
     /// `nil` when the pen came down again.
