@@ -53,6 +53,7 @@ tests=(
   AmgiAppTests/VideoDockTests
   AmgiAppTests/AskModelTests
   AmgiAppTests/PenRestTests/repeatedReadingGroupsTheSameInkIntoTheSameRows
+  AmgiAppTests/PenRestTests/twoColumnsAreNotOneRow
   AmgiAppTests/AssistantTests
   AmgiAppTests/WritingPreviewTests
   AmgiAppTests/OwnWritingTests/itWorksWhenNewWritingStaysAsItIs

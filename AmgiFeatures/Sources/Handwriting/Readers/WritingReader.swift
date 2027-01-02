@@ -61,7 +61,7 @@ package struct WritingReader: Sendable {
     /// The rows with their words. The formulas between them are empty.
     private func words(in strokes: [InkStroke]) async -> [ReadLine] {
         var lines: [ReadLine] = []
-        for strokes in InkLines.split(strokes) {
+        for strokes in InkLines.split(strokes, gap: InkLines.readingGap) {
             let words = (try? await WordReader.read(strokes, languages: settings.languages.codes, names: names)) ?? WordReader.Found()
             let parts = await RowPart.split(words, strokes: strokes, languages: settings.languages.codes)
             for (number, part) in parts.enumerated() {

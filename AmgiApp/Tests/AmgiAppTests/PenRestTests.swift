@@ -145,8 +145,11 @@ struct PenRestTests {
 
     @Test func twoColumnsAreNotOneRow() {
         let left = x(0, 100) + plus(40, 98) + x(76, 100), right = left.map { $0.map { CGPoint(x: $0.x + 420, y: $0.y) } }
-        #expect(InkLines.numbers(ink(left + right), gap: 4.5).count == 2)
-        #expect(InkLines.numbers(ink(left + right)).count == 1)
+        let selection = ink(left + right)
+        let groups = InkLines.numbers(selection, gap: InkLines.readingGap)
+        #expect(groups.count == 2)
+        #expect(InkLines.split(selection, gap: InkLines.readingGap) == groups.map { $0.map { selection[$0] } })
+        #expect(InkLines.numbers(selection).count == 1)
     }
 
     // MARK: Did the reader miss something?

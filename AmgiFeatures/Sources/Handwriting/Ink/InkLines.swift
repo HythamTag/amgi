@@ -12,9 +12,12 @@ import Foundation
 /// What is above or below only belongs to a line in a formula: over and under
 /// a fraction bar, or as the limits of a sum.
 package enum InkLines {
+    /// Separate writing columns when preparing ink for recognition.
+    package static let readingGap: CGFloat = 4.5
+
     /// The strokes of each line, from top to bottom. Each stroke is in one line.
-    package static func split(_ strokes: [InkStroke]) -> [[InkStroke]] {
-        numbers(strokes).map { $0.map { strokes[$0] } }
+    package static func split(_ strokes: [InkStroke], gap: CGFloat = .infinity) -> [[InkStroke]] {
+        numbers(strokes, gap: gap).map { $0.map { strokes[$0] } }
     }
 
     /// The same with the numbers of the strokes.

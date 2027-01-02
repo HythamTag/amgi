@@ -356,7 +356,7 @@ final class LiveType {
             }
         }
         let items = model.items(on: page).filter { $0.writing != nil && $0.text != nil && $0.text == made[$0.id] }
-        return InkLines.numbers(ink, gap: Self.gap).compactMap { row in
+        return InkLines.numbers(ink, gap: InkLines.readingGap).compactMap { row in
             let numbers = Set(row.map { owner[$0] }).sorted(), lines = row.map { ink[$0] }
             // It belongs to older writing, which nobody asked to change.
             guard numbers.contains(where: { isNew[$0] }), numbers.allSatisfy({ all[$0].path.creationDate >= start && !Self.has(Self.time(of: all[$0]), in: turned) }),
@@ -371,9 +371,6 @@ final class LiveType {
             return found
         }
     }
-
-    /// Between two columns there is more room than this many letters.
-    private static let gap: CGFloat = 4.5
 
     /// A line under something, or a loop around it, is no writing.
     private static func isMark(_ lines: [InkStroke]) -> Bool {
