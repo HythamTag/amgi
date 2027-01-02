@@ -77,6 +77,13 @@ enum TypedLinesPage {
             options: { enableMenu: false }
         };
         let last = 0, hadMath = false;
+        function withinTime(work) {
+            let timer;
+            return Promise.race([
+                work,
+                new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Math preview timed out')), 2000); })
+            ]).finally(() => clearTimeout(timer));
+        }
         async function draw(tex) {
             const node = await MathJax.tex2chtmlPromise(tex, { em: 24, ex: 10.5, containerWidth: 1000, display: true });
             const error = node.querySelector('mjx-merror');
@@ -88,9 +95,7 @@ enum TypedLinesPage {
             for (const [name, value] of Object.entries(look)) document.documentElement.style.setProperty('--' + name, value);
             document.body.style.fontFamily = look.font;
             document.body.style.fontSize = look.size;
-            const hasMath = lines.some((line) => line.tex);
-            if (hasMath) await MathJax.startup.promise;
-            const all = document.createElement('div'), problems = [];
+            const all = document.createElement('div'), formulas = [], problems = [];
             let row = null;
             for (const [number, line] of lines.entries()) {
                 const box = document.createElement('div');
@@ -102,19 +107,12 @@ enum TypedLinesPage {
                     words.textContent = line.words || look.nothing;
                     box.append(words);
                 } else {
-                    let node = null;
-                    for (const tex of [line.marked, line.tex]) {
-                        try { node = await draw(tex); break; } catch (error) { if (tex === line.tex) problems.push(number); }
-                    }
-                    if (node) {
-                        box.append(node);
-                        for (const sign of line.unsure) node.querySelector('.s' + sign)?.classList.add('unsure');
-                        if (line.open !== undefined) node.querySelector('.s' + line.open)?.classList.add('open');
-                    } else {
-                        const raw = document.createElement('code');
-                        raw.textContent = line.tex;
-                        box.append(raw);
-                    }
+                    const raw = document.createElement('code');
+                    raw.className = 'words';
+                    raw.dir = 'ltr';
+                    raw.textContent = line.tex;
+                    box.append(raw);
+                    formulas.push({ line, number, raw });
                 }
                 if (!row || !line.beside) {
                     row = document.createElement('div');
@@ -123,13 +121,32 @@ enum TypedLinesPage {
                 }
                 row.append(box);
             }
-            if (mine !== last) return null;
             document.body.replaceChildren(all);
-            if (hasMath || hadMath) {
-                MathJax.startup.document.clear();
-                MathJax.startup.document.updateDocument();
+            if (formulas.length === 0 && !hadMath) return problems;
+            try {
+                await withinTime(MathJax.startup.promise);
+                if (typeof MathJax.tex2chtmlPromise !== 'function') throw new Error('Math preview unavailable');
+            } catch {
+                return formulas.map(({ number }) => number);
             }
-            hadMath = hasMath;
+            for (const { line, number, raw } of formulas) {
+                for (const tex of [line.marked, line.tex]) {
+                    try {
+                        const node = await withinTime(draw(tex));
+                        if (mine !== last) return null;
+                        for (const sign of line.unsure) node.querySelector('.s' + sign)?.classList.add('unsure');
+                        if (line.open !== undefined) node.querySelector('.s' + line.open)?.classList.add('open');
+                        raw.replaceWith(node);
+                        break;
+                    } catch {
+                        if (tex === line.tex) problems.push(number);
+                    }
+                }
+            }
+            if (mine !== last) return null;
+            MathJax.startup.document.clear();
+            MathJax.startup.document.updateDocument();
+            hadMath = formulas.length > 0;
             return problems;
         }
         // The sign below the finger, or else the nearest one of that line.

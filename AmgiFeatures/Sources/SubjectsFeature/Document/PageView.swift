@@ -9,76 +9,6 @@ import PencilKit
 import Theme
 import UIKit
 
-enum WritingGuide {
-    struct Alignment {
-        var indices: [Int]
-        var transform: CGAffineTransform
-        var offset: CGFloat
-        var angle: CGFloat
-    }
-
-    static let spacing: CGFloat = 28
-
-    static func nearest(to baseline: CGFloat) -> CGFloat {
-        (baseline / spacing).rounded() * spacing
-    }
-
-    static func areas(in paper: CGRect, outside printed: CGRect) -> [CGRect] {
-        let print = paper.intersection(printed)
-        guard !print.isNull, !print.isEmpty else { return [paper] }
-        return [
-            CGRect(x: paper.minX, y: paper.minY, width: paper.width, height: print.minY - paper.minY),
-            CGRect(x: paper.minX, y: print.minY, width: print.minX - paper.minX, height: print.height),
-            CGRect(x: print.maxX, y: print.minY, width: paper.maxX - print.maxX, height: print.height),
-            CGRect(x: paper.minX, y: print.maxY, width: paper.width, height: paper.maxY - print.maxY),
-        ].filter { !$0.isEmpty }
-    }
-
-    static func shouldApply(_ alignment: Alignment) -> Bool {
-        abs(alignment.offset) >= 0.5 || abs(alignment.angle) >= 0.005
-    }
-
-    static func alignment(in strokes: [PKStroke], around index: Int) -> Alignment? {
-        guard strokes.indices.contains(index), strokes[index].ink.inkType != .marker else { return nil }
-        let bounds = strokes[index].renderBounds
-        let candidates = strokes.indices.filter { number in
-            let stroke = strokes[number], rect = stroke.renderBounds
-            return stroke.ink.inkType != .marker
-                && abs(rect.midY - bounds.midY) <= spacing * 0.75
-                && rect.maxX >= bounds.minX - 120
-                && rect.minX <= bounds.maxX + 120
-        }
-        let bottoms = candidates.map { strokes[$0].renderBounds }.filter { $0.height >= 8 }.map(\.maxY).sorted()
-        guard !bottoms.isEmpty else { return nil }
-        let baseline = bottoms[bottoms.count / 2]
-        let baselineStrokes = candidates.map { strokes[$0].renderBounds }.filter {
-            $0.height >= 8 && abs($0.maxY - baseline) <= spacing * 0.35
-        }
-        let centerX = median(baselineStrokes.map(\.midX)) ?? bounds.midX
-        let denominator = baselineStrokes.reduce(CGFloat.zero) { $0 + pow($1.midX - centerX, 2) }
-        let slope = denominator > 0
-            ? baselineStrokes.reduce(CGFloat.zero) { $0 + ($1.midX - centerX) * ($1.maxY - baseline) } / denominator
-            : 0
-        let span = (baselineStrokes.map(\.midX).max() ?? centerX) - (baselineStrokes.map(\.midX).min() ?? centerX)
-        let angle = baselineStrokes.count >= 3 && span >= spacing * 1.5 ? min(max(-atan(slope), -0.2), 0.2) : 0
-        let offset = nearest(to: baseline) - baseline
-        let cosine = cos(angle), sine = sin(angle)
-        let transform = CGAffineTransform(
-            a: cosine, b: sine, c: -sine, d: cosine,
-            tx: centerX - cosine * centerX + sine * baseline,
-            ty: baseline - sine * centerX - cosine * baseline + offset
-        )
-        return Alignment(indices: candidates, transform: transform, offset: offset, angle: angle)
-    }
-
-    private static func median(_ values: [CGFloat]) -> CGFloat? {
-        let sorted = values.sorted()
-        guard !sorted.isEmpty else { return nil }
-        let middle = sorted.count / 2
-        return sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
-    }
-}
-
 private final class WritingGuidesView: UIView {
     private let guide = CAShapeLayer()
 
@@ -1375,10 +1305,17 @@ final class PageView: UIView, PKCanvasViewDelegate {
         if model.index.fixesLetterShapes == true {
             for index in new { strokes[index] = WritingSmoother.corrected(strokes[index]) }
         }
-        if model.index.alignsLetters == true, let latest = strokes.indices.last,
-           let alignment = WritingGuide.alignment(in: strokes, around: latest), WritingGuide.shouldApply(alignment) {
-            if alignment.indices.allSatisfy({ paper.contains(strokes[$0].renderBounds.applying(alignment.transform)) }) {
-                for index in alignment.indices { strokes[index] = strokes[index].moved(by: alignment.transform) }
+        if model.index.alignsLetters == true {
+            let touched = new.filter { strokes.indices.contains($0) && strokes[$0].ink.inkType != .marker }
+            var handled = Set<Int>()
+            for index in touched where !handled.contains(index) {
+                guard let alignment = WritingGuide.alignment(in: strokes, around: index),
+                      WritingGuide.shouldApply(alignment),
+                      WritingGuide.fits(alignment, in: strokes, paper: paper) else { continue }
+                handled.formUnion(alignment.indices)
+                for moved in alignment.indices {
+                    strokes[moved] = strokes[moved].moved(by: alignment.movement(for: moved))
+                }
             }
         }
         let corrected = PKDrawing(strokes: strokes)

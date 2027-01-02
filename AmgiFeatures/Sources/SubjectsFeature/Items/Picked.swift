@@ -280,17 +280,51 @@ extension DocumentModel {
         set(PKDrawing(strokes: strokes), items: items, on: key)
     }
 
-    func alignment(for picked: Picked) -> CGAffineTransform? {
-        guard index.showsWritingGuides == true, picked.items.isEmpty else { return nil }
-        let ink = strokes(of: picked)
-        guard !ink.isEmpty, ink.allSatisfy({ $0.ink.inkType != .marker }) else { return nil }
-        let bottoms = ink.map(\.renderBounds).filter { $0.height >= 8 }.map(\.maxY).sorted()
-        guard !bottoms.isEmpty else { return nil }
-        let baseline = bottoms[bottoms.count / 2]
-        let way = WritingGuide.nearest(to: baseline) - baseline
+    /// The chosen writing with each line straightened and its letters put on
+    /// the writing guide.
+    private func alignedStrokes(for picked: Picked) -> [PKStroke]? {
+        let key = key(of: picked.page), own = content(of: picked), strokes = drawing(for: key).strokes
         let paper = layout.paper(of: picked.page)
-        guard abs(way) >= 0.5, paper.contains(picked.rect.offsetBy(dx: 0, dy: way)) else { return nil }
-        return CGAffineTransform(translationX: 0, y: way)
+        let plans = WritingGuide.alignments(in: strokes, indices: Array(own.ink).sorted())
+            .filter { WritingGuide.shouldApply($0) && WritingGuide.fits($0, in: strokes, paper: paper) }
+        guard !plans.isEmpty else { return nil }
+        let new = plans.reduce(strokes) { WritingGuide.applying($1, to: $0) }
+        return PKDrawing(strokes: new) == PKDrawing(strokes: strokes) ? nil : new
+    }
+
+    func canAlignLetters(_ picked: Picked) -> Bool { alignedStrokes(for: picked) != nil }
+
+    /// Straightens every chosen line, snaps it to the nearest guide and lines
+    /// up the letters on its baseline. One step for “Undo”.
+    func alignLetters(_ picked: Picked) {
+        guard let new = alignedStrokes(for: picked) else { return }
+        let key = key(of: picked.page), own = content(of: picked)
+        self.picked = nil
+        set(PKDrawing(strokes: new), items: items(on: picked.page), on: key)
+        self.picked = frame(around: own, on: picked.page)
+    }
+
+    /// Whether some chosen pen line has a shape that smoothing can touch.
+    func canFixLetterShapes(_ picked: Picked) -> Bool { fixedStrokes(for: picked) != nil }
+
+    private func fixedStrokes(for picked: Picked) -> [PKStroke]? {
+        let key = key(of: picked.page), own = content(of: picked), strokes = drawing(for: key).strokes
+        guard !own.ink.isEmpty else { return nil }
+        var new = strokes
+        for number in own.ink where strokes.indices.contains(number) {
+            new[number] = WritingSmoother.corrected(strokes[number])
+        }
+        return PKDrawing(strokes: new) == PKDrawing(strokes: strokes) ? nil : new
+    }
+
+    /// Calms the shape of each chosen pen line while keeping its corners and
+    /// ends. One step for “Undo”.
+    func fixLetterShapes(_ picked: Picked) {
+        guard let new = fixedStrokes(for: picked) else { return }
+        let key = key(of: picked.page), own = content(of: picked)
+        self.picked = nil
+        set(PKDrawing(strokes: new), items: items(on: picked.page), on: key)
+        self.picked = frame(around: own, on: picked.page)
     }
 
     func canClean(_ picked: Picked) -> Bool { !cleanLines(in: picked).isEmpty }

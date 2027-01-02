@@ -20,14 +20,21 @@ struct PickMenu {
                 model.wish = .type(picked)
             },
             onCard: { model.wish = .cardOf(picked) }, onCopy: { model.copy(picked) }, colours: colours,
-            own: [align, clean].compactMap(\.self), onMove: { model.hand(picked, to: $0) }, onDuplicate: { model.duplicate(picked) }, onDelete: { model.delete(picked) }
+            own: [align, fix, clean].compactMap(\.self), onMove: { model.hand(picked, to: $0) }, onDuplicate: { model.duplicate(picked) }, onDelete: { model.delete(picked) }
         ).elements
     }
 
     private var align: UIAction? {
-        guard let way = model.alignment(for: picked) else { return nil }
-        return UIAction(title: L("Align to Writing Guide"), image: UIImage(systemName: "line.3.horizontal")) { _ in
-            model.move(picked, by: way)
+        guard model.canAlignLetters(picked) else { return nil }
+        return UIAction(title: L("Align Letters"), image: UIImage(systemName: "text.alignleft")) { _ in
+            model.alignLetters(picked)
+        }
+    }
+
+    private var fix: UIAction? {
+        guard model.canFixLetterShapes(picked) else { return nil }
+        return UIAction(title: L("Fix Letter Shapes"), image: UIImage(systemName: "scribble.variable")) { _ in
+            model.fixLetterShapes(picked)
         }
     }
 

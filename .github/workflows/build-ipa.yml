@@ -26,6 +26,8 @@ defaults:
 jobs:
   build:
     runs-on: ${{ github.ref_name == 'build/ai-window-2027-01-01' && 'macos-15' || 'macos-26' }}
+    permissions:
+      contents: write
     timeout-minutes: 150
 
     steps:
@@ -153,6 +155,24 @@ jobs:
           path: /tmp/AmgiApp-unsigned.ipa
           retention-days: 7
           if-no-files-found: error
+
+      # A branch can be fetched without a browser login; artifacts cannot.
+      - name: Publish the IPA on the build-output branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          OUT="$RUNNER_TEMP/out"
+          mkdir -p "$OUT"
+          # GitHub refuses files over 100 MB: join them with `cat AmgiApp-unsigned.ipa.*`.
+          split -b 90m /tmp/AmgiApp-unsigned.ipa "$OUT/AmgiApp-unsigned.ipa."
+          echo "commit $GITHUB_SHA run $GITHUB_RUN_ID job ${{ job.status }}" > "$OUT/status.txt"
+          cd "$OUT"
+          git init -q -b build-output
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Results for $GITHUB_SHA"
+          git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY.git" build-output
 
       - name: Build the simulator app and tests
         run: |

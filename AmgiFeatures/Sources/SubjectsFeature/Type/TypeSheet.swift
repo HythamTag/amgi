@@ -70,7 +70,7 @@ struct TypeSheet: View {
             side(L("Typed")) {
                 if model.lines.isEmpty {
                     if model.isReading { ProgressView(L("Reading…")) }
-                    else if model.reading != nil {
+                    else {
                         ContentUnavailableView(
                             L("Nothing Found"), systemImage: "text.magnifyingglass",
                             description: Text(L("Try selecting larger, clearer handwriting and convert it again."))
